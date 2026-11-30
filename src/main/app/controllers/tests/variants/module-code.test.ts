@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
-  click as press, closeAll, fakeClaude, fakeElectron, git, openPanel, profile, repo, repoResources, settle, write, writeConfig,
+  click as press, closeAll, fakeClaude, fakeElectron, git, openPanel, profile, repo, repoResources, quiet, write, writeConfig,
 } from 'app/tests/harness';
 
 const electron = fakeElectron();
@@ -74,10 +74,10 @@ it('le fichier suivi est poussé à chaque changement, écrit directement ou par
   followCode(idOf(HELLO));
   await pushedFor(idOf(HELLO));
   write(path.join(dir, HELLO), 'HELLO_DIRECT');
-  await settle();
+  await quiet();
   write(path.join(dir, 'src/core/hello/.tmp'), 'HELLO_RENOMME');
   fs.renameSync(path.join(dir, 'src/core/hello/.tmp'), path.join(dir, HELLO));
-  await settle();
+  await quiet();
   const texts = codes().map((c) => c?.text);
   expect(texts[0]).toBe('HELLO_TEXTE');
   expect(texts).toContain('HELLO_DIRECT');
@@ -90,7 +90,7 @@ it('suivre un autre fichier : l’ancien n’est plus lu', async () => {
   followCode(idOf(GREET));
   await pushedFor(idOf(GREET));   // le nouveau poussé d'abord, puis l'ancien changé
   write(path.join(dir, HELLO), 'HELLO_CHANGE');
-  await settle();
+  await quiet();
   expect(JSON.stringify(codes())).not.toContain('HELLO_CHANGE');
   expect(codes().at(-1)).toMatchObject({ id: idOf(GREET), text: 'GREET_TEXTE' });
 });
@@ -128,7 +128,7 @@ it('Enregistrer : le fichier suivi supprimé n’est pas recréé', async () => 
 });
 
 // Le dernier relevé redemandé, après un changement du dépôt ou des réglages.
-const resurvey = async () => { await (await import('app/controllers')).refreshVibe({ now: true }); await settle(); };
+const resurvey = async () => { await (await import('app/controllers')).refreshVibe({ now: true }); await quiet(); };
 
 it('un fichier de module supprimé par la branche : text null, ses versions par git, pas de veilleur', async () => {
   const { followCode } = await import('app/controllers');
@@ -140,7 +140,7 @@ it('un fichier de module supprimé par la branche : text null, ses versions par 
   expect(codes().at(-1)).toMatchObject({ id: idOf(GREET), text: null, at: { base: 'GREET_MAIN', head: null } });
   const n = codes().length;
   write(path.join(dir, GREET), 'GREET_REVENU');
-  await settle();
+  await quiet();
   expect(codes().length).toBe(n);
 });
 
@@ -174,7 +174,7 @@ it('en Relire, un fichier ajouté par un commit : avant null, après et tête pa
     id, text: 'NEW_COMMIT', at: { base: null, head: 'NEW_COMMIT', commit: { before: null, after: 'NEW_COMMIT' } },
   });
   write(path.join(dir, NEW), 'NEW_DISQUE_2');
-  await settle();
+  await quiet();
   expect(JSON.stringify(codes())).not.toContain('NEW_DISQUE');
 });
 
@@ -217,7 +217,7 @@ it('un fichier b<i> supprimé par la branche : text null, ses versions par git, 
   expect(codes().at(-1)).toMatchObject({ id, text: null, at: { base: 'Y_MAIN', head: null } });
   const n = codes().length;
   write(path.join(dir, OTHER), 'Y_REVENU');
-  await settle();
+  await quiet();
   expect(codes().length).toBe(n);
 });
 
@@ -266,20 +266,20 @@ function review() {
 async function follow(id: unknown) {
   const { followCode } = await import('app/controllers');
   followCode(id);
-  await settle();
+  await quiet();
 }
 
 // Un clic sur une action de l'écran (Générer ce module, Générer les modules restants…).
 async function click(id: string, args: object = {}) {
   await press(id, args);
-  await settle();
+  await quiet();
 }
 
 // Un message envoyé à la conversation par le champ : un tour commence.
 async function ask(text: string) {
   const { sendDraft } = await import('app/controllers');
   sendDraft({ text });
-  await settle();
+  await quiet();
 }
 
 it('le relevé ne donne aucun fichier à un module que la branche ne touche pas', async () => {
@@ -333,7 +333,7 @@ it('un autre fichier du module, changé sur le disque, n’est pas lu : seul l�
   await follow(idOf(HELLO));
 
   write(path.join(dir, GREET), 'GREET_CHANGE');
-  await settle();
+  await quiet();
 
   // le nouveau texte de l'autre fichier n'est jamais poussé
   expect(JSON.stringify(codes())).not.toContain('GREET_CHANGE');
@@ -346,7 +346,7 @@ it('l’accordéon replié (null) : le fichier changé sur le disque n’est plu
   await follow(null);
 
   write(path.join(dir, HELLO), 'HELLO_CHANGE');
-  await settle();
+  await quiet();
 
   // le nouveau texte n'est jamais poussé
   expect(JSON.stringify(codes())).not.toContain('HELLO_CHANGE');
@@ -493,7 +493,7 @@ it('un fichier supprimé du menu de diff (r<i>) : text null, ses versions par gi
   expect(lastCode()).toMatchObject({ text: null, at: { base: null, head: null } });
   const n = codes().length;
   write(path.join(dir, GONE), 'GONE_REVENU');
-  await settle();
+  await quiet();
   expect(codes().length).toBe(n);
 });
 

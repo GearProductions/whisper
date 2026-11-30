@@ -18,7 +18,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VibeView } from 'shared/bridge';
 import {
-  click, closeAll, fakeClaude, fakeElectron, git, openPanel, profile, repo, repoResources, settle, slow, write, writeConfig,
+  click, closeAll, fakeClaude, fakeElectron, git, openPanel, profile, quiet, repo, repoResources, settle, slow, write, writeConfig,
 } from 'app/tests/harness';
 
 vi.setConfig({ testTimeout: slow(20000) });
@@ -91,7 +91,7 @@ const vibeTurns = () => claude.turns.filter((t) => t.skill === '/vibecoder:vibe'
 async function survey() {
   const { refreshVibe } = await import('app/controllers');
   await refreshVibe({ now: true });
-  await settle();
+  await quiet();   // ce que le relevé déclenche (une course, ses git) : jusqu'à ce que l'appli se taise, pas un délai fixe
 }
 // Le moteur arrêté (halted) ou non, comme la porte de l'orchestrateur le voit.
 async function halted() {

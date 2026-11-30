@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { click as press, closeAll, fakeClaude, fakeElectron, git, openPanel, orchestratorAsks, profile, remote, repoResources, settle, write, writeConfig } from 'app/tests/harness';
+import { click as press, closeAll, fakeClaude, fakeElectron, git, openPanel, orchestratorAsks, profile, remote, repoResources, quiet, write, writeConfig } from 'app/tests/harness';
 
 const electron = fakeElectron();
 const claude = fakeClaude();
@@ -101,7 +101,7 @@ async function openUntil(role: 'create' | 'review') {
 // Un clic sur une action de l'écran, tel que la page l'envoie.
 async function click(id: string, args: object = {}) {
   await press(id, args);
-  await settle();
+  await quiet();
 }
 
 describe.skipIf(process.platform === 'win32')('S’assigner la PR, s’en retirer : ce que le clic lance', () => {
@@ -210,7 +210,7 @@ async function creator() {
 async function refresh() {
   const { refreshVibe } = await import('app/controllers');
   await refreshVibe({ now: true });
-  await settle();
+  await quiet();
 }
 
 // Ce que décide le contrôle des fichiers de la course pour l'appel `tool(input)`, appelé comme le SDK l'appelle avant l'outil :
@@ -305,7 +305,7 @@ describe.skipIf(process.platform === 'win32')('relecteur : l’alignement est un
     // le fichier d’un module de la branche lui est permis (il corrige les nouveaux tests)
     expect(await verdict(ALIGN, 'Write', { file_path: path.join(proj, 'src/core/hello/tests/variants/nouveau.test.ts'), content: 'x' })).toBe('pass');
     turnOf(ALIGN).end(true);
-    await settle();
+    await quiet();
     await refresh();
     await refresh();
 
@@ -334,7 +334,7 @@ describe.skipIf(process.platform === 'win32')('relecteur : une lecture finie ret
     commitMore('HELLO_SUITE');   // un commit de plus pendant qu’elle travaille
 
     turnOf(REVIEW_NOTE).end(true);
-    await settle();
+    await quiet();
     await refresh();
 
     // témoin : la PR a bien une autre tête
@@ -349,7 +349,7 @@ describe.skipIf(process.platform === 'win32')('relecteur : une lecture finie ret
     for (const id of READINGS) await click(id);
 
     for (const t of claude.turns) t.end(true);
-    await settle();
+    await quiet();
     await refresh();
 
     // la même tête, une marque par lecture
@@ -362,7 +362,7 @@ describe.skipIf(process.platform === 'win32')('relecteur : une lecture finie ret
     await orchestratorAsks(out, 'review-note');
 
     turnOf(REVIEW_NOTE).end(true);
-    await settle();
+    await quiet();
     await refresh();
 
     // la même marque que pour le clic
@@ -374,7 +374,7 @@ describe.skipIf(process.platform === 'win32')('relecteur : une lecture finie ret
     await click('review-note');
 
     turnOf(REVIEW_NOTE).end(false);
-    await settle();
+    await quiet();
     await refresh();
 
     // témoin : la lecture est bien finie, le relevé la redonne à lancer
@@ -390,7 +390,7 @@ describe.skipIf(process.platform === 'win32')('relecteur : une lecture finie ret
     const { vibeRunOp } = await import('app/controllers');
 
     await vibeRunOp('review-note', 'stop');
-    await settle();
+    await quiet();
     await refresh();
 
     // témoin : le tour est fini, arrêté
@@ -404,7 +404,7 @@ describe.skipIf(process.platform === 'win32')('relecteur : une lecture finie ret
     await reviewer();
     await click('review-note');
     turnOf(REVIEW_NOTE).end(false);
-    await settle();
+    await quiet();
     await refresh();
     commitMore('HELLO_SUITE');
     const second = head();
@@ -412,7 +412,7 @@ describe.skipIf(process.platform === 'win32')('relecteur : une lecture finie ret
 
     await click('review-note');
     turnOf(REVIEW_NOTE).end(true);
-    await settle();
+    await quiet();
     await refresh();
 
     // la seconde seule compte
@@ -424,7 +424,7 @@ describe.skipIf(process.platform === 'win32')('relecteur : une lecture finie ret
     await reviewer();
     await click('review-note');
     turnOf(REVIEW_NOTE).end(true);
-    await settle();
+    await quiet();
     await refresh();
     // témoin : rangée au premier relevé
     expect(Object.keys(readMarks())).toEqual(['read:7:review-note']);
@@ -448,7 +448,7 @@ describe.skipIf(process.platform === 'win32')('relecteur : une lecture finie ret
     markVibe('read:7:review-note', 'ok');
     markVibe('read:7:align', 'ok');
     markVibe('read:review-note', 'ok');
-    await settle();
+    await quiet();
 
     // ni l’une ni l’autre, quelle que soit la tête
     expect(readMarks()).toEqual({});

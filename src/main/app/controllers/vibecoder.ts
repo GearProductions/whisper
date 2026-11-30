@@ -436,6 +436,10 @@ export async function refreshVibe({ now = false, fresh = false }: { now?: boolea
 // Le relevé arrêté : ses minuteries (le relevé toutes les 4 s, le relevé retardé du débit) retirées, plus de relevé
 // redemandé, le relevé en cours attendu jusqu'à sa fin. Pour les tests, entre deux cas (un relevé retardé d'un cas
 // lirait les fichiers du suivant), au lieu d'attendre que la minuterie tombe ; un relevé demandé ensuite repart.
+// Un relevé en cours ou à refaire (pas un relevé seulement retardé par le débit) : pour les tests, qui attendent que l'appli se
+// taise (quiet) au lieu d'un délai fixe.
+export const vibeSurveyBusy = (): boolean => !!running || again;
+
 export async function stopVibeSurvey(): Promise<void> {
   if (timer) { clearInterval(timer); timer = null; }
   if (trailing) { clearTimeout(trailing); trailing = null; }
