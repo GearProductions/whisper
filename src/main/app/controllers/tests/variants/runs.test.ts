@@ -20,6 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { slow } from '../slow';
+import { quiet } from 'app/tests/harness';
 
 const fake = vi.hoisted(() => {
   type Handler = (...a: unknown[]) => void;
@@ -108,7 +109,8 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user
 const write = (file: string, content: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); };
 // Le vrai setTimeout, pris avant toute horloge simulée : attendre les fichiers même quand elle est posée.
 const realSetTimeout = globalThis.setTimeout;
-const settle = () => new Promise((r) => realSetTimeout(r, slow(300)));
+// Attendre que l'appli se taise (quiet : plus de processus enfant ni de relevé en cours), pas un délai fixe (T-38, T-45).
+const settle = () => quiet();
 const turn = (start: string) => fake.turns.find((t) => t.text.startsWith(start));
 // Le tour d'une nouvelle demande (une action de la conversation qui lit {{text}}, sans étape) : son gabarit finit par le texte.
 const request = (text: string) => fake.turns.find((t) => t.text.startsWith('/vibecoder:nouvelle-demande') && t.text.endsWith(` ${text}`));

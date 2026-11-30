@@ -29,7 +29,7 @@ export default defineConfig({
     globalSetup: ['tests/tmp-dir.ts'],
     projects: [
       { resolve: { alias: aliases('renderer') }, test: { name: 'pages', include: ['src/renderer/**/tests/**/*.test.ts'], environment: 'node', ...ci } },
-      { resolve: { alias: aliases('main') }, test: { name: 'principal', include: ['src/main/**/tests/**/*.test.ts', 'tests/**/*.test.ts'], environment: 'node', env: gitEnv, ...ci } },
+      { resolve: { alias: aliases('main') }, test: { name: 'principal', include: ['src/main/**/tests/**/*.test.ts', 'tests/**/*.test.ts'], environment: 'node', env: gitEnv, setupFiles: ['tests/track-children.ts'], ...ci } },
     ],
   },
 });

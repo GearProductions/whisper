@@ -37,5 +37,5 @@ export { fakeClaude, type ClaudeFake, type Turn } from './claude';
 export { repoResources, type PathsModule } from './resources';
 export { profile, write, writeConfig } from './profile';
 export { git, repo, remote } from './git';
-export { openPanel, click, orchestratorAsks, settle, closeAll } from './app';
+export { openPanel, click, orchestratorAsks, settle, quiet, closeAll } from './app';
 export { slow } from 'app/controllers/tests/slow';

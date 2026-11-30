@@ -11,6 +11,25 @@ let closeSocket = () => {};
 // Le délai du relevé (git, fs.watch, le SDK factice), triplé sur la CI Windows (slow).
 export const settle = (ms = 300): Promise<void> => new Promise((r) => setTimeout(r, slow(ms)));
 
+// Le vrai setTimeout, pris au chargement : quiet attend même sous une horloge simulée.
+const realSetTimeout = globalThis.setTimeout;
+const pending = () => (globalThis as { __pendingChildren?: number }).__pendingChildren ?? 0;
+// Attendre que l'appli se taise, au lieu d'un délai fixe (T-38, T-45) : plus aucun processus enfant en cours (git, gh :
+// tests/track-children.ts), ni relevé de VibeCoder en cours ou à refaire, sur deux coups d'œil de suite à 15 ms d'écart ;
+// au plus max ms (triplées sur une CI Windows, slow), puis on rend la main : l'assertion qui suit dira ce qui manque.
+// Un relevé seulement retardé (le débit, une seconde au plus) n'est pas attendu : il ne part que plus tard, comme avant.
+export async function quiet(max = 1500): Promise<void> {
+  const deadline = Date.now() + slow(max);
+  let calm = 0;
+  while (Date.now() < deadline) {
+    await new Promise((r) => realSetTimeout(r, 15));
+    let idle = pending() === 0;
+    if (idle) { try { idle = !!(await import('app/controllers')).vibeSurveyBusy?.() === false; } catch { /* contrôleurs factices */ } }
+    calm = idle ? calm + 1 : 0;
+    if (calm >= 2) return;
+  }
+}
+
 // Le socket ouvert comme au lancement, le panneau ouvert sur l'agent, son premier relevé reçu.
 export async function openPanel(agentId: string): Promise<FakeWin> {
   const { openConversation } = await import('app/windows');
@@ -22,7 +41,7 @@ export async function openPanel(agentId: string): Promise<FakeWin> {
   const panel = windows().at(-1)!;
   panel.emit('ready-to-show');
   await panelReady();
-  await settle();
+  await quiet();
   return panel;
 }
 
@@ -43,7 +62,7 @@ export async function orchestratorAsks(out: string, ...ids: string[]): Promise<v
   if (!robot) throw new Error(`aucun robot ne sort dans ${out}`);
   for (const id of ids) await commandFromSocket({ cmd: 'run.start', args: { action: id }, token: '', target: '' }, robot.id);
   await refreshVibe({ now: true });
-  await settle();
+  await quiet();
 }
 
 // À appeler après chaque cas (afterEach) : le socket fermé, les minuteries rendues, et le relevé de VibeCoder arrêté
