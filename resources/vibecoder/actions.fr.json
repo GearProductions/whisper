@@ -503,6 +503,16 @@
     "text": "/vibecoder:vibe {{lang}} {{out}} note={{note}}"
   },
   {
+    "id": "express-fix",
+    "flow": "create",
+    "step": null,
+    "kind": "send",
+    "needs": "text",
+    "label": "Correctif express",
+    "hint": "Sans bouton : l'agent la lance par la commande vibecoder quand vous demandez un petit changement sans note. Depuis la base, sans rien en cours et le moteur arrêté (grisée sinon) : une branche neuve, un test rouge d'abord, le code, les vérifications du projet, puis la PR ; jamais un test protégé, les ponts et leurs canaux, une fusion ni un push en force.",
+    "text": "/vibecoder:correctif {{lang}} {{out}} base={{base}}\n{{prefix}}\n{{text}}"
+  },
+  {
     "id": "guide",
     "flow": "both",
     "step": null,
@@ -550,7 +560,7 @@
     "kind": "prefill",
     "needs": "none",
     "label": "💬 Commenter",
-    "hint": "Cite l'élément dans le champ, pour le commenter avant d'envoyer.",
+    "hint": "Cite l'élément (ou une décision du journal du moteur) dans le champ, pour le commenter avant d'envoyer.",
     "text": "À propos de « {{quote}} » : "
   },
   {

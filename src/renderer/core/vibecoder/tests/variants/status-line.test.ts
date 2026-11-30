@@ -242,6 +242,78 @@ describe('statusLine', () => {
   });
 });
 
+// 0.16.0 : l'express visible (docs/tickets/feat/0.16.0-express-visible.md), la ligne du correctif express.
+describe('statusLine du correctif express', () => {
+  const noNote = (over: Partial<VibeView> = {}) => statusLine(view('note', { note: null, ...over }));
+  const fix = (over: Partial<VibeRun> = {}) => run({ id: 'express-fix', label: 'Correctif express', ...over });
+  const progress = (stage?: string) => ({ wave: 0, done: 0, total: 0, fixes: 0, opus: false, ...(stage && { stage }) });
+
+  it('sur la base sans note, le correctif en cours : la ligne le dit, son étape, pas à l\'utilisateur', () => {
+    expect(noNote({ runs: [fix({ progress: progress('Code') })] })).toEqual({ text: 'Le système travaille : Correctif express · Code', yours: false });
+    expect(noNote({ runs: [fix()] })).toEqual({ text: 'Le système travaille : Correctif express', yours: false });
+    expect(noNote({ runs: [fix({ progress: progress('Test') })], lang: 'en' })?.text).toBe('The system is working: Correctif express · Test');
+  });
+
+  it('sans note ni PR, le correctif fini, arrêté ou en échec : « Demandez la note », comme avant', () => {
+    for (const state of ['done', 'failed', 'stopped'] as const) {
+      expect(noNote({ runs: [fix({ state })] })).toEqual({ text: 'Demandez la note à l\'agent, dans la conversation', yours: true });
+    }
+  });
+
+  it('sans note, une PR ouverte, sa CI en cours : la CI tourne, pas à l\'utilisateur', () => {
+    expect(noNote({ pr: pending })).toEqual({ text: 'La PR est ouverte, la CI tourne', yours: false });
+    expect(noNote({ pr: pending, runs: [fix({ state: 'done' })] })?.text).toBe('La PR est ouverte, la CI tourne');
+  });
+
+  it('sans note, la CI en échec, ou inconnue : sa ligne, jamais verte, pas over', () => {
+    expect(noNote({ pr: ko })).toEqual({ text: 'La PR est ouverte, la CI est en échec', yours: false });
+    for (const p of [pr, { ...pr, ci: null }, { ...pr, state: null }]) {
+      expect(noNote({ pr: p })).toEqual({ text: 'La PR est ouverte : état de la CI inconnu', yours: false });
+    }
+  });
+
+  it('sans note, la PR verte : à vous de la fusionner, over (aucune étape à attendre)', () => {
+    expect(noNote({ pr: ok })).toEqual({ text: 'La PR est verte : à vous de la fusionner', yours: true, over: true });
+    expect(noNote({ pr: ok, lang: 'en' })?.text).toBe('The PR is green: yours to merge');
+  });
+
+  it('sans note, la PR fusionnée ou fermée : sa ligne, over', () => {
+    expect(noNote({ pr: { ...pr, state: 'MERGED' } })).toEqual({ text: 'La PR est fusionnée', yours: false, over: true });
+    expect(noNote({ pr: { ...pr, state: 'CLOSED' } })).toEqual({ text: 'La PR est fermée, sans avoir été fusionnée', yours: false, over: true });
+  });
+
+  it('une note pas rédigée (filled false) avec une PR : la ligne de la PR aussi', () => {
+    expect(noNote({ note: note({ filled: false }), pr: ok })?.text).toBe('La PR est verte : à vous de la fusionner');
+  });
+
+  it('sans note, le correctif en cours et une PR : le correctif d\'abord, questions comprises', () => {
+    expect(noNote({ pr: ok, runs: [fix({ progress: progress('PR') })] })).toEqual({ text: 'Le système travaille : Correctif express · PR', yours: false });
+    expect(noNote({ pr: ok, questions: [q(1)], runs: [fix()] })?.yours).toBe(false);
+  });
+
+  it('le correctif en cours avant tout, même avec une note : sa ligne, pas « arrêté »', () => {
+    expect(statusLine(view('modules', { runs: [fix()] }))?.text).toBe('Le système travaille : Correctif express');
+  });
+
+  it('le correctif qui demande (asking) tourne encore ; deux correctifs : le premier', () => {
+    expect(noNote({ runs: [fix({ state: 'asking' })] })?.yours).toBe(false);
+    expect(noNote({ runs: [fix({ state: 'done' }), fix({ progress: progress('Code') }), fix({ progress: progress('PR') })] })?.text).toBe('Le système travaille : Correctif express · Code');
+  });
+
+  it('une autre course en cours, sans moteur : pas la ligne du correctif', () => {
+    expect(noNote({ runs: [run()] })?.text).toBe('Demandez la note à l\'agent, dans la conversation');
+  });
+
+  it('le moteur en route, sans correctif : sa ligne, comme avant', () => {
+    expect(statusLine(view('modules', { vibe: true, runs: [run({ id: 'generate' })] }))?.text).toBe('Le système travaille : Générer');
+  });
+
+  it('le relecteur : ses lignes, comme avant', () => {
+    expect(statusLine(rview('note', { runs: [fix({ state: 'done' })] }))?.text).toBe('Lisez la note, puis jugez-la');
+    expect(statusLine(rview('note', { runs: [fix()] }))?.text).toBe('Le système lit : Correctif express');
+  });
+});
+
 // 0.16.0 : la revue essentielle (docs/tickets/feat/0.16.0-revue-essentielle.md), la ligne du relecteur.
 describe('statusLine du relecteur', () => {
   const text = (current: VibeStepId | null, over: Partial<VibeView> = {}) => statusLine(rview(current, over));

@@ -98,6 +98,61 @@ describe('appels du fil principal', () => {
   });
 });
 
+describe('l’étape en cours (TodoWrite du fil principal)', () => {
+  const todo = (todos: unknown, parent: string | null = null, id = `td${Math.random()}`) =>
+    ({ type: 'assistant', parent_tool_use_id: parent, message: { content: [{ type: 'tool_use', id, name: 'TodoWrite', input: { todos } }] } });
+  const item = (content: string, status: string) => ({ content, status, activeForm: `${content} en cours` });
+  const stage = (...ms: Record<string, unknown>[]) => runProgress(play(...ms)).stage;
+
+  it('un TodoWrite avec une tâche in_progress : son texte est l’étape', () => {
+    const log = play(todo([item('Test', 'completed'), item('Code', 'in_progress'), item('PR', 'pending')]));
+    expect(log.calls.stage).toBe('Code');
+    expect(runProgress(log)).toEqual({ wave: 0, done: 0, fixes: 0, opus: false, stage: 'Code' });
+  });
+
+  it('un TodoWrite suivant : l’étape suit la nouvelle tâche en cours', () => {
+    expect(stage(todo([item('Test', 'in_progress'), item('Code', 'pending')]), todo([item('Test', 'completed'), item('Code', 'in_progress')]))).toBe('Code');
+  });
+
+  it.each([
+    ['sans tâche en cours', [item('Test', 'completed'), item('Code', 'pending')]],
+    ['toute finie', [item('Test', 'completed'), item('Code', 'completed')]],
+    ['vide', []],
+    ['sans liste', undefined],
+    ['une tâche sans texte', [{ status: 'in_progress' }]],
+  ])('une liste %s : aucune étape, la clé est absente', (_, todos) => {
+    const log = play(todo([item('Test', 'in_progress')]), todo(todos));
+    expect(log.calls.stage).toBeNull();
+    expect(runProgress(log)).toEqual({ wave: 0, done: 0, fixes: 0, opus: false });
+    expect('stage' in runProgress(log)).toBe(false);
+  });
+
+  it('plusieurs tâches en cours : la première', () => {
+    expect(stage(todo([item('Test', 'in_progress'), item('Code', 'in_progress')]))).toBe('Test');
+  });
+
+  it('le TodoWrite d’un sous-agent : l’étape ne change pas', () => {
+    expect(stage(todo([item('Test', 'in_progress')]), todo([item('Code', 'in_progress')], 'ag'))).toBe('Test');
+    expect(stage(todo([item('Code', 'in_progress')], 'ag'))).toBeUndefined();
+  });
+
+  it('un bloc déjà vu : pas rejoué', () => {
+    const first = todo([item('Test', 'in_progress')], null, 'td1');
+    expect(stage(first, todo([item('Code', 'in_progress')], null, 'td1'))).toBe('Test');
+  });
+
+  it('aucun TodoWrite : aucune étape, l’avancement comme avant', () => {
+    const log = play(bash('b1', { command: 'ls' }));
+    expect(log.calls).toEqual(EMPTY_LOG.calls);
+    expect('stage' in runProgress(log)).toBe(false);
+  });
+
+  it('l’étape ne gêne ni les vagues ni les corrections', () => {
+    const log = play(todo([item('Code', 'in_progress')]), { type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 'ag1', name: 'Agent', input: {} }] } });
+    expect(runProgress(log)).toEqual({ wave: 1, done: 0, fixes: 0, opus: false, stage: 'Code' });
+  });
+});
+
 describe('le sous-agent relancé (T-32, fil mesuré le 12 novembre)', () => {
   const use = (id: string, name: string, parent: string | null = null, input: unknown = {}) =>
     ({ type: 'assistant', parent_tool_use_id: parent, message: { id: `m-${id}`, content: [{ type: 'tool_use', id, name, input }] } });

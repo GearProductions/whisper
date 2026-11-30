@@ -252,17 +252,43 @@ it('Express : un clic envoie set({ express }) avec l\'autre état ; allumé, il 
   const set = vi.fn();
   const a = { follow: noop, refresh: noop, run: vi.fn(async () => true), set };
   await draw({ view: noteView(), acts: a });
-  const box = () => page.querySelector<HTMLInputElement>('.vc-crumbs .vc-express input')!;
-  expect(box().checked).toBe(false);
+  const box = () => page.querySelector<HTMLButtonElement>('button.vc-express')!;
+  expect(box().getAttribute('aria-pressed')).toBe('false');
   await act(() => { box().click(); });
   expect(set).toHaveBeenLastCalledWith({ express: true });
   await draw({ view: noteView({ express: true }), acts: a });
-  expect(box().checked).toBe(true);
+  expect(box().getAttribute('aria-pressed')).toBe('true');
   await act(() => { box().click(); });
   expect(set).toHaveBeenLastCalledWith({ express: false });
   expect(set).toHaveBeenCalledTimes(2);
   await draw({ view: noteView({ flow: 'review' }), acts: a });
-  expect(page.querySelector('.vc-crumbs .vc-express')).toBeNull();
+  expect(page.querySelector('.vc-express')).toBeNull();
+});
+
+// 0.16.0 : l'express visible (docs/tickets/feat/0.16.0-express-visible.md) : la bulle d'une décision du journal cite dans le champ.
+const decided = (over: object = {}) => noteView({
+  steps: [{ id: 'forme', status: 'done', facts: '6 modules' }, { id: 'note', status: 'current' }],
+  outputs: { 'align.md': { text: '## [agent] Contrat\nle détail\n', time: 1 } },
+  actions: [act1({ id: 'comment', kind: 'prefill', label: 'Commenter' })],
+  ...over,
+});
+const bubbles = () => [...page.querySelectorAll<HTMLButtonElement>('.journal li button.vc-tool')];
+
+it('journal : la bulle d\'une décision cite son texte dans le champ (comment), aucun envoi', async () => {
+  const run = vi.fn(async () => true), prefill = vi.fn();
+  await draw({ view: decided(), acts: { follow: noop, set: noop, refresh: noop, run, prefill } });
+  expect(bubbles()).toHaveLength(1);
+  await act(() => { bubbles()[0].click(); });
+  expect(prefill.mock.calls[0].slice(0, 2)).toEqual(['comment', 'Contrat\nle détail']);
+  await act(() => { bubbles()[0].click(); });   // cité deux fois : deux citations, jamais un envoi
+  expect(prefill).toHaveBeenCalledTimes(2);
+  expect(run).not.toHaveBeenCalled();
+});
+
+it('journal : relecteur, pas de journal même avec une étape faite et une rubrique [agent]', async () => {
+  await draw({ view: decided({ flow: 'review' }) });
+  expect(page.querySelector('.journal')).toBeNull();
+  expect(bubbles()).toHaveLength(0);
 });
 
 it('Reprendre à une pause : le bouton du fil lance l\'action vibe', async () => {

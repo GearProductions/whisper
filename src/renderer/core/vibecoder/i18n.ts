@@ -69,6 +69,7 @@ export type PaletteAction = 'new-agent' | 'create-branch' | 'branches' | 'stash'
 const progressParts = (p: VibeRunProgress, l: { wave: string; modules: string; fixes: (n: number) => string; opus: string }) => {
   const done = Math.min(p.done, p.total);
   return [
+    p.stage, // l'étape de la course, telle que le fil la donne : jamais traduite
     p.wave > 0 && `${l.wave} ${p.wave}`,
     p.total > 0 && `${done}/${p.total} ${l.modules}`,
     p.fixes > 0 && l.fixes(p.fixes),
@@ -103,7 +104,18 @@ const fr = {
   shortcut: (n: number) => `Ctrl+${n}`,
   // Le contrôle en trois points : le rythme, le bouton du moteur à une pause, la ligne de chaque pause.
   express: 'Express',
-  expressTitle: 'Express : aucune pause, le système enchaîne jusqu\'à la PR ouverte. Éteint, le parcours s\'arrête après les invariants et après les modules.',
+  expressTitle: 'Express : aucune pause, le système enchaîne jusqu\'à la PR ouverte. Un clic l\'allume ou l\'éteint ; éteint, le parcours s\'arrête après les invariants et après les modules.',
+  // Le journal sous la ligne d'état : étapes faites et décisions prises seul, par source.
+  journal: {
+    title: 'Journal',
+    decisions: 'Décisions prises seules',
+    sources: { align: 'Alignement', proof: 'Preuve', review: 'Revue', ci: 'CI' },
+    none: 'Le système n\'a rien décidé seul.',
+    cite: 'Citer cette décision à l\'agent',
+    step: (name: string, result: string) => (result ? `${name} : ${result}` : name),
+    remarks: (total: number, applied: number, dropped: number) =>
+      `${total} remarque${total > 1 ? 's' : ''}, ${applied} appliquée${applied > 1 ? 's' : ''}, ${dropped} écartée${dropped > 1 ? 's' : ''}`,
+  },
   pause: {
     note: 'La note a changé : vérifiez-la, puis validez-la',
     'withdrawn:forme': 'Vous avez retiré la validation de la forme : modifiez-la ou revalidez-la pour reprendre',
@@ -361,7 +373,17 @@ const en: Strings = {
   conversation: 'Conversation',
   shortcut: (n) => `Ctrl+${n}`,
   express: 'Express',
-  expressTitle: 'Express: no pause, the system carries on until the PR is open. Off, the journey stops after the invariants and after the modules.',
+  expressTitle: 'Express: no pause, the system carries on until the PR is open. A click turns it on or off; off, the journey stops after the invariants and after the modules.',
+  journal: {
+    title: 'Log',
+    decisions: 'Decisions made on its own',
+    sources: { align: 'Alignment', proof: 'Proof', review: 'Review', ci: 'CI' },
+    none: 'The system decided nothing on its own.',
+    cite: 'Quote this decision to the agent',
+    step: (name, result) => (result ? `${name}: ${result}` : name),
+    remarks: (total, applied, dropped) =>
+      `${total} remark${total > 1 ? 's' : ''}, ${applied} applied, ${dropped} dropped`,
+  },
   pause: {
     note: 'The note changed: check it, then approve it',
     'withdrawn:forme': 'You withdrew the approval of the shape: change it or approve it again to resume',

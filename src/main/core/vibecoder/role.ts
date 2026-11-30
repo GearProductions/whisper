@@ -48,6 +48,8 @@ export function flowRule(): string {
     + 'invariants, first commit, modules and their commits, checks, fixups, PR, CI), started with the `vibecoder` command '
     + '(skill `actions`), or with `vibe` once the user validated the note; the actions write the code, you orchestrate, '
     + 'check and report. Writing the code yourself in this conversation is for what the user explicitly asks to do that '
-    + 'way: a quick fix or an express PR, a change of docs or of a skill\'s text only, or a correction after their test. '
+    + 'way: a quick fix, a change of docs or of a skill\'s text only, or a correction after their test. '
+    + 'A fix that skips the note is the `express-fix` action, started with the `vibecoder` command when the user asks for it: '
+    + 'you may propose it, never start it on your own. '
     + 'A request that writes no code (a question, an artifact, a review) needs none of it. In doubt, ask.';
 }

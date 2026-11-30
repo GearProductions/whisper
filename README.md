@@ -417,9 +417,9 @@ autre, dont la note est restée chez lui : « pas de note », sans reproche.
   masquée et **⚙ Réglages** (la page des réglages), puis les boutons de la
   fenêtre ;
 - au centre, en tête, le **fil d'Ariane** : les étapes en une ligne (point
-  plein : faite ; anneau qui pulse : en cours ; gris : à venir), tous leurs faits
-  au survol (l'en-tête de l'étape, lui, n'en répète aucun qu'elle montre déjà) ; au bout,
-  l'interrupteur **Express** (le rythme, voir *Vibe*). Plus de compte « N commits » ni de liste des commits. Le relecteur a un fil de quatre arrêts, *Note*, *Règles*, *Essai* et *Publier* (ni Forme ni Modules). Il mène : un clic (ou Ctrl+1…6, Ctrl+1…4 pour le relecteur) ouvre n'importe quelle étape, faite, en
+  plein : faite ; anneau qui pulse : en cours ; gris : à venir), leur état au
+  survol (les faits d'une étape, en créateur, sont dans le journal sous la ligne
+  d'état, plus bas ; le relecteur les garde au survol). Plus de compte « N commits » ni de liste des commits. Le relecteur a un fil de quatre arrêts, *Note*, *Règles*, *Essai* et *Publier* (ni Forme ni Modules). Il mène : un clic (ou Ctrl+1…6, Ctrl+1…4 pour le relecteur) ouvre n'importe quelle étape, faite, en
   cours ou à venir (une branche créée à la main, sans note, se gère ainsi) ;
   ouvrir une étape à venir ne lance rien ;
 - sous le fil, la **ligne d'état** : toujours là, une seule phrase qui
@@ -431,7 +431,19 @@ autre, dont la note est restée chez lui : « pas de note », sans reproche.
   fusionner » —, avec à côté **le bouton du moteur** quand il sert (à toutes les étapes ;
   *Arrêter* pendant que le système enchaîne, *Reprendre* quand il est arrêté ;
   pas de *Reprendre* quand il ne reste rien à faire : la PR verte et chaque étape
-  faite, fusionnée ou fermée).
+  faite, fusionnée ou fermée). Le repère **Express** est à côté de la ligne : bien
+  visible, il montre le rythme et reste l'interrupteur (voir *Vibe*). Un
+  *Correctif express* en cours passe avant tout (« Le système travaille :
+  Correctif express · Code ») ; sur une branche sans note qui a une PR, la ligne
+  dit la PR et sa CI au lieu de « Demandez la note ».
+  Sous la ligne, le **journal du moteur** (créateur), replié, dès qu'une étape est
+  faite : les étapes faites, chacune avec son résultat en une ligne (« Revue : 10
+  remarques, 9 appliquées, 1 écartée »), puis les décisions que le système a
+  prises seul (les points `[agent]` encore ouverts de l'alignement, de la preuve et
+  de la CI, les remarques de la ponytail review non appliquées), chacune avec une
+  bulle 💬 qui la cite dans le champ : rien n'est envoyé. Il se déduit des
+  comptes rendus déjà sur le disque (il survit à un redémarrage) et ne dit pas ce
+  que le système a corrigé après un échec : les commits le disent.
   La CI, c'est gh qui la dit (les checks du commit de tête de la PR, lus en fond ;
   pas encore de check : en cours) ; gh sans réponse : « La PR est ouverte : état de
   la CI inconnu », jamais verte, le parcours pas fini. `ci.md` ne sert plus qu'au
@@ -553,7 +565,9 @@ ses lectures passent), ce qui change les dépendances (`npm install`, `yarn add`
 `rebase`, `checkout`, `switch`, `pull`, `stash`, `merge`, `tag`, `branch -D`,
 `config`), le système (`kill`, `pkill`, `systemctl`, `podman`, `distrobox`
 `create`, `rm`, `stop`, `assemble`, `upgrade` : `distrobox enter <box> --` passe)
-et la CLI de VibeCoder. Chaque refus vaut seul, avec des arguments et derrière le
+et la CLI de VibeCoder ; pousser en force (`--force`, `-f`) et `git commit
+--amend` restent refusés même quand une action rouvre `git push` ou `git commit`.
+Chaque refus vaut seul, avec des arguments et derrière le
 préfixe des commandes (git aussi derrière `-C` et `-c`), et chaque morceau d'un enchaînement est jugé. Une action
 rouvre ce que son skill nomme dans son `allowed-tools` (colonne « Rouvre »). Ni
 `gh pr merge`, ni `gh release`, ni `gh repo` ne sont rouverts : fusionner une PR
@@ -576,6 +590,7 @@ dans les sorties de l'agent, jamais dans le projet.
 | Appliquer la revue | lecture, écriture, édition | `git add`, `git commit --fixup`, `git commit -m` (le commit ordinaire de l'historique simple) | non |
 | Replier les fixups | lecture | `git rebase` | non |
 | Valider la feature (ouvrir la PR) | lecture, écriture des sorties | `git push` de la branche, `gh pr create` | non |
+| Correctif express (sans bouton) | lecture, écriture, édition | `git switch -c`, `git add`, `git commit -m`, `git push -u origin HEAD`, `gh pr create` | non |
 | Diagnostiquer la CI | lecture, écriture des sorties | — | oui |
 | PR mergée → revenir sur la base | — | `git switch`, `git pull` | non |
 | Charger la PR | écriture des sorties | — | oui |
@@ -1305,14 +1320,24 @@ rythmes ne diffèrent que par leurs pauses :
   arrêté, le bouton dit *Reprendre* et la ligne d'état dit quoi regarder (« Regardez vos
   règles, puis reprenez », « Essayez l'appli, puis reprenez ») ;
   absent, rien ne part et rien n'est dépensé.
-- **Le mode express, à tout moment**, par l'interrupteur *Express* du fil d'Ariane :
+- **Le mode express, à tout moment**, par le repère *Express* à côté de la ligne d'état :
   avant de valider la note, à une pause ou en cours de route. Le système n'attend
   plus rien et enchaîne sans pause jusqu'à la PR ouverte et sa CI, sauf pour la note,
   que seul vous validez (choisi avant, l'express part de votre validation).
   Éteint en route, la pause suivante est tenue. L'express ne survit pas à un
   redémarrage de l'appli : elle revient au rythme par défaut (au pire une pause
   est tenue en trop, jamais une sautée) ; rien n'en est écrit dans les réglages.
-  C'est le rythme pour s'éloigner.
+  C'est le rythme pour s'éloigner ; le journal sous la ligne d'état dit ce qui
+  a été fait et décidé pendant ce temps.
+
+**Un petit changement sans note : le correctif express.** Demandez-le à l'agent
+(il peut le proposer, jamais le lancer seul) : l'action `express-fix`, sans
+bouton, depuis la branche principale sans modification en cours et le moteur
+arrêté (sinon grisée avec sa raison). Une branche neuve, un test rouge d'abord,
+le code, les vérifications du projet, puis la PR ; son avancement (*Test*,
+*Code*, *Vérifications*, *PR*) se voit dans l'onglet *Actions* et la ligne d'état.
+Les tests d'invariants d'avant la branche lui sont fermés ; jamais de fusion ni de
+push en force.
 
 Dans les deux, une question `[toi]` arrête la chaîne, et *Arrêter* reste
 possible à tout moment. En deux temps :

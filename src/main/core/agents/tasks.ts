@@ -66,8 +66,14 @@ function patch(log: TaskLog, id: unknown, change: (t: Task) => Partial<Task>): T
 }
 
 // Un appel du fil principal compté : une vague par message d'`Agent` (sans id de
-// message, pas de vague), une correction par `SendMessage`, Opus si demandé.
+// message, pas de vague), une correction par `SendMessage`, Opus si demandé ;
+// un `TodoWrite` : l'étape devient la première tâche in_progress de sa liste (null : aucune).
 function countCall(calls: Calls, messageId: unknown, b: SdkMessage): Calls {
+  if (b.name === 'TodoWrite') {
+    const todos: unknown[] = Array.isArray(b.input?.todos) ? b.input.todos : [];
+    const current = todos.find((t: any) => t?.status === 'in_progress' && typeof t.content === 'string' && t.content) as { content: string } | undefined;
+    return { ...calls, stage: current?.content ?? null };
+  }
   if (b.name === 'SendMessage') return { ...calls, fixes: calls.fixes + 1 };
   if (b.name !== 'Agent') return calls;
   const waves = typeof messageId === 'string' && !calls.waves.includes(messageId) ? [...calls.waves, messageId] : calls.waves;
@@ -166,4 +172,5 @@ export const runProgress = (log: TaskLog): Omit<VibeRunProgress, 'total'> => ({
   done: log.tasks.filter((t) => t.type === 'local_agent' && t.status === 'completed').length,
   fixes: log.calls.fixes,
   opus: log.calls.opus,
+  ...(log.calls.stage && { stage: log.calls.stage }),
 });

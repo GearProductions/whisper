@@ -57,6 +57,20 @@ describe('flowRule', () => {
   it('développer par VibeCoder d\'office : la note par l\'action, les actions par la CLI ; les exceptions, de l\'utilisateur seul', () => {
     const line = flowRule();
     expect(line).toMatch(/^VibeCoder: develop through VibeCoder by default/);
-    for (const word of ['`note` action', '`vibecoder` command', 'skill `actions`', '`vibe`', 'explicitly asks', 'express PR', 'In doubt, ask']) expect(line).toContain(word);
+    for (const word of ['`note` action', '`vibecoder` command', 'skill `actions`', '`vibe`', 'explicitly asks', 'In doubt, ask']) expect(line).toContain(word);
+  });
+  it('nomme express-fix, lancée à la demande de l\'utilisateur : proposée au plus, jamais seule', () => {
+    const line = flowRule();
+    expect(line).toContain('`express-fix`');
+    expect(line).toMatch(/express-fix[^.]*when the user asks/);
+    expect(line).toMatch(/propose it[^.]*never[^.]*on your own/i);
+  });
+  it('ne dit plus « an express PR » parmi le code écrit à la main', () => {
+    expect(flowRule()).not.toMatch(/express PR/i);
+  });
+  it('le correctif rapide, la doc, le texte d\'un skill : toujours à la main, à la demande de l\'utilisateur', () => {
+    const line = flowRule();
+    expect(line).toContain('a quick fix, a change of docs or of a skill\'s text only');
+    expect(line).toContain('explicitly asks');
   });
 });

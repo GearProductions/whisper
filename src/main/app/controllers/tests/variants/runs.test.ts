@@ -1596,3 +1596,143 @@ describe('les deux rythmes', () => {
     expect(vibeOn('a1')).toBe(false);
   });
 });
+
+// Le correctif express (note 0.16.0-express-visible) : le contrôle de l'alignement (tests d'invariants du départ de la branche
+// gelés, leur état comparé à la fin) et son avancement par l'étape de son fil (TodoWrite).
+describe('le correctif express', () => {
+  const OLD_INV = 'src/core/hello/tests/invariants/ancien.test.ts';
+  const NEW_TEST = 'src/core/hello/tests/variants/nouveau.test.ts';
+  const project = () => path.join(fake.userData, 'projet');
+  // Un test d'invariant d'avant la branche (commité sur main, la branche rebasée dessus).
+  const oldInvariant = () => {
+    git(project(), 'checkout', '-q', 'main');
+    write(path.join(project(), OLD_INV), "it('un ancien cas', () => {});\n");
+    git(project(), 'add', '.');
+    git(project(), 'commit', '-q', '-m', 'ancien invariant');
+    git(project(), 'checkout', '-q', 'feat/0.9.0-essai');
+    git(project(), 'rebase', '-q', 'main');
+  };
+  async function express() {
+    oldInvariant();
+    const { startRun } = await open();
+    const { loadConfig, vibeActions } = await import('app/settings');
+    const { agentList, vibeLang } = await import('core/config');
+    const cfg = loadConfig();
+    const def = vibeActions(vibeLang(cfg)).find((d) => d.id === 'express-fix')!;
+    expect(startRun(agentList(cfg)[0], def, { text: '/vibecoder:correctif fr out\nun petit changement', images: [] }, cfg)).toEqual({ ok: true });
+    await settle();
+    return turn('/vibecoder:correctif')!;
+  }
+  type Hook = (i: object, id: string, o: { signal: AbortSignal }) => Promise<Record<string, unknown> | undefined>;
+  async function verdict(t: { options: Record<string, unknown> }, tool: string, input: object) {
+    const hooks = (t.options.hooks as { PreToolUse: { hooks: Hook[] }[] }).PreToolUse.flatMap((g) => g.hooks);
+    const out = await Promise.all(hooks.map((h) => h({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input, tool_use_id: 't' }, 't', { signal: new AbortController().signal })));
+    return out.some((a) => (a?.hookSpecificOutput as Record<string, unknown> | undefined)?.permissionDecision === 'deny') ? 'deny' : 'pass';
+  }
+  const expressRun = async () => (await runsNow()).find((r) => r.id === 'express-fix')!;
+  const todo = (todos: { content: string; status: string }[], parent: string | null = null) =>
+    ({ type: 'assistant', parent_tool_use_id: parent, message: { id: `td${Math.random()}`, content: [{ type: 'tool_use', id: `tu${Math.random()}`, name: 'TodoWrite', input: { todos } }] } });
+  const item = (content: string, status: string) => ({ content, status });
+
+  it('écrit dans un test d’invariant du départ : refusé ; un nouveau test : permis', async () => {
+    const t = await express();
+    expect(await verdict(t, 'Write', { file_path: path.join(project(), OLD_INV), content: 'x' })).toBe('deny');
+    expect(await verdict(t, 'Edit', { file_path: path.join(project(), OLD_INV), old_string: 'a', new_string: 'b' })).toBe('deny');
+    expect(await verdict(t, 'Write', { file_path: path.join(project(), NEW_TEST), content: 'x' })).toBe('pass');
+    expect(await verdict(t, 'Write', { file_path: path.join(project(), 'src/core/hello/tests/invariants/nouveau.test.ts'), content: 'x' })).toBe('pass');
+  });
+
+  it('change un test d’invariant du départ par une commande : finie en échec, sa réponse nomme le fichier', async () => {
+    const t = await express();
+    write(path.join(project(), OLD_INV), "it('vert', () => {});\n");
+    t.finish('PR ouverte');
+    await settle();
+    const run = await expressRun();
+    expect(run.state).toBe('failed');
+    expect(run.reply).toContain(OLD_INV);
+    expect(run.reply).toContain('PR ouverte');
+  });
+
+  it('arrêtée après avoir changé un test d’invariant du départ : sa réponse nomme le fichier', async () => {
+    const t = await express();
+    write(path.join(project(), OLD_INV), "it('vert', () => {});\n");
+    await (await import('app/controllers')).vibeRunOp('express-fix', 'stop');
+    await settle();
+    expect(t.interrupted).toBe(true);
+    const run = await expressRun();
+    expect(run.state).toBe('stopped');
+    expect(run.reply).toContain(OLD_INV);
+  });
+
+  it('un nouveau test écrit par une commande, rien d’autre changé : faite', async () => {
+    const t = await express();
+    write(path.join(project(), NEW_TEST), "it('rouge', () => {});\n");
+    t.finish('PR ouverte');
+    await settle();
+    expect(await expressRun()).toMatchObject({ state: 'done', reply: 'PR ouverte' });
+  });
+
+  it('un TodoWrite « Code » en cours : l’avancement de la course dit Code, sans vague ni total', async () => {
+    const t = await express();
+    expect((await expressRun()).progress).toBeUndefined();   // sans étape : aucun « vague 0 »
+    t.emit(todo([item('Test', 'completed'), item('Code', 'in_progress'), item('PR', 'pending')]));
+    await settle();
+    expect((await expressRun()).progress).toEqual({ wave: 0, done: 0, total: 0, fixes: 0, opus: false, stage: 'Code' });
+    t.emit(todo([item('Test', 'completed'), item('Code', 'completed'), item('Vérifications', 'in_progress')]));
+    await settle();
+    expect((await expressRun()).progress?.stage).toBe('Vérifications');
+  });
+
+  it('un TodoWrite sans tâche en cours après une étape : plus d’avancement', async () => {
+    const t = await express();
+    t.emit(todo([item('Test', 'in_progress')]));
+    await settle();
+    expect((await expressRun()).progress?.stage).toBe('Test');
+    t.emit(todo([item('Test', 'completed')]));
+    await settle();
+    expect((await expressRun()).progress).toBeUndefined();
+  });
+
+  it('le TodoWrite d’un sous-agent : l’étape ne change pas', async () => {
+    const t = await express();
+    t.emit(todo([item('Test', 'in_progress')]));
+    t.emit(todo([item('Code', 'in_progress')], 'tu-agent'));
+    await settle();
+    expect((await expressRun()).progress?.stage).toBe('Test');
+  });
+
+  it('arrêtée en route : l’étape atteinte reste', async () => {
+    const t = await express();
+    t.emit(todo([item('Code', 'in_progress')]));
+    await settle();
+    await (await import('app/controllers')).vibeRunOp('express-fix', 'stop');
+    await settle();
+    expect(await expressRun()).toMatchObject({ state: 'stopped', progress: { stage: 'Code' } });
+  });
+
+  it('l’action modules : son avancement comme avant (vague, total d’au départ), l’étape en plus si le fil la dit', async () => {
+    const { startRun, runsOf } = await open();
+    const { loadConfig, vibeActions } = await import('app/settings');
+    const { agentList, vibeLang } = await import('core/config');
+    const cfg = loadConfig();
+    const agent = agentList(cfg)[0];
+    startRun(agent, vibeActions(vibeLang(cfg)).find((d) => d.id === 'modules')!, { text: '/vibecoder:modules', images: [] }, cfg);
+    await settle();
+    const modules = turn('/vibecoder:modules')!;
+    modules.emit({ type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 't1', name: 'Agent', input: {} }] } });
+    await settle();
+    expect(runsOf(agent).find((r) => r.id === 'modules')?.progress).toEqual({ wave: 1, done: 0, total: 0, fixes: 0, opus: false });
+    modules.emit(todo([item('Vague', 'in_progress')]));
+    await settle();
+    expect(runsOf(agent).find((r) => r.id === 'modules')?.progress).toEqual({ wave: 1, done: 0, total: 0, fixes: 0, opus: false, stage: 'Vague' });
+  });
+
+  it('une autre action sans étape : aucun avancement, même après un appel d’Agent', async () => {
+    const { runVibeAction, runsOf } = await open();
+    runVibeAction('forme', {});
+    await settle();
+    turn('/vibecoder:forme')!.emit({ type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 't1', name: 'Agent', input: {} }] } });
+    await settle();
+    expect(runsOf({ id: 'a1' }).find((r) => r.id === 'forme')?.progress).toBeUndefined();
+  });
+});
