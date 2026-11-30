@@ -47,6 +47,11 @@
  *  validez-la » ; statusLine gagne applyNote (« La note est validée : reprenez pour que le système l'applique ») et
  *  ciUnknown (gh sans réponse : « La PR est ouverte : état de la CI inconnu », en « The PR is open: CI state
  *  unknown ») ; ciRunning, ciFailed, green inchangés.
+ *  L'express visible (note 0.16.0-express-visible) : l'avancement d'une course dit d'abord son étape (stage, telle que le
+ *  fil la donne : « Code · … ») ; le groupe journal : son titre replié (« Journal »), « Décisions prises seules », le nom
+ *  de chaque source (l'alignement, la preuve, la revue, la CI), la phrase sans décision, l'infobulle de la bulle, les
+ *  remarques de la revue (« 10 remarques, 9 appliquées, 1 écartée ») ; express et expressTitle disent le repère à côté de
+ *  la ligne d'état, qui reste l'interrupteur.
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibePause, VibeRunProgress, VibeStepId,

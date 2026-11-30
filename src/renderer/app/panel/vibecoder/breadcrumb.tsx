@@ -25,6 +25,11 @@
  *  courent déjà) ; absent sans PR chargée, sans onPrepare, ou en créateur. Ni bouton du moteur, ni Express. Plus de
  *  « N commits » au bout du fil ni de liste dépliée (ses écouteurs, CommitDetail), pour personne : la PR s'ouvre sur
  *  GitHub depuis sa carte.
+ *  L'express visible (note 0.16.0-express-visible), en créateur : l'infobulle d'une étape ne dit plus ses faits (ils
+ *  sont au journal) ; sous la ligne d'état, le journal du moteur (journal de core/vibecoder, JournalView), replié,
+ *  dès qu'une étape est faite ; sa bulle appelle onCite (absent : pas de journal) ; l'interrupteur Express quitte le
+ *  bout du fil pour un repère bien visible à côté de la ligne, qui reste l'interrupteur (onExpress) : allumé, il se
+ *  voit d'un coup d'œil. Le relecteur : inchangé, ni journal ni Express.
  *  Ne connaît pas : le pont (rappels passés), les lectures que le bouton lance (vibe-coder). Utilisé par : vibe-coder. */
 import { crumbCheck, runningRuns, statusLine, stepName, waitingFor, type Strings } from 'core/vibecoder';
 import type { VibeAction, VibeStepId, VibeView } from 'technicals/bridge';
@@ -36,6 +41,7 @@ type Props = {
   onPick(id: VibeStepId): void; onVibe(): void; onStopVibe(): void;
   onExpress?(on: boolean): void;   // l'interrupteur Express ; absent : pas d'interrupteur
   onPrepare?(): void;              // relecteur : « Préparer la revue » ; absent : pas de bouton
+  onCite?(quote: string): void;    // créateur : la bulle d'une décision du journal ; absent : pas de journal
 };
 
 export function Breadcrumb({ view, t, selected, vibe, onPick, onVibe, onStopVibe, onExpress, onPrepare }: Props) {

@@ -3,6 +3,9 @@
  *  relevé de gh. Les identifiants GitHub se comparent sans tenir compte de la casse.
  *  Ne connaît pas : gh, git, Electron, le disque.
  *  `roleRule` : la ligne de la consigne d'un agent qui dit le rôle affiché.
+ *  `flowRule` : celle qui dit au créateur de développer par le parcours ; le correctif express (note
+ *  0.16.0-express-visible) y devient l'action `express-fix`, lancée par la CLI quand l'utilisateur le demande (l'agent
+ *  peut la proposer, jamais la lancer seul) : plus de « PR express » écrite à la main dans la conversation.
  *  Utilisé par : core/vibecoder (journey), app/controllers/vibecoder, app/controllers/agents. */
 import type { VibeFlow } from 'shared/bridge';
 

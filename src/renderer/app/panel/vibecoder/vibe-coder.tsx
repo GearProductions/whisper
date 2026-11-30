@@ -73,6 +73,9 @@
  *  ni à un nouveau relevé, ni au chargement d'une PR. Ctrl+1…4 ouvrent ses quatre arrêts (les étapes du relevé) ; une
  *  étape retenue d'avant qui n'est plus dans son fil (Forme, Modules) : l'arrêt en cours. Le verdict proposé ne lit plus
  *  les commits (proposedVerdict).
+ *  L'express visible (note 0.16.0-express-visible) : en créateur, le fil reçoit onCite — la bulle d'une décision du
+ *  journal cite son texte dans le champ par l'action comment (act.prefill), comme une ligne de la note ; rien
+ *  n'est envoyé. Le relecteur : pas de onCite.
  *  Ne connaît pas : le pont (rappels passés), le contenu de la conversation.
  *  Utilisé par : panel-app. */
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';

@@ -29,6 +29,13 @@
  *  l'appli : 2 cases à cocher ») ; la revue pas publiée (« Publiez la revue ») ; publiée : « La revue est publiée »,
  *  over. Chaque arrêt d'après son état au relevé (steps), jamais recalculé ici. Un relevé en erreur : null, comme avant.
  *  Le créateur : ses lignes, inchangées.
+ *  L'express visible (note 0.16.0-express-visible) : le correctif express en cours (une course express-fix en cours,
+ *  runningRuns) passe avant tout, « Demandez la note » compris : la ligne le dit comme une course du moteur (son
+ *  libellé et son avancement, son étape : « Le système fait : Correctif express · Code »), yours false ; fini, les
+ *  lignes d'avant reviennent. Sur une branche sans note qui a une PR (le correctif express fini, le dossier resté sur
+ *  sa branche) : la ligne de la PR et de sa CI, comme après le parcours (en cours, en échec, inconnue, verte,
+ *  fusionnée, fermée), au lieu de « Demandez la note » ; verte, fusionnée ou fermée : over, aucun parcours à
+ *  reprendre. Sans PR : « Demandez la note », comme avant. Le reste : inchangé.
  *  Ne connaît pas : le DOM, React, le pont, le bouton du moteur ni « Préparer la revue » (breadcrumb les pose à côté).
  *  Utilisé par : app/panel/vibecoder (breadcrumb). */
 import type { VibeStepId, VibeView } from 'technicals/bridge';

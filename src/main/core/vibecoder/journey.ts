@@ -167,6 +167,12 @@
  *    commit, et au moins un autre module dans la Forme : commencé dès que chacun des autres l'est, fait (étape Modules,
  *    son décompte, la case « chaque module de la Forme a son commit ») une fois que chacun des autres a son commit ;
  *    ses commits restent vides ; un module seul est toujours à générer.
+ *  L'express visible (note 0.16.0-express-visible), en créateur :
+ *  - le correctif express (express-fix, sans étape, sans bouton : l'agent le lance par la CLI à la demande de
+ *    l'utilisateur) part seulement de la base sans modification en cours, le moteur arrêté : grisé, avec sa raison,
+ *    ailleurs que sur la base (notOnBase : une branche de ticket), avec des modifications (dirty), le moteur en route
+ *    (engineOn) ; jamais masqué (la CLI dit pourquoi elle refuse) ; ni note ni parcours ne lui sont demandés ;
+ *  - les faits des étapes (facts) ne changent pas : le journal de la page les lit, l'infobulle du fil ne les dit plus.
  *  Ne connaît pas : Electron, le disque, git, gh, si la pause est tenue (holdsPause de vibe-mode : journey dit où le
  *  parcours se tient, le contrôleur décide) (tout est passé ; `exists` dit si
  *  un chemin du dossier de l'agent existe ; les textes des tests, à la tête et à la base, sont lus par
@@ -273,6 +279,7 @@ const TEXT = {
     openQuestions: 'Répondre d\'abord aux questions de la note', unvalidated: 'Valider d\'abord la note', refused: 'étape refusée', started: 'Déjà en cours', modulesUnvalidated: 'modules pas validés',
     proof: { none: 'rien à prouver', ok: 'invariants prouvés', missing: 'invariants pas prouvés', blocked: 'preuve bloquée : à toi' },
     noFixup: 'Aucun commit fixup!', dirty: 'Des modifications en cours', preparing: 'Une recette du projet est en cours',
+    notOnBase: 'Seulement depuis la base : le correctif part d\'une branche neuve', engineOn: 'Le moteur est en route',
     elsewhere: 'Passer d\'abord sur la branche de la PR', noUpstream: 'Pas de branche distante suivie', upToDate: 'Déjà à jour', alreadyOnBase: 'Déjà sur la base',
     checklist: ['La note est à jour', 'Les invariants passent', 'Chaque diff a été relu', 'Chaque module commité, aucun fixup à replier',
       'AGENTS.md à jour si une convention a changé'],
@@ -292,6 +299,7 @@ const TEXT = {
     openQuestions: 'Answer the note\'s questions first', unvalidated: 'Approve the note first', refused: 'step rejected', started: 'Already running', modulesUnvalidated: 'modules not approved',
     proof: { none: 'nothing to prove', ok: 'invariants proved', missing: 'invariants not proved', blocked: 'proof blocked: yours to decide' },
     noFixup: 'No fixup! commit', dirty: 'Uncommitted changes', preparing: 'A project recipe is running',
+    notOnBase: 'Only from the base: the fix starts on a new branch', engineOn: 'The engine is running',
     elsewhere: 'Switch to the PR branch first', noUpstream: 'No upstream branch', upToDate: 'Already up to date', alreadyOnBase: 'Already on the base',
     checklist: ['The note is up to date', 'The invariants pass', 'Every diff has been reviewed', 'Every module committed, no fixup to fold',
       'AGENTS.md updated if a convention changed'],

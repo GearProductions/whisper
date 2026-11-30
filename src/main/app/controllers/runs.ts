@@ -72,6 +72,11 @@
  *    relevé à son départ et à sa fin quelle qu'elle soit (finish, l'arrêt) ; une différence (touched) ou un état
  *    illisible : sa réponse commence par touchedLine (les fichiers nommés), finie elle est en échec, et l'appli
  *    efface <sorties>/preuve.md (la preuve manque : l'étape Modules pas faite) ; sans différence : rien de plus.
+ *  Le correctif express (express-fix ; note 0.16.0-express-visible) : le même contrôle que l'alignement (guardOf) —
+ *  les tests d'invariants du départ de la branche gelés (bounds.frozen : il n'y écrit pas), leur état relevé au départ
+ *  et à la fin ; l'un d'eux changé : sa réponse commence par touchedLine, finie elle est en échec ; rien à effacer.
+ *  Son avancement : Run.progress dès que le fil dit une étape (stage de runProgress : Test, Code, Vérifications, PR),
+ *  plus seulement pour l'action modules.
  *  Courses, avis, file, mode Vibe et rythme : en mémoire. closeRuns : l'agent oublié.
  *  Une course dont le skill a `context: fork` part sans tâches de fond (forked :
  *  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1, le fork attend ses commandes) ; si une

@@ -406,8 +406,9 @@ export type VibeAction = {
 };
 
 // L'avancement d'une course : la vague en cours, les tâches finies sur le total, les corrections faites, et
-// si Opus a été appelé.
-export type VibeRunProgress = { wave: number; done: number; total: number; fixes: number; opus: boolean };
+// si Opus a été appelé ; stage (note 0.16.0-express-visible) : l'étape que son fil principal dit en cours (la tâche
+// in_progress de son dernier TodoWrite : « Test », « Code », « Vérifications », « PR » pour le correctif express) ; absent : aucune.
+export type VibeRunProgress = { wave: number; done: number; total: number; fixes: number; opus: boolean; stage?: string };
 
 // Une course : une action d'étape qui court à part de la conversation (onglet Actions). stopped : arrêtée,
 // à garder (kept) ou annuler (undone) ; running, asking et stopped retiennent les autres.
