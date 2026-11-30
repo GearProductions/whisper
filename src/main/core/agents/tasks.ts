@@ -13,7 +13,7 @@
  *  sous-agents finis après la fin d'un tour, que rien n'a relus (unreadAgents).
  *  L'étape en cours (note 0.16.0-express-visible) : calls.stage, la tâche in_progress (son content) du dernier
  *  TodoWrite du fil principal (un sous-agent ne la change pas) ; une liste sans tâche en cours, ou aucun
- *  TodoWrite : null ; rendue par runProgress (stage, absente si null).
+ *  TodoWrite : undefined ; rendue par runProgress (stage, absente si vide).
  *  Tout vient du processus : jamais d'une page (I-34).
  *  Pur. Ne connaît pas : Electron, la Forme, le total, le mode.
  *  Utilisé par : core/agents (runtime), core/conversation (tasks-view),
@@ -42,7 +42,7 @@ export type ToolUse = { name: string; input: unknown; outputFile: string | null 
 // comptent pas) ; `waves` : les identifiants de message des `Agent` (un message
 // par bloc, même id : les appels d'une vague partagent le leur) ; `stage` : l'étape en cours (voir l'en-tête),
 // absente : aucune.
-export type Calls = { waves: string[]; fixes: number; opus: boolean; stage?: string | null };
+export type Calls = { waves: string[]; fixes: number; opus: boolean; stage?: string };
 // `denials` : les refus de ses outils, dans l'ordre, un par tool_use (core/agents/denials).
 export type TaskLog = { tasks: Task[]; tools: Record<string, ToolUse>; calls: Calls; denials: Denial[] };
 
@@ -67,12 +67,12 @@ function patch(log: TaskLog, id: unknown, change: (t: Task) => Partial<Task>): T
 
 // Un appel du fil principal compté : une vague par message d'`Agent` (sans id de
 // message, pas de vague), une correction par `SendMessage`, Opus si demandé ;
-// un `TodoWrite` : l'étape devient la première tâche in_progress de sa liste (null : aucune).
+// un `TodoWrite` : l'étape devient la première tâche in_progress de sa liste (aucune : plus d'étape).
 function countCall(calls: Calls, messageId: unknown, b: SdkMessage): Calls {
   if (b.name === 'TodoWrite') {
     const todos: unknown[] = Array.isArray(b.input?.todos) ? b.input.todos : [];
     const current = todos.find((t: any) => t?.status === 'in_progress' && typeof t.content === 'string' && t.content) as { content: string } | undefined;
-    return { ...calls, stage: current?.content ?? null };
+    return { ...calls, stage: current?.content };
   }
   if (b.name === 'SendMessage') return { ...calls, fixes: calls.fixes + 1 };
   if (b.name !== 'Agent') return calls;

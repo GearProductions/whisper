@@ -2937,8 +2937,10 @@ describe('Le correctif express : express-fix, grisé avec sa raison (0.16.0-expr
     expect(fix({ note: null })?.disabled).toBeNull();
   });
 
-  it('sans dépôt relevé : grisée par noRepo ou la base, jamais ouverte', () => {
-    expect(fix({ repo: null, checkout: null })?.disabled).not.toBeNull();
+  it('sans dépôt relevé : grisée, « pas de dépôt git » avant toute autre raison', () => {
+    expect(fix({ repo: null, checkout: null })?.disabled).toBe('Pas de dépôt git');
+    expect(fix({ repo: null, checkout: { branch: 'main', dirty: true }, vibe: true })?.disabled).toBe('Pas de dépôt git');
+    expect(fix({ lang: 'en', repo: null, checkout: null })?.disabled).toBe('No git repository');
   });
 
   it('une note, des étapes en cours : sans effet sur elle', () => {

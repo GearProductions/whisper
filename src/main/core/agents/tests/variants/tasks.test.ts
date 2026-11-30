@@ -122,7 +122,7 @@ describe('l’étape en cours (TodoWrite du fil principal)', () => {
     ['une tâche sans texte', [{ status: 'in_progress' }]],
   ])('une liste %s : aucune étape, la clé est absente', (_, todos) => {
     const log = play(todo([item('Test', 'in_progress')]), todo(todos));
-    expect(log.calls.stage).toBeNull();
+    expect(log.calls.stage).toBeUndefined();
     expect(runProgress(log)).toEqual({ wave: 0, done: 0, fixes: 0, opus: false });
     expect('stage' in runProgress(log)).toBe(false);
   });

@@ -715,8 +715,8 @@ export function vibeView(input: JourneyInput): VibeView {
     (ownRun(d) ? blockedBy(d, locks, lang) : input.busy && !ELSEWHERE.includes(d.id) ? T.busy : null)
     ?? (DIRECT_ACTIONS.includes(d.id) && running ? T.directRunning : null);
   const sense = (d: ActionDef): Reason | null => {
-    // Le correctif express : seulement depuis la base, rien en cours, le moteur arrêté ; ni note ni parcours demandés.
-    if (d.id === 'express-fix') return !place.onBase ? 'notOnBase' : place.dirty ? 'dirty' : vibe ? 'engineOn' : null;
+    // Le correctif express : un dépôt, seulement depuis la base, rien en cours, le moteur arrêté ; ni note ni parcours demandés.
+    if (d.id === 'express-fix') return !repo ? 'noRepo' : !place.onBase ? 'notOnBase' : place.dirty ? 'dirty' : vibe ? 'engineOn' : null;
     const v = new Set(templateVars(d.text));
     if ((v.has('branch') || v.has('base')) && !repo) return 'noRepo';
     // La Forme et les invariants s'écrivent d'après la note.

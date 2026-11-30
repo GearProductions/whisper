@@ -105,25 +105,20 @@ describe('journal', () => {
     expect(journal(view('pr', { outputs: out({ 'ci.md': '[agent] ✓ 5/5\n' }) }))?.decisions).toEqual([]);
   });
 
-  it('preuve.md sans ligne [agent] : aucune décision de la preuve ; avec : une', () => {
-    expect(journal(view('pr', { outputs: out({ 'preuve.md': '## [prouvé] règle A\nmutant\n\n## [toi] règle B\nrien\n' }) }))?.decisions).toEqual([]);
-    expect(journal(view('pr', { outputs: out({ 'preuve.md': '## [agent] règle C\nécart\n' }) }))?.decisions).toEqual([{ source: 'proof', text: 'règle C\nécart' }]);
-  });
-
-  it('les décisions, dans l\'ordre des sources : alignement, preuve, revue, CI', () => {
+  it('les décisions, dans l\'ordre des sources : alignement, revue, CI', () => {
     const v = view('pr', {
       outputs: {
         'ci.md': { text: '## [agent] c\n', time: 1 }, 'ponytail.md': { text: remarks(1), time: 1 }, 'ponytail-applied.json': { text: applied(0), time: 2 },
-        'preuve.md': { text: '## [agent] p\n', time: 1 }, 'align.md': { text: '## [agent] a\n', time: 1 },
+        'align.md': { text: '## [agent] a\n', time: 1 },
       },
     });
-    expect(journal(v)?.decisions.map((d) => d.source)).toEqual(['align', 'proof', 'review', 'ci']);
+    expect(journal(v)?.decisions.map((d) => d.source)).toEqual(['align', 'review', 'ci']);
   });
 
   it('aucun compte rendu : les étapes faites, aucune décision', () => {
     expect(journal(view('revue'))).toEqual({ steps: expect.any(Array), decisions: [] });
     expect(journal(view('revue'))?.steps).toHaveLength(4);
-    expect(journal(view('pr', { outputs: out({ 'align.md': '', 'ci.md': '', 'preuve.md': '' }) }))?.decisions).toEqual([]);
+    expect(journal(view('pr', { outputs: out({ 'align.md': '', 'ci.md': '' }) }))?.decisions).toEqual([]);
   });
 
   it('en anglais : les mots de la langue', () => {

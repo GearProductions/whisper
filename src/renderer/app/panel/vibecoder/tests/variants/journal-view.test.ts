@@ -60,7 +60,6 @@ it('deux décisions de l\'alignement, une de la CI : sous leur source, les sourc
     { title: T.journal.sources.ci, items: ['Lint relancé'] },
   ]);
   expect(page.textContent).toContain(T.journal.decisions);
-  expect(page.textContent).not.toContain(T.journal.sources.proof);
   expect(page.textContent).not.toContain(T.journal.sources.review);
 });
 

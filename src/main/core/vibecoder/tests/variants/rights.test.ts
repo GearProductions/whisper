@@ -133,6 +133,11 @@ describe('runRules', () => {
     // ce qu'aucun skill ne rouvre, ni gh pr checkout que celui-ci n'ouvre pas
     for (const c of [...NEVER, 'gh pr checkout', 'git branch -D']) expect(deny).toContain(`Bash(${c} *)`);
   });
+  it('skill pr : sa poussée en force-with-lease reste ouverte, la refspec + et HEAD:base non', () => {
+    const { deny } = of(PR, 'P');
+    expect(deny).not.toContain('Bash(git push --force-with-lease *)');
+    for (const c of ['git push * +*', 'git push * *:*', 'git push * --force', 'git push --force']) expect(deny).toContain(`Bash(${c} *)`);
+  });
   it('les graphies ordinaires des commandes qui détruisent ou écrivent : rm -fr, rm -Rf, rm -r -f, git reset -q --hard, git -C x push', () => {
     const { deny } = of(null);
     for (const c of ['rm -fr', 'rm -Rf', 'rm -r -f', 'git reset * --hard', 'git -C * push', 'git -c * commit']) expect(deny).toContain(`Bash(${c} *)`);
@@ -185,6 +190,14 @@ describe('le correctif express : les droits de son skill', () => {
   it('pousser en force, quelle qu\'en soit la graphie : refusé (--force, -f, avant ou après la destination, derrière -C)', () => {
     for (const cmd of ['git push --force origin HEAD', 'git push origin HEAD --force', 'git push -f', 'git push -f -u origin HEAD',
       'git push -u origin HEAD -f', 'git -C /x push --force', 'git -c a=b push -f']) {
+      expect([cmd, refused(cmd)]).toEqual([cmd, true]);
+    }
+  });
+
+  it('pousser en force par --force-with-lease ou une refspec +, ou vers la base (HEAD:master, une fusion sans PR) : refusé', () => {
+    for (const cmd of ['git push --force-with-lease', 'git push --force-with-lease -u origin HEAD', 'git push -u origin HEAD --force-with-lease',
+      'git push origin +HEAD:fix/x', 'git push -u origin +HEAD', 'git push origin HEAD:master', 'git push origin HEAD:refs/heads/main',
+      'git -C /x push origin HEAD:master']) {
       expect([cmd, refused(cmd)]).toEqual([cmd, true]);
     }
   });

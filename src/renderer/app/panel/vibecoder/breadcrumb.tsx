@@ -72,8 +72,8 @@ export function Breadcrumb({ view, t, selected, vibe, onPick, onVibe, onStopVibe
     <button type="button" className="vc-express" aria-pressed={!!view.express} title={t.expressTitle} onClick={() => onExpress(!view.express)}>{t.express}</button>
   ) : null;
   // Le journal : en créateur, dès qu'une étape est faite, et si la page sait citer (onCite).
-  const log = !review && onCite ? journal(view) : null;
-  const logged = onCite && log?.steps.length ? <JournalView journal={log} t={t} onCite={onCite} /> : null;
+  const log = onCite ? journal(view) : null;   // null au relecteur
+  const logged = log?.steps.length ? <JournalView journal={log} t={t} onCite={onCite!} /> : null;
   return (
     <nav className="vc-crumbs" aria-label={t.journey}>
       <div className="vc-crumbs-line">

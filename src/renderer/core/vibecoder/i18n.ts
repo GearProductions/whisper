@@ -109,7 +109,7 @@ const fr = {
   journal: {
     title: 'Journal',
     decisions: 'Décisions prises seules',
-    sources: { align: 'Alignement', proof: 'Preuve', review: 'Revue', ci: 'CI' },
+    sources: { align: 'Alignement', review: 'Revue', ci: 'CI' },
     none: 'Le système n\'a rien décidé seul.',
     cite: 'Citer cette décision à l\'agent',
     step: (name: string, result: string) => (result ? `${name} : ${result}` : name),
@@ -377,7 +377,7 @@ const en: Strings = {
   journal: {
     title: 'Log',
     decisions: 'Decisions made on its own',
-    sources: { align: 'Alignment', proof: 'Proof', review: 'Review', ci: 'CI' },
+    sources: { align: 'Alignment', review: 'Review', ci: 'CI' },
     none: 'The system decided nothing on its own.',
     cite: 'Quote this decision to the agent',
     step: (name, result) => (result ? `${name}: ${result}` : name),

@@ -5,8 +5,7 @@
  *  une ligne — ses faits (step.facts, que l'infobulle du fil ne montre plus) ; la Revue y ajoute ses remarques
  *  [agent] de ponytail.md : combien, appliquées (ponytail-applied.json plus récent que ponytail.md), écartées.
  *  decisions : ce que le moteur a tranché seul et que ses comptes rendus gardent, dans cet ordre de source :
- *  'align' (les rubriques `## [agent]` encore ouvertes d'align.md), 'proof' (les lignes [agent] de preuve.md, s'il y
- *  en a), 'review' (les remarques [agent] de ponytail.md qu'apply n'a pas appliquées, seulement une fois apply passé :
+ *  'align' (les rubriques `## [agent]` encore ouvertes d'align.md), 'review' (les remarques [agent] de ponytail.md qu'apply n'a pas appliquées, seulement une fois apply passé :
  *  ponytail-applied.json plus récent ; avant, aucune n'est écartée), 'ci' (les points [agent] de ci.md) ; chacune son
  *  texte sans étiquette, la citation que la bulle 💬 met dans le champ. Jamais une ligne [toi] (une question, pas une
  *  décision), jamais ce qui a été corrigé (absent des comptes rendus), ni une course relancée.
@@ -16,10 +15,10 @@
  *  Utilisé par : app/panel/vibecoder (breadcrumb, journal-view). */
 import type { VibeStepId, VibeView } from 'technicals/bridge';
 import { stepName, t } from './i18n';
-import { AGENT_REMARK, sections, withoutApplied } from './outputs';
+import { AGENT_REMARK, appliedList, sections, withoutApplied } from './outputs';
 import { tagOf } from './tags';
 
-export type JournalSource = 'align' | 'proof' | 'review' | 'ci';
+export type JournalSource = 'align' | 'review' | 'ci';
 export type JournalStep = { id: VibeStepId; name: string; result: string };
 export type JournalDecision = { source: JournalSource; text: string };
 export type Journal = { steps: JournalStep[]; decisions: JournalDecision[] };
@@ -36,24 +35,17 @@ const agentRemarks = (md: string): string[] => md.split('\n').flatMap((line) => 
   return m ? [`${m[1]} ${line.slice(m[0].length).trim()}`.trim()] : [];
 });
 
-// apply est passé : ponytail-applied.json au moins aussi récent que ponytail.md, avec sa liste.
-const applyRan = (applied: { text: string; time: number } | undefined, ponytailTime: number): boolean => {
-  if (!applied || applied.time < ponytailTime) return false;
-  try { return Array.isArray(JSON.parse(applied.text)?.applied); } catch { return false; }
-};
-
 export function journal(view: VibeView): Journal | null {
   if (view.flow === 'review' || view.error) return null;
   const s = t(view.lang);
-  const { 'align.md': align, 'preuve.md': proof, 'ponytail.md': ponytail, 'ponytail-applied.json': applied, 'ci.md': ci } = view.outputs;
+  const { 'align.md': align, 'ponytail.md': ponytail, 'ponytail-applied.json': applied, 'ci.md': ci } = view.outputs;
 
   const total = ponytail ? agentRemarks(ponytail.text).length : 0;
-  const dropped = ponytail && applyRan(applied, ponytail.time) ? agentRemarks(withoutApplied(ponytail, applied)) : null;
+  const dropped = ponytail && appliedList(ponytail, applied) ? agentRemarks(withoutApplied(ponytail, applied)) : null;
   const remarks = dropped && total ? s.journal.remarks(total, total - dropped.length, dropped.length) : '';
 
   const decisions: [JournalSource, string[]][] = [
     ['align', align ? agentRubrics(align.text) : []],
-    ['proof', proof ? agentRubrics(proof.text) : []],
     ['review', dropped ?? []],
     ['ci', ci ? agentRubrics(ci.text) : []],   // ses `## [agent]` ; verte, ci.md n'a que sa première ligne
   ];

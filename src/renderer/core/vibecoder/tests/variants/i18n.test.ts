@@ -204,7 +204,7 @@ describe('l\'express visible', () => {
     const keys = (o: object): string[] => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v).map((s) => `${k}.${s}`) : [`${k}:${typeof v}`]));
     expect(keys(t('fr').journal).length).toBeGreaterThan(5);
     expect(keys(t('en').journal)).toEqual(keys(t('fr').journal));
-    expect(Object.keys(t('fr').journal.sources).sort()).toEqual(['align', 'ci', 'proof', 'review']);
+    expect(Object.keys(t('fr').journal.sources).sort()).toEqual(['align', 'ci', 'review']);
     for (const lang of ['fr', 'en'] as const) {
       const j = t(lang).journal;
       for (const text of [j.title, j.decisions, j.none, j.cite, ...Object.values(j.sources)]) expect(text.length).toBeGreaterThan(1);
