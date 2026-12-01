@@ -1,14 +1,15 @@
 /** agent-notices — les robots des agents, tout à gauche de l'en-tête de VibeCoder (ceux de l'ancienne icône,
  *  F-55) : tous les agents, dans l'ordre du relevé (la configuration, chaque enfant après son parent) — en
  *  montrer un autre ne les déplace pas. Chacun son robot à sa couleur éclaircie, plus petit pour un worktree
- *  ou une PR ; il clignote au travail, pulse lentement au repos quand des tâches de fond tournent
- *  (data-tasks, l'infobulle les compte, T-13) ; une pastille dit ce qui attend l'utilisateur : « ? » (il
- *  attend une réponse, jusqu'à ce qu'elle parte), un point vert (il a fini, une réponse non lue), « ! » (il
- *  a échoué : « en échec », T-14).
+ *  ou une PR. Deux états seulement (note 0.16.0-un-agent-t-attend) : il clignote au travail ; il porte le repère
+ *  quand il t'attend (activity 'waiting'), dans la seule couleur réservée à ça (--vc-wait), qui remplace les
+ *  pastilles « ? », verte et « ! » (F-55, T-14, T-18) ; plus de pulsation au repos (T-13) : ses tâches de fond
+ *  sont dans l'infobulle.
  *  L'agent affiché, à sa place, en pastille allumée : son robot et son nom (le titre d'un worktree ou
- *  d'une PR en étiquette), jamais de pastille d'état (sa réponse est lue d'office) ; clic : onOpen (la
+ *  d'une PR en étiquette), le repère aussi s'il attend ; clic : onOpen (la
  *  palette, portée Agents). Un autre : clic → onShow (il est affiché). Clic droit sur n'importe lequel :
- *  onMenu (son menu, F-56). Infobulle : l'agent, son titre s'il est un enfant, son état, sa question.
+ *  onMenu (son menu, F-56). Infobulle : l'agent, son titre s'il est un enfant, son état, ses tâches de fond au repos,
+ *  et s'il attend la phrase de son attente (detail : celle de sa ligne d'état, la même que la notification).
  *  Puis + : Nouvel agent (onAdd).
  *  Ne connaît pas : le pont (que des rappels), le bip (panel-app). Utilisé par : panel-app (dans l'en-tête de vibe-coder). */
 import type { CSSProperties } from 'react';

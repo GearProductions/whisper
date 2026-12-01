@@ -1,10 +1,9 @@
 /** others — les agents vus de l'en-tête (vue C), sans le DOM : où ils sont (agentWhere : « dépôt · branche »),
- *  la marque d'arbre d'un worktree ou d'une PR sous son dossier principal (treeMark : ├ └), et les signaux qui
- *  méritent le bip de la réponse (signalKeys, F-55 : un autre agent que l'affiché qui attend, a fini ou a échoué ;
- *  une clé par agent et par signal), et beepFor : le bip lui-même, pour ne biper que ce qui vient d'apparaître (les
- *  signaux déjà entendus, ceux de l'affiché compris : le quitter ne fait pas sonner ce qu'on a sous les yeux),
- *  et tasksShown : quand montrer les tâches de fond (au repos seulement).
- *  Ne connaît pas : le DOM, React, le pont. Utilisé par : app/panel/vibecoder (palette, agent-notices), app/panel (panel-app). */
+ *  la marque d'arbre d'un worktree ou d'une PR sous son dossier principal (treeMark : ├ └), et tasksShown : quand
+ *  montrer les tâches de fond (au repos seulement : dans l'infobulle et la palette, plus de pulsation du robot).
+ *  signalKeys et beepFor partent (note 0.16.0-un-agent-t-attend) : le bip vient avec la notification d'un passage en
+ *  attente, décidé par le principal (AgentsState.beep).
+ *  Ne connaît pas : le DOM, React, le pont. Utilisé par : app/panel/vibecoder (palette, agent-notices). */
 import type { AgentActivity, AgentView } from 'technicals/bridge';
 
 export const agentWhere = (a: AgentView): string => (a.branch ? `${a.repo} · ${a.branch}` : a.repo);

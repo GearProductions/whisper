@@ -4,7 +4,8 @@
  *  qu'elle liste et ce que fait Entrée viennent de core/switcher (paletteItems, pick).
  *  Échap ou un clic à côté : onClose. Entrée ou un clic sur une ligne : onPick(le déplacement),
  *  l'appelant ferme la palette. L'allure de la vue C : chaque agent sa pastille (initiales, couleur ;
- *  un worktree ou une PR plus petit, sous son dossier principal : ├ └) avec « étape · état » (« en échec » ; au repos, ses tâches de fond) ; chaque
+ *  un worktree ou une PR plus petit, sous son dossier principal : ├ └) avec « étape · état » (travaille, t'attend —
+ *  dans la couleur du repère, --vc-wait —, au repos ; au repos, ses tâches de fond ; note 0.16.0-un-agent-t-attend) ; chaque
  *  branche son icône, et la pastille de l'agent qui la tient s'il n'est pas l'affiché, avec ce que
  *  fait Entrée au bout (branche actuelle, aller à l'agent, basculer ici) ; une PR tenue, la pastille
  *  de son agent ; l'aide des touches au pied.

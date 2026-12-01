@@ -7,7 +7,8 @@
  *  les processus lancés par l'onglet Processus de VibeCoder sont arrêtés.
  *  Au lancement, les familles d'agents sont relues par git (syncFamilies) ;
  *  après ensureVibeFiles, les anciens artefacts sont déplacés (moveLegacyArtifacts)
- *  sans bloquer le démarrage, puis VibeCoder est relu (refreshVibe).
+ *  sans bloquer le démarrage, puis VibeCoder est relu (refreshVibe) ; chaque agent est relevé une fois, sans
+ *  notification ni bip (watchAgents, note 0.16.0-un-agent-t-attend).
  *  Le schéma vibe-artifact (les artefacts de VibeCoder, F-95) : déclaré
  *  avant ready, servi à ready (resolveArtifact). Lancée depuis les sources :
  *  ce qui est reconstruit dans out/ est suivi (app/dev), le relevé de

@@ -1,7 +1,8 @@
 /* Les robots des agents dans l'en-tête (agent-notices) : un groupe sans cadre (34 px) ; chaque robot à la
    couleur de l'agent éclaircie (65 % avec du blanc), 20 px (16 px pour un worktree ou une PR), qui
-   clignote au travail ; sa pastille en haut à droite (ancienne icône, F-55) : « ? » ambre (attend), point
-   vert (a fini), « ! » rouge (a échoué). L'agent affiché : une pastille allumée (--vc-active-bg et son
+   clignote au travail ; le repère en haut à droite quand il t'attend (data-activity="waiting"), dans la seule
+   couleur réservée à ça (--vc-wait) ; plus de pastille verte, « ? » ni « ! », plus de pulsation au repos
+   (note 0.16.0-un-agent-t-attend). L'agent affiché : une pastille allumée (--vc-active-bg et son
    bord), le robot et son nom. Puis + (Nouvel agent). */
 .vc-agents { flex: none; display: flex; align-items: center; gap: 2px; height: 34px; }
 .vc-agent {

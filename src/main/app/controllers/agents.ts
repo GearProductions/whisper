@@ -1,17 +1,23 @@
 /** agents — les agents Claude Code côté appli : un agent par dossier, et la liste
  *  du sélecteur du panneau (core/switcher : par dépôt, avec l'étape, la branche,
  *  la question). L'agent sélectionné est l'agent affiché dans le panneau, retrouvé
- *  au lancement ; la dictée y va, dans son champ. Fenêtre sans le focus,
- *  les questions et les erreurs des autres agents deviennent une notification du
- *  système ; son clic montre l'agent (showAgent). Chaque lancement de Claude Code (tour, sonde) reçoit
+ *  au lancement ; la dictée y va, dans son champ. Un agent t'attend (note 0.16.0-un-agent-t-attend) : chaque robot
+ *  dit s'il attend l'utilisateur (core/switcher waitOf : sa conversation, ses courses, la ligne d'état de son dernier
+ *  relevé) ; un passage en attente d'un autre agent, ou de l'affiché fenêtre sans le focus (agentEvents), devient une
+ *  notification du système — le nom de l'agent et la phrase de son attente, une seule par passage — et le bip de la
+ *  page (AgentsState.beep) ; son clic montre l'agent (showAgent). Le compteur : le nombre d'agents qui attendent sur
+ *  l'icône de l'appli (app.setBadgeCount d'Electron, là où il le prend en charge, rien de plus). Un autre agent dont
+ *  l'état du robot bouge (movedOthers : un tour fini, une course finie, le questionnaire écrit) est relevé
+ *  (surveyQuiet), puis la liste repart. watchAgents, au lancement (app/lifecycle) : chaque agent relevé une fois, puis
+ *  la liste posée sans notification ni bip (ce qui attendait déjà n'est pas un passage) ; avant, aucun événement.
+ *  Chaque lancement de Claude Code (tour, sonde) reçoit
  *  le plugin de VibeCoder, le dossier de sorties de l'agent, le dossier d'artefacts de son projet et son
  *  environnement (le port du socket et le jeton du robot, en mémoire : jamais sur le disque ni vers la page ; socket fermé, aucun).
  *  Tant que le mode Vibe de l'agent est en cours, sa conversation accepte d'elle-même la CLI de VibeCoder (autoAllow : vibeCliCall). À chaque
  *  changement des agents, les courses suivent (controllers/runs : les avis de
  *  fin en attente, envoyés dès que la conversation est libre) ; l'agent affiché, ou dont la conversation est lue,
- *  a ses courses finies vues (runsShown : la pastille verte s'efface, T-18). L'état d'un agent
- *  est celui de sa conversation, et par-dessus un état au repos le signal de
- *  ses courses (core/vibecoder robotState, F-55) ; ses tâches de fond sont celles de sa conversation et de ses courses
+ *  a ses courses finies vues (runsShown, T-18). L'état d'un agent
+ *  est celui de sa conversation et le signal de ses courses ; ses tâches de fond sont celles de sa conversation et de ses courses
  *  (runTasksOf, T-13). Les agents se rangent par
  *  famille (core/family) : chacun ses enfants, et sa branche (celle de son
  *  dossier, lue sur le disque, ou « PR #n »). Retirer un
@@ -19,7 +25,7 @@
  *  le dossier d'artefacts du projet n'est pas touché (controllers/artifacts).
  *  Ne connaît pas : le contenu du panneau (controllers/conversation), git
  *  (la branche se lit dans .git).
- *  Utilisé par : app (fenêtres, menus, gestionnaires). */
+ *  Utilisé par : app (fenêtres, menus, gestionnaires ; lifecycle : watchAgents). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { dialog, Notification } from 'electron';
@@ -98,6 +104,11 @@ function notify(events: ReturnType<typeof agentEvents>, cfg: Config) {
     n.on('click', () => showAgent(e.agentId));
     n.show();
   }
+}
+
+// Au lancement : chaque agent relevé une fois (surveyQuiet), puis la liste posée en silence (aucune notification, aucun bip).
+export async function watchAgents(): Promise<void> {
+  throw new Error('not implemented');
 }
 
 // État des agents : la liste du panneau (sélecteur, notifications).

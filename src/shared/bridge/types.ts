@@ -109,8 +109,9 @@ export type Attached = { files?: string[] };
 export type Decision = 'allow' | 'always' | 'deny';
 
 // Un agent tel que le sélecteur, la palette et les notifications le montrent (vue C).
-// activity : travaille, attend ta réponse, vient de finir, en échec (erreur, course échouée), au repos.
-export type AgentActivity = 'working' | 'asking' | 'done' | 'failed' | 'idle';
+// activity : deux états seulement (note 0.16.0-un-agent-t-attend) : il travaille (son tour), il t'attend (waiting :
+// le repère, detail dit pourquoi), sinon au repos. 'asking', 'done' et 'failed' partent avec core/switcher.
+export type AgentActivity = 'working' | 'waiting' | 'idle' | 'asking' | 'done' | 'failed';
 export type AgentView = {
   id: string;
   name: string;
@@ -121,13 +122,15 @@ export type AgentView = {
   branch: string | null;                 // la branche de son dossier
   step: VibeStepId | null;               // l'étape courante de son parcours (null : inconnue)
   activity: AgentActivity;
-  detail: string | null;                 // la question qu'il pose, s'il en pose une
+  detail: string | null;                 // waiting : pourquoi il t'attend (la phrase de sa ligne d'état, sa question…) ; sinon null
   parent: string | null;                 // l'id de l'agent du dossier principal (worktree, PR) ; null : lui-même
   tasks?: number;                        // ses tâches de fond (conversation et courses) ; absent = 0
 };
-// Un autre agent que l'affiché vient de poser une question ou d'échouer : une notification du système (principal seul).
-export type AgentEvent = { agentId: string; kind: 'asking' | 'error'; detail: string | null };
-export type AgentsState = { agents: AgentView[]; shown: string | null };
+// Un agent vient de passer en attente (un autre que l'affiché, ou l'affiché fenêtre sans le focus) : une notification du
+// système (principal seul), detail : la phrase de son attente. kind 'waiting' ; 'asking' et 'error' partent avec core/switcher.
+export type AgentEvent = { agentId: string; kind: 'waiting' | 'asking' | 'error'; detail: string | null };
+// beep : un agent vient de passer en attente, avec sa notification (jamais au relevé du lancement) : la page bipe.
+export type AgentsState = { agents: AgentView[]; shown: string | null; beep?: true };
 
 export interface ConvApi {
   onThread(fn: (data: Thread) => void): void;

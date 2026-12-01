@@ -4,6 +4,8 @@
    coloration du code, le fond blanc d'un artefact HTML). Polices servies avec
    la page (fonts/, licence OFL) : rien du réseau (I-7 ; la page autorise
    font-src 'self').
+   --vc-wait : la couleur réservée à « un agent t'attend » (le repère des robots, la palette ; note
+   0.16.0-un-agent-t-attend), qu'aucune autre règle n'emploie.
    Ne connaît pas : les écrans (leurs feuilles lisent ces variables).
    Utilisé par : app/panel (main.tsx).
    Essai : fonds et traits éclaircis d'un demi-cran (la version sombre :

@@ -52,6 +52,9 @@
  *  de chaque source (l'alignement, la preuve, la revue, la CI), la phrase sans décision, l'infobulle de la bulle, les
  *  remarques de la revue (« 10 remarques, 9 appliquées, 1 écartée ») ; express et expressTitle disent le repère à côté de
  *  la ligne d'état, qui reste l'interrupteur.
+ *  Un agent t'attend (note 0.16.0-un-agent-t-attend) : les phrases de la ligne d'état (statusLine,
+ *  essentialReview.statusLine, pause, runProgress) viennent de shared/status-line (phrases), une seule copie pour la
+ *  page et le principal ; activity : « travaille », « t'attend », « au repos ».
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibePause, VibeRunProgress, VibeStepId,
@@ -308,7 +311,7 @@ const fr = {
   paletteScopes: { all: 'Tout', agents: 'Agents', branches: 'Branches', prs: 'PR' },
   paletteGroups: { branches: 'Branches', prs: 'Pull requests', actions: 'Actions' },
   activity: {
-    working: 'travaille', asking: 'attend ta réponse', done: 'vient de finir', failed: 'en échec', idle: 'au repos',
+    working: 'travaille', waiting: 't\'attend', asking: 'attend ta réponse', done: 'vient de finir', failed: 'en échec', idle: 'au repos',
   } as Record<AgentActivity, string>,
   paletteActions: {
     'new-agent': { label: 'Nouvel agent…', keys: 'Ctrl+N' },
@@ -574,7 +577,7 @@ const en: Strings = {
   paletteScopes: { all: 'All', agents: 'Agents', branches: 'Branches', prs: 'PRs' },
   paletteGroups: { branches: 'Branches', prs: 'Pull requests', actions: 'Actions' },
   activity: {
-    working: 'working', asking: 'waiting for your answer', done: 'just finished', failed: 'failed', idle: 'idle',
+    working: 'working', waiting: 'waiting for you', asking: 'waiting for your answer', done: 'just finished', failed: 'failed', idle: 'idle',
   },
   paletteActions: {
     'new-agent': { label: 'New agent…', keys: 'Ctrl+N' },

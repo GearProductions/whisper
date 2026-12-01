@@ -36,10 +36,11 @@
  *  jusqu'à l'arrivée des deux du nouvel agent (held) : jamais de page vide.
  *  Les agents (`agents:state`, onAgents) : l'agent affiché au sélecteur de VibeCoder, les raccourcis de
  *  core/switcher (Ctrl+K la palette, Ctrl+Tab l'agent d'avant, Ctrl+N un nouvel agent, Ctrl+Maj+B les
- *  branches), la palette et ses mouvements (afficher, lancer une action par son id, branches, ajouter),
+ *  branches, Ctrl+J l'agent suivant qui attend : nextWaiting, montré par conv.showAgent ; dans la fenêtre seulement),
+ *  la palette et ses mouvements (afficher, lancer une action par son id, branches, ajouter),
  *  les robots des agents dans l'en-tête de VibeCoder (agent-notices : clic, l'afficher ; l'affiché, la
- *  palette ; clic droit, son menu) et le bip de la réponse (660 Hz, réglage Bip) quand un autre agent se met
- *  à attendre, finit ou échoue (beepFor, F-55 : seul ce qui vient d'apparaître, quitter un agent ne bipe pas),
+ *  palette ; clic droit, son menu) et le bip de la réponse (660 Hz, réglage Bip) quand le principal le demande
+ *  (AgentsState.beep : un agent vient de passer en attente, avec sa notification ; note 0.16.0-un-agent-t-attend),
  *  l'historique à la place du fil dans la colonne de VibeCoder (🕘), ⚙ Réglages : la page des réglages
  *  (SettingsPage, par-dessus l'écran) ouverte par conv.settings(null), les micros énumérés ici (listInputs) ;
  *  un réglage ou une commande (onSet, onRun) passe par conv.settings(op), qui rend la page relue, montrée à

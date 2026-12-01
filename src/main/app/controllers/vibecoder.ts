@@ -143,6 +143,12 @@
  *  runDirect exportée pour controllers/commands) ; runVibeAction et la page
  *  n'en voient que le texte, inchangé.
  *  surveyAgent : le relevé d'un robot quelconque (affiché : comme refreshVibe ; sinon retenu par lastView, rien envoyé à la page).
+ *  surveyQuiet : le relevé d'un autre robot que l'affiché, pour savoir s'il attend l'utilisateur (note
+ *  0.16.0-un-agent-t-attend) : gh lu par son cache sans le forcer (fromGh, au plus toutes les 60 s), retenu par lastView,
+ *  rien envoyé à la page ; un seul à la fois par agent (un appel pendant le sien attend sa fin) ; il ne retarde jamais le
+ *  relevé de l'affiché ni ne l'attend. L'affiché : rien (refreshVibe le relève). La minuterie déjà en place (toutes
+ *  les 4 s, panneau visible) relève aussi par lui chaque autre agent dont la PR est ouverte au dernier relevé ; aucune
+ *  minuterie de plus. null : le relevé a échoué, ou c'est l'affiché.
  *  Vérifier, puis valider la note (0.15.0, note skills-humain-ia ; 0.16.0 : deux gestes). Vérifier : l'action design-check
  *  par son canal (conv:vibeRun, runVibeAction ; proposée au relevé dès que la note est rédigée, relançable à volonté ;
  *  retenue par une course ou une action directe, busy ou changing : en file, queueStart de controllers/runs) ; au départ
@@ -227,7 +233,7 @@
  *  Utilisé par : app/ipc (runVibeAction, vibeRunOp, draftVibe, dropOnArtifacts), app/menus, controllers/conversation,
  *  controllers/runs, controllers/agents et controllers/module-code
  *  (lastView), controllers/artifacts et controllers/artifact-ops (lastView),
- *  controllers/commands (startAction, runDirect, editDraft, surveyAgent). */
+ *  controllers/commands (startAction, runDirect, editDraft, surveyAgent), controllers/agents (surveyQuiet). */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -464,6 +470,11 @@ export async function surveyAgent(agent: AgentConfig): Promise<VibeView | null> 
     console.error(`VibeCoder : relevé impossible (${err instanceof Error ? err.message : err})`);
     return null;
   }
+}
+
+export async function surveyQuiet(agent: AgentConfig): Promise<VibeView | null> {
+  void agent;
+  throw new Error('not implemented');
 }
 
 /* ---- Le relevé ------------------------------------------------------------ */

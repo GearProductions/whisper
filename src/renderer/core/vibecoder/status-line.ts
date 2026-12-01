@@ -1,4 +1,6 @@
-/** status-line — la ligne qui dit où en est le parcours du créateur (note 0.16.0-ecran-essentiel) : une seule phrase,
+/** Part avec la note 0.16.0-un-agent-t-attend : la ligne vit dans shared/status-line (le barrel core/vibecoder la
+ *  re-exporte), pour que le principal la calcule pour chaque agent ; ce fichier est supprimé.
+ *  status-line — la ligne qui dit où en est le parcours du créateur (note 0.16.0-ecran-essentiel) : une seule phrase,
  *  dans la langue du relevé — ce que le système est en train de faire, ou ce qu'il attend de l'utilisateur.
  *  statusLine(view: VibeView): StatusLine | null
  *  Dans l'ordre, la première qui vaut : pas de note rédigée (« Demandez la note à l'agent, dans la conversation ») ;

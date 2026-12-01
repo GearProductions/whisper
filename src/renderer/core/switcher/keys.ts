@@ -1,9 +1,14 @@
 /** keys — les raccourcis du sélecteur d'agents et l'ordre des agents montrés, sans le DOM :
  *  quelle touche ouvre quoi (Ctrl+K la palette, Ctrl+Tab le dernier agent, Ctrl+N un nouvel agent,
- *  Ctrl+Maj+B les branches), la liste des agents montrés du plus récent au plus ancien.
+ *  Ctrl+Maj+B les branches, Ctrl+J l'agent suivant qui attend : 'next-waiting'), la liste des agents montrés du plus
+ *  récent au plus ancien.
+ *  nextWaiting(agents, shown): string | null — Ctrl+J (note 0.16.0-un-agent-t-attend) : le premier agent qui attend
+ *  (activity 'waiting') dans l'ordre de la barre, à partir de celui qui suit l'affiché, en boucle ; l'affiché seul à
+ *  attendre : lui ; aucun : null.
  *  Ne connaît pas : le DOM, React, le pont. Utilisé par : app/panel (panel-app). */
+import type { AgentView } from 'technicals/bridge';
 
-export type Shortcut = 'palette' | 'last' | 'new-agent' | 'branches';
+export type Shortcut = 'palette' | 'last' | 'new-agent' | 'branches' | 'next-waiting';
 
 const RECENT = 10;   // les agents retenus pour Ctrl+Tab
 
@@ -19,3 +24,8 @@ export const recent = (list: string[], shown: string) => [shown, ...list.filter(
 
 // Ctrl+Tab : le premier de `list` qui n'est pas l'agent affiché.
 export const lastShown = (list: string[], shown: string | null) => list.find((id) => id !== shown) ?? null;
+
+export function nextWaiting(agents: AgentView[], shown: string | null): string | null {
+  void agents; void shown;
+  throw new Error('not implemented');
+}

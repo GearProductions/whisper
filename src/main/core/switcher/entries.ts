@@ -1,11 +1,21 @@
 /** switcher/entries — la liste du sélecteur d'agents : par dépôt (la famille),
  *  chaque agent avec son titre (dossier principal, worktree, PR), sa branche,
- *  son étape, son état, ses tâches de fond et, s'il en pose une, sa question. Les familles : la tête,
+ *  son étape, son état, ses tâches de fond et, s'il attend l'utilisateur, pourquoi. Les familles : la tête,
  *  puis ses enfants, de la couleur de la tête.
- *  Ne connaît pas : Electron, le disque, git (l'état, l'étape, la branche et la
- *  question sont donnés).
+ *  Un agent t'attend (note 0.16.0-un-agent-t-attend) : waitOf(st, question, view): string | null — la phrase de son
+ *  attente, la première qui vaut : sa conversation ou une course demande une réponse (la question donnée, une
+ *  autorisation ; sinon wait.question) ; la ligne d'état de son dernier relevé attend l'utilisateur (waitingLine :
+ *  « Demandez la note » et « Choisissez la PR » n'attendent personne) ; sa conversation ou une course non vue en échec
+ *  (wait.error, wait.failed) ; son tour fini, la réponse pas lue (wait.answer) ; sinon null. Pendant un tour (la
+ *  conversation au travail) : null, il préviendra à la fin. Une course finie seule (signal 'done') n'attend personne.
+ *  Les phrases dans la langue de son relevé (français sans relevé).
+ *  activityOf(st & { wait? }): AgentActivity — deux états : 'working' (son tour, ou une course qui travaille, et rien
+ *  qui l'attende), 'waiting' (wait), sinon 'idle' ; 'asking', 'done' et 'failed' partent. detail : la phrase de wait.
+ *  SwitcherRead.view : son dernier relevé (lastView), requis une fois agents.ts repris.
+ *  Ne connaît pas : Electron, le disque, git, gh (l'état, l'étape, la branche, la
+ *  question et le relevé sont donnés).
  *  Utilisé par : app/controllers/agents. */
-import type { AgentActivity, AgentStatus, AgentView, RunSignal, VibeStepId } from 'shared/bridge';
+import type { AgentActivity, AgentStatus, AgentView, RunSignal, VibeStepId, VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { agentColor, agentList, type Config } from 'core/config';
 import { agentParent, familyGroups } from 'core/family';
@@ -15,11 +25,19 @@ export type SwitcherRead = {
   step(id: string): VibeStepId | null;
   branch(dir: string): string | null;
   question(id: string): string | null;
+  view?(id: string): VibeView | null;
 };
+
+export type RobotState = { status: AgentStatus; unread: boolean; signal: RunSignal | null };
+
+export function waitOf(st: RobotState, question: string | null, view: VibeView | null): string | null {
+  void st; void question; void view;
+  throw new Error('not implemented');
+}
 
 // Ce que l'agent fait, la première règle qui s'applique : une question attend,
 // il travaille, il est en échec (erreur, course échouée), il vient de finir.
-export function activityOf(st: { status: AgentStatus; unread: boolean; signal: RunSignal | null }): AgentActivity {
+export function activityOf(st: RobotState & { wait?: string | null }): AgentActivity {
   if (st.status === 'asking' || st.signal === 'asking') return 'asking';
   if (st.status === 'working' || st.signal === 'working') return 'working';
   if (st.status === 'error' || st.signal === 'failed') return 'failed';
