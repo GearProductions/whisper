@@ -1,7 +1,7 @@
 /* Le fil d'Ariane (breadcrumb.tsx), au-dessus de l'étape, à l'allure de la vue C : 40 px, les étapes
    en une ligne séparées d'un tiret (—), faite en vert (● plein), en cours au point bleu qui pulse, à
-   venir en gris (○) ; l'étape affichée encadrée, en gras ; « N commits » au bout, leur liste dépliée
-   en surimpression sous le fil. Tout sous .vc-crumbs. Animation vc-ring : vibecoder.css. */
+   venir en gris (○) ; l'étape affichée encadrée, en gras ; sous le fil, la ligne d'état avec Express
+   à côté, puis le journal du moteur (journal-view.tsx), replié. Tout sous .vc-crumbs. Animation vc-ring : vibecoder.css. */
 .vc-crumbs { position: relative; flex: none; border-bottom: 1px solid var(--vc-sep); }
 /* La ligne : défile à l'horizontale si trop étroite. */
 .vc-crumbs-line { display: flex; align-items: center; gap: 10px; height: 40px; box-sizing: border-box; padding: 0 16px; overflow-x: auto; white-space: nowrap; }
@@ -47,10 +47,24 @@
 .vc-crumbs li[data-check="ok"] .vc-jstep { color: var(--vc-ok); }
 .vc-crumbs li[data-check="ok"] .vc-jdot { border-color: var(--vc-ok); background: var(--vc-ok); }
 .vc-crumbs li[data-check] .vc-jstep[aria-current] { color: var(--vc-text); }
-/* L'interrupteur Express, au bout du fil ; la ligne qui dit où on en est, sous le fil, avec le bouton du moteur à côté
-   (data-yours : elle attend l'utilisateur). */
-.vc-crumbs .vc-express { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: var(--vc-soft); font: 12px/1.5 var(--vc-sans); cursor: pointer; }
-.vc-crumbs .vc-express:has(input:checked) { color: var(--vc-text); }
+/* La ligne qui dit où on en est, sous le fil, avec le bouton du moteur et le repère Express à côté (data-yours : elle
+   attend l'utilisateur). Express : une pastille, discrète éteinte, à l'accent quand elle est allumée (aria-pressed). */
 .vc-crumbs .vc-line { display: flex; align-items: center; gap: 10px; padding: 4px 16px 6px; }
 .vc-crumbs .vc-line p { margin: 0; color: var(--vc-soft); font: 12px/1.5 var(--vc-sans); }
 .vc-crumbs .vc-line p[data-yours="true"] { color: var(--vc-text); font-weight: 600; }
+.vc-crumbs .vc-express { flex: none; margin-left: auto; padding: 1px 10px; border: 1px solid var(--vc-edge); border-radius: 999px; background: transparent; color: var(--vc-soft); font: 12px/1.5 var(--vc-sans); cursor: pointer; }
+.vc-crumbs .vc-express:hover { color: var(--vc-text); background: var(--vc-hover); }
+.vc-crumbs .vc-express[aria-pressed="true"] { border-color: var(--vc-active-edge); background: var(--vc-active-bg); color: var(--vc-text); font-weight: 600; }
+.vc-crumbs .vc-express[aria-pressed="true"]::before { content: "● "; color: var(--vc-accent); }
+/* Le journal : un <details> sous la ligne, de la taille de la ligne ; les étapes faites, puis les décisions par source,
+   chacune avec sa bulle. */
+.vc-crumbs .journal { padding: 0 16px 6px; font: 12px/1.5 var(--vc-sans); color: var(--vc-soft); }
+.vc-crumbs .journal summary { cursor: pointer; }
+.vc-crumbs .journal summary:hover { color: var(--vc-text); }
+.vc-crumbs .journal ul { margin: 2px 0 0; padding: 0; list-style: none; }
+.vc-crumbs .journal-steps li { padding: 1px 0; color: var(--vc-text); }
+.vc-crumbs .journal-decisions h3 { margin: 6px 0 0; font: 600 12px/1.5 var(--vc-sans); color: var(--vc-text); }
+.vc-crumbs .journal-source h4 { margin: 2px 0 0; font: 12px/1.5 var(--vc-sans); color: var(--vc-soft); }
+.vc-crumbs .journal-source li { display: flex; align-items: flex-start; gap: 6px; padding: 1px 0; color: var(--vc-text); }
+.vc-crumbs .journal-source li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vc-crumbs .journal-none { margin: 2px 0 0; }

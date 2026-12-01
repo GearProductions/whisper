@@ -2884,3 +2884,75 @@ describe('la ligne d\'état après la PR (0.16.0)', () => {
     });
   });
 });
+
+describe('Le correctif express : express-fix, grisé avec sa raison (0.16.0-express-visible)', () => {
+  // Une fixture du catalogue : l'action, sans étape ni bouton, n'a besoin ni de note ni de parcours.
+  const FIX = A('express-fix', 'create', null, '/vibecoder:correctif {{lang}} {{out}} {{text}}', 'text');
+  const BASE = { branch: 'main', dirty: false };
+  const fix = (over: Partial<JourneyInput> = {}, actions = [...ACTIONS, FIX]) =>
+    action(vibeView(input({ actions, checkout: BASE, ...over })), 'express-fix');
+
+  it('sur la base, rien en cours, le moteur arrêté : ouverte', () => {
+    expect(fix()).toMatchObject({ disabled: null, hidden: false, primary: false });
+  });
+
+  it('sur la base d\'origine (origin/main) : ouverte aussi', () => {
+    expect(fix({ checkout: { branch: 'origin/main', dirty: false } })?.disabled).toBeNull();
+  });
+
+  it('sur une branche de ticket : grisée, « seulement depuis la base »', () => {
+    expect(fix({ checkout: { branch: 'feat/G2-1-bouton', dirty: false } })?.disabled).toMatch(/^Seulement depuis la base/);
+  });
+
+  it('dossier inconnu (pas de checkout) : grisée aussi, pas ouverte par défaut', () => {
+    expect(fix({ checkout: null })?.disabled).toMatch(/^Seulement depuis la base/);
+  });
+
+  it('des modifications en cours : grisée, « des modifications en cours »', () => {
+    expect(fix({ checkout: { branch: 'main', dirty: true } })?.disabled).toMatch(/^Des modifications en cours/);
+  });
+
+  it('le moteur en route : grisée, « le moteur est en route »', () => {
+    expect(fix({ vibe: true })?.disabled).toBe('Le moteur est en route');
+  });
+
+  it('plusieurs raisons : la branche d\'abord, puis les modifications, puis le moteur', () => {
+    const ticket = { branch: 'feat/x', dirty: true };
+    expect(fix({ checkout: ticket, vibe: true })?.disabled).toMatch(/^Seulement depuis la base/);
+    expect(fix({ checkout: { branch: 'main', dirty: true }, vibe: true })?.disabled).toMatch(/^Des modifications/);
+  });
+
+  it('grisée, jamais masquée : la CLI rend sa raison', () => {
+    for (const over of [{ checkout: { branch: 'feat/x', dirty: false } }, { checkout: { branch: 'main', dirty: true } }, { vibe: true }, { checkout: null }]) {
+      expect(fix(over)).toMatchObject({ hidden: false, disabled: expect.any(String) });
+    }
+  });
+
+  it('en anglais : les mêmes raisons', () => {
+    expect(fix({ lang: 'en', checkout: { branch: 'feat/x', dirty: false } })?.disabled).toMatch(/^Only from the base/);
+    expect(fix({ lang: 'en', vibe: true })?.disabled).toBe('The engine is running');
+  });
+
+  it('sans note : ouverte quand même', () => {
+    expect(fix({ note: null })?.disabled).toBeNull();
+  });
+
+  it('sans dépôt relevé : grisée, « pas de dépôt git » avant toute autre raison', () => {
+    expect(fix({ repo: null, checkout: null })?.disabled).toBe('Pas de dépôt git');
+    expect(fix({ repo: null, checkout: { branch: 'main', dirty: true }, vibe: true })?.disabled).toBe('Pas de dépôt git');
+    expect(fix({ lang: 'en', repo: null, checkout: null })?.disabled).toBe('No git repository');
+  });
+
+  it('une note, des étapes en cours : sans effet sur elle', () => {
+    expect(fix({ note, marks: {}, tests: [test] })?.disabled).toBeNull();
+  });
+
+  it('relecteur : absente', () => {
+    expect(action(vibeView(input({ flow: 'review', actions: [...ACTIONS, FIX], checkout: BASE })), 'express-fix')).toBeUndefined();
+  });
+
+  it('les faits des six étapes : comme avant, avec ou sans l\'action au catalogue', () => {
+    const facts = (actions: ActionDef[]) => vibeView(ready({ actions })).steps.map((s) => [s.id, s.facts, s.head, s.status]);
+    expect(facts([...ACTIONS, FIX])).toEqual(facts(ACTIONS));
+  });
+});

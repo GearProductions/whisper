@@ -110,13 +110,23 @@ export function findings(md: string): Findings {
 // lue par untag (tags).
 export const ADDRESS = /^\s*`?([^\s`]+):L(\d+)(?:-\d+)?\b/;
 
+// Une remarque [agent] de ponytail.md : son adresse (`fichier:L12` ou `fichier:L12-20`), puis son texte.
+export const AGENT_REMARK = /^[-*]\s+`?([^\s`]+:L\d+(?:-\d+)?)`?\s+\[agent\]/;
+
+// La liste de ponytail-applied.json, si apply est passé (le fichier au moins aussi récent que ponytail.md, avec sa liste) ;
+// sinon null.
+export function appliedList(ponytail: { time: number }, applied?: { text: string; time: number }): unknown[] | null {
+  const list = applied && applied.time >= ponytail.time ? (json(applied.text) as { applied?: unknown } | null | undefined)?.applied : null;
+  return Array.isArray(list) ? list : null;
+}
+
 // ponytail.md sans les remarques [agent] déjà appliquées (voir l'en-tête).
 export function withoutApplied(ponytail: { text: string; time: number }, applied?: { text: string; time: number }): string {
-  const list = applied && applied.time >= ponytail.time ? (json(applied.text) as { applied?: unknown } | null | undefined)?.applied : null;
-  if (!Array.isArray(list)) return ponytail.text;
+  const list = appliedList(ponytail, applied);
+  if (!list) return ponytail.text;
   let dropping = false;
   return ponytail.text.split('\n').filter((line) => {
-    const m = /^[-*]\s+`?([^\s`]+:L\d+(?:-\d+)?)`?\s+\[agent\]/.exec(line);
+    const m = AGENT_REMARK.exec(line);
     if (m) dropping = list.includes(m[1]);
     else if (!/^\s+\S/.test(line)) dropping = false;
     return !dropping;

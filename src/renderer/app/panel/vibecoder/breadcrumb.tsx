@@ -15,8 +15,9 @@
  *  d'un parcours fini (over de statusLine : la PR verte et chaque étape faite, fusionnée, fermée). Ni libellé ni infobulle ne
  *  disent « Vibe » ; les noms internes (vibe, onVibe, onStopVibe) restent. Un relevé en erreur : pas de ligne, mais Arrêter
  *  reste tant que le moteur tourne.
- *  L'interrupteur Express (view.express ; onExpress(true | false)) reste au bout du fil, toujours là, note validée ou
- *  non, le moteur en route ou non ; absent, pas d'interrupteur. Plus de « N commits » ni de liste pour le créateur.
+ *  L'interrupteur Express (view.express ; onExpress(true | false)), toujours là, note validée ou non, le moteur en
+ *  route ou non (à côté de la ligne : voir plus bas) ; absent, pas d'interrupteur. Plus de « N commits » ni de liste
+ *  pour le créateur.
  *  Le relecteur (flow 'review' ; note 0.16.0-revue-essentielle) : son fil a les quatre arrêts du relevé, sous leur nom
  *  d'arrêt (stepName : « Note », « Règles », « Essai », « Publier » ; Ctrl+1…4 en infobulle) ; sous le fil, la même
  *  ligne que le créateur (statusLine : ce que le système lit, ou ce qu'il attend du relecteur) et, à côté, son seul
@@ -25,9 +26,15 @@
  *  courent déjà) ; absent sans PR chargée, sans onPrepare, ou en créateur. Ni bouton du moteur, ni Express. Plus de
  *  « N commits » au bout du fil ni de liste dépliée (ses écouteurs, CommitDetail), pour personne : la PR s'ouvre sur
  *  GitHub depuis sa carte.
+ *  L'express visible (note 0.16.0-express-visible), en créateur : l'infobulle d'une étape ne dit plus ses faits (ils
+ *  sont au journal) ; sous la ligne d'état, le journal du moteur (journal de core/vibecoder, JournalView), replié,
+ *  dès qu'une étape est faite ; sa bulle appelle onCite (absent : pas de journal) ; l'interrupteur Express quitte le
+ *  bout du fil pour un repère bien visible à côté de la ligne, qui reste l'interrupteur (onExpress) : allumé, il se
+ *  voit d'un coup d'œil. Le relecteur : inchangé, ni journal ni Express.
  *  Ne connaît pas : le pont (rappels passés), les lectures que le bouton lance (vibe-coder). Utilisé par : vibe-coder. */
-import { crumbCheck, runningRuns, statusLine, stepName, waitingFor, type Strings } from 'core/vibecoder';
+import { crumbCheck, journal, runningRuns, statusLine, stepName, waitingFor, type Strings } from 'core/vibecoder';
 import type { VibeAction, VibeStepId, VibeView } from 'technicals/bridge';
+import { JournalView } from './journal-view';
 import './breadcrumb.css';
 
 type Props = {
@@ -36,9 +43,10 @@ type Props = {
   onPick(id: VibeStepId): void; onVibe(): void; onStopVibe(): void;
   onExpress?(on: boolean): void;   // l'interrupteur Express ; absent : pas d'interrupteur
   onPrepare?(): void;              // relecteur : « Préparer la revue » ; absent : pas de bouton
+  onCite?(quote: string): void;    // créateur : la bulle d'une décision du journal ; absent : pas de journal
 };
 
-export function Breadcrumb({ view, t, selected, vibe, onPick, onVibe, onStopVibe, onExpress, onPrepare }: Props) {
+export function Breadcrumb({ view, t, selected, vibe, onPick, onVibe, onStopVibe, onExpress, onPrepare, onCite }: Props) {
   const review = view.flow === 'review';
   const line = statusLine(view);   // une ligne, sauf relevé en erreur
   // Le bouton du moteur : Arrêter même sans ligne (relevé en erreur), Reprendre seulement à côté d'une ligne, et pas d'un parcours
@@ -59,6 +67,13 @@ export function Breadcrumb({ view, t, selected, vibe, onPick, onVibe, onStopVibe
     <button type="button" className="vc-run vc-prepare" data-tone="vibe" disabled={nothing}
       title={nothing ? `${p.title}\n— ${why}` : p.title} onClick={onPrepare}>{p.label}</button>
   ) : null;
+  // Express : un repère à côté de la ligne, qui reste l'interrupteur ; jamais au relecteur.
+  const mark = !review && onExpress ? (
+    <button type="button" className="vc-express" aria-pressed={!!view.express} title={t.expressTitle} onClick={() => onExpress(!view.express)}>{t.express}</button>
+  ) : null;
+  // Le journal : en créateur, dès qu'une étape est faite, et si la page sait citer (onCite).
+  const log = onCite ? journal(view) : null;   // null au relecteur
+  const logged = log?.steps.length ? <JournalView journal={log} t={t} onCite={onCite!} /> : null;
   return (
     <nav className="vc-crumbs" aria-label={t.journey}>
       <div className="vc-crumbs-line">
@@ -69,7 +84,7 @@ export function Breadcrumb({ view, t, selected, vibe, onPick, onVibe, onStopVibe
             return (
               <li key={s.id} data-status={s.status} data-check={crumbCheck(s) ?? undefined}>
                 <button type="button" className="vc-jstep" aria-current={s.id === selected ? 'step' : undefined} onClick={() => onPick(s.id)}
-                  title={`${name} — ${t.stepStatus[s.status]}${s.check ? ` · ${t.stepCheck[s.check.state ?? 'none']}` : ''}${waiting ? ` · ${t.waitingFor(stepName(t, view.flow, waiting))}` : ''}${s.facts ? ` · ${s.facts}` : ''}${i < 6 ? ` (${t.shortcut(i + 1)})` : ''}`}>
+                  title={`${name} — ${t.stepStatus[s.status]}${s.check ? ` · ${t.stepCheck[s.check.state ?? 'none']}` : ''}${waiting ? ` · ${t.waitingFor(stepName(t, view.flow, waiting))}` : ''}${review && s.facts ? ` · ${s.facts}` : ''}${i < 6 ? ` (${t.shortcut(i + 1)})` : ''}`}>
                   <span className="vc-jdot" />
                   <span className="vc-jlabel">{name}</span>
                 </button>
@@ -77,19 +92,16 @@ export function Breadcrumb({ view, t, selected, vibe, onPick, onVibe, onStopVibe
             );
           })}
         </ol>
-        {onExpress ? (
-          <label className="vc-express" title={t.expressTitle}>
-            <input type="checkbox" checked={!!view.express} onChange={() => onExpress(!view.express)} />{t.express}
-          </label>
-        ) : null}
       </div>
-      {line || engine || prepare ? (
+      {line || engine || prepare || mark ? (
         <div className="vc-line">
           {line ? <p role="status" data-yours={line.yours}>{line.text}</p> : null}
           {engine}
           {prepare}
+          {mark}
         </div>
       ) : null}
+      {logged}
     </nav>
   );
 }

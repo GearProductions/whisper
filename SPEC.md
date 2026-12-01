@@ -426,8 +426,11 @@ les skills de VibeCoder ne s'y chargent jamais d'eux-mêmes), de celle du rôle
 par VibeCoder d'office — une modification du code part d'une note (l'action
 `note`) et passe par les actions de l'écran, lancées par la CLI `vibecoder` ou
 le moteur ; l'agent écrit lui-même le code seulement quand l'utilisateur le demande
-(correctif rapide, PR express, doc ou texte d'un skill seuls, correction après son
-essai) ; dans le doute, il demande ; le plugin `vibecoder`
+(correctif rapide, doc ou texte d'un skill seuls, correction après son essai) ;
+un correctif qui saute la note passe par l'action `express-fix` (le skill
+`correctif`, 0.16.0), lancée par la CLI quand l'utilisateur le demande : l'agent
+peut la proposer, jamais la lancer seul, et ne fait plus de « PR express » à la
+main ; dans le doute, il demande ; le plugin `vibecoder`
 (`userData/vibecoder/plugin`, s'il existe : F-105) et le dossier de sorties de
 l'agent (`userData/vibecoder-out/<agent>`) et le dossier d'artefacts de son
 projet (`userData/vibecoder-artifacts/<clé>`, F-95) en dossiers de travail en
@@ -639,8 +642,8 @@ regarder ou décider ; le système enchaîne (F-103), une ligne dit où l'on en 
 demande à l'agent, qui a la CLI (F-116). **Plus de bouton d'action dans les
 étapes** : rien n'est retiré du registre des commandes, chaque action reste
 lançable par la CLI avec le même contrat ; restent à l'écran la note (*Vérifier*,
-*Valider la note*, le questionnaire), le fil des étapes, l'interrupteur *Express*
-et le bouton du moteur. **La revue essentielle** (0.16.0, relecteur) : quatre arrêts (la note, les règles, l'essai, publier), une ligne qui dit où l'on en est et un seul bouton, *Préparer la revue* (F-101) ; le créateur ne change pas.
+*Valider la note*, le questionnaire), le fil des étapes, le journal du moteur,
+l'interrupteur *Express* et le bouton du moteur. **La revue essentielle** (0.16.0, relecteur) : quatre arrêts (la note, les règles, l'essai, publier), une ligne qui dit où l'on en est et un seul bouton, *Préparer la revue* (F-101) ; le créateur ne change pas.
 
 **F-91 Changer d'agent** (le choix entre VibeCoder et la conversation seule —
 *◧ Ouvrir VibeCoder*, *💬 Ouvrir la conversation*, *Revenir à la
@@ -722,10 +725,8 @@ par l'🕘 Historique (F-67).
   et rien de changé depuis ; jaune (attention), du contenu déjà validé puis
   modifié depuis, ou à revoir en cascade ; grise, jamais validée, même faite ;
   l'infobulle le dit, et « En attente : valider d'abord l'étape … » quand celle
-  d'avant ne l'est pas), chacune son libellé, **tous** ses faits en infobulle (« 2 fichiers · 5 cas · 3
-  lus » : l'étape n'y est pas affichée, c'est son seul résumé, alors que son
-  en-tête n'en répète aucun qu'elle montre déjà, F-93) ; trop étroit, il défile à l'horizontale. Au bout, en créateur,
-  l'interrupteur *Express* (F-103) ; plus de compte « N commits » ni de liste des commits, pour personne (0.16.0). Le **fil du relecteur** (0.16.0) a quatre arrêts sous leur nom, « Note », « Règles », « Essai » et « Publier » : ni Forme (rien à y juger) ni Modules (l'histoire des commits ne se relit plus), F-101. Le fil d'Ariane mène : un clic (ou Ctrl+1…6, Ctrl+1…4 pour le relecteur, le raccourci en infobulle ; Ctrl+5 : rien) ouvre n'importe quelle étape, faite, en cours ou à venir, dans les deux rôles : l'état reste au fil (point, anneau, gris), l'étape en cours reste la première non faite (sans note : la Note, mais on va librement aux autres) ; un arrêt retenu qui n'est plus dans son fil laisse l'arrêt en cours. Ouvrir une étape à venir ne lance rien et n'écrit rien ;
+  d'avant ne l'est pas), chacune son libellé, son état en infobulle, **sans ses faits** en créateur (0.16.0 : « 2 fichiers · 5 cas · 3
+  lus » est le résultat de l'étape, il se lit dans le journal sous la ligne d'état, ci-dessous ; le relecteur les garde en infobulle) ; l'en-tête de l'étape n'en répète aucun qu'elle montre déjà, F-93 ; trop étroit, il défile à l'horizontale. Plus d'interrupteur *Express* au bout du fil : il est à côté de la ligne d'état (ci-dessous) ; plus de compte « N commits » ni de liste des commits, pour personne (0.16.0). Le **fil du relecteur** (0.16.0) a quatre arrêts sous leur nom, « Note », « Règles », « Essai » et « Publier » : ni Forme (rien à y juger) ni Modules (l'histoire des commits ne se relit plus), F-101. Le fil d'Ariane mène : un clic (ou Ctrl+1…6, Ctrl+1…4 pour le relecteur, le raccourci en infobulle ; Ctrl+5 : rien) ouvre n'importe quelle étape, faite, en cours ou à venir, dans les deux rôles : l'état reste au fil (point, anneau, gris), l'étape en cours reste la première non faite (sans note : la Note, mais on va librement aux autres) ; un arrêt retenu qui n'est plus dans son fil laisse l'arrêt en cours. Ouvrir une étape à venir ne lance rien et n'écrit rien ;
 - sous le fil (0.16.0), **la ligne d'état** : toujours là, une seule,
   une phrase dans la langue de l'écran qui dit ce que le système est en train de
   faire, ou ce qu'il attend de l'utilisateur, avec à côté, en créateur, le bouton du moteur quand il sert (F-93). Par exemple : « Demandez la note à l'agent, dans la
@@ -749,7 +750,7 @@ par l'🕘 Historique (F-67).
   de reprendre. Le parcours fini — la PR verte et chaque étape faite, la PR
   fusionnée, ou fermée — : la ligne seule, sans *Reprendre* (il n'y a rien à
   reprendre ; une étape pas faite, la CI en cours, en échec ou inconnue : le
-  bouton reste). **Le relecteur a la sienne** : ce que le système est en train de lire, ou ce qu'il attend de lui, d'après ce que le relevé sait déjà (la PR chargée ou non, les lectures en cours, la note jugée, les tests jugés, les cases du plan cochées, la revue publiée) — « choisissez la PR à relire », « passez sur la branche de la PR », « préparez la revue », « lisez la note, puis jugez-la », « n tests à juger », « essayez l'appli » (n cases du plan pas cochées), « publiez la revue », la revue publiée dite, aucune ligne sur un relevé en erreur —, avec à côté son seul bouton, *Préparer la revue* (F-101), à tous les arrêts, grisé avec sa raison en infobulle quand il n'y a rien à lancer, absent sans PR chargée ; ni *Express*, ni *Arrêter*, ni *Reprendre* ;
+  bouton reste). **Le correctif express** (0.16.0, `express-fix`, F-58) : une course en cours passe avant tout, « Demandez la note » compris, et la ligne la dit comme une course du moteur, son étape avec (« Le système travaille : Correctif express · Code ») ; sur une branche sans note qui a une PR (le correctif fini, le dossier resté sur sa branche), la ligne dit l'état de la PR et de sa CI, comme après le parcours, au lieu de « Demandez la note » ; verte, fusionnée ou fermée, il n'y a rien à reprendre. **Le repère *Express*** (créateur, 0.16.0) : à côté de la ligne d'état, bien visible, il montre le rythme et reste l'interrupteur (F-103). **Le journal du moteur** (créateur, 0.16.0) : sous la ligne d'état, replié, un clic le déplie ; il apparaît dès qu'une étape est faite. Il montre les étapes faites, chacune avec son résultat en une ligne (ses faits ; à la Revue : « 10 remarques, 9 appliquées, 1 écartée »), puis **les décisions que le système a prises seul**, par source : les rubriques `[agent]` encore ouvertes d'`align.md` et de `ci.md`, et les remarques `[agent]` de `ponytail.md` que `apply` n'a pas appliquées (seulement une fois `apply` passé) ; jamais un `[toi]`, qui reste une question pour l'utilisateur. Chaque décision a sa bulle 💬 qui la cite dans le champ de la conversation, par l'action `comment` : rien n'est envoyé (I-2). Il se calcule dans la page d'après le relevé et les comptes rendus déjà sur le disque, sans canal ni commande de plus ni rien de stocké, et survit à un redémarrage ; ce que le système a corrigé après un échec n'y est pas (ces comptes rendus ne gardent que leur dernier état : les commits de la branche le disent). **Le relecteur a la sienne** : ce que le système est en train de lire, ou ce qu'il attend de lui, d'après ce que le relevé sait déjà (la PR chargée ou non, les lectures en cours, la note jugée, les tests jugés, les cases du plan cochées, la revue publiée) — « choisissez la PR à relire », « passez sur la branche de la PR », « préparez la revue », « lisez la note, puis jugez-la », « n tests à juger », « essayez l'appli » (n cases du plan pas cochées), « publiez la revue », la revue publiée dite, aucune ligne sur un relevé en erreur —, avec à côté son seul bouton, *Préparer la revue* (F-101), à tous les arrêts, grisé avec sa raison en infobulle quand il n'y a rien à lancer, absent sans PR chargée ; ni *Express*, ni *Arrêter*, ni *Reprendre* ;
 - dessous, sur toute la largeur à gauche de la conversation, l'étape
   choisie — sinon celle en cours, que l'écran suit —, son en-tête (F-93), sans action (0.16.0, les deux rôles) ; ni onglets des étapes ni carte « prochaine
   étape » : le fil d'Ariane et la ligne d'état disent où l'on en est ;
@@ -831,7 +832,7 @@ de l'écran et le brouillon tiennent (S-72).
   d'étape*) le dit en plus, à côté du titre, à la place des faits de l'en-tête :
   « modifiée depuis la validation » (à l'étape Modules, un bouton : le diff passe
   sur ce qui a changé depuis le ✓, un second clic revient à la base, F-102 ; ailleurs
-  seulement dit) ou « à revoir : la note a changé ». Le relecteur : la Note de même, « pas de plan » à l'Essai sans plan ; rien ailleurs, aucune validation d'étape. L'infobulle du fil d'Ariane (F-92) les garde tous.
+  seulement dit) ou « à revoir : la note a changé ». Le relecteur : la Note de même, « pas de plan » à l'Essai sans plan ; rien ailleurs, aucune validation d'étape. Le journal du moteur (F-92) les reprend, pour les étapes faites ; l'infobulle du fil d'Ariane ne les dit plus en créateur.
   **Le badge d'état** de l'en-tête (`vc-badge`) porte le ✓ du créateur
   (0.16.0) : « faite ✓ » quand l'étape est validée, « faite · ✓ retiré » tant que
   son ✓ retiré à la main tient ; il se clique, à la Forme, aux Invariants et aux
@@ -850,7 +851,7 @@ de l'écran et le brouillon tiennent (S-72).
   retirer de la PR*…) ne se lance plus d'un clic : le moteur enchaîne, ou l'agent
   lance l'action par la CLI (F-116, le même contrat : rien n'est retiré du
   registre des commandes ni du relevé). Restent à l'écran la note (*Vérifier*,
-  *Valider la note*, le questionnaire, F-100), le fil, *Express* et le bouton du
+  *Valider la note*, le questionnaire, F-100), le fil, le journal, *Express* et le bouton du
   moteur. Le **relecteur** n'a pas de rangée non plus (0.16.0) : ses lectures (*Relire la note*, *Lire en pseudo-code*, *Vérifier l'alignement*, *Relire le code*, *Plan de test à l'écran*) se lancent ensemble par *Préparer la revue* (F-101), ou une à une par l'agent (CLI) ; une course qui tourne se voit dans l'onglet *Actions* (arrêtée, à trancher là). Conversation au travail : seuls les messages sans étape
   (*Où j'en suis ?*, *Proposer les commandes*)
   sont grisés, le bouton du moteur masqué (F-99) ; *⏹ Arrêter* (barre
@@ -1446,7 +1447,9 @@ conversation ; note `0.9.0-actions-independantes.md`).
     `pull`), le système (`kill`, `pkill`, `systemctl`, `podman`, et `distrobox`
     par `create`, `rm`, `stop`, `assemble`, `upgrade` seulement : le préfixe des
     actions, `distrobox enter <box> --`, passe) et la CLI de VibeCoder
-    (`node *vibecoder.mjs*`). Chaque commande est refusée seule ou suivie
+    (`node *vibecoder.mjs*`) ; pousser en force (`git push --force`, `-f`) et
+    réécrire un commit (`git commit --amend`) sont refusés pour toute course,
+    même quand un skill ouvre `git push` ou `git commit` (0.16.0). Chaque commande est refusée seule ou suivie
     d'arguments (`Bash(git push *)`), et aussi derrière le préfixe des actions
     (Claude Code n'ôte pas un préfixe comme `distrobox enter dev --`) et, pour
     git, derrière `-C` et `-c` (`Bash(git -C * push *)`). Claude
@@ -1458,7 +1461,9 @@ conversation ; note `0.9.0-actions-independantes.md`).
     commence mot pour mot par celle d'un refus la retire des refus (*Valider la
     feature* : `git push`, `gh pr create` ; *Commiter* : `git add`, `git commit` ;
     *Appliquer la revue* : `git add`, `git commit --fixup` et `git commit -m`
-    (le commit ordinaire de l'historique simple) ;
+    (le commit ordinaire de l'historique simple) ; *Correctif express* :
+    `git switch -c`, `git add`, `git commit -m`, `git push -u origin HEAD`,
+    `gh pr create` ;
     *Replier les fixups* : `git rebase` ; *PR mergée → revenir sur la base* :
     `git switch`, `git pull` ; le détail par action, dans le README ; *Lancer les
     vérifications* n'ouvre pas la CLI : l'appli lance elle-même la ponytail
@@ -2401,7 +2406,7 @@ créateur ; le relecteur, F-101) :
    vérifier » tant qu'elle ne l'est pas ; F-102, cible `a3:<rang>`, pour le commit
    de tête de la branche : un commit de plus la décoche ; grisée sans commit),
    cochée elle compte comme faite : l'écran ne la montre plus, la CLI et le relevé
-   la gardent ; les faits de l'étape (l'infobulle du fil d'Ariane) ajoutent
+   la gardent ; les faits de l'étape (le journal du moteur, F-92) ajoutent
    « n avertissements ». La ponytail review rendue s'applique par l'action `apply`
    (skill `appliquer-revue`, sur Sonnet : chaque remarque en fixup du
    commit qui possède le code, ou, en historique simple, toutes ensemble dans
@@ -2974,7 +2979,8 @@ que par leurs pauses :
   repris, la pause d'où l'on part n'est plus tenue, la suivante l'est de nouveau.
   La pause après les invariants revient chaque fois que leurs tests changent
   après ce premier regard (voir « Les validations du système »).
-- **Le mode express, à tout moment** : l'interrupteur *Express* du fil d'Ariane
+- **Le mode express, à tout moment** : l'interrupteur *Express*, un repère bien
+  visible à côté de la ligne d'état (0.16.0 ; plus au bout du fil d'Ariane)
   (créateur ; éteint par défaut ; présent note pas validée comme pendant que le système enchaîne),
   réglé par l'écran (`VibePatch.express`, sans canal de plus), **en mémoire**,
   jamais écrit dans les réglages de l'agent ; l'appli relancée, il revient au
@@ -2983,7 +2989,16 @@ que par leurs pauses :
   seul l'utilisateur valide (choisi avant, l'express part de sa validation : rien
   ne part avant), et enchaîne jusqu'à la PR ouverte et sa CI. Passé en express à
   une pause, le moteur repart sans autre clic ; l'express quitté en route, la
-  pause suivante est tenue.
+  pause suivante est tenue. Le plus utile des deux rythmes à suivre : le journal
+  du moteur (F-92) montre ce que le système a fait et décidé seul, sans lire la
+  conversation de l'agent. Le **correctif express** (`express-fix`, F-58) n'est
+  pas ce rythme : une action à part, sans note ni Forme, que l'agent lance à la
+  demande de l'utilisateur, depuis la base seulement, rien en cours et le moteur
+  arrêté (grisée avec sa raison sinon, la CLI la dit) : une branche neuve, un
+  test rouge d'abord, le code, les vérifications du projet, la PR ; son
+  avancement (*Test*, *Code*, *Vérifications*, *PR*, dits par `TodoWrite`) est
+  son étape dans l'onglet *Actions* et la ligne d'état ; les tests d'invariants du
+  départ de la branche lui sont gelés comme à `align`.
 - **Dans les deux rythmes** : la note qui perd son ✓ (une pause `note`) est
   toujours tenue, en express aussi (I-67) ; de même la pause d'un ✓ d'étape
   retiré à la main (`withdrawn:<étape>`, F-102), relancée ou pas : l'appli arrête
@@ -4575,7 +4590,7 @@ relire, une PR d'essai sur GitHub)
   disparaît de même ; *Voir les modifications* reste le diff brut. Les en-têtes
   des étapes sans doublon (« 3 fichiers · 21 cas · 0 validé · 18 à lire » sous la
   barre des Invariants, plus rien à côté du titre), l'infobulle du fil d'Ariane
-  entière.
+  sans ses faits en créateur (0.16.0 : ils sont dans le journal du moteur).
 - **S-75** Les courses fiables et cantonnées (0.15.0) : l'agent principal en
   *Manuel* ; *Poser la forme*, *Générer les modules*, *Lancer les vérifications*
   → aucune demande d'autorisation, l'onglet *Actions* n'en montre plus ;

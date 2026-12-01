@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DENIED, denyRules, listSkill, NEVER, runRules, skillOpens, skillTools, vibeCliCall } from 'core/vibecoder';
+import type { VibeView } from 'shared/bridge';
+import { buildMessage, DENIED, denyRules, DIRECT_ACTIONS, listSkill, NEVER, parseActions, runRules, skillOpens, skillTools, vibeCliCall } from 'core/vibecoder';
 
 const dirs = { skill: '/p/skills/forme', out: '/o/out' };
 const skillMd = (field: string) => `---\nname: forme\n${field}\n---\n\nCorps\n`;
@@ -130,6 +133,11 @@ describe('runRules', () => {
     // ce qu'aucun skill ne rouvre, ni gh pr checkout que celui-ci n'ouvre pas
     for (const c of [...NEVER, 'gh pr checkout', 'git branch -D']) expect(deny).toContain(`Bash(${c} *)`);
   });
+  it('skill pr : sa poussée en force-with-lease reste ouverte, la refspec + et HEAD:base non', () => {
+    const { deny } = of(PR, 'P');
+    expect(deny).not.toContain('Bash(git push --force-with-lease *)');
+    for (const c of ['git push * +*', 'git push * *:*', 'git push * --force', 'git push --force']) expect(deny).toContain(`Bash(${c} *)`);
+  });
   it('les graphies ordinaires des commandes qui détruisent ou écrivent : rm -fr, rm -Rf, rm -r -f, git reset -q --hard, git -C x push', () => {
     const { deny } = of(null);
     for (const c of ['rm -fr', 'rm -Rf', 'rm -r -f', 'git reset * --hard', 'git -C * push', 'git -c * commit']) expect(deny).toContain(`Bash(${c} *)`);
@@ -150,6 +158,128 @@ describe('runRules', () => {
     expect(deny).not.toContain('Bash(node *vibecoder.mjs* *)');
     expect(deny).toContain('Bash(git push *)');
   });
+});
+
+// Le correctif express (note 0.16.0-express-visible) : son skill tel que livré, ses droits, son gabarit.
+describe('le correctif express : les droits de son skill', () => {
+  const ROOT = path.resolve(__dirname, '../../../../../../resources/vibecoder');
+  const md = fs.readFileSync(path.join(ROOT, 'plugin/skills/correctif/SKILL.md'), 'utf8');
+  const { allow, deny } = runRules({ skillMd: md, skillDir: '/p/skills/correctif', out: '/o/out', prefix: '' });
+  // Comme Claude Code : `Bash(x *)` refuse x seule ou suivie de n'importe quoi ; un `*` dedans vaut n'importe quoi.
+  const refused = (cmd: string) => deny.some((rule) => {
+    const p = /^Bash\((.*)\)$/s.exec(rule)![1];
+    const re = (s: string) => s.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+    return new RegExp(`^${p.endsWith(' *') ? `${re(p.slice(0, -2))}(?: .*)?` : re(p)}$`, 's').test(cmd);
+  });
+
+  it('ses droits ouvrent git switch -c, git commit -m, git push -u origin HEAD, gh pr create (et git add)', () => {
+    expect(skillOpens(skillTools(md, { skill: '/p/skills/correctif', out: '/o/out' }), DENIED))
+      .toEqual(['git push', 'gh pr create', 'git add', 'git commit', 'git switch']);
+    expect(allow).toEqual(expect.arrayContaining(['Read', 'Edit', 'TodoWrite', 'Bash']));
+    for (const cmd of ['git switch -c fix/x origin/main', 'git add src/a.ts', 'git commit -m "x"', 'git push -u origin HEAD', 'gh pr create --title t --body b']) {
+      expect([cmd, refused(cmd)]).toEqual([cmd, false]);
+    }
+  });
+
+  it('git push --force, gh pr merge, git reset --hard : toujours refusés', () => {
+    for (const cmd of ['git push --force', 'gh pr merge 12', 'gh pr merge --squash', 'git reset --hard', 'git reset --hard HEAD~1', 'git reset -q --hard']) {
+      expect([cmd, refused(cmd)]).toEqual([cmd, true]);
+    }
+  });
+
+  it('pousser en force, quelle qu\'en soit la graphie : refusé (--force, -f, avant ou après la destination, derrière -C)', () => {
+    for (const cmd of ['git push --force origin HEAD', 'git push origin HEAD --force', 'git push -f', 'git push -f -u origin HEAD',
+      'git push -u origin HEAD -f', 'git -C /x push --force', 'git -c a=b push -f']) {
+      expect([cmd, refused(cmd)]).toEqual([cmd, true]);
+    }
+  });
+
+  it('pousser en force par --force-with-lease ou une refspec +, ou vers la base (HEAD:master, une fusion sans PR) : refusé', () => {
+    for (const cmd of ['git push --force-with-lease', 'git push --force-with-lease -u origin HEAD', 'git push -u origin HEAD --force-with-lease',
+      'git push origin +HEAD:fix/x', 'git push -u origin +HEAD', 'git push origin HEAD:master', 'git push origin HEAD:refs/heads/main',
+      'git -C /x push origin HEAD:master']) {
+      expect([cmd, refused(cmd)]).toEqual([cmd, true]);
+    }
+  });
+
+  it('réécrire un commit : refusé (git commit --amend, avant ou après -m) ; ce que le skill n\'ouvre pas aussi (rebase, checkout)', () => {
+    for (const cmd of ['git commit --amend', 'git commit --amend --no-edit', 'git commit -m x --amend', 'git rebase main', 'git checkout main', 'git clean -fd']) {
+      expect([cmd, refused(cmd)]).toEqual([cmd, true]);
+    }
+  });
+
+  it('ce que le skill ouvre ne rouvre rien de plus : gh pr edit, gh pr close, gh api restent refusés', () => {
+    for (const cmd of ['gh pr edit 1 --title x', 'gh pr close 1', 'gh api repos/x/y', 'gh release create v1']) {
+      expect([cmd, refused(cmd)]).toEqual([cmd, true]);
+    }
+  });
+});
+
+describe('le correctif express : son skill dit sa marche', () => {
+  const ROOT = path.resolve(__dirname, '../../../../../../resources/vibecoder');
+  const md = fs.readFileSync(path.join(ROOT, 'plugin/skills/correctif/SKILL.md'), 'utf8');
+  const body = md.replace(/^---[\s\S]*?---/, '');
+
+  it('ses étapes sont dites par TodoWrite, dans les deux langues, dans l\'ordre Test, Code, Vérifications, PR', () => {
+    expect(body).toContain('TodoWrite');
+    expect(body).toMatch(/Test, Code, Vérifications, PR/);
+    expect(body).toMatch(/Test, Code, Checks, PR/);
+  });
+
+  it('le test rouge avant le code, les vérifications avant la PR', () => {
+    const marks = ['1. **Test**', '2. **Code**', '3. **Checks**', '4. **PR**', 'git push -u origin HEAD', 'gh pr create'];
+    const at = marks.map((m) => body.indexOf(m));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(body.slice(at[0], at[1])).toMatch(/red test first/);
+    expect(body.slice(at[2], at[3])).toMatch(/never open the PR before all are green/);
+  });
+
+  it('refuse hors de la base ou avec des modifications ; jamais un test protégé, les ponts, fusionner, pousser en force', () => {
+    expect(body).toMatch(/not on the base/i);
+    expect(body).toMatch(/uncommitted/i);
+    expect(body).toContain('**/tests/invariants/**');
+    expect(body).toContain('src/preload/');
+    expect(body).toContain('src/shared/bridge/channels.ts');
+    expect(body).toMatch(/never merge/i);
+    expect(body).toMatch(/never force-push/i);
+  });
+});
+
+describe('le correctif express : l\'action express-fix', () => {
+  const ROOT = path.resolve(__dirname, '../../../../../../resources/vibecoder');
+  // Un relevé de la base, sans note : seul ce que lit le gabarit y est.
+  const ctx = (note: unknown = null) => ({
+    view: { repo: { branch: 'main', base: 'origin/main', changed: 0 }, note, actions: [] } as unknown as VibeView,
+    out: '/u/out', lang: 'fr' as const, prefix: 'distrobox enter dev --',
+  });
+  for (const lang of ['fr', 'en']) {
+    const all = parseActions(JSON.parse(fs.readFileSync(path.join(ROOT, `actions.${lang}.json`), 'utf8')));
+    const fix = all.find((a) => a.id === 'express-fix');
+
+    it(`${lang} : sans étape, le texte de la demande requis, en écriture, ni directe ni à l'écran`, () => {
+      expect(fix).toMatchObject({ flow: 'create', step: null, kind: 'send', needs: 'text', reads: false });
+      expect(fix?.label).toBeTruthy();
+      expect(DIRECT_ACTIONS).not.toContain('express-fix');
+    });
+
+    it(`${lang} : son gabarit : le skill, la base, le préfixe, le texte de la demande ; sans note, même avec une note au relevé`, () => {
+      const msg = (text: string, note?: unknown) => buildMessage(fix!, { text }, ctx(note));
+      const expected = '/vibecoder:correctif fr /u/out base=origin/main\ndistrobox enter dev --\nrends le bouton gris';
+      expect(msg('  rends le bouton gris ')).toEqual({ text: expected });
+      expect(msg('rends le bouton gris', { path: 'docs/tickets/feat/x.md' })).toEqual({ text: expected });
+      expect(fix!.text).not.toMatch(/note=/);
+    });
+
+    it(`${lang} : sans le texte de la demande : refusée`, () => {
+      expect(buildMessage(fix!, { text: '  ' }, ctx())).toEqual({ error: 'text' });
+      expect(buildMessage(fix!, {}, ctx())).toEqual({ error: 'text' });
+    });
+
+    it(`${lang} : 💬 Commenter dit aussi qu'il cite une décision du journal`, () => {
+      expect(all.find((a) => a.id === 'comment')!.hint).toMatch(/journal/);
+    });
+  }
 });
 
 describe('vibeCliCall', () => {

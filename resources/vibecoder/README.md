@@ -99,7 +99,17 @@ l'étape Note dès que la note est rédigée.
 cassée, le test relancé seul, qui doit échouer. Elle écrit `preuve.md` (voir plus bas)
 et ne modifie rien dans le projet : son `reads` lui ferme l'écriture, et l'appli
 compare le dossier de travail et l'index à ceux de son départ, la course échoue et
-efface `preuve.md` à la moindre différence. Masquée sans ligne « → invariant ». Les skills de VibeCoder reçoivent toujours d'abord
+efface `preuve.md` à la moindre différence. Masquée sans ligne « → invariant ».
+`express-fix` (flow `create`, sans étape ni bouton, `text` requis, skill `correctif`)
+est le correctif express : l'agent la lance par la CLI quand l'utilisateur demande
+un petit changement sans note. Seulement depuis la base, rien en cours, le moteur
+arrêté (grisée avec sa raison sinon, la CLI la dit) : une branche neuve, un test
+rouge d'abord, le code, les vérifications du projet, la PR. Ses étapes (*Test*,
+*Code*, *Vérifications*, *PR*) sont dites par `TodoWrite` et deviennent l'étape de
+sa course ; comme `align`, l'appli lui refuse d'écrire dans les tests d'invariants
+d'avant la branche et fait échouer la course si l'un d'eux a changé. Ses droits :
+`git switch -c`, `git add`, `git commit -m`, `git push -u origin HEAD`,
+`gh pr create` ; jamais de fusion. Les skills de VibeCoder reçoivent toujours d'abord
 `{{lang}} {{out}}`, puis, pour ceux dont le gabarit les passe, leurs arguments nommés
 `note=<chemin>` et `base=<réf>` (voir *Les variables*). Le bouton `guide` n'apparaît que si le skill `gear-guide`
 existe (dans le projet ou chez l'utilisateur).
@@ -233,7 +243,7 @@ allowed-tools: "Read, Glob, Grep, Write"
 | `context: fork` | le skill tourne dans un sous-contexte, sans relire la conversation : son coût ne dépend pas de la longueur de celle-ci ; sans cette ligne, il tourne dans la conversation |
 | `model` | `haiku`, `sonnet` ou `opus` ; sans cette ligne, le modèle de l'agent |
 | `effort` | `low`, `medium`, `high`, `xhigh` ou `max` ; sans cette ligne, celui de l'agent |
-| `allowed-tools` | les **outils** de l'action, plus `Bash` entier (elle ne demande jamais) ; une règle `Bash(…)` n'y sert qu'à rouvrir une commande de la liste de refus (`git push`, `git commit`, `gh pr create`… : voir le README principal) ; un refus ne la fait pas échouer ; elle n'écrit jamais `AGENTS.md`, `package.json`, `.claude/`, `.git/` ni `.husky/` |
+| `allowed-tools` | les **outils** de l'action, plus `Bash` entier (elle ne demande jamais) ; une règle `Bash(…)` n'y sert qu'à rouvrir une commande de la liste de refus (`git push`, `git commit`, `gh pr create`… : voir le README principal ; `git push --force`, `-f` et `git commit --amend` restent refusés quoi que le skill ouvre) ; un refus ne la fait pas échouer ; elle n'écrit jamais `AGENTS.md`, `package.json`, `.claude/`, `.git/` ni `.husky/` |
 
 ### Changer le modèle ou l'effort d'un skill
 
@@ -319,6 +329,7 @@ sinon.
 | `relire-commits` | sous-contexte | opus · high | `pr-<n>-commits.md` (la relecture du code, en une seule passe sur tout le diff de la PR, l'action `review-commits` : un titre `##` par constat, ou une ligne sans titre s'il n'y en a pas ; rien sur l'histoire des commits) |
 | `ecran` | sous-contexte | sonnet · medium | `ecran.md` |
 | `publier-revue` | sous-contexte | haiku · low | `pr-<n>-review.json` |
+| `correctif` | conversation | agent | — (l'action `express-fix`, sans note ni Forme : depuis la base, une branche neuve, un test rouge d'abord, le code, les vérifications, la PR ; ses étapes par `TodoWrite` ; `base=` reçu ; jamais un test protégé, fusionner, pousser en force ni `--amend`) |
 | `vibe` | conversation | agent ; le moteur des deux rythmes (à l'écran, le bouton *Arrêter* / *Reprendre*) : lancé seul ou repris, il reprend à la première étape pas faite et enchaîne les actions (historique simple : saute *Replier les fixups*) ; un refus `halted` (arrêté, ou une pause tenue) : il dit où il en est et quoi regarder, puis rend la main ; ne valide ni la Forme ni les invariants (l'appli le fait), valide les modules une fois la preuve passée, jamais la note ; `note=` reçu | `vibecoder run start <id>` |
 | `actions` | conversation (l'agent l'appelle de lui-même) | agent | `vibecoder run start`, `run stop`, `run wait`, `run list` |
 | `nouvelle-demande` | sous-contexte | haiku · low | `new-request.json` (`{ "branch" }` : le nom proposé pour la branche d'une nouvelle demande, ou de *Rédiger la note* sur la branche principale ; l'appli le montre prérempli, l'utilisateur le valide ou le change, puis la crée ici ou dans un worktree ; la demande n'y est pas) |

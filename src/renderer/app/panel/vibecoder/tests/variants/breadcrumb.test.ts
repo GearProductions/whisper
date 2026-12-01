@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // Breadcrumb (breadcrumb.tsx) : les étapes en une ligne, toutes cliquables (même à venir), état, faits et raccourci en
 // title ; en créateur (0.16.0-ecran-essentiel) une ligne sous le fil dit où on en est (statusLine), le bouton du moteur à
-// côté, l'interrupteur Express au bout du fil, ni compte ni liste des commits ; le relecteur (0.16.0-revue-essentielle) :
+// côté, ni compte ni liste des commits ; l'express visible (0.16.0-express-visible) : l'infobulle d'une étape sans ses faits,
+// le journal sous la ligne dès qu'une étape est faite (onCite), Express en repère à côté de la ligne (un bouton, aria-pressed) ; le relecteur (0.16.0-revue-essentielle) :
 // ses quatre arrêts (Note, Règles, Essai, Publier), la même ligne, et à côté Préparer la revue (son rappel au clic, grisé
 // avec sa raison quand il n'y a rien à lancer, absent sans PR chargée), ni moteur, ni Express, ni « N commits ».
 import { act, createElement } from 'react';
@@ -14,14 +15,15 @@ import { Breadcrumb } from '../../breadcrumb';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const s = t('fr');
+const cite = (_q: string) => {};
 
 type Vibe = { a: VibeAction; on: boolean } | null;
 const calls: string[] = [];
-async function mount(view: VibeView, picked: string[] = [], _opened: string[] = [], vibe: Vibe = null, onExpress?: (on: boolean) => void, more: { selected?: VibeStepId; onPrepare?: () => void } = {}) {
+async function mount(view: VibeView, picked: string[] = [], _opened: string[] = [], vibe: Vibe = null, onExpress?: (on: boolean) => void, more: { selected?: VibeStepId; onPrepare?: () => void; onCite?: (q: string) => void } = {}) {
   const page = document.createElement('div');
   document.body.append(page);
   const root = createRoot(page);
-  await act(() => root.render(createElement(Breadcrumb, { view, t: s, selected: more.selected ?? 'note', onPrepare: more.onPrepare, vibe, onVibe: () => { calls.push('vibe'); }, onExpress, onStopVibe: () => { calls.push('stop'); }, onPick: (id: string) => { picked.push(id); } })));
+  await act(() => root.render(createElement(Breadcrumb, { view, t: s, selected: more.selected ?? 'note', onPrepare: more.onPrepare, onCite: more.onCite, vibe, onVibe: () => { calls.push('vibe'); }, onExpress, onStopVibe: () => { calls.push('stop'); }, onPick: (id: string) => { picked.push(id); } })));
   return { page, unmount: () => act(() => root.unmount()) };
 }
 
@@ -37,12 +39,13 @@ const creator = (over: Partial<VibeView> = {}) => {
 const commit = (i: number, over: Partial<VibeCommit> = {}) => ({ hash: `${i}`.padStart(7, 'a') + '1', subject: `commit ${i}`, fixup: false, files: [`src/f${i}.ts`], ...over }) as unknown as VibeCommit;
 const runs = (page: HTMLElement) => [...page.querySelectorAll<HTMLButtonElement>('.vc-run:not(.vc-prepare)')];
 const lines = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('.vc-line [role="status"]')];
-const express = (page: HTMLElement) => page.querySelector<HTMLInputElement>('.vc-express input');
+const express = (page: HTMLElement) => page.querySelector<HTMLButtonElement>('.vc-express');
+const journalOf = (page: HTMLElement) => page.querySelector<HTMLDetailsElement>('.vc-crumbs details.journal');
 const spy = (v: boolean) => { calls.push(`express:${v}`); };
 
 // --- Les étapes ---
 
-it('étapes : une ligne, toutes cliquables, choisie en aria-current, état et faits en title', async () => {
+it('étapes : une ligne, toutes cliquables, choisie en aria-current, état et raccourci en title, sans les faits (ils sont au journal)', async () => {
   const picked: string[] = [];
   const view = creator({ steps: [
     { id: 'note', status: 'done', facts: '3 sections' },
@@ -52,7 +55,7 @@ it('étapes : une ligne, toutes cliquables, choisie en aria-current, état et fa
   expect(page.querySelector('nav')!.getAttribute('aria-label')).toBe(s.journey);
   const steps = [...page.querySelectorAll<HTMLButtonElement>('.vc-jstep')];
   expect(steps.map((b) => [b.textContent, b.disabled, b.getAttribute('aria-current'), b.title])).toEqual([
-    [s.steps.note, false, 'step', `${s.steps.note} — ${s.stepStatus.done} · 3 sections (${s.shortcut(1)})`],
+    [s.steps.note, false, 'step', `${s.steps.note} — ${s.stepStatus.done} (${s.shortcut(1)})`],
     [s.steps.forme, false, null, `${s.steps.forme} — ${s.stepStatus.todo} (${s.shortcut(2)})`],
   ]);
   for (const b of steps) await act(() => b.click());
@@ -228,30 +231,92 @@ it('aucun bouton, aucune infobulle ne dit « Vibe » (arrêté, en pause, en rou
 
 // --- L'interrupteur Express ---
 
-it('l\'interrupteur Express : éteint par défaut, allumé en express ; un clic appelle onExpress avec l\'autre état', async () => {
-  calls.length = 0;
-  let m = await mount(creator(), [], [], { a: act1(), on: false }, spy);
-  expect(m.page.querySelector('.vc-express')!.textContent).toBe('Express');
-  expect(m.page.querySelector('.vc-express')!.getAttribute('title')).toBe(s.expressTitle);
-  expect(m.page.querySelector('.vc-express')!.closest('.vc-line')).toBeNull(); // au bout du fil, pas dans la ligne
-  expect(express(m.page)!.checked).toBe(false);
-  await act(() => express(m.page)!.click());
-  expect(calls).toEqual(['express:true']);
+it('Express à côté de la ligne d\'état, plus au bout du fil : un seul élément, un bouton, son infobulle', async () => {
+  const m = await mount(creator(), [], [], { a: act1(), on: false }, () => {});
+  const all = m.page.querySelectorAll('.vc-express');
+  expect(all).toHaveLength(1);
+  const e = express(m.page)!;
+  expect([e.tagName, e.type, e.textContent, e.title]).toEqual(['BUTTON', 'button', 'Express', s.expressTitle]);
+  expect(e.parentElement).toBe(lines(m.page)[0].parentElement);   // dans la ligne, à côté de sa phrase
+  expect(m.page.querySelector('.vc-crumbs-line .vc-express')).toBeNull();   // plus au bout du fil
   await m.unmount();
-  m = await mount(creator({ express: true }), [], [], { a: act1(), on: false }, spy);
-  expect(express(m.page)!.checked).toBe(true);
+});
+
+it('Express éteint : le repère le dit (aria-pressed false) ; un clic → onExpress(true), rien d\'autre', async () => {
   calls.length = 0;
+  const picked: string[] = [];
+  const m = await mount(creator(), picked, [], { a: act1(), on: false }, spy);
+  expect(express(m.page)!.getAttribute('aria-pressed')).toBe('false');
+  await act(() => express(m.page)!.click());
+  expect(calls).toEqual(['express:true']);   // ni vibe, ni stop
+  expect(picked).toEqual([]);
+  await m.unmount();
+});
+
+it('Express allumé : le repère le montre (aria-pressed true) ; un clic → onExpress(false)', async () => {
+  calls.length = 0;
+  const m = await mount(creator({ express: true }), [], [], { a: act1(), on: false }, spy);
+  expect(express(m.page)!.getAttribute('aria-pressed')).toBe('true');
   await act(() => express(m.page)!.click());
   expect(calls).toEqual(['express:false']);
   await m.unmount();
 });
 
-it('l\'interrupteur est là note pas validée, pendant que le système enchaîne, action grisée ou absente', async () => {
+it('Express est là note pas validée, pendant que le système enchaîne, action grisée ou absente, relevé en erreur ; absent sans onExpress', async () => {
   for (const vibe of [{ a: act1(), on: true }, { a: act1({ hidden: true }), on: false }, { a: act1({ disabled: 'x' }), on: false }, null]) {
     const m = await mount(creator({ steps: [{ id: 'note', status: 'current', facts: '' }] as never, vibe: vibe?.on, note: { filled: true, mark: 'none' } as never }), [], [], vibe, () => {});
     expect(express(m.page)).not.toBeNull();
     await m.unmount();
   }
+  let m = await mount(creator({ error: 'boom' as never }), [], [], null, () => {});   // pas de ligne : le repère reste
+  expect(lines(m.page)).toHaveLength(0);
+  expect(express(m.page)).not.toBeNull();
+  await m.unmount();
+  m = await mount(creator(), [], [], { a: act1(), on: false });
+  expect(express(m.page)).toBeNull();
+  await m.unmount();
+});
+
+// --- Le journal, en créateur ---
+
+const done = (ids: string[], facts = '') => ids.map((id) => ({ id, status: 'done', facts: id === 'forme' ? '6 modules' : facts }));
+
+it('une étape faite : le journal sous la ligne d\'état, replié, et il dit le résultat de l\'étape', async () => {
+  const m = await mount(creator({ steps: done(['note', 'forme']) as never }), [], [], { a: act1(), on: false }, () => {}, { onCite: cite });
+  const j = journalOf(m.page)!;
+  expect(j.open).toBe(false);
+  expect(j.previousElementSibling).toBe(lines(m.page)[0].parentElement);   // juste sous la ligne
+  expect(j.parentElement).toBe(m.page.querySelector('nav'));
+  expect([...j.querySelectorAll('.journal-steps li')].map((l) => l.textContent)).toContain(`${s.steps.forme} : 6 modules`);
+  expect(m.page.querySelector('.vc-jstep[title*="6 modules"]')).toBeNull();   // pas aussi dans l'infobulle
+  await m.unmount();
+});
+
+it('le journal : sa bulle appelle onCite avec la décision, rien d\'autre', async () => {
+  const quotes: string[] = [];
+  calls.length = 0;
+  const view = creator({ steps: done(['note']) as never, outputs: { 'align.md': { text: '## [agent] Test T-2 ajouté\ndétail\n', time: 1 } } as never });
+  const m = await mount(view, [], [], { a: act1(), on: false }, spy, { onCite: (q) => quotes.push(q) });
+  await act(() => m.page.querySelector<HTMLButtonElement>('.journal-source button')!.click());
+  expect(quotes).toHaveLength(1);
+  expect(quotes[0]).toContain('Test T-2 ajouté');
+  expect(calls).toEqual([]);
+  await m.unmount();
+});
+
+it('aucune étape faite, sans onCite, ou un relevé en erreur : pas de journal', async () => {
+  let m = await mount(creator({ steps: [] as never }), [], [], { a: act1(), on: false }, () => {}, { onCite: cite });
+  expect(journalOf(m.page)).toBeNull();
+  await m.unmount();
+  m = await mount(creator({ steps: [{ id: 'note', status: 'current', facts: '' }] as never }), [], [], null, () => {}, { onCite: cite });
+  expect(journalOf(m.page)).toBeNull();   // une étape en cours n'est pas faite
+  await m.unmount();
+  m = await mount(creator({ steps: done(['note', 'forme']) as never }), [], [], { a: act1(), on: false }, () => {});
+  expect(journalOf(m.page)).toBeNull();
+  await m.unmount();
+  m = await mount(creator({ steps: done(['note']) as never, error: 'boom' as never }), [], [], null, () => {}, { onCite: cite });
+  expect(journalOf(m.page)).toBeNull();
+  await m.unmount();
 });
 
 // --- Créateur : ni compte ni liste des commits ---
@@ -347,9 +412,12 @@ it('pas de PR chargée, ou pas de rappel : pas de bouton', async () => {
   await m.unmount();
 });
 
-it('relecteur : ni « N commits », ni liste, ni Express, ni Arrêter, ni Reprendre, même avec des commits ou un moteur passés', async () => {
+it('relecteur : ni « N commits », ni liste, ni journal, ni Express, ni Arrêter, ni Reprendre, même avec des commits, des étapes faites, onCite et onExpress', async () => {
   for (const on of [true, false]) {
-    const m = await mount(reviewer({ commits: [commit(1), commit(2)] }), [], [], { a: act1(), on }, undefined, { onPrepare: prepare });
+    const steps = REVIEW_IDS.map((id) => ({ id, status: 'done', facts: '1 fait' }));
+    const m = await mount(reviewer({ commits: [commit(1), commit(2)], steps: steps as never }), [], [], { a: act1(), on }, () => {}, { onPrepare: prepare, onCite: cite });
+    expect(journalOf(m.page)).toBeNull();
+    expect([...m.page.querySelectorAll<HTMLButtonElement>('.vc-jstep')].every((b) => b.title.includes(' · 1 fait'))).toBe(true);   // ses faits restent en infobulle
     expect(m.page.querySelector('.vc-ccount, .vc-commits, .vc-jcommit')).toBeNull();
     expect(m.page.textContent).not.toMatch(/commit/i);
     expect(runs(m.page)).toHaveLength(0);

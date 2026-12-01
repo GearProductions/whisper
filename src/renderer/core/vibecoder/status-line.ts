@@ -29,9 +29,16 @@
  *  l'appli : 2 cases à cocher ») ; la revue pas publiée (« Publiez la revue ») ; publiée : « La revue est publiée »,
  *  over. Chaque arrêt d'après son état au relevé (steps), jamais recalculé ici. Un relevé en erreur : null, comme avant.
  *  Le créateur : ses lignes, inchangées.
+ *  L'express visible (note 0.16.0-express-visible) : le correctif express en cours (une course express-fix en cours,
+ *  runningRuns) passe avant tout, « Demandez la note » compris : la ligne le dit comme une course du moteur (son
+ *  libellé et son avancement, son étape : « Le système travaille : Correctif express · Code »), yours false ; fini, les
+ *  lignes d'avant reviennent. Sur une branche sans note qui a une PR (le correctif express fini, le dossier resté sur
+ *  sa branche) : la ligne de la PR et de sa CI, comme après le parcours (en cours, en échec, inconnue, verte,
+ *  fusionnée, fermée), au lieu de « Demandez la note » ; verte, fusionnée ou fermée : over, aucun parcours à
+ *  reprendre. Sans PR : « Demandez la note », comme avant. Le reste : inchangé.
  *  Ne connaît pas : le DOM, React, le pont, le bouton du moteur ni « Préparer la revue » (breadcrumb les pose à côté).
  *  Utilisé par : app/panel/vibecoder (breadcrumb). */
-import type { VibeStepId, VibeView } from 'technicals/bridge';
+import type { VibeRun, VibeStepId, VibeView } from 'technicals/bridge';
 import { t } from './i18n';
 import { progress } from './invariants';
 import { runningRuns } from './screen';
@@ -55,6 +62,26 @@ function reviewerLine(view: VibeView): StatusLine {
   return { text: l.published, yours: false, over: true };
 }
 
+// Une course du moteur : son libellé et son avancement (son étape comprise).
+function runText(s: ReturnType<typeof t>, run: VibeRun): string {
+  const progress = run.progress ? s.runProgress(run.progress) : '';
+  return s.statusLine.run(`${run.label}${progress ? ` · ${progress}` : ''}`);
+}
+
+// La PR et sa CI, d'après gh seul (jamais ci.md) ; null : pas de PR. Verte : over si rien d'autre n'est à attendre (allDone).
+function prLine(view: VibeView, l: ReturnType<typeof t>['statusLine'], allDone: boolean): StatusLine | null {
+  const pr = view.pr;
+  if (!pr) return null;
+  if (!pr.state || pr.state === 'OPEN') {   // état inconnu : ouverte, comme pr-view
+    const ci = pr.ci?.state;   // absent : inconnu, ni verte ni over
+    if (ci === 'ok') return allDone ? { text: l.green, yours: true, over: true } : { text: l.green, yours: true };
+    return { text: ci === 'ko' ? l.ciFailed : ci === 'pending' ? l.ciRunning : l.ciUnknown, yours: false };
+  }
+  if (pr.state === 'MERGED') return { text: l.merged, yours: false, over: true };
+  if (pr.state === 'CLOSED') return { text: l.closed, yours: false, over: true };
+  return null;
+}
+
 export function statusLine(view: VibeView): StatusLine | null {
   if (view.error) return null;
   if (view.flow === 'review') return reviewerLine(view);
@@ -62,7 +89,11 @@ export function statusLine(view: VibeView): StatusLine | null {
   const l = s.statusLine;
   const yours = (text: string): StatusLine => ({ text, yours: true });
   const pause = view.pause ?? null;
-  if (!view.note?.filled) return yours(l.noNote);
+  // le correctif express en cours passe avant tout, comme une course du moteur
+  const fix = runningRuns(view.runs ?? []).find((r) => r.id === 'express-fix');
+  if (fix) return { text: runText(s, fix), yours: false };
+  // sans note : la PR du correctif fini s'il y en a une (aucun parcours à reprendre), sinon « Demandez la note »
+  if (!view.note?.filled) return prLine(view, l, true) ?? yours(l.noNote);
   if (view.questions.length) return yours(l.questions(view.questions.length));
   // l'étape Note d'après le relevé, pas la marque brute : faite seulement pour la conception d'aujourd'hui (la marque 'ok')
   if (view.steps.find((x) => x.id === 'note')?.status !== 'done') return yours(pause === 'note' ? s.pause.note : l.verifyNote);
@@ -73,8 +104,7 @@ export function statusLine(view: VibeView): StatusLine | null {
   if (view.vibe) {
     const run = runningRuns(view.runs ?? [])[0];
     const step = view.steps.find((x) => x.status === 'current');
-    const progress = run?.progress ? s.runProgress(run.progress) : '';
-    const what = run ? s.statusLine.run(`${run.label}${progress ? ` · ${progress}` : ''}`) : step ? l.step[step.id] : l.working;
+    const what = run ? runText(s, run) : step ? l.step[step.id] : l.working;
     return { text: what, yours: false };
   }
   // la pause après les invariants revenue : des tests ont changé depuis que l'utilisateur les a laissés passer (leur ✓ « changed »)
@@ -83,12 +113,5 @@ export function statusLine(view: VibeView): StatusLine | null {
   // la note revalidée dont le changement n'est pas commité : le système l'applique à la reprise (Reprendre reste, pas over) ;
   // une PR fusionnée ou fermée garde sa ligne, sans Reprendre
   if (view.note.git === 'modified' && (!view.pr?.state || view.pr.state === 'OPEN')) return yours(l.applyNote);
-  if (view.pr && (!view.pr.state || view.pr.state === 'OPEN')) {   // état inconnu : ouverte, comme pr-view
-    const ci = view.pr.ci?.state;   // d'après gh seul (jamais ci.md) ; absent : inconnu, ni verte ni over
-    if (ci === 'ok') return view.steps.every((x) => x.status === 'done') ? { ...yours(l.green), over: true } : yours(l.green);
-    return { text: ci === 'ko' ? l.ciFailed : ci === 'pending' ? l.ciRunning : l.ciUnknown, yours: false };
-  }
-  if (view.pr?.state === 'MERGED') return { text: l.merged, yours: false, over: true };
-  if (view.pr?.state === 'CLOSED') return { text: l.closed, yours: false, over: true };
-  return yours(l.stopped);
+  return prLine(view, l, view.steps.every((x) => x.status === 'done')) ?? yours(l.stopped);
 }

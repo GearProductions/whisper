@@ -577,7 +577,7 @@ describe('les actions de resources/vibecoder (fr et en)', () => {
     'design-check': ['note'], forme: ['note'], invariants: ['note'], vibe: ['note'],
     modules: ['note', 'base'], prove: ['note', 'base'],
     module: ['base'], 'commit-modules': ['base'], align: ['base'], 'commit-prepare': ['base'], 'review-diff': ['base'],
-    ponytail: ['base'], fixups: ['base'], screen: ['base'], pr: ['base'],
+    ponytail: ['base'], fixups: ['base'], screen: ['base'], pr: ['base'], 'express-fix': ['base'],
   };
   for (const lang of ['fr', 'en']) {
     const all = parseActions(JSON.parse(fs.readFileSync(path.join(ROOT, `actions.${lang}.json`), 'utf8')));

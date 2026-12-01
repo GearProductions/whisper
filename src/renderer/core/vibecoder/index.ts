@@ -10,7 +10,8 @@
  *  le texte ; une durée, une taille de fichier en clair ; les
  *  actions qui tournent, la largeur de la colonne de la conversation ; la saisie de l'écran gardée
  *  par agent ; la recherche de la vue des branches et les PR où se demander en
- *  relecture ; la ligne qui dit où en est le parcours (status-line). */
+ *  relecture ; la ligne qui dit où en est le parcours (status-line) ; le journal du moteur, ses étapes faites et ses
+ *  décisions prises seul (journal). */
 export * from './artifact-clipboard';
 export * from './artifact-tree';
 export * from './diff';
@@ -21,6 +22,7 @@ export * from './highlight';
 export * from './i18n';
 export * from './ide-files';
 export * from './invariants';
+export * from './journal';
 export * from './kept';
 export * from './markdown';
 export * from './module-row';

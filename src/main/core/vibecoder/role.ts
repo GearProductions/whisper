@@ -3,6 +3,9 @@
  *  relevé de gh. Les identifiants GitHub se comparent sans tenir compte de la casse.
  *  Ne connaît pas : gh, git, Electron, le disque.
  *  `roleRule` : la ligne de la consigne d'un agent qui dit le rôle affiché.
+ *  `flowRule` : celle qui dit au créateur de développer par le parcours ; le correctif express (note
+ *  0.16.0-express-visible) y devient l'action `express-fix`, lancée par la CLI quand l'utilisateur le demande (l'agent
+ *  peut la proposer, jamais la lancer seul) : plus de « PR express » écrite à la main dans la conversation.
  *  Utilisé par : core/vibecoder (journey), app/controllers/vibecoder, app/controllers/agents. */
 import type { VibeFlow } from 'shared/bridge';
 
@@ -45,6 +48,8 @@ export function flowRule(): string {
     + 'invariants, first commit, modules and their commits, checks, fixups, PR, CI), started with the `vibecoder` command '
     + '(skill `actions`), or with `vibe` once the user validated the note; the actions write the code, you orchestrate, '
     + 'check and report. Writing the code yourself in this conversation is for what the user explicitly asks to do that '
-    + 'way: a quick fix or an express PR, a change of docs or of a skill\'s text only, or a correction after their test. '
+    + 'way: a quick fix, a change of docs or of a skill\'s text only, or a correction after their test. '
+    + 'A fix that skips the note is the `express-fix` action, started with the `vibecoder` command when the user asks for it: '
+    + 'you may propose it, never start it on your own. '
     + 'A request that writes no code (a question, an artifact, a review) needs none of it. In doubt, ask.';
 }

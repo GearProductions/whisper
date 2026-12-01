@@ -503,6 +503,16 @@
     "text": "/vibecoder:vibe {{lang}} {{out}} note={{note}}"
   },
   {
+    "id": "express-fix",
+    "flow": "create",
+    "step": null,
+    "kind": "send",
+    "needs": "text",
+    "label": "Express fix",
+    "hint": "No button: the agent starts it with the vibecoder command when you ask for a small change without a note. From the base with nothing in progress and the engine stopped (greyed out otherwise): a new branch, a red test first, the code, the project's checks, then the PR; never a protected test, the bridges and their channels, a merge or a force push.",
+    "text": "/vibecoder:correctif {{lang}} {{out}} base={{base}}\n{{prefix}}\n{{text}}"
+  },
+  {
     "id": "guide",
     "flow": "both",
     "step": null,
@@ -550,7 +560,7 @@
     "kind": "prefill",
     "needs": "none",
     "label": "💬 Comment",
-    "hint": "Quotes the item in the field, to comment on it before sending.",
+    "hint": "Quotes the item (or a decision of the engine's journal) in the field, to comment on it before sending.",
     "text": "About “{{quote}}”: "
   },
   {

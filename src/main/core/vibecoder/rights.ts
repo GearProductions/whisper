@@ -36,7 +36,11 @@ export const DENIED: readonly string[] = [
   ...NEVER,
   // ce qui change les dépendances
   'npm install', 'npm i', 'npm add', 'yarn add', 'pnpm add', 'cargo add', 'cargo install', 'pip install',
-  // ce qui détruit
+  // ce qui détruit ; pousser en force (`--force`, `-f`, `--force-with-lease`, une refspec `+`), pousser vers une
+  // autre branche que la sienne (une refspec `src:dst` : une fusion sans PR) et réécrire un commit restent refusés même
+  // quand un skill ouvre `git push` ou `git commit` ; le skill pr rouvre `--force-with-lease` par sa propre règle
+  'git push --force', 'git push * --force', 'git push -f', 'git push * -f', 'git push --force-with-lease', 'git push * --force-with-lease',
+  'git push * +*', 'git push * *:*', 'git commit --amend', 'git commit * --amend',
   'git reset --hard', 'git reset * --hard', 'git clean', 'rm -rf', 'rm -fr', 'rm -Rf', 'rm -r -f', 'sudo',
   // les commandes git qui écrivent
   'git add', 'git commit', 'git rebase', 'git checkout', 'git switch', 'git stash', 'git merge', 'git tag',

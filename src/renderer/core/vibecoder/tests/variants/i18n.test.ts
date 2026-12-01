@@ -196,6 +196,56 @@ describe('l\'écran de l\'essentiel', () => {
   });
 });
 
+// 0.16.0 : l'express visible (docs/tickets/feat/0.16.0-express-visible.md).
+describe('l\'express visible', () => {
+  const base = { wave: 3, done: 8, total: 17, fixes: 0, opus: false };
+
+  it('le français et l\'anglais portent les mêmes libellés du journal', () => {
+    const keys = (o: object): string[] => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v).map((s) => `${k}.${s}`) : [`${k}:${typeof v}`]));
+    expect(keys(t('fr').journal).length).toBeGreaterThan(5);
+    expect(keys(t('en').journal)).toEqual(keys(t('fr').journal));
+    expect(Object.keys(t('fr').journal.sources).sort()).toEqual(['align', 'ci', 'review']);
+    for (const lang of ['fr', 'en'] as const) {
+      const j = t(lang).journal;
+      for (const text of [j.title, j.decisions, j.none, j.cite, ...Object.values(j.sources)]) expect(text.length).toBeGreaterThan(1);
+    }
+    expect(t('fr').journal.title).not.toBe(t('en').journal.title);
+  });
+
+  it('un avancement avec une étape : « Code » en tête, puis le reste', () => {
+    expect(t('fr').runProgress({ ...base, stage: 'Code' })).toBe('Code · vague 3 · 8/17 modules');
+    expect(t('en').runProgress({ ...base, stage: 'Code' })).toBe('Code · wave 3 · 8/17 modules');
+  });
+
+  it('une étape seule, sans le reste : elle seule', () => {
+    expect(t('fr').runProgress({ wave: 0, done: 0, total: 0, fixes: 0, opus: false, stage: 'Vérifications' })).toBe('Vérifications');
+  });
+
+  it('sans étape (absente ou vide) : l\'avancement comme avant', () => {
+    expect(t('fr').runProgress(base)).toBe('vague 3 · 8/17 modules');
+    expect(t('fr').runProgress({ ...base, stage: '' })).toBe('vague 3 · 8/17 modules');
+  });
+
+  it('les remarques de la revue : « 10 remarques, 9 appliquées, 1 écartée », au singulier pour 1', () => {
+    expect(t('fr').journal.remarks(10, 9, 1)).toBe('10 remarques, 9 appliquées, 1 écartée');
+    expect(t('fr').journal.remarks(1, 1, 0)).toBe('1 remarque, 1 appliquée, 0 écartée');
+    expect(t('fr').journal.remarks(3, 0, 3)).toBe('3 remarques, 0 appliquée, 3 écartées');
+    expect(t('en').journal.remarks(10, 9, 1)).toBe('10 remarks, 9 applied, 1 dropped');
+    expect(t('en').journal.remarks(1, 1, 0)).toBe('1 remark, 1 applied, 0 dropped');
+  });
+
+  it('la ligne d\'une étape du journal : la ponctuation de chaque langue, le nom seul sans résultat', () => {
+    expect(t('fr').journal.step('Forme', '6 modules')).toBe('Forme : 6 modules');
+    expect(t('en').journal.step('Shape', '6 modules')).toBe('Shape: 6 modules');
+    expect(t('fr').journal.step('Forme', '')).toBe('Forme');
+  });
+
+  it('le repère Express reste l\'interrupteur : son infobulle le dit, sans « vibe »', () => {
+    expect(t('fr').expressTitle).toMatch(/clic/);
+    expect(t('en').expressTitle).toMatch(/click/);
+  });
+});
+
 // 0.16.0 : la revue essentielle (docs/tickets/feat/0.16.0-revue-essentielle.md).
 describe('la revue essentielle', () => {
   const ids = ['note', 'forme', 'invariants', 'modules', 'revue', 'pr'] as const;

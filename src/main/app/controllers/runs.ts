@@ -72,6 +72,12 @@
  *    relevé à son départ et à sa fin quelle qu'elle soit (finish, l'arrêt) ; une différence (touched) ou un état
  *    illisible : sa réponse commence par touchedLine (les fichiers nommés), finie elle est en échec, et l'appli
  *    efface <sorties>/preuve.md (la preuve manque : l'étape Modules pas faite) ; sans différence : rien de plus.
+ *  Le correctif express (express-fix ; note 0.16.0-express-visible) : le même contrôle que l'alignement (guardOf) —
+ *  les tests d'invariants du départ de la branche gelés (bounds.frozen : il n'y écrit pas), leur état relevé au départ
+ *  et à la fin ; l'un d'eux changé : sa réponse commence par touchedLine, finie elle est en échec ; rien à effacer.
+ *  Son avancement : Run.progress dès que le fil dit une étape (stage de runProgress : Test, Code, Vérifications, PR),
+ *  plus seulement pour l'action modules (total 0 hors modules ; sans étape, aucun) ; relu à chaque message du fil
+ *  (onProgress : un TodoWrite ne change ni l'état ni les tâches), avec les tâches comme avant.
  *  Courses, avis, file, mode Vibe et rythme : en mémoire. closeRuns : l'agent oublié.
  *  Une course dont le skill a `context: fork` part sans tâches de fond (forked :
  *  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1, le fork attend ses commandes) ; si une
@@ -115,7 +121,7 @@ export type RunEnd = { action: string; state: 'done' | 'failed' | 'stopped'; rep
 // `tasks` (ses tâches de fond comptées au dernier changement, runTasks), `forked` (son skill est en sous-contexte), `grace` (le minuteur du délai de grâce, s'il court),
 // `noticed` (l'état où l'utilisateur l'a vue, null : jamais), `tmp` (son dossier temporaire et l'arrêt de sa surveillance, tant qu'il existe).
 // `head` (la course Commit) : le dossier de l'agent et son HEAD au départ, d'où se voit que le commit est passé.
-// `guard` (les courses align et prove) : ce qu'elle ne doit pas changer, relevé à son départ ; `closing` : la comparaison de sa fin, en cours (sa fin et son arrêt l'attendent) ; `line` : la ligne
+// `guard` (les courses align, express-fix et prove) : ce qu'elle ne doit pas changer, relevé à son départ ; `closing` : la comparaison de sa fin, en cours (sa fin et son arrêt l'attendent) ; `line` : la ligne
 // en tête de sa réponse quand elle a touché ce qu'elle ne devait pas (touchedLine).
 type Live = Run & {
   reads: boolean; seen: boolean; forked: boolean; tasks: number; noticed: RunState | null; grace?: NodeJS.Timeout; tmp?: { dir: string; stop: () => void };
@@ -133,7 +139,7 @@ function dropTmp(run: Live) {
 }
 
 // Les deux contrôles de l'appli sur ce qu'une course ne change pas : `before` (son état au départ, null : illisible),
-// `after` (son état maintenant), `erase` (les sorties effacées si elle a touché quelque chose), `frozen` (align : les tests
+// `after` (son état maintenant), `erase` (les sorties effacées si elle a touché quelque chose), `frozen` (align, express-fix : les tests
 // d'invariants du départ de la branche que le contrôle des fichiers lui refuse ; null : illisible, elle ne part pas).
 type Guard = { erase: string[]; frozen?: Promise<string[] | null>; before: Promise<WorkState | null>; after: () => Promise<WorkState | null> };
 
@@ -162,11 +168,11 @@ async function startTests(dir: string): Promise<string[] | null> {
 // Le contrôle de la course `id` de l'agent dans `dir` ; aucun pour les autres.
 function guardOf(id: string, dir: string): Guard | undefined {
   if (id === 'prove') return { erase: ['preuve.md'], before: readWorkState(dir), after: () => readWorkState(dir) };
-  if (id !== 'align') return undefined;
+  if (id !== 'align' && id !== 'express-fix') return undefined;
   const frozen = startTests(dir);
   const state = async () => { const files = await frozen; return files && Object.fromEntries(files.map((f) => [f, bigBlob(dir, f) ?? '-'])); };
-  // liens.md : son rattachement range les tests à l'écran, comme align.md dit l'étape faite
-  return { erase: ['align.md', 'liens.md'], frozen, before: state(), after: state };
+  // liens.md : son rattachement range les tests à l'écran, comme align.md dit l'étape faite ; le correctif express n'écrit aucune sortie de l'étape
+  return { erase: id === 'align' ? ['align.md', 'liens.md'] : [], frozen, before: state(), after: state };
 }
 
 // La fin d'une course gardée : son état comparé à celui du départ ; rien de changé : ''. Sinon la ligne qui nomme les fichiers
@@ -388,6 +394,7 @@ export function startRun(
     env: { ...runEnv(base, { tmp: tmp ?? '', forked }), ...(!tmp && { CLAUDE_CODE_TMPDIR: base.CLAUDE_CODE_TMPDIR }) },
     onChange: () => changed(agent.id, run),
     onSession: (id) => { run.sessionId = id; },
+    onProgress: () => { if ((run.state === 'running' || run.state === 'asking') && followProgress(agent.id, run)) refreshVibe(); },   // un TodoWrite ne change ni l'état ni les tâches : l'étape se lit à chaque message
     onPermission: () => {},   // dontAsk : canUseTool ne tombe jamais ; le hook est requis par le runtime
   })).catch((err) => {
     // Partie en échec avant son tour : une fin comme une autre, l'orchestrateur en est prévenu.
@@ -396,6 +403,18 @@ export function startRun(
     refreshVibe();
   });
   return { ok: true };
+}
+
+// L'avancement de la course d'après son fil (runProgress) : pour modules (total d'au départ) ou dès que le fil dit une étape
+// (total 0), sinon aucun ; gardé après la fin, et après la mort du processus (log vidé). true : il a changé.
+function followProgress(agentId: string, run: Live): boolean {
+  const log = agents.tasks(entryId(agentId, run.key));
+  if (log === EMPTY_LOG && run.progress) return false;
+  const p = runProgress(log);
+  const next = run.total != null ? { ...p, total: run.total } : p.stage ? { ...p, total: 0 } : undefined;
+  if (JSON.stringify(next) === JSON.stringify(run.progress)) return false;
+  run.progress = next;
+  return true;
 }
 
 // Un changement de l'entrée d'une course (son tour, ses tâches de fond) : son état suit (runPhase) ; revenue au
@@ -409,8 +428,7 @@ function changed(agentId: string, run: Live) {
     const { status, tasks } = agents.state(entryId(agentId, run.key));
     const phase = runPhase(status, tasks, run.tasks);
     run.tasks = runTasks(status, tasks, run.tasks);
-    const log = agents.tasks(entryId(agentId, run.key));
-    if (run.total != null && (log !== EMPTY_LOG || !run.progress)) run.progress = { ...runProgress(log), total: run.total };   // gardé après la fin, et après la mort du processus (log vidé)
+    followProgress(agentId, run);
     if (phase === 'grace') run.grace ??= setTimeout(() => { run.grace = undefined; changed(agentId, run); }, GRACE_MS);
     else if (phase !== 'idle') { stopGrace(run); Object.assign(run, { seen: true, state: phase }); }
     else if (run.seen && !run.grace) finish(agentId, run);

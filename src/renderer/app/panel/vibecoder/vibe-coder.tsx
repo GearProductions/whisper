@@ -73,6 +73,9 @@
  *  ni à un nouveau relevé, ni au chargement d'une PR. Ctrl+1…4 ouvrent ses quatre arrêts (les étapes du relevé) ; une
  *  étape retenue d'avant qui n'est plus dans son fil (Forme, Modules) : l'arrêt en cours. Le verdict proposé ne lit plus
  *  les commits (proposedVerdict).
+ *  L'express visible (note 0.16.0-express-visible) : en créateur, le fil reçoit onCite — la bulle d'une décision du
+ *  journal cite son texte dans le champ par l'action comment (act.prefill), comme une ligne de la note ; rien
+ *  n'est envoyé. Le relecteur : pas de onCite.
  *  Ne connaît pas : le pont (rappels passés), le contenu de la conversation.
  *  Utilisé par : panel-app. */
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
@@ -248,7 +251,8 @@ function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGau
           <Breadcrumb view={view} t={t} selected={branches ? null : step && step.id} onPick={pick}
             vibe={vibeAction ? { a: vibeAction, on: !!view.vibe } : null} onVibe={() => act.run('vibe')} onStopVibe={() => act.set({ vibe: false })}
             onExpress={view.flow === 'review' ? undefined : (express) => act.set({ express })}
-            onPrepare={async () => { for (const id of view.prepare ?? []) await act.run(id); }} />
+            onPrepare={async () => { for (const id of view.prepare ?? []) await act.run(id); }}
+            onCite={view.flow !== 'review' && view.actions.some((a) => a.id === 'comment') ? (q) => act.prefill('comment', q) : undefined} />
           {view.error ? <div className="vc-error" role="status"><b>{view.error}</b> {t.errorHint}</div> : null}
           {branches ? (
             <div className="vc-step scroll" key="branches"><Guard t={t}><BranchesView view={view} t={t} act={act} busy={busy} /></Guard></div>
