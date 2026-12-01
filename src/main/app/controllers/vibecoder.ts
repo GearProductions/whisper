@@ -259,7 +259,7 @@ import { devState, reloadPages, restartApp } from 'app/dev';
 import { loadConfig, saveConfig, saveVibeStore, updateAgent, vibeActions, vibeOutDir, vibeStore } from 'app/settings';
 import { state } from 'app/state';
 import { conversationShown, openConversation } from 'app/windows';
-import { interruptAgent, isBusy, sendToAgent, setAgentSetting, viewAgent } from './agents';
+import { interruptAgent, isBusy, pushAgents, sendToAgent, setAgentSetting, viewAgent } from './agents';
 import { agentPrefix, processAction, processView, promptPrefix, readFile, readTimed } from './processes';
 import { addArtifacts, artifactFile, artifactFiles, copyArtifact, listArtifacts, projectArtifactsDir } from './artifacts';
 import { copyArtifacts, duplicateArtifacts, moveArtifacts, newArtifact, renameArtifact, trashArtifacts } from './artifact-ops';
@@ -462,14 +462,7 @@ export async function surveyAgent(agent: AgentConfig): Promise<VibeView | null> 
     return lastView(agent.id);
   }
   askAgain();
-  try {
-    const view = await survey(agent, loadConfig());
-    last.set(agent.id, view);
-    return view;
-  } catch (err) {
-    console.error(`VibeCoder : relevé impossible (${err instanceof Error ? err.message : err})`);
-    return null;
-  }
+  return surveyQuiet(agent);
 }
 
 const quietRuns = new Map<string, Promise<VibeView | null>>();   // par agent : son relevé discret en cours
@@ -489,18 +482,21 @@ export async function surveyQuiet(agent: AgentConfig): Promise<VibeView | null> 
   return run;
 }
 
+// La clé du cache de gh pour la PR d'une branche.
+const prKey = (dir: string, branch: string | null | undefined) => `pr ${dir} ${branch}`;
+
 // La PR de cet agent est ouverte : d'après son dernier relevé, ou, gh n'ayant répondu qu'après lui, d'après le cache de gh.
 function prOpen(agent: AgentConfig): boolean {
   const view = last.get(agent.id);
-  const found = ghCache.get(`pr ${agent.dir} ${view?.repo?.branch}`)?.value as { state?: string } | null | undefined;
+  const found = ghCache.get(prKey(agent.dir, view?.repo?.branch))?.value as { state?: string } | null | undefined;
   return view?.pr?.state === 'OPEN' || found?.state === 'OPEN';
 }
 
 // Chaque tour de la minuterie : les autres agents à PR ouverte, relevés au plus toutes les 60 s (leur CI se voit sans événement).
 function surveyOthers() {
   const shownId = viewAgent()?.id;
-  for (const agent of loadConfig().agents ?? []) {
-    if (agent.id !== shownId && Date.now() - (quietAt.get(agent.id) ?? 0) >= GH_MS && prOpen(agent)) void surveyQuiet(agent);
+  for (const agent of agentList(loadConfig())) {
+    if (agent.id !== shownId && Date.now() - (quietAt.get(agent.id) ?? 0) >= GH_MS && prOpen(agent)) void surveyQuiet(agent).then((view) => view && pushAgents());
   }
 }
 
@@ -723,7 +719,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   const gh = githubReader(ghRun(agent.dir, agentPrefix(agent, cfg)));
   const feature = here && here.branch !== 'HEAD' && here.base !== here.branch && !here.base.endsWith(`/${here.branch}`)
     ? here.branch : null;
-  const foundKey = `pr ${agent.dir} ${feature}`;
+  const foundKey = prKey(agent.dir, feature);
   const found = feature ? fromGh(foundKey, () => gh.prForBranch(feature)) : null;
   const state = card && pr ? fromGh(`state ${agent.dir} ${pr}`, () => gh.prState(pr)) : null;
   const worktree = worktreeState(agent, pr, !!directs.get(agent.id)?.['pr-worktree']?.running);

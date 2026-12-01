@@ -268,7 +268,7 @@ l'en-tête de la fenêtre :
   temps de répondre (la conversation n'en est pas touchée).
 - **Autorisations** (mode manuel) : la demande s'affiche dans le fil de
   l'agent, *Autoriser*, *Toujours autoriser*, *Refuser* ; pour un autre agent
-  que l'affiché, son « ? » attend qu'on l'affiche.
+  que l'affiché, son repère attend qu'on l'affiche.
 - **Clic droit sur un robot** : couleur du dossier, modèle, effort, mode
   (manuel, accepter les modifications de fichiers, auto, plan), *✎ Écrire un
   message…*, interrompre, *Nouvelle session* (repartir de zéro), retirer (son

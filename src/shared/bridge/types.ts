@@ -127,8 +127,8 @@ export type AgentView = {
   tasks?: number;                        // ses tâches de fond (conversation et courses) ; absent = 0
 };
 // Un agent vient de passer en attente (un autre que l'affiché, ou l'affiché fenêtre sans le focus) : une notification du
-// système (principal seul), detail : la phrase de son attente. kind 'waiting'.
-export type AgentEvent = { agentId: string; kind: 'waiting'; detail: string | null };
+// système (principal seul), detail : la phrase de son attente.
+export type AgentEvent = { agentId: string; detail: string | null };
 // beep : un agent vient de passer en attente, avec sa notification (jamais au relevé du lancement) : la page bipe.
 export type AgentsState = { agents: AgentView[]; shown: string | null; beep?: true };
 

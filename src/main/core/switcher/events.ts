@@ -1,7 +1,7 @@
 /** switcher/events — ce que la liste du sélecteur signale au système quand elle change (note 0.16.0-un-agent-t-attend).
  *  agentEvents(before, after, shown, focused?): AgentEvent[] — un passage en attente (activity 'waiting' qui ne
  *  l'était pas, ou un agent nouveau qui attend) d'un autre agent que l'affiché, ou de l'affiché fenêtre sans le focus
- *  (focused false) : un événement 'waiting', detail sa phrase ; un agent qui attendait déjà, même pour une autre
+ *  (focused false) : un événement, detail sa phrase ; un agent qui attendait déjà, même pour une autre
  *  raison (une autre question) : aucun ; l'affiché, fenêtre qui a le focus : aucun.
  *  waitingCount(list): number — les agents qui attendent (le compteur sur l'icône de l'appli).
  *  movedOthers(before, after, shown): string[] — les agents autres que l'affiché dont l'état du robot a bougé (sa
@@ -18,7 +18,7 @@ export function agentEvents(before: AgentView[], after: AgentView[], shown: stri
   for (const a of after) {
     if (a.activity !== 'waiting' || (a.id === shown && focused)) continue;
     if (before.find((b) => b.id === a.id)?.activity === 'waiting') continue;
-    events.push({ agentId: a.id, kind: 'waiting', detail: a.detail });
+    events.push({ agentId: a.id, detail: a.detail });
   }
   return events;
 }

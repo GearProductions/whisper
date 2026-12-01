@@ -277,7 +277,8 @@ async function open() {
   await panelReady();
   await settle();
   const vibes = () => panel.sent.filter(([ch]) => ch === 'conv:vibe').map(([, v]) => v as JourneyInput | null);
-  return { vibes, view: () => vibes().at(-1) };
+  const listed = () => panel.sent.filter(([ch]) => ch === 'agents:state').length;   // les envois de la liste des agents
+  return { vibes, view: () => vibes().at(-1), listed };
 }
 
 describe('le relevé', () => {
@@ -431,14 +432,12 @@ describe('le relevé', () => {
     const { loadConfig, saveConfig } = await import('app/settings');
     saveConfig({ agents: [...loadConfig().agents, { id: 'a2', dir, name: 'robot', model: '', effort: '', mode: 'default', sessionId: null }] });
     const { vibes } = await open();
-    const sent = vibes().length;
     const { surveyAgent, lastView } = await import('app/controllers');
     const view = await surveyAgent(loadConfig().agents.find((a) => a.id === 'a2')!);
     expect(view).toMatchObject({ agentId: 'a2' });
     expect(lastView('a2')).toBe(view);
     expect(lastView('a1')).toMatchObject({ agentId: 'a1' });
-    expect(vibes()).toHaveLength(sent);
-    expect(vibes().filter((v) => v?.agentId === 'a2')).toEqual([]);
+    expect(vibes().filter((v) => v?.agentId === 'a2')).toEqual([]);   // le relevé de l'affiché peut suivre (gh répond) : seul a2 ne part pas
   });
 
   it('surveyAgent : le robot affiché est relevé, la page suit comme avec refreshVibe', async () => {
@@ -3071,7 +3070,7 @@ describe('0.16.0 : surveyQuiet, le relevé d\'un autre agent', () => {
 
   it('la minuterie : un autre agent à PR ouverte relevé (au plus toutes les 60 s), un sans PR non', async () => {
     const [a2, a3] = await others('a2', 'a3');
-    await open();
+    const { listed } = await open();
     const { surveyQuiet, lastView } = await import('app/controllers');
     await surveyQuiet(a3); await settle();   // gh : aucune PR pour a3
     fake.found = OPEN;
@@ -3083,9 +3082,11 @@ describe('0.16.0 : surveyQuiet, le relevé d\'un autre agent', () => {
     expect(lastView('a2')).toBe(v2);
     // passé 60 s : a2 relevé, pas a3
     skew = 61_000;
+    const lists = listed();
     vi.advanceTimersByTime(4000);
     await vi.waitFor(() => expect(lastView('a2')).not.toBe(v2));
     await settle();
+    expect(listed()).toBeGreaterThan(lists);   // la liste des agents repart : sa CI se voit sans attendre un autre événement
     expect(lastView('a3')).toBe(v3);
     expect(lastView('a1')).toMatchObject({ agentId: 'a1' });
   });

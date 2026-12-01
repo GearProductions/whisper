@@ -140,7 +140,7 @@ const v = (id: string, activity: AgentView['activity'], detail: string | null = 
 
 describe('agentEvents', () => {
   it('un autre agent passe en attente : un événement, sa phrase', () => {
-    expect(agentEvents([v('a', 'working')], [v('a', 'waiting', 'q ?')], 's')).toEqual([{ agentId: 'a', kind: 'waiting', detail: 'q ?' }]);
+    expect(agentEvents([v('a', 'working')], [v('a', 'waiting', 'q ?')], 's')).toEqual([{ agentId: 'a', detail: 'q ?' }]);
     expect(agentEvents([v('a', 'idle')], [v('a', 'waiting', 'x')], null)).toHaveLength(1);
   });
   it('déjà en attente, une autre phrase : aucun', () => {
@@ -150,14 +150,14 @@ describe('agentEvents', () => {
     const [before, after] = [[v('s', 'working')], [v('s', 'waiting', 'q')]];
     expect(agentEvents(before, after, 's', true)).toEqual([]);
     expect(agentEvents(before, after, 's')).toEqual([]);
-    expect(agentEvents(before, after, 's', false)).toEqual([{ agentId: 's', kind: 'waiting', detail: 'q' }]);
+    expect(agentEvents(before, after, 's', false)).toEqual([{ agentId: 's', detail: 'q' }]);
     expect(agentEvents([v('s', 'waiting', 'q')], after, 's', false)).toEqual([]);
   });
   it('un autre agent, fenêtre au focus : un', () => {
     expect(agentEvents([v('a', 'working')], [v('a', 'waiting', 'q')], 's', true)).toHaveLength(1);
   });
   it('un agent nouveau qui attend : un ; nouveau qui ne fait que travailler : aucun', () => {
-    expect(agentEvents([], [v('n', 'waiting', 'ok ?'), v('m', 'working')], 's')).toEqual([{ agentId: 'n', kind: 'waiting', detail: 'ok ?' }]);
+    expect(agentEvents([], [v('n', 'waiting', 'ok ?'), v('m', 'working')], 's')).toEqual([{ agentId: 'n', detail: 'ok ?' }]);
   });
   it('une fin d\'attente, un travail, le repos : rien', () => {
     expect(agentEvents([v('a', 'waiting')], [v('a', 'idle')], null)).toEqual([]);

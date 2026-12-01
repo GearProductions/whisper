@@ -26,8 +26,9 @@ function verdicts(files: VibeTestFile[]): { total: number; ok: number; ko: numbe
   return v;
 }
 
-// Les actions qui tournent : en cours ou en attente d'autorisation (isRunning de la page).
-const running = (runs: VibeRun[] = []) => runs.filter((r) => r.state === 'running' || r.state === 'asking');
+// Les actions qui tournent : en cours ou en attente d'autorisation (la page les reprend : renderer/core/vibecoder/screen).
+export const isRunning = (r: VibeRun) => r.state === 'running' || r.state === 'asking';
+export const running = (runs: VibeRun[] = []) => runs.filter(isRunning);
 
 // Le relecteur : chaque arrêt d'après son état au relevé (steps), jamais recalculé ici.
 function reviewerLine(view: VibeView): StatusLine {

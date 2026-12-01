@@ -35,6 +35,7 @@ import { agentList, agentVibe, folderColors, needsTrust, type Config } from 'cor
 import { agentParent, branchOf } from 'core/family';
 import { agentEvents, movedOthers, switcherAgents, waitingCount, type RobotState } from 'core/switcher';
 import { flowRule, questionsRule, roleRule, vibeCliCall } from 'core/vibecoder';
+import { phrases } from 'shared/status-line';
 import { launcher, loadSdk } from 'technicals/claude';
 import { createJournal } from 'technicals/journal';
 import { agentInstructions, journalFile, loadConfig, saveConfig, updateAgent, vibeOutDir, vibePluginDir } from 'app/settings';
@@ -46,7 +47,7 @@ import { projectArtifactsDir } from './artifacts';
 import { robotEnv } from 'core/commands';
 import { closeRuns, runSignalOf, runsFollow, runsShown, runTasksOf, vibeOn } from './runs';
 import { forgetRobot, robotAccess } from './socket';
-import { lastView, surveyAgent, surveyQuiet } from './vibecoder';
+import { lastView, surveyQuiet } from './vibecoder';
 
 const sdk = loadSdk as unknown as () => Promise<Sdk>;
 export const agents = createAgentRuntime({ loadSdk: sdk, launcher, journal: createJournal(() => journalFile()) });
@@ -84,7 +85,7 @@ export function selectAgent(id: string | null) {
 // Ce que l'agent demande : l'autorisation en attente, sinon la première question ouverte de son relevé.
 const questionOf = (id: string) => {
   const perm = agents.pendingPermission(id);
-  return perm ? `Autorisation : ${perm.tool}` : lastView(id)?.questions[0]?.text ?? null;
+  return perm ? phrases(lastView(id)?.lang ?? 'fr').wait.permission(perm.tool) : lastView(id)?.questions[0]?.text ?? null;
 };
 
 // La liste du sélecteur au dernier envoi : les événements sont ses différences (null : rien d'envoyé encore — au
@@ -108,8 +109,7 @@ function notify(events: AgentEvent[], cfg: Config) {
 export async function watchAgents(): Promise<void> {
   watching = true;
   try {
-    const shown = viewAgent()?.id;
-    await Promise.all(agentList(loadConfig()).map((a) => (a.id === shown ? surveyAgent(a) : surveyQuiet(a))));
+    await Promise.all(agentList(loadConfig()).map(surveyQuiet));   // l'affiché : déjà relevé par lifecycle (surveyQuiet rend null)
     pushAgents();
   } finally { watching = false; }
 }
@@ -221,7 +221,7 @@ export function sendToAgent(agent: AgentConfig, message: OutgoingMessage, cfg: C
     autoAllow: (tool, input) => vibeOn(agent.id) && vibeCliCall(tool, input, vibePluginDir()),
     // La demande s'affiche dans le panneau de l'agent : déjà ouvert sur lui,
     // dans son fil ; rien d'ouvert, le panneau s'ouvre sur lui, sans prendre le
-    // focus. Sinon (on lit autre chose), le « ? » du robot attend qu'on clique.
+    // focus. Sinon (on lit autre chose), le repère du robot attend qu'on clique.
     onPermission: () => {
       if (inConversation(agent.id)) { refreshConversation(); return; }
       if (!conversationShown()) openConversation(agent.id, { focus: false });
