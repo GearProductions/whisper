@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { duration, fileSize, stepName, t } from 'core/vibecoder';
+import { phrases } from 'shared/status-line';
 
 describe('duration', () => {
   it('secondes, minutes, heures et minutes sur deux chiffres', () => {
@@ -75,13 +76,13 @@ describe('le sélecteur, la palette et les robots des agents', () => {
 
   it('une activité par valeur d\'AgentActivity et une entrée par action de la palette, dans les deux langues', () => {
     for (const lang of ['fr', 'en'] as const) {
-      expect(Object.keys(t(lang).activity).sort()).toEqual(['asking', 'done', 'failed', 'idle', 'working']);
+      expect(Object.keys(t(lang).activity).sort()).toEqual(['idle', 'waiting', 'working']);
       expect(Object.keys(t(lang).paletteActions).sort()).toEqual(['branches', 'create-branch', 'new-agent', 'stash']);
     }
   });
 
-  it('le libellé de failed : « en échec », en français et en anglais', () => {
-    expect([t('fr').activity.failed, t('en').activity.failed]).toEqual(['en échec', 'failed']);
+  it('le libellé de waiting : « t\'attend », en français et en anglais', () => {
+    expect([t('fr').activity.waiting, t('en').activity.waiting]).toEqual(['t\'attend', 'waiting for you']);
   });
 
   it('tasksWatch : une tâche, plusieurs ; askAgent', () => {
@@ -281,5 +282,17 @@ describe('la revue essentielle', () => {
     expect([1, 3].map(l.toJudge)).toEqual(['1 test à juger', '3 tests à juger']);
     expect([1, 3].map(l.tryApp)).toEqual(['Essayez l\'appli : 1 case à cocher', 'Essayez l\'appli : 3 cases à cocher']);
     expect(l.tryApp(0)).toBe('Essayez l\'appli');
+  });
+});
+
+describe('les phrases de la ligne d\'état : une seule copie, celle de shared/status-line', () => {
+  it('t(lang) rend celles de phrases(lang)', () => {
+    for (const lang of ['fr', 'en'] as const) {
+      const p = phrases(lang), s = t(lang);
+      expect(s.statusLine).toBe(p.line);
+      expect(s.essentialReview.statusLine).toBe(p.review);
+      expect(s.pause).toBe(p.pause);
+      expect(s.runProgress).toBe(p.runProgress);
+    }
   });
 });

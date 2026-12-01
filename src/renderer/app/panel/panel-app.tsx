@@ -55,10 +55,10 @@ import {
   withAttached, withPieces, type Draft, type Piece,
 } from 'core/conversation';
 import { createDictation, type Phase } from 'core/dictation';
-import { beepFor, lastShown, recent, shortcut, type PaletteMove, type Scope } from 'core/switcher';
+import { lastShown, nextWaiting, recent, shortcut, type PaletteMove, type Scope } from 'core/switcher';
 import { createSpeechPlayer } from 'core/speech';
 import { createKept, t as vibeStrings, takesConversation, withPrefill } from 'core/vibecoder';
-import type { AgentsState, Attached, Command, ConvApi, MicDevice, Notice, ProbeResult, SendResult, SettingsOp, SettingsView, Session, Thread, VibeArgs, VibeCode, VibeView } from 'technicals/bridge';
+import type { AgentsState, AgentView, Attached, Command, ConvApi, MicDevice, Notice, ProbeResult, SendResult, SettingsOp, SettingsView, Session, Thread, VibeArgs, VibeCode, VibeView } from 'technicals/bridge';
 import { beep, listInputs, openMic, record } from 'technicals/audio';
 import { dictationField, dictationText, imagePng } from 'technicals/dom';
 import {
@@ -67,7 +67,7 @@ import {
 } from './components';
 import { AgentNotices, Mic, NoAgent, Zoom, Palette, SettingsPage, SkillsBar, VibeCoder, type Side, type VibeActs } from './vibecoder';
 
-const REPLY_FREQ = 660; // le bip d'une réponse (F-55), celui de l'ancienne icône
+const REPLY_FREQ = 660; // le bip d'un agent qui passe en attente (F-55), celui de l'ancienne icône
 const STATUS_MS = 10000; // un message de l'appli (téléchargement…) s'efface seul
 const AT_END_PX = 40;
 
@@ -89,7 +89,6 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const [vibeSide, setVibeSide] = useState<Side>({ open: true, width: 400 });
   const [vibeCode, setVibeCode] = useState<VibeCode | null>(null);
   const [agents, setAgents] = useState<AgentsState | null>(null);  // null jusqu'au premier conv:agents
-  const heard = useRef(new Set<string>());                          // les signaux déjà entendus, de tous les agents (beepFor)
   const [palette, setPalette] = useState<Scope | null>(null);        // ouverte : sa portée
   const [branchesAsk, setBranchesAsk] = useState(0);                // +1 : VibeCoder ouvre ses branches
   const [historyOpen, setHistoryOpen] = useState(false);            // l'historique dans la colonne de VibeCoder
@@ -104,6 +103,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const overlayRef = useRef<Overlay>('none');
   const recents = useRef<string[]>([]);         // les agents affichés, du dernier au plus ancien (Ctrl+Tab)
   const shownRef = useRef<string | null>(null);
+  const barRef = useRef<AgentView[]>([]);       // les agents dans l'ordre de la barre (Ctrl+J)
   const toEnd = useRef(false);                  // descendre le fil après ce rendu
   const focusEnd = useRef(false);               // dictée reçue : focus, curseur à la fin
   const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -204,11 +204,9 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       if (s.shown) recents.current = recent(recents.current, s.shown);
       recents.current = recents.current.filter((id) => s.agents.some((a) => a.id === id));
       setAgents(s);
-      // Un autre agent vient d'attendre, de finir ou d'échouer (F-55) : le bip de la réponse, comme l'ancienne icône
-      // (réglage Bip) ; seul ce qui vient d'apparaître bipe (beepFor : quitter un agent ne fait pas sonner son signal).
-      const heardNow = beepFor(heard.current, s.agents, s.shown);
-      if (heardNow.beep) conv.getConfig().then((cfg) => { if (cfg.sound !== false) beep(REPLY_FREQ); });
-      heard.current = heardNow.heard;
+      barRef.current = s.agents;
+      // Un agent vient de passer en attente, avec sa notification : le principal demande le bip (réglage Bip).
+      if (s.beep) conv.getConfig().then((cfg) => { if (cfg.sound !== false) beep(REPLY_FREQ); });
     });
     conv.onAttached((what) => {
       const into = attachTo.current;
@@ -242,6 +240,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
         if (short === 'palette') setPalette('all');
         else if (short === 'last') { const id = lastShown(recents.current, shownRef.current); if (id) conv.showAgent(id); }
         else if (short === 'new-agent') conv.addAgent();
+        else if (short === 'next-waiting') { const id = nextWaiting(barRef.current, shownRef.current); if (id) conv.showAgent(id); }
         else setBranchesAsk((n) => n + 1);
         return;
       }

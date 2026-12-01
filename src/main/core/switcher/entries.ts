@@ -20,6 +20,7 @@ import type { AgentActivity, AgentStatus, AgentView, RunSignal, VibeStepId, Vibe
 import type { AgentConfig } from 'core/agents';
 import { agentColor, agentList, type Config } from 'core/config';
 import { agentParent, familyGroups } from 'core/family';
+import { phrases, waitingLine } from 'shared/status-line';
 
 export type SwitcherRead = {
   state(id: string): { status: AgentStatus; unread: boolean; signal: RunSignal | null; tasks: number };
@@ -32,30 +33,34 @@ export type SwitcherRead = {
 export type RobotState = { status: AgentStatus; unread: boolean; signal: RunSignal | null };
 
 export function waitOf(st: RobotState, question: string | null, view: VibeView | null): string | null {
-  void st; void question; void view;
-  throw new Error('not implemented');
+  const p = phrases(view?.lang ?? 'fr').wait;
+  if (st.status === 'asking' || st.signal === 'asking') return question || p.question;
+  if (st.status === 'working') return null;   // en plein tour : il prévient à la fin, comme Claude Code
+  const line = view && waitingLine(view);
+  if (line) return line;
+  if (st.status === 'error') return p.error;
+  if (st.signal === 'failed') return p.failed;
+  if (st.unread) return p.answer;
+  return null;
 }
 
-// Ce que l'agent fait, la première règle qui s'applique : une question attend,
-// il travaille, il est en échec (erreur, course échouée), il vient de finir.
+// Ce que l'agent fait : il t'attend (wait), il travaille (son tour, ou une course), sinon il est au repos.
 export function activityOf(st: RobotState & { wait?: string | null }): AgentActivity {
-  if (st.status === 'asking' || st.signal === 'asking') return 'asking';
-  if (st.status === 'working' || st.signal === 'working') return 'working';
-  if (st.status === 'error' || st.signal === 'failed') return 'failed';
-  if (st.unread || st.signal === 'done') return 'done';
-  return 'idle';
+  if (st.wait) return 'waiting';
+  return st.status === 'working' || st.signal === 'working' ? 'working' : 'idle';
 }
 
 export function switcherAgents(cfg: Config, read: SwitcherRead): AgentView[] {
   const view = (a: AgentConfig, head: AgentConfig, repo: string): AgentView => {
     const pr = head === a ? null : agentParent(a)?.pr ?? null;
     const st = read.state(a.id);
-    const activity = activityOf(st);
+    const wait = waitOf(st, read.question(a.id), read.view?.(a.id) ?? null);
+    const activity = activityOf({ ...st, wait });
     return {
       id: a.id, name: a.name, color: agentColor(head, cfg), repo,
       title: head === a ? 'main' : pr ? 'pr' : 'worktree', ...(pr ? { pr } : {}),
       branch: read.branch(a.dir), step: read.step(a.id), activity, ...(st.tasks ? { tasks: st.tasks } : {}),
-      detail: activity === 'asking' ? read.question(a.id) : null, parent: head === a ? null : head.id,
+      detail: wait, parent: head === a ? null : head.id,
     };
   };
   return familyGroups(agentList(cfg)).flatMap((g) => [view(g.agent, g.agent, g.agent.name), ...g.children.map((c) => view(c, g.agent, g.agent.name))]);

@@ -110,8 +110,8 @@ export type Decision = 'allow' | 'always' | 'deny';
 
 // Un agent tel que le sélecteur, la palette et les notifications le montrent (vue C).
 // activity : deux états seulement (note 0.16.0-un-agent-t-attend) : il travaille (son tour), il t'attend (waiting :
-// le repère, detail dit pourquoi), sinon au repos. 'asking', 'done' et 'failed' partent avec core/switcher.
-export type AgentActivity = 'working' | 'waiting' | 'idle' | 'asking' | 'done' | 'failed';
+// le repère, detail dit pourquoi), sinon au repos.
+export type AgentActivity = 'working' | 'waiting' | 'idle';
 export type AgentView = {
   id: string;
   name: string;
@@ -127,8 +127,8 @@ export type AgentView = {
   tasks?: number;                        // ses tâches de fond (conversation et courses) ; absent = 0
 };
 // Un agent vient de passer en attente (un autre que l'affiché, ou l'affiché fenêtre sans le focus) : une notification du
-// système (principal seul), detail : la phrase de son attente. kind 'waiting' ; 'asking' et 'error' partent avec core/switcher.
-export type AgentEvent = { agentId: string; kind: 'waiting' | 'asking' | 'error'; detail: string | null };
+// système (principal seul), detail : la phrase de son attente. kind 'waiting'.
+export type AgentEvent = { agentId: string; kind: 'waiting'; detail: string | null };
 // beep : un agent vient de passer en attente, avec sa notification (jamais au relevé du lancement) : la page bipe.
 export type AgentsState = { agents: AgentView[]; shown: string | null; beep?: true };
 

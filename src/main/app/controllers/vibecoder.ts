@@ -411,7 +411,7 @@ export async function refreshVibe({ now = false, fresh = false }: { now?: boolea
     return;
   }
   // Toutes les 4 s, seulement panneau visible.
-  timer ??= setInterval(() => { if (conversationShown()) refreshVibe(); }, VIBE_MS);
+  timer ??= setInterval(() => { if (conversationShown()) { refreshVibe(); surveyOthers(); } }, VIBE_MS);
   // Panneau caché : aucun relevé ; il reprend à sa réapparition.
   // (sauf le premier relevé d'un agent qu'on vient d'afficher : le panneau peut ne pas être encore montré)
   if (!now && !conversationShown() && agent.id === shown) return;
@@ -472,9 +472,36 @@ export async function surveyAgent(agent: AgentConfig): Promise<VibeView | null> 
   }
 }
 
+const quietRuns = new Map<string, Promise<VibeView | null>>();   // par agent : son relevé discret en cours
+const quietAt = new Map<string, number>();                       // … et le départ du dernier (la minuterie n'y revient qu'après 60 s)
+
 export async function surveyQuiet(agent: AgentConfig): Promise<VibeView | null> {
-  void agent;
-  throw new Error('not implemented');
+  if (viewAgent()?.id === agent.id) return null;
+  let run = quietRuns.get(agent.id);
+  if (!run) {
+    quietAt.set(agent.id, Date.now());
+    run = survey(agent, loadConfig()).then((view) => { last.set(agent.id, view); return view; }, (err) => {
+      console.error(`VibeCoder : relevé impossible (${err instanceof Error ? err.message : err})`);
+      return null;
+    }).finally(() => quietRuns.delete(agent.id));
+    quietRuns.set(agent.id, run);
+  }
+  return run;
+}
+
+// La PR de cet agent est ouverte : d'après son dernier relevé, ou, gh n'ayant répondu qu'après lui, d'après le cache de gh.
+function prOpen(agent: AgentConfig): boolean {
+  const view = last.get(agent.id);
+  const found = ghCache.get(`pr ${agent.dir} ${view?.repo?.branch}`)?.value as { state?: string } | null | undefined;
+  return view?.pr?.state === 'OPEN' || found?.state === 'OPEN';
+}
+
+// Chaque tour de la minuterie : les autres agents à PR ouverte, relevés au plus toutes les 60 s (leur CI se voit sans événement).
+function surveyOthers() {
+  const shownId = viewAgent()?.id;
+  for (const agent of loadConfig().agents ?? []) {
+    if (agent.id !== shownId && Date.now() - (quietAt.get(agent.id) ?? 0) >= GH_MS && prOpen(agent)) void surveyQuiet(agent);
+  }
 }
 
 /* ---- Le relevé ------------------------------------------------------------ */

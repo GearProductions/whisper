@@ -35,10 +35,9 @@ export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd }
         const here = a.id === shown;
         return (
           <button key={a.id} type="button" className="vc-agent" data-activity={a.activity} data-child={a.parent ? true : undefined}
-            data-tasks={tasksShown(a) || undefined}
             aria-pressed={here} aria-label={tip(a)} title={tip(a)} style={{ '--vc-agent': a.color } as CSSProperties}
             onClick={() => (here ? onOpen() : onShow(a.id))} onContextMenu={(e) => { e.preventDefault(); onMenu(a.id); }}>
-            <span className="vc-agent-robot" aria-hidden="true"><Robot />{here ? null : <span className="vc-agent-badge" />}</span>
+            <span className="vc-agent-robot" aria-hidden="true"><Robot />{a.activity === 'waiting' ? <span className="vc-agent-mark" /> : null}</span>
             {here ? <span className="vc-agent-name">{a.repo}</span> : null}
             {here && a.parent ? <span className="vc-agent-title">{t.agentTitle(a.title, a.pr)}</span> : null}
           </button>

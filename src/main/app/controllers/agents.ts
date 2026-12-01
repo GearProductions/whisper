@@ -28,13 +28,13 @@
  *  Utilisé par : app (fenêtres, menus, gestionnaires ; lifecycle : watchAgents). */
 import fs from 'node:fs';
 import path from 'node:path';
-import { dialog, Notification } from 'electron';
-import type { AgentView } from 'shared/bridge';
+import { app, dialog, Notification } from 'electron';
+import type { AgentEvent, AgentView } from 'shared/bridge';
 import { createAgentRuntime, createSessions, type AgentConfig, type OutgoingMessage, type Sdk } from 'core/agents';
 import { agentList, agentVibe, folderColors, needsTrust, type Config } from 'core/config';
 import { agentParent, branchOf } from 'core/family';
-import { agentEvents, switcherAgents } from 'core/switcher';
-import { flowRule, questionsRule, robotState, roleRule, vibeCliCall } from 'core/vibecoder';
+import { agentEvents, movedOthers, switcherAgents, waitingCount, type RobotState } from 'core/switcher';
+import { flowRule, questionsRule, roleRule, vibeCliCall } from 'core/vibecoder';
 import { launcher, loadSdk } from 'technicals/claude';
 import { createJournal } from 'technicals/journal';
 import { agentInstructions, journalFile, loadConfig, saveConfig, updateAgent, vibeOutDir, vibePluginDir } from 'app/settings';
@@ -46,7 +46,7 @@ import { projectArtifactsDir } from './artifacts';
 import { robotEnv } from 'core/commands';
 import { closeRuns, runSignalOf, runsFollow, runsShown, runTasksOf, vibeOn } from './runs';
 import { forgetRobot, robotAccess } from './socket';
-import { lastView } from './vibecoder';
+import { lastView, surveyAgent, surveyQuiet } from './vibecoder';
 
 const sdk = loadSdk as unknown as () => Promise<Sdk>;
 export const agents = createAgentRuntime({ loadSdk: sdk, launcher, journal: createJournal(() => journalFile()) });
@@ -55,13 +55,9 @@ export const sessions = createSessions({ loadSdk: sdk, realpath: fs.realpathSync
 export const CLAUDE_MISSING = 'Claude Code introuvable : installez-le, ou réglez la commande de lancement (⚙ Réglages → Agents → Commande de lancement).';
 
 export const isBusy = (id: string) => ['working', 'asking'].includes(agents.state(id).status);
-// L'état d'un robot : sa conversation, et le signal de ses courses par-dessus un état au repos ; ses tâches de
-// fond : celles de sa conversation et celles de ses courses.
-const robotOf = (id: string) => {
-  const conv = agents.state(id);
-  const signal = runSignalOf(id);
-  return { ...conv, ...robotState(conv, signal), signal, tasks: conv.tasks + runTasksOf(id) };
-};
+// L'état d'un robot : l'état de sa conversation tel quel, et le signal de ses courses à part (core/switcher fait la
+// priorité) ; ses tâches de fond : celles de sa conversation et celles de ses courses.
+const robotOf = (id: string) => ({ ...agents.state(id), signal: runSignalOf(id), tasks: agents.state(id).tasks + runTasksOf(id) });
 export const newId = () => `a${Date.now().toString(36)}`;
 // Un chemin résolu (liens symboliques : /home → /var/home) ; null s'il n'existe pas.
 export const real = (dir: string) => { try { return fs.realpathSync.native(dir); } catch { return null; } };
@@ -91,27 +87,34 @@ const questionOf = (id: string) => {
   return perm ? `Autorisation : ${perm.tool}` : lastView(id)?.questions[0]?.text ?? null;
 };
 
-// La liste du sélecteur au dernier envoi : les événements sont ses différences
-// (null : rien d'envoyé encore — au lancement, ce qui est déjà là n'est pas un événement).
+// La liste du sélecteur au dernier envoi : les événements sont ses différences (null : rien d'envoyé encore — au
+// lancement, ce qui est déjà là n'est pas un événement), et l'état des robots d'alors : ce qui bouge est relevé.
 let previous: AgentView[] | null = null;
+let robotsBefore: Record<string, RobotState> | null = null;
+let watching = false;   // le relevé du lancement en cours : aucun événement avant sa fin
 
-// Notification du système (fenêtre sans le focus) ; un clic montre l'agent.
-function notify(events: ReturnType<typeof agentEvents>, cfg: Config) {
-  if (!events.length || !Notification.isSupported() || state.panel?.isFocused()) return;
+// Notification du système, une par passage en attente : le nom de l'agent, la phrase de son attente ; un clic montre l'agent.
+function notify(events: AgentEvent[], cfg: Config) {
+  if (!events.length || !Notification.isSupported()) return;
   for (const e of events) {
-    const name = agentList(cfg).find((a) => a.id === e.agentId)?.name ?? '';
-    const n = new Notification({ title: name, body: e.kind === 'asking' ? e.detail ?? 'te pose une question' : 'a échoué' });
+    const n = new Notification({ title: agentList(cfg).find((a) => a.id === e.agentId)?.name ?? '', body: e.detail ?? '' });
     n.on('click', () => showAgent(e.agentId));
     n.show();
   }
 }
 
-// Au lancement : chaque agent relevé une fois (surveyQuiet), puis la liste posée en silence (aucune notification, aucun bip).
+// Au lancement : chaque agent relevé une fois (l'affiché par le relevé du panneau, les autres surveyQuiet), puis la liste
+// posée en silence (aucune notification, aucun bip : ce qui attendait déjà n'est pas un passage).
 export async function watchAgents(): Promise<void> {
-  throw new Error('not implemented');
+  watching = true;
+  try {
+    const shown = viewAgent()?.id;
+    await Promise.all(agentList(loadConfig()).map((a) => (a.id === shown ? surveyAgent(a) : surveyQuiet(a))));
+    pushAgents();
+  } finally { watching = false; }
 }
 
-// État des agents : la liste du panneau (sélecteur, notifications).
+// État des agents : la liste du panneau (sélecteur, notifications, compteur).
 export function pushAgents() {
   const cfg = loadConfig();
   const shown = state.convView?.agentId ?? null;
@@ -119,18 +122,26 @@ export function pushAgents() {
     if (agents.state(a.id).unread && inConversation(a.id)) agents.markRead(a.id); // déjà sous les yeux
   }
   if (shown) runsShown(shown); // affiché, ou sa conversation lue : ses courses finies sont vues (T-18)
+  const robots = Object.fromEntries(agentList(cfg).map((a) => [a.id, robotOf(a.id)]));
   const list = switcherAgents(cfg, {
-    state: (id) => { const { status, unread, signal, tasks } = robotOf(id); return { status, unread, signal, tasks }; },
+    state: (id) => { const { status, unread, signal, tasks } = robots[id]; return { status, unread, signal, tasks }; },
     step: (id) => lastView(id)?.steps.find((s) => s.status === 'current')?.id ?? null,
     branch: (dir) => branchOf(dir, readFile),
     question: questionOf,
+    view: lastView,
   });
-  const events = previous ? agentEvents(previous, list, shown) : [];
+  const win = state.panel && !state.panel.isDestroyed() ? state.panel : null;
+  const events = previous && !watching ? agentEvents(previous, list, shown, !!win?.isFocused()) : [];
+  // Un autre robot qui bouge est relevé sans attendre (la liste part tout de suite, et repart à son retour) ; au lancement, watchAgents s'en charge.
+  const moved = robotsBefore ? movedOthers(robotsBefore, robots, shown) : [];
   previous = list;
-  if (state.panel && !state.panel.isDestroyed()) {
-    state.panel.webContents.send('agents:state', { agents: list, shown });
+  robotsBefore = robots;
+  app.setBadgeCount(waitingCount(list));
+  if (win) {
+    win.webContents.send('agents:state', { agents: list, shown, ...(events.length && { beep: true as const }) });
     notify(events, cfg);
   }
+  for (const a of agentList(cfg).filter((x) => moved.includes(x.id))) void surveyQuiet(a).then((view) => view && pushAgents());
   runsFollow(agentList(cfg), cfg); // les avis de fin des courses, conversation libre ; ses demandes, tour fini
   refreshConversation(); // le panneau suit (réponse arrivée, agent au travail…)
 }

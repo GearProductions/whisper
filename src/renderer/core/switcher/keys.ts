@@ -16,7 +16,7 @@ export const shortcut = (e: { key: string; ctrl: boolean; shift: boolean }): Sho
   if (!e.ctrl) return null;
   const key = e.key.toLowerCase();
   if (e.shift) return key === 'b' ? 'branches' : null;
-  return key === 'k' ? 'palette' : key === 'tab' ? 'last' : key === 'n' ? 'new-agent' : null;
+  return key === 'k' ? 'palette' : key === 'tab' ? 'last' : key === 'n' ? 'new-agent' : key === 'j' ? 'next-waiting' : null;
 };
 
 // `shown` en tête de `list`, sans doublon, au plus RECENT.
@@ -25,7 +25,8 @@ export const recent = (list: string[], shown: string) => [shown, ...list.filter(
 // Ctrl+Tab : le premier de `list` qui n'est pas l'agent affiché.
 export const lastShown = (list: string[], shown: string | null) => list.find((id) => id !== shown) ?? null;
 
+// `agents` dans l'ordre de la barre ; l'affiché (absent : -1) passe en dernier, pour qu'il ne soit choisi que seul.
 export function nextWaiting(agents: AgentView[], shown: string | null): string | null {
-  void agents; void shown;
-  throw new Error('not implemented');
+  const at = agents.findIndex((a) => a.id === shown) + 1;
+  return [...agents.slice(at), ...agents.slice(0, at)].find((a) => a.activity === 'waiting')?.id ?? null;
 }

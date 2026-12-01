@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { statusLine } from 'core/vibecoder';
+import { statusLine, waitingLine } from 'core/vibecoder';
+import { phrases } from 'shared/status-line';
 import type { VibeCi, VibeNote, VibePause, VibeRun, VibeStepId, VibeView } from 'technicals/bridge';
 
 const IDS: VibeStepId[] = ['note', 'forme', 'invariants', 'modules', 'revue', 'pr'];
@@ -162,8 +163,8 @@ describe('statusLine', () => {
     expect(statusLine(view('pr', { pr: pending }))).toEqual({ text: 'La PR est ouverte, la CI tourne', yours: false });
   });
 
-  it('la PR ouverte, la CI en échec (pr.ci ko) : elle le dit, sans les noms (la vue de la PR les liste), pas over', () => {
-    expect(statusLine(view('pr', { pr: ko }))).toEqual({ text: 'La PR est ouverte, la CI est en échec', yours: false });
+  it('la PR ouverte, la CI en échec (pr.ci ko) : elle le dit, sans les noms (la vue de la PR les liste), à vous, pas over', () => {
+    expect(statusLine(view('pr', { pr: ko }))).toEqual({ text: 'La PR est ouverte, la CI est en échec', yours: true });
   });
 
   it('la PR ouverte, la CI inconnue (pr.ci absent ou null, gh sans réponse) : elle le dit, ni verte ni over', () => {
@@ -266,7 +267,7 @@ describe('statusLine du correctif express', () => {
   });
 
   it('sans note, la CI en échec, ou inconnue : sa ligne, jamais verte, pas over', () => {
-    expect(noNote({ pr: ko })).toEqual({ text: 'La PR est ouverte, la CI est en échec', yours: false });
+    expect(noNote({ pr: ko })).toEqual({ text: 'La PR est ouverte, la CI est en échec', yours: true });
     for (const p of [pr, { ...pr, ci: null }, { ...pr, state: null }]) {
       expect(noNote({ pr: p })).toEqual({ text: 'La PR est ouverte : état de la CI inconnu', yours: false });
     }
@@ -394,5 +395,82 @@ describe('statusLine du relecteur', () => {
   it('le créateur : ses lignes, comme avant', () => {
     expect(statusLine(view('modules'))?.text).toBe('Le système est arrêté : reprenez');
     expect(statusLine(view('note', { note: null }))?.text).toBe('Demandez la note à l\'agent, dans la conversation');
+  });
+});
+
+describe('waitingLine : la phrase quand l\'agent attend l\'utilisateur', () => {
+  it('« Demandez la note » : null, un agent au repos n\'attend personne', () => {
+    expect(waitingLine(view('note', { note: null }))).toBeNull();
+    expect(waitingLine(view('note', { note: note({ filled: false }) }))).toBeNull();
+  });
+
+  it('« Choisissez la PR à relire » : null ; les autres arrêts du relecteur à vous : leur phrase', () => {
+    expect(waitingLine(rview('note', { pr: null }))).toBeNull();
+    expect(waitingLine(rview('note'))).toBe('Lisez la note, puis jugez-la');
+    expect(waitingLine(rview('pr'))).toBe('Publiez la revue');
+  });
+
+  it('une question ouverte : sa phrase, la même que la ligne', () => {
+    expect(waitingLine(view('note', { questions: [q(1), q(2)] }))).toBe('2 questions : répondez dans le questionnaire');
+    expect(waitingLine(view('modules', { vibe: true, questions: [q(1)], runs: [run()] }))).toBe('1 question : répondez dans le questionnaire');
+  });
+
+  it('le moteur arrêté hors d\'une pause : « reprenez »', () => {
+    expect(waitingLine(view('modules'))).toBe('Le système est arrêté : reprenez');
+  });
+
+  it('la CI en échec, la PR verte, une pause : à vous ; la CI en cours, fusionnée : non', () => {
+    expect(waitingLine(view('pr', { pr: ko }))).toBe('La PR est ouverte, la CI est en échec');
+    expect(waitingLine(view('pr', { pr: ok }))).toBe('La PR est verte : à vous de la fusionner');
+    expect(waitingLine(view('modules', { pause: 'modules' }))).toBe('Essayez l\'appli, puis reprenez');
+    expect(waitingLine(view('pr', { pr: pending }))).toBeNull();
+    expect(waitingLine(view('pr', { pr: { ...pr, state: 'MERGED' } }))).toBeNull();
+  });
+
+  it('sans note, la PR du correctif en échec ou verte : à vous (ce n\'est plus « Demandez la note »)', () => {
+    expect(waitingLine(view('note', { note: null, pr: ko }))).toBe('La PR est ouverte, la CI est en échec');
+    expect(waitingLine(view('note', { note: null, pr: ok }))).toBe('La PR est verte : à vous de la fusionner');
+  });
+
+  it('le système travaille : null', () => {
+    expect(waitingLine(view('modules', { vibe: true, runs: [run()] }))).toBeNull();
+    expect(waitingLine(rview('note', { runs: [run()] }))).toBeNull();
+  });
+
+  it('un relevé en erreur : null', () => {
+    expect(waitingLine(view('modules', { error: 'boom' }))).toBeNull();
+  });
+
+  it('un relevé en anglais : les phrases en anglais', () => {
+    expect(waitingLine(view('modules', { lang: 'en' }))).toBe('The system is stopped: resume');
+    expect(waitingLine(view('note', { lang: 'en', questions: [q(1)] }))).toBe('1 question: answer in the questionnaire');
+    expect(waitingLine(view('note', { lang: 'en', note: null }))).toBeNull();
+    expect(waitingLine(rview('note', { lang: 'en', pr: null }))).toBeNull();
+  });
+});
+
+describe('phrases', () => {
+  it('l\'attente que la ligne ne dit pas : une phrase par cas, dans les deux langues, l\'autorisation nomme l\'outil', () => {
+    for (const lang of ['fr', 'en'] as const) {
+      const w = phrases(lang).wait;
+      expect(w.permission('Bash')).toContain('Bash');
+      for (const text of [w.question, w.answer, w.failed, w.error]) expect(text.length).toBeGreaterThan(10);
+    }
+    expect(phrases('en').wait.answer).not.toBe(phrases('fr').wait.answer);
+  });
+
+  it('une langue inconnue : le français', () => {
+    expect(phrases('xx' as 'fr').line.stopped).toBe(phrases('fr').line.stopped);
+  });
+});
+
+describe('les verdicts comptés par clé de cas', () => {
+  it('un titre en double : « a » et « a n° 2 » sont deux cas ; une marque d\'un cas disparu ne compte pas ; deux fichiers s\'ajoutent', () => {
+    const file = (cases: string[], marks: Record<string, 'ok' | 'ko' | null>) => ({ ...tests(marks)[0], cases, marks });
+    const at = (invariants: VibeView['invariants'], over: Partial<VibeView> = {}) => statusLine(rview('invariants', { invariants, ...over }))?.text;
+    expect(at([file(['a', 'a'], { a: 'ok', 'a n° 2': null })])).toBe('1 test à juger');
+    expect(at([file(['a', 'a'], { a: 'ok', 'a n° 2': 'ko' })])).toBe('0 test à juger');   // les deux jugés : l'étape reste courante, d'après le relevé
+    expect(at([file(['a'], { a: null, gone: 'ok' })])).toBe('1 test à juger');
+    expect(at([file(['a'], { a: null }), file(['b', 'c'], { b: 'ok', c: null })])).toBe('2 tests à juger');
   });
 });

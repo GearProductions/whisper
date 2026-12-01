@@ -74,6 +74,7 @@
   --vc-ko-bg: #432427;
   --vc-ko-edge: #623238;
   --vc-idle: #6b7280;
+  --vc-wait: #3ccfe8;    /* un agent t'attend : le repère des robots, la palette, rien d'autre */
   --vc-violet: #c792ea;  /* une quatrième famille (marque Structure d'une note, modèle Fable) */
   /* Le micro. */
   --vc-mic: #ef7ac0;

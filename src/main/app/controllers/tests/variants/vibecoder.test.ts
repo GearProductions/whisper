@@ -30,6 +30,7 @@ const fake = vi.hoisted(() => {
     loadFile() {} setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {} setResizable() {} setBounds() {}
     getBounds() { return { x: 500, y: 500, width: 64, height: 64 }; }
     isVisible() { return this.visible; } isDestroyed() { return false; } isMinimized() { return false; }
+    isFocused() { return false; }
     show() { this.visible = true; } showInactive() { this.visible = true; } hide() { this.visible = false; }
     focus() { this.emit('focus'); } restore() {} minimize() { this.visible = false; }
   }
@@ -39,7 +40,8 @@ const fake = vi.hoisted(() => {
     tabs: [] as (string | null)[], steps: [] as { id: string; status: string }[],
     git: (() => null) as (args: string[]) => string | null, calls: [] as unknown[][], noChild: false,
     branches: null as string[] | null, synced: [] as string[], prs: null as unknown, login: 'moi' as string | null,
-    found: null as unknown, people: null as unknown,
+    found: null as unknown, people: null as unknown, factsCalls: 0, onFacts: null as null | (() => Promise<void>),   // factsCalls : un relevé de git par relevé de l'agent ; onFacts : le fait attendre ou échouer
+    asked: [] as string[],   // asked : les branches dont gh a été interrogé (prForBranch)
     ignored: [] as string[] | null, ignoredDirs: [] as string[],   // git.ignored : les fichiers que git ignore (null : git en échec), les dossiers demandés
     real: false as boolean,   // le vrai parcours (vibeView), pour les cas qui lisent les validations ; sinon il rend ce qu'il reçoit
     dev: null as 'reload' | 'restart' | null, answer: 0, busy: false, release: (() => {}) as (v?: unknown) => void,
@@ -51,9 +53,10 @@ const fake = vi.hoisted(() => {
 });
 
 vi.mock('electron', () => ({
-  app: { getPath: () => fake.userData, quit: () => {} },
+  app: { getPath: () => fake.userData, quit: () => {}, setBadgeCount: () => true },
   BrowserWindow: class extends fake.Win { constructor() { super(); fake.windows.push(this); } },
   screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
+  Notification: class { static isSupported() { return false; } on() {} show() {} },
   shell: { openExternal: (url: string) => { fake.opened.push(url); }, showItemInFolder: (file: string) => { fake.revealed.push(file); } }, clipboard: {},
   // Le décodeur d'images d'Electron ne lit rien : un GIF part tel quel, un PNG est refusé.
   nativeImage: { createFromBuffer: () => ({ isEmpty: () => true }) },
@@ -85,7 +88,7 @@ vi.mock('technicals/claude', () => ({
 vi.mock('technicals/git', () => ({
   gitRun: () => async (args: string[]) => fake.git(args),
   gitReader: () => ({
-    facts: async () => fake.facts, commit: async () => fake.diff,
+    facts: async () => { fake.factsCalls++; if (fake.onFacts) await fake.onFacts(); return fake.facts; }, commit: async () => fake.diff,
     show: async (ref: string, p: string) => { fake.reads.push(['show', ref, p]); return fake.shown; },
     forkPoint: async (base: string) => { fake.reads.push(['forkPoint', base]); await fake.onFork?.(); return fake.fork; },
     ignored: async (d: string) => { fake.ignoredDirs.push(d); return fake.ignored; },
@@ -98,7 +101,7 @@ vi.mock('technicals/git', () => ({
 vi.mock('technicals/github', async (original) => ({
   ...await original<typeof import('technicals/github')>(),
   githubReader: () => ({
-    prForBranch: async () => fake.found, prState: async () => null, prPeople: async () => fake.people,
+    prForBranch: async (branch: string) => { fake.asked.push(branch); return fake.found; }, prState: async () => null, prPeople: async () => fake.people,
     openPrs: async () => fake.prs, login: async () => fake.login,
   }),
 }));
@@ -236,6 +239,7 @@ beforeEach(() => {
   fake.prs = null;
   fake.login = 'moi';
   fake.found = null;
+  fake.asked = [];
   fake.people = null;
   fake.ignored = [];
   fake.ignoredDirs = [];
@@ -2965,5 +2969,124 @@ describe('0.15.0 : les invariants cas par cas', () => {
     write(inv(`${blobSha(text)}.md`), `# ${VARIANT}\n`);
     await open();
     expect(fs.existsSync(inv(`${blobSha(text)}.json`))).toBe(false);
+  });
+});
+
+// 0.16.0-un-agent-t-attend : le relevé d'un autre agent (surveyQuiet), sans page, sans forcer gh, sans attendre.
+describe('0.16.0 : surveyQuiet, le relevé d\'un autre agent', () => {
+  const OPEN = { number: 12, title: '', url: '', state: 'OPEN', base: 'main', head: 'feat/0.8.0-essai' };
+  const realNow = Date.now.bind(Date);
+  let skew = 0;      // le temps avancé (Date.now seul : les minuteries et quiet() restent vraies)
+  beforeEach(() => { skew = 0; vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew); fake.onFacts = null; });
+  afterEach(() => { vi.mocked(Date.now).mockRestore(); });
+
+  // Des agents de plus, chacun son dossier (le cache de gh est par dossier) ; à poser avant d'ouvrir le panneau.
+  async function others(...ids: string[]) {
+    const { loadConfig, saveConfig } = await import('app/settings');
+    saveConfig({ agents: [...loadConfig().agents!, ...ids.map((id) => {
+      const d = path.join(fake.userData, id); fs.mkdirSync(d);
+      return { id, dir: d, name: id, model: '', effort: '', mode: 'default', sessionId: null };
+    })] });
+    return ids.map((id) => loadConfig().agents!.find((a) => a.id === id)!);
+  }
+  const forks = () => fake.factsCalls;   // les relevés faits
+
+  it('un autre agent : relevé, retenu par lastView, rien envoyé à la page', async () => {
+    const [a2] = await others('a2');
+    const { vibes } = await open();
+    const sent = vibes().length;
+    const { surveyQuiet, lastView } = await import('app/controllers');
+    const view = await surveyQuiet(a2);
+    expect(view).toMatchObject({ agentId: 'a2' });
+    expect(lastView('a2')).toBe(view);
+    expect(vibes()).toHaveLength(sent);
+    expect(vibes().filter((v) => v?.agentId === 'a2')).toEqual([]);
+  });
+
+  it('gh déjà demandé il y a moins de 60 s : pas redemandé ; passé 60 s : redemandé (le cache, jamais forcé)', async () => {
+    const [a2] = await others('a2');
+    await open();
+    fake.asked = [];
+    const { surveyQuiet } = await import('app/controllers');
+    await surveyQuiet(a2); await settle();
+    expect(fake.asked).toHaveLength(1);
+    await surveyQuiet(a2); await settle();
+    skew = 59_000;
+    await surveyQuiet(a2); await settle();
+    expect(fake.asked).toHaveLength(1);
+    skew = 61_000;
+    await surveyQuiet(a2); await settle();
+    expect(fake.asked).toHaveLength(2);
+  });
+
+  it('pendant son relevé, celui de l\'affiché ne l\'attend pas', async () => {
+    const [a2] = await others('a2');
+    const { vibes } = await open();
+    const { surveyQuiet, refreshVibe, lastView } = await import('app/controllers');
+    let held = false;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    fake.onFacts = async () => { fake.onFacts = null; held = true; await gate; };   // le relevé de a2 reste en route
+    const quietly = surveyQuiet(a2);
+    await vi.waitFor(() => expect(held).toBe(true));
+    const sent = vibes().length;
+    await refreshVibe({ now: true });   // se résout alors que a2 attend toujours
+    expect(vibes().length).toBeGreaterThan(sent);
+    expect(lastView('a2')).toBeNull();
+    release();
+    expect(await quietly).toMatchObject({ agentId: 'a2' });
+  });
+
+  it('deux appels pour le même agent : un seul relevé, la même vue ; l\'appel d\'après en refait un', async () => {
+    const [a2] = await others('a2');
+    await open();
+    const { surveyQuiet } = await import('app/controllers');
+    const [one, two] = await Promise.all([surveyQuiet(a2), surveyQuiet(a2)]);
+    expect(one).not.toBeNull();
+    expect(two).toBe(one);   // une seule vue : un seul relevé
+    expect(await surveyQuiet(a2)).not.toBe(one);   // le relevé fini, l'appel d'après en refait un
+  });
+
+  it('un relevé en échec : null, et l\'agent peut être relevé de nouveau', async () => {
+    const [a2] = await others('a2');
+    await open();
+    const { surveyQuiet, lastView } = await import('app/controllers');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    fake.onFacts = async () => { fake.onFacts = null; throw new Error('git en panne'); };
+    expect(await surveyQuiet(a2)).toBeNull();
+    expect(lastView('a2')).toBeNull();
+    error.mockRestore();
+    expect(await surveyQuiet(a2)).toMatchObject({ agentId: 'a2' });
+  });
+
+  it('l\'affiché : null, aucun relevé', async () => {
+    const [a1] = [(await import('app/settings')).loadConfig().agents![0]];
+    await open();
+    await settle();
+    const { surveyQuiet } = await import('app/controllers');
+    const before = forks();
+    expect(await surveyQuiet(a1)).toBeNull();
+    expect(forks()).toBe(before);
+  });
+
+  it('la minuterie : un autre agent à PR ouverte relevé (au plus toutes les 60 s), un sans PR non', async () => {
+    const [a2, a3] = await others('a2', 'a3');
+    await open();
+    const { surveyQuiet, lastView } = await import('app/controllers');
+    await surveyQuiet(a3); await settle();   // gh : aucune PR pour a3
+    fake.found = OPEN;
+    await surveyQuiet(a2); await settle();   // gh : une PR ouverte pour a2, connue du relevé suivant
+    const [v2, v3] = [lastView('a2'), lastView('a3')];
+    expect(v2).not.toBeNull();
+    // moins de 60 s depuis son relevé : la minuterie n'y touche pas
+    vi.advanceTimersByTime(4000); await settle();
+    expect(lastView('a2')).toBe(v2);
+    // passé 60 s : a2 relevé, pas a3
+    skew = 61_000;
+    vi.advanceTimersByTime(4000);
+    await vi.waitFor(() => expect(lastView('a2')).not.toBe(v2));
+    await settle();
+    expect(lastView('a3')).toBe(v3);
+    expect(lastView('a1')).toMatchObject({ agentId: 'a1' });
   });
 });

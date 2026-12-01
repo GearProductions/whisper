@@ -12,25 +12,22 @@
 import type { AgentEvent, AgentView } from 'shared/bridge';
 import type { RobotState } from './entries';
 
-const KIND = { asking: 'asking', failed: 'error' } as const;
-
-export function agentEvents(before: AgentView[], after: AgentView[], shown: string | null, _focused?: boolean): AgentEvent[] {
+// Un passage en attente : un autre agent que l'affiché, ou l'affiché fenêtre sans le focus ; déjà en attente : rien.
+export function agentEvents(before: AgentView[], after: AgentView[], shown: string | null, focused = true): AgentEvent[] {
   const events: AgentEvent[] = [];
   for (const a of after) {
-    if (a.id === shown) continue;
-    const was = before.find((b) => b.id === a.id)?.activity ?? 'idle';
-    if (a.activity === was || !(a.activity in KIND)) continue;
-    events.push({ agentId: a.id, kind: KIND[a.activity as keyof typeof KIND], detail: a.detail });
+    if (a.activity !== 'waiting' || (a.id === shown && focused)) continue;
+    if (before.find((b) => b.id === a.id)?.activity === 'waiting') continue;
+    events.push({ agentId: a.id, kind: 'waiting', detail: a.detail });
   }
   return events;
 }
 
-export function waitingCount(list: AgentView[]): number {
-  void list;
-  throw new Error('not implemented');
-}
+export const waitingCount = (list: AgentView[]): number => list.filter((a) => a.activity === 'waiting').length;
+
+// Ce qui compte du robot : sa conversation et son signal de courses, pas ses tâches de fond (RobotState).
+const moved = (a: RobotState | undefined, b: RobotState) => !a || a.status !== b.status || a.unread !== b.unread || a.signal !== b.signal;
 
 export function movedOthers(before: Record<string, RobotState>, after: Record<string, RobotState>, shown: string | null): string[] {
-  void before; void after; void shown;
-  throw new Error('not implemented');
+  return Object.keys(after).filter((id) => id !== shown && moved(before[id], after[id]));
 }

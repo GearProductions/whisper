@@ -65,12 +65,15 @@ const sub = (a: Partial<AgentView>) => {
   return text('.vc-pal-sub');
 };
 
-it('un agent failed : « en échec », jamais « en pause »', () => {
-  expect(sub({ activity: 'failed' })).toEqual(['en échec']);
+it('l\'état : « travaille », « t\'attend » (data-activity waiting : sa couleur, --vc-wait), « au repos »', () => {
+  expect(sub({ activity: 'working' })).toEqual(['travaille']);
+  expect(sub({ activity: 'waiting' })).toEqual(['t\'attend']);
+  expect(page.querySelector('.vc-pal-sub')!.getAttribute('data-activity')).toBe('waiting');
+  expect(sub({ activity: 'idle' })).toEqual(['au repos']);
 });
 
-it('un agent au repos avec des tâches de fond : le dit', () => {
+it('un agent au repos avec des tâches de fond : le dit ; au travail ou en attente, l\'état', () => {
   expect(sub({ activity: 'idle', tasks: 2 })).toEqual(['surveille 2 tâches de fond']);
-  expect(sub({ activity: 'idle' })).toEqual(['au repos']);
   expect(sub({ activity: 'working', tasks: 2 })).toEqual(['travaille']);
+  expect(sub({ activity: 'waiting', tasks: 2 })).toEqual(['t\'attend']);
 });
