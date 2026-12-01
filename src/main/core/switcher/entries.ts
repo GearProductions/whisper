@@ -6,8 +6,9 @@
  *  attente, la première qui vaut : sa conversation ou une course demande une réponse (la question donnée, une
  *  autorisation ; sinon wait.question) ; la ligne d'état de son dernier relevé attend l'utilisateur (waitingLine :
  *  « Demandez la note » et « Choisissez la PR » n'attendent personne) ; sa conversation ou une course non vue en échec
- *  (wait.error, wait.failed) ; son tour fini, la réponse pas lue (wait.answer) ; sinon null. Pendant un tour (la
- *  conversation au travail) : null, il préviendra à la fin. Une course finie seule (signal 'done') n'attend personne.
+ *  (wait.error, wait.failed) ; son tour fini, la réponse pas lue (wait.answer) ; sinon null. En plein tour (la
+ *  conversation au travail) : null, même si la ligne d'état attend déjà l'utilisateur ; il prévient à la fin de son
+ *  tour, comme Claude Code. Une action finie seule (signal 'done'), sans échec ni question, n'attend personne.
  *  Les phrases dans la langue de son relevé (français sans relevé).
  *  activityOf(st & { wait? }): AgentActivity — deux états : 'working' (son tour, ou une course qui travaille, et rien
  *  qui l'attende), 'waiting' (wait), sinon 'idle' ; 'asking', 'done' et 'failed' partent. detail : la phrase de wait.
