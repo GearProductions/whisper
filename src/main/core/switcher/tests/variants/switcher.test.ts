@@ -27,10 +27,14 @@ describe('waitOf', () => {
     expect(waitOf(st(), null, view())).toBe(YOURS);
     expect(waitOf(st(), null, noNote)).toBeNull();
   });
-  it('en plein tour : rien, même si la ligne attend ; son tour fini : la phrase de la ligne', () => {
+  it('en plein tour : rien, même si la ligne attend ; la réponse lue, la phrase de la ligne reprend', () => {
     expect(waitOf(st('working'), null, view())).toBeNull();
     expect(waitOf(st('working', true, 'failed'), null, view())).toBeNull();
-    expect(waitOf(st('idle', true), null, view())).toBe(YOURS);
+    expect(waitOf(st('idle', false), null, view())).toBe(YOURS);
+  });
+  it('un tour fini non lu : la phrase de la réponse, pas celle d\'un relevé d\'avant le tour', () => {
+    expect(waitOf(st('idle', true), null, view())).toBe('L\'agent a fini : lisez sa réponse');
+    expect(waitOf(st('idle', true), null, view({ lang: 'en' }))).toBe('The agent is done: read its reply');
   });
   it('une course qui travaille, rien qui attende : rien', () => {
     expect(waitOf(st('idle', false, 'working'), null, noNote)).toBeNull();
@@ -50,11 +54,13 @@ describe('waitOf', () => {
     expect(waitOf(st('idle', false, 'done'), null, null)).toBeNull();
     expect(waitOf(st('idle', false, 'done'), null, noNote)).toBeNull();
   });
-  it('la première phrase qui vaut : la question, puis la ligne, puis l\'erreur ou l\'échec, puis la réponse', () => {
+  it('la première phrase qui vaut : la question, puis la réponse non lue, puis la ligne, puis l\'erreur ou l\'échec', () => {
     expect(waitOf(st('asking', true, 'failed'), 'q ?', view())).toBe('q ?');
-    expect(waitOf(st('error', true, 'failed'), null, view())).toBe(YOURS);
-    expect(waitOf(st('error', true, 'failed'), null, null)).toBe('La conversation est en erreur');
-    expect(waitOf(st('idle', true, 'failed'), null, null)).toBe('Une action est en échec');
+    expect(waitOf(st('error', true, 'failed'), null, view())).toBe('L\'agent a fini : lisez sa réponse');
+    expect(waitOf(st('error', false, 'failed'), null, view())).toBe(YOURS);
+    expect(waitOf(st('error', false, 'failed'), null, null)).toBe('La conversation est en erreur');
+    expect(waitOf(st('idle', false, 'failed'), null, null)).toBe('Une action est en échec');
+    expect(waitOf(st('idle', true, 'failed'), null, null)).toBe('L\'agent a fini : lisez sa réponse');
   });
   it('un relevé en erreur : sa ligne ne dit rien, le reste vaut', () => {
     expect(waitOf(st('idle', true), null, view({ error: 'boom' }))).toBe('L\'agent a fini : lisez sa réponse');

@@ -4,11 +4,11 @@
  *  puis ses enfants, de la couleur de la tête.
  *  Un agent t'attend (note 0.16.0-un-agent-t-attend) : waitOf(st, question, view): string | null — la phrase de son
  *  attente, la première qui vaut : sa conversation ou une course demande une réponse (la question donnée, une
- *  autorisation ; sinon wait.question) ; la ligne d'état de son dernier relevé attend l'utilisateur (waitingLine :
- *  « Demandez la note » et « Choisissez la PR » n'attendent personne) ; sa conversation ou une course non vue en échec
- *  (wait.error, wait.failed) ; son tour fini, la réponse pas lue (wait.answer) ; sinon null. En plein tour (la
- *  conversation au travail) : null, même si la ligne d'état attend déjà l'utilisateur ; il prévient à la fin de son
- *  tour, comme Claude Code. Une action finie seule (signal 'done'), sans échec ni question, n'attend personne.
+ *  autorisation ; sinon wait.question) ; en plein tour (la conversation au travail) rien : il prévient à la fin de son
+ *  tour, comme Claude Code, même si la ligne d'état attend déjà l'utilisateur ; son tour fini, la réponse pas lue
+ *  (wait.answer : vraie sans attendre le relevé, que le tour a pu périmer ; lue, la ligne d'état reprend) ; la ligne
+ *  d'état de son dernier relevé attend l'utilisateur (waitingLine : « Demandez la note » et « Choisissez la PR »
+ *  n'attendent personne) ; sa conversation ou une course non vue en échec (wait.error, wait.failed) ; sinon null. Une action finie seule (signal 'done'), sans échec ni question, n'attend personne.
  *  Les phrases dans la langue de son relevé (français sans relevé).
  *  activityOf(st & { wait? }): AgentActivity — deux états : 'working' (son tour, ou une course qui travaille, et rien
  *  qui l'attende), 'waiting' (wait), sinon 'idle' ; 'asking', 'done' et 'failed' partent. detail : la phrase de wait.
@@ -36,11 +36,11 @@ export function waitOf(st: RobotState, question: string | null, view: VibeView |
   const p = phrases(view?.lang ?? 'fr').wait;
   if (st.status === 'asking' || st.signal === 'asking') return question || p.question;
   if (st.status === 'working') return null;   // en plein tour : il prévient à la fin, comme Claude Code
+  if (st.unread) return p.answer;   // le tour vient de finir : vrai sans attendre le relevé, que le tour a pu périmer
   const line = view && waitingLine(view);
   if (line) return line;
   if (st.status === 'error') return p.error;
   if (st.signal === 'failed') return p.failed;
-  if (st.unread) return p.answer;
   return null;
 }
 
