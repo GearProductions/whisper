@@ -41,6 +41,10 @@
  *  les robots des agents dans l'en-tête de VibeCoder (agent-notices : clic, l'afficher ; l'affiché, la
  *  palette ; clic droit, son menu) et le bip de la réponse (660 Hz, réglage Bip) quand le principal le demande
  *  (AgentsState.beep : un agent vient de passer en attente, avec sa notification ; note 0.16.0-un-agent-t-attend),
+ *  Mes PR (note 0.16.0-mes-pr) : la vue ouverte ou fermée ici (l'icône d'agent-notices, un second clic ou Échap la
+ *  referme ; AgentsState.showPrs, le clic d'une notification, l'ouvre), ses PR (AgentsState.prs) passées à my-prs-view
+ *  dans vibe-coder ; un clic sur une PR (prPick de core/switcher) : conv.showAgent, sinon conv.openLink de son adresse,
+ *  aucun canal de plus,
  *  l'historique à la place du fil dans la colonne de VibeCoder (🕘), ⚙ Réglages : la page des réglages
  *  (SettingsPage, par-dessus l'écran) ouverte par conv.settings(null), les micros énumérés ici (listInputs) ;
  *  un réglage ou une commande (onSet, onRun) passe par conv.settings(op), qui rend la page relue, montrée à

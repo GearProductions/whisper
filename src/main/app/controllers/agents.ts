@@ -10,6 +10,10 @@
  *  l'état du robot bouge (movedOthers : un tour fini, une course finie, le questionnaire écrit) est relevé
  *  (surveyQuiet), puis la liste repart. watchAgents, au lancement (app/lifecycle) : chaque agent relevé une fois, puis
  *  la liste posée sans notification ni bip (ce qui attendait déjà n'est pas un passage) ; avant, aucun événement.
+ *  Mes PR (note 0.16.0-mes-pr) : pushAgents envoie aussi les PR de tous les projets (AgentsState.prs, myPrsPush de
+ *  controllers/my-prs) ; une PR sans agent qui passe en attente (prête ou CI rouge) : sa notification (notifyPrs) et le
+ *  bip, comme un agent ; le compteur compte aussi les PR qui attendent (prsWaitingCount ; celle dont la branche a son
+ *  agent est portée par son robot, jamais deux fois) ; showMyPrs demandé (takeShowPrs) : AgentsState.showPrs, une fois.
  *  Chaque lancement de Claude Code (tour, sonde) reçoit
  *  le plugin de VibeCoder, le dossier de sorties de l'agent, le dossier d'artefacts de son projet et son
  *  environnement (le port du socket et le jeton du robot, en mémoire : jamais sur le disque ni vers la page ; socket fermé, aucun).

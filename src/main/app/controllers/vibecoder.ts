@@ -149,6 +149,9 @@
  *  relevé de l'affiché ni ne l'attend. L'affiché : rien (refreshVibe le relève). La minuterie déjà en place (toutes
  *  les 4 s, panneau visible) relève aussi par lui chaque autre agent dont la PR est ouverte au dernier relevé ; aucune
  *  minuterie de plus. null : le relevé a échoué, ou c'est l'affiché.
+ *  Mes PR (note 0.16.0-mes-pr) : la même minuterie appelle aussi surveyMyPrs (controllers/my-prs), panneau visible
+ *  seulement ; fromGh est exportée, avec ce qu'elle fait quand la réponse change (changed : par défaut un relevé de
+ *  plus ; Mes PR : pushAgents).
  *  Vérifier, puis valider la note (0.15.0, note skills-humain-ia ; 0.16.0 : deux gestes). Vérifier : l'action design-check
  *  par son canal (conv:vibeRun, runVibeAction ; proposée au relevé dès que la note est rédigée, relançable à volonté ;
  *  retenue par une course ou une action directe, busy ou changing : en file, queueStart de controllers/runs) ; au départ
@@ -233,7 +236,8 @@
  *  Utilisé par : app/ipc (runVibeAction, vibeRunOp, draftVibe, dropOnArtifacts), app/menus, controllers/conversation,
  *  controllers/runs, controllers/agents et controllers/module-code
  *  (lastView), controllers/artifacts et controllers/artifact-ops (lastView),
- *  controllers/commands (startAction, runDirect, editDraft, surveyAgent), controllers/agents (surveyQuiet). */
+ *  controllers/commands (startAction, runDirect, editDraft, surveyAgent), controllers/agents (surveyQuiet),
+ *  controllers/my-prs (fromGh). */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -356,9 +360,11 @@ let timer: ReturnType<typeof setInterval> | null = null;
 export const lastView = (agentId: string): VibeView | null => last.get(agentId) ?? null;
 
 // gh : la dernière réponse à cette question (null : pas encore, ou échec) ;
-// plus vieille que 60 s, ou jamais posée : redemandée en fond, et un relevé
-// de plus si la réponse change. Le relevé n'attend jamais gh (I-29).
-function fromGh<T>(key: string, ask: () => Promise<T | null>): T | null {
+// plus vieille que 60 s, ou jamais posée : redemandée en fond, et `changed` si la
+// réponse change (par défaut un relevé de plus). Le relevé n'attend jamais gh (I-29).
+// Exportée pour controllers/my-prs (Mes PR : changed, pushAgents).
+export function fromGh<T>(key: string, ask: () => Promise<T | null>, changed: () => void = () => { void refreshVibe({ now: true }); }): T | null {
+  void changed;
   const hit = ghCache.get(key);
   if (!hit || (!hit.pending && Date.now() - hit.at > GH_MS)) {
     if (ghCache.size > 200) ghCache.clear();

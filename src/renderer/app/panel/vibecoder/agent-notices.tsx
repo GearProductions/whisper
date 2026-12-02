@@ -10,18 +10,22 @@
  *  palette, portée Agents). Un autre : clic → onShow (il est affiché). Clic droit sur n'importe lequel :
  *  onMenu (son menu, F-56). Infobulle : l'agent, son titre s'il est un enfant, son état, ses tâches de fond au repos,
  *  et s'il attend la phrase de son attente (detail : celle de sa ligne d'état, la même que la notification).
+ *  Puis, après les robots et avant + (note 0.16.0-mes-pr), une seule icône Mes PR (onPrs : ouvrir ou fermer la vue ;
+ *  prsOpen : enfoncée quand elle est ouverte) ; elle porte le repère --vc-wait quand une PR t'attend (prsWaiting de
+ *  core/switcher), son infobulle le nombre ; sans onPrs, pas d'icône.
  *  Puis + : Nouvel agent (onAdd).
  *  Ne connaît pas : le pont (que des rappels), le bip (panel-app). Utilisé par : panel-app (dans l'en-tête de vibe-coder). */
 import type { CSSProperties } from 'react';
 import { agentWhere, tasksShown } from 'core/switcher';
 import type { Strings } from 'core/vibecoder';
-import type { AgentView } from 'technicals/bridge';
+import type { AgentView, MyPr } from 'technicals/bridge';
 import { Robot } from './icons';
 import './agent-notices.css';
 
 type Props = {
   agents: AgentView[]; shown: string | null; t: Strings;
   onShow(agentId: string): void; onOpen(): void; onMenu(agentId: string): void; onAdd(): void;
+  prs?: MyPr[]; prsOpen?: boolean; onPrs?(): void;
 };
 
 export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd }: Props) {

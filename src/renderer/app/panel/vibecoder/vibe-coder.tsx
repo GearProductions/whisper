@@ -24,8 +24,10 @@
  *  au centre, en tête, le fil d'Ariane (breadcrumb : il dit où l'on en est ; y
  *  choisir une étape ferme la vue des branches ; il porte le bouton du moteur, en créateur
  *  seulement : Reprendre, l'action `vibe`, et pendant que le système enchaîne, Arrêter, soit set vibe false ; ni libellé ni infobulle ne disent « Vibe »),
- *  l'erreur du relevé, et la vue des branches (branches-view) si elle
- *  est ouverte, sinon l'étape choisie (step-views : son en-tête porte ses
+ *  l'erreur du relevé, et la vue Mes PR (`prs`, donnée par panel-app, note 0.16.0-mes-pr) si elle est ouverte,
+ *  sinon la vue des branches (branches-view) si elle
+ *  est ouverte, sinon l'étape choisie (choisir une étape, la vue des branches ou les Artefacts ferme Mes PR :
+ *  onPrsClose) (step-views : son en-tête porte ses
  *  actions) ; le système enchaîne ou pas, le
  *  même fil d'Ariane et la même étape ; à droite, en onglets, la conversation (reçue en
  *  children) avec, au bout de la rangée, 🕘 : l'historique (`history`, donné
@@ -109,6 +111,8 @@ type Props = {
   onSettings(): void;          // ⚙ Réglages
   others?: ReactNode;          // les robots des agents et leurs notices (agent-notices, panel-app), tout à gauche ; absent jusqu'au premier agents:state
   branchesAsk?: number;        // +1 : ouvre la vue des branches (Ctrl+Maj+B, la palette) et ferme les Artefacts
+  prs?: ReactNode;             // la vue Mes PR, ouverte (panel-app : my-prs-view) : elle prend le centre, comme la vue des branches
+  onPrsClose?(): void;         // choisir une étape, la vue des branches ou les Artefacts ferme Mes PR
   historyOpen: boolean;        // l'historique prend la place du fil
   onHistory(): void;           // 🕘 : l'ouvre / le ferme
   history: ReactNode;          // la liste de l'historique (panel-app)

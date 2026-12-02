@@ -1,0 +1,3 @@
+/* La vue Mes PR (my-prs-view), à l'allure de la vue des branches : une liste en un seul cadre, une ligne par PR
+   (le projet, le titre, la CI, la revue, « prête à fusionner »), le repère d'une PR qui t'attend dans la seule
+   couleur réservée à ça (--vc-wait). Sous .vc, couleurs de core/ui/theme.css. */
