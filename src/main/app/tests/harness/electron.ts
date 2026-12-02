@@ -52,7 +52,7 @@ export function fakeElectron(extra: { app?: object } & Record<string, unknown> =
   const schemes = new Map<string, (req: Request) => Response | Promise<Response>>();
   const ask = (...a: unknown[]) => { dialog.asked.push(a.at(-1)); return a.at(-1); };
   const module = {
-    app: { getPath: () => current.dir, getAppMetrics: () => [], getVersion: () => '0.0.0', quit: () => {}, ...appExtra },
+    app: { getPath: () => current.dir, getAppMetrics: () => [], getVersion: () => '0.0.0', quit: () => {}, setBadgeCount: () => true, ...appExtra },
     BrowserWindow: class extends FakeWin { constructor() { super(); wins.push(this); } },
     screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
     ipcMain: {

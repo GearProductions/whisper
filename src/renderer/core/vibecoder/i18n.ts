@@ -52,10 +52,14 @@
  *  de chaque source (l'alignement, la preuve, la revue, la CI), la phrase sans décision, l'infobulle de la bulle, les
  *  remarques de la revue (« 10 remarques, 9 appliquées, 1 écartée ») ; express et expressTitle disent le repère à côté de
  *  la ligne d'état, qui reste l'interrupteur.
+ *  Un agent t'attend (note 0.16.0-un-agent-t-attend) : les phrases de la ligne d'état (statusLine,
+ *  essentialReview.statusLine, pause, runProgress) viennent de shared/status-line (phrases), une seule copie pour la
+ *  page et le principal ; activity : « travaille », « t'attend », « au repos ».
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
-  AgentActivity, AgentView, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibePause, VibeRunProgress, VibeStepId,
+  AgentActivity, AgentView, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId,
 } from 'technicals/bridge';
+import { phrases } from 'shared/status-line';
 import type { MenuEntry } from './artifact-clipboard';
 import type { NameProblem } from './artifact-tree';
 import type { Tag } from './tags';
@@ -64,18 +68,6 @@ type Choices = [string, string][]; // [valeur, libellé]
 // Un réglage de la page ; `model:<id>` et `effort:<id>` (une action) prennent le libellé de l'élément.
 export type FixedSettingKey = Exclude<SettingKey, `model:${string}` | `effort:${string}`>;
 export type PaletteAction = 'new-agent' | 'create-branch' | 'branches' | 'stash';
-
-// L'avancement d'une course, partie par partie : une partie à 0 ou fausse est absente.
-const progressParts = (p: VibeRunProgress, l: { wave: string; modules: string; fixes: (n: number) => string; opus: string }) => {
-  const done = Math.min(p.done, p.total);
-  return [
-    p.stage, // l'étape de la course, telle que le fil la donne : jamais traduite
-    p.wave > 0 && `${l.wave} ${p.wave}`,
-    p.total > 0 && `${done}/${p.total} ${l.modules}`,
-    p.fixes > 0 && l.fixes(p.fixes),
-    p.opus && l.opus,
-  ].filter(Boolean).join(' · ');
-};
 
 const fr = {
   locale: 'fr-FR',
@@ -116,49 +108,13 @@ const fr = {
     remarks: (total: number, applied: number, dropped: number) =>
       `${total} remarque${total > 1 ? 's' : ''}, ${applied} appliquée${applied > 1 ? 's' : ''}, ${dropped} écartée${dropped > 1 ? 's' : ''}`,
   },
-  pause: {
-    note: 'La note a changé : vérifiez-la, puis validez-la',
-    'withdrawn:forme': 'Vous avez retiré la validation de la forme : modifiez-la ou revalidez-la pour reprendre',
-    'withdrawn:invariants': 'Vous avez retiré la validation des invariants : modifiez-les ou revalidez-les pour reprendre',
-    'withdrawn:modules': 'Vous avez retiré la validation des modules : modifiez-les ou revalidez-les pour reprendre',
-  } as Record<Exclude<VibePause, 'invariants' | 'modules'>, string>,
+  pause: phrases('fr').pause,
   // status-line : la ligne qui dit où on en est (pause : celles d'invariants et de modules ; la note et les ✓ retirés, `pause` plus haut).
-  statusLine: {
-    noNote: 'Demandez la note à l\'agent, dans la conversation',
-    questions: (n: number) => `${n} question${n > 1 ? 's' : ''} : répondez dans le questionnaire`,
-    verifyNote: 'Vérifiez, puis validez la note',
-    applyNote: 'La note est validée : reprenez pour que le système l\'applique',
-    working: 'Le système travaille',
-    run: (what: string) => `Le système travaille : ${what}`,
-    step: {
-      note: 'Le système vérifie la note', forme: 'Le système pose la forme', invariants: 'Le système écrit les invariants',
-      modules: 'Le système écrit les modules', revue: 'Le système relit le diff', pr: 'Le système s\'occupe de la PR',
-    } as Record<VibeStepId, string>,
-    pause: { invariants: 'Regardez vos règles, puis reprenez', modules: 'Essayez l\'appli, puis reprenez' },
-    relook: 'Des tests ont changé : regardez vos règles, puis reprenez',
-    toReview: (n: number) => `${n} test${n > 1 ? 's' : ''} à revoir : dites à l'agent quoi corriger`,
-    ciRunning: 'La PR est ouverte, la CI tourne',
-    ciFailed: 'La PR est ouverte, la CI est en échec',
-    ciUnknown: 'La PR est ouverte : état de la CI inconnu',
-    green: 'La PR est verte : à vous de la fusionner',
-    merged: 'La PR est fusionnée',
-    closed: 'La PR est fermée, sans avoir été fusionnée',
-    stopped: 'Le système est arrêté : reprenez',
-  },
+  statusLine: phrases('fr').line,
   // La revue essentielle (relecteur) : les arrêts, la ligne d'état, Préparer la revue, et les phrases des vues réécrites.
   essentialReview: {
     steps: { note: 'Note', invariants: 'Règles', revue: 'Essai', pr: 'Publier' } as Partial<Record<VibeStepId, string>>,
-    statusLine: {
-      choosePr: 'Choisissez la PR à relire, dans la vue des branches',
-      switchBranch: 'Passez sur la branche de la PR',
-      reading: (what: string) => `Le système lit : ${what}`,
-      prepare: 'Préparez la revue',
-      judgeNote: 'Lisez la note, puis jugez-la',
-      toJudge: (n: number) => `${n} test${n > 1 ? 's' : ''} à juger`,
-      tryApp: (n: number) => (n ? `Essayez l'appli : ${n} case${n > 1 ? 's' : ''} à cocher` : 'Essayez l\'appli'),
-      publish: 'Publiez la revue',
-      published: 'La revue est publiée',
-    },
+    statusLine: phrases('fr').review,
     prepare: {
       label: 'Préparer la revue',
       title: 'Lance d\'un coup les lectures qui manquent : la note, le pseudo-code des tests, l\'alignement, le code et le plan de test à l\'écran. Rien ne part tout seul.',
@@ -211,9 +167,7 @@ const fr = {
   mode: 'Mode',
   modelTitle: 'Le modèle de l\'agent, comme dans son menu',
   effortTitle: 'L\'effort de l\'agent, comme dans son menu',
-  runProgress: (p: VibeRunProgress) => progressParts(p, {
-    wave: 'vague', modules: 'modules', fixes: (n) => `${n} correction${n > 1 ? 's' : ''}`, opus: 'relance Opus',
-  }),
+  runProgress: phrases('fr').runProgress,
   modeTitle: 'Le mode de l\'agent, comme dans son menu',
   models: [['', 'défaut'], ['fable', 'Fable (plus cher)'], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']] as Choices,
   efforts: [['', 'défaut'], ['low', 'faible'], ['medium', 'moyen'], ['high', 'élevé'], ['xhigh', 'très élevé'], ['max', 'maximal']] as Choices,
@@ -308,7 +262,7 @@ const fr = {
   paletteScopes: { all: 'Tout', agents: 'Agents', branches: 'Branches', prs: 'PR' },
   paletteGroups: { branches: 'Branches', prs: 'Pull requests', actions: 'Actions' },
   activity: {
-    working: 'travaille', asking: 'attend ta réponse', done: 'vient de finir', failed: 'en échec', idle: 'au repos',
+    working: 'travaille', waiting: 't\'attend', idle: 'au repos',
   } as Record<AgentActivity, string>,
   paletteActions: {
     'new-agent': { label: 'Nouvel agent…', keys: 'Ctrl+N' },
@@ -384,48 +338,12 @@ const en: Strings = {
     remarks: (total, applied, dropped) =>
       `${total} remark${total > 1 ? 's' : ''}, ${applied} applied, ${dropped} dropped`,
   },
-  pause: {
-    note: 'The note changed: check it, then approve it',
-    'withdrawn:forme': 'You withdrew the approval of the shape: change it or approve it again to resume',
-    'withdrawn:invariants': 'You withdrew the approval of the invariants: change them or approve them again to resume',
-    'withdrawn:modules': 'You withdrew the approval of the modules: change them or approve them again to resume',
-  },
+  pause: phrases('en').pause,
   // status-line
-  statusLine: {
-    noNote: 'Ask the agent for the note, in the conversation',
-    questions: (n) => `${n} question${n > 1 ? 's' : ''}: answer in the questionnaire`,
-    verifyNote: 'Check, then approve the note',
-    applyNote: 'The note is approved: resume for the system to apply it',
-    working: 'The system is working',
-    run: (what) => `The system is working: ${what}`,
-    step: {
-      note: 'The system is checking the note', forme: 'The system is setting up the shape', invariants: 'The system is writing the invariants',
-      modules: 'The system is writing the modules', revue: 'The system is reviewing the diff', pr: 'The system is handling the PR',
-    },
-    pause: { invariants: 'Look at your rules, then resume', modules: 'Try the app, then resume' },
-    relook: 'Some tests changed: look at your rules, then resume',
-    toReview: (n: number) => `${n} test${n > 1 ? 's' : ''} to review: tell the agent what to fix`,
-    ciRunning: 'The PR is open, the CI is running',
-    ciFailed: 'The PR is open, the CI failed',
-    ciUnknown: 'The PR is open: CI state unknown',
-    green: 'The PR is green: yours to merge',
-    merged: 'The PR is merged',
-    closed: 'The PR is closed, not merged',
-    stopped: 'The system is stopped: resume',
-  },
+  statusLine: phrases('en').line,
   essentialReview: {
     steps: { note: 'Note', invariants: 'Rules', revue: 'Trial', pr: 'Publish' },
-    statusLine: {
-      choosePr: 'Pick the PR to review, in the branch view',
-      switchBranch: 'Switch to the PR\'s branch',
-      reading: (what) => `The system is reading: ${what}`,
-      prepare: 'Prepare the review',
-      judgeNote: 'Read the note, then judge it',
-      toJudge: (n) => `${n} test${n > 1 ? 's' : ''} to judge`,
-      tryApp: (n) => (n ? `Try the app: ${n} box${n > 1 ? 'es' : ''} to tick` : 'Try the app'),
-      publish: 'Publish the review',
-      published: 'The review is published',
-    },
+    statusLine: phrases('en').review,
     prepare: {
       label: 'Prepare the review',
       title: 'Starts every missing reading at once: the note, the tests in pseudo-code, the alignment, the code and the test plan on screen. Nothing starts by itself.',
@@ -478,9 +396,7 @@ const en: Strings = {
   mode: 'Mode',
   modelTitle: 'The agent\'s model, as in its menu',
   effortTitle: 'The agent\'s effort, as in its menu',
-  runProgress: (p) => progressParts(p, {
-    wave: 'wave', modules: 'modules', fixes: (n) => `${n} fix${n > 1 ? 'es' : ''}`, opus: 'Opus retry',
-  }),
+  runProgress: phrases('en').runProgress,
   modeTitle: 'The agent\'s mode, as in its menu',
   models: [['', 'default'], ['fable', 'Fable (pricier)'], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']],
   efforts: [['', 'default'], ['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['xhigh', 'extra high'], ['max', 'max']],
@@ -574,7 +490,7 @@ const en: Strings = {
   paletteScopes: { all: 'All', agents: 'Agents', branches: 'Branches', prs: 'PRs' },
   paletteGroups: { branches: 'Branches', prs: 'Pull requests', actions: 'Actions' },
   activity: {
-    working: 'working', asking: 'waiting for your answer', done: 'just finished', failed: 'failed', idle: 'idle',
+    working: 'working', waiting: 'waiting for you', idle: 'idle',
   },
   paletteActions: {
     'new-agent': { label: 'New agent…', keys: 'Ctrl+N' },

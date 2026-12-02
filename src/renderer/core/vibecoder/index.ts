@@ -32,7 +32,7 @@ export * from './questions';
 export * from './review-flow';
 export * from './screen';
 export * from './search';
-export * from './status-line';
+export { statusLine, waitingLine, type StatusLine } from 'shared/status-line';
 export * from './tags';
 export * from './tree-keys';
 export * from './validation';

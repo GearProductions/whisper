@@ -182,8 +182,9 @@ l'en-tête de la fenêtre :
   petit, juste après son agent) : afficher un agent ne déplace personne.
   L'agent affiché est à sa place, en **badge éclairé** : son robot, son dépôt,
   le titre d'un worktree ou d'une PR ; un clic dessus ouvre la palette sur
-  *Agents*. **Clic** sur un autre robot : il s'affiche aussitôt. **Ctrl+Tab** :
-  l'agent affiché juste avant.
+  *Agents*, avec le repère s'il vous attend. **Clic** sur un autre robot : il
+  s'affiche aussitôt. **Ctrl+Tab** : l'agent affiché juste avant ; **Ctrl+J** :
+  le prochain qui vous attend.
 - **« + »** (ou **Ctrl+N**) : un nouvel agent, dans un **dossier favori** (déjà
   choisi une fois, sans agent pour l'instant) ou dans un dossier à choisir,
   qui devient favori. Le nouvel agent est affiché. Chaque **dossier** reçoit
@@ -199,24 +200,30 @@ l'en-tête de la fenêtre :
   [VibeCoder](#vibecoder)), et retirer le parent ne le retire pas. VibeCoder
   crée aussi des worktrees et leur robot : pour relire une PR, pour une
   nouvelle demande.
-- **L'état d'un robot** (jamais celui de l'agent affiché, dont la réponse est
-  lue d'office) : il **clignote** pendant qu'il travaille ; **« ? »** : il
-  attend votre réponse (une demande d'autorisation, ou une question sans
-  réponse envoyée au questionnaire de l'agent), jusqu'à ce qu'elle parte ; il
-  prime sur le « ! » et sur la pastille verte ; **pastille verte** : il a fini (une réponse non lue) ;
-  **« ! »** : il a échoué (*en échec*). Chacun avec le **bip** de la réponse (660 Hz,
-  réglage *Bip*), seulement pour ce qui vient d'apparaître chez un autre agent :
-  le quitter ne fait pas sonner ce que vous aviez sous les yeux. Afficher un
-  agent, ou lire sa conversation, efface sa pastille verte ; un « ! » reste
-  jusqu'à l'ouverture de son onglet *Actions*. Au repos, un
-  robot qui surveille des **tâches de fond** (celles de sa conversation et de
-  ses actions) pulse lentement, et son infobulle le dit (« surveille n tâches
-  de fond »). Fenêtre en arrière-plan : une notification du système pour
-  une question ou un échec ; un clic dessus affiche l'agent.
+- **L'état d'un robot** : deux états seulement. Il **clignote** pendant qu'il
+  travaille (sa conversation ou une action) ; il porte un **repère**, d'une
+  couleur qui ne veut dire que ça, quand il **vous attend** : une demande
+  d'autorisation, une question, une note à valider, une pause du moteur, un test
+  à revoir, une PR verte à fusionner, une CI en échec, une action ou une
+  conversation en échec, une réponse que vous n'avez pas lue. Rien au repos
+  (ses **tâches de fond**, celles de sa conversation et de ses actions, sont
+  dans l'infobulle : « surveille n tâches de fond »). L'infobulle dit aussi ce
+  qu'il attend. Un agent en plein tour travaille : il prévient à la fin de son
+  tour. « Demandez la note » et « Choisissez la PR à relire » n'attendent
+  personne. Afficher un agent, ou lire sa conversation, lit sa réponse ; un
+  échec d'action reste jusqu'à l'ouverture de son onglet *Actions*.
+  **Notification du système** : quand un agent passe en attente, une seule
+  fois, si c'est un autre que l'affiché (ou l'affiché, fenêtre sans le focus) :
+  son nom et ce qu'il attend ; un clic affiche l'agent. Avec elle, le **bip**
+  de la réponse (660 Hz, réglage *Bip*). **Ctrl+J** : l'agent suivant qui
+  attend, dans l'ordre de la barre, en boucle. L'icône de l'appli, dans la barre
+  des tâches, affiche le **nombre d'agents qui attendent** (là où la plateforme
+  le permet). Au lancement, un agent qui attendait déjà porte son repère, sans
+  notification ni bip.
 - **Chercher** (en haut à droite, **Ctrl+K**) : la **palette**, par portées
   (*Tout*, *Agents*, *Branches*, *PR* ; **Tab** : la portée suivante). Les
   agents par dépôt, avec leurs worktrees et leurs PR, chacun son étape et son
-  état (*travaille*, *attend ta réponse*, *vient de finir*, *en échec*, *au
+  état (*travaille*, *t'attend*, *au
   repos* ou « surveille n tâches de fond ») ; les branches du dépôt, chacune avec l'agent qui la tient ; les
   PR ; les actions (*Nouvel agent…*, *Créer une branche…*, *Gérer les
   branches et les PR…* — Ctrl+Maj+B —, *Mettre de côté les changements*).
@@ -261,7 +268,7 @@ l'en-tête de la fenêtre :
   temps de répondre (la conversation n'en est pas touchée).
 - **Autorisations** (mode manuel) : la demande s'affiche dans le fil de
   l'agent, *Autoriser*, *Toujours autoriser*, *Refuser* ; pour un autre agent
-  que l'affiché, son « ? » attend qu'on l'affiche.
+  que l'affiché, son repère attend qu'on l'affiche.
 - **Clic droit sur un robot** : couleur du dossier, modèle, effort, mode
   (manuel, accepter les modifications de fichiers, auto, plan), *✎ Écrire un
   message…*, interrompre, *Nouvelle session* (repartir de zéro), retirer (son
@@ -276,7 +283,7 @@ l'en-tête de la fenêtre :
 
 **Entre deux messages**, l'agent garde son Claude Code lancé : ce qu'il a lancé
 en arrière-plan (une commande, une surveillance) continue, et il vous prévient
-quand c'est fini (pastille verte, comme une réponse). *Nouvelle session* ou
+quand c'est fini (le repère, comme une réponse). *Nouvelle session* ou
 *Retirer* l'arrêtent, comme la sortie de l'appli. Chaque agent utilisé garde
 ainsi un Claude Code en mémoire (quelques centaines de Mo).
 
@@ -549,11 +556,9 @@ n'est pas affiché ; une action arrêtée retient les autres
 tant que vous n'avez pas choisi. *⏹ Arrêter* de la barre d'état n'arrête
 que le tour de la conversation. Quand sa conversation est au repos, le robot
 de l'agent montre ses actions : il clignote pendant qu'une action travaille ;
-« ! » ou
-pastille verte quand l'une échoue ou finit, jusqu'à ce que vous ouvriez son
-onglet *Actions* (la pastille verte s'efface aussi quand vous affichez l'agent ;
-avec le bip, sauf pour le clignotement) ; une action que
-vous avez arrêtée, non.
+le repère quand l'une échoue ou vous pose une question, jusqu'à ce que vous
+ouvriez son onglet *Actions* (avec la notification et le bip) ; une action
+finie seule ou arrêtée, non.
 
 **Ce que chaque action peut faire** — `Bash` entier et les outils de son skill
 (`resources/vibecoder/plugin/skills/<skill>/SKILL.md`, son `allowed-tools`), moins

@@ -2,17 +2,20 @@
 // robot de PR, et laisse leur parent aux enfants. Le signal des courses
 // (note fix/0.11.0-vibecoder-invariants-existants-et-courses) : l'état de
 // l'agent par-dessus sa conversation au repos ; showAgent (id vérifié) ;
-// la liste du sélecteur envoyée au panneau, et la notification du système (0.14.0).
+// la liste du sélecteur envoyée au panneau, et ce qui t'attend (0.16.0, note un-agent-t-attend) : la notification
+// du système (une par passage en attente), le bip, le compteur de l'icône, le relevé des autres agents et celui du lancement.
 // Sur le vrai principal (contrôleurs, fenêtres, état, réglages et fichiers sur
 // disque) ; faux : Electron (fenêtres qui relèvent ce qu'on leur envoie), le signal
 // des courses de chaque agent (runSignalOf, variants dans runs.test.ts), le SDK (chaque processus lancé
-// relève la consigne et l'env reçus, et finit chaque tour aussitôt), le dernier relevé de chaque agent (lastView) ;
+// relève la consigne et l'env reçus, et finit chaque tour aussitôt), le dernier relevé de chaque agent (lastView) et
+// les relevés des agents (surveyQuiet, surveyAgent : rendent ce que `survey` décide, à la main ou aussitôt, variants dans vibecoder.test.ts) ;
 // le socket est le vrai (port 0), son serveur relevé pour comparer le jeton de l'écran.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentsState } from 'shared/bridge';
+import { phrases } from 'shared/status-line';
 
 const fake = vi.hoisted(() => {
   class Win {
@@ -38,11 +41,13 @@ const fake = vi.hoisted(() => {
   }
   return { Win, Notif, userData: '', signals: {} as Record<string, string>, shown: [] as string[], tasks: {} as Record<string, number>,
     views: {} as Record<string, { flow: string; steps: never[]; questions: never[] }>, launched: [] as string[],
-    turnEnvs: [] as (Record<string, string | undefined> | undefined)[], servers: [] as { port: number; token: string }[] };
+    turnEnvs: [] as (Record<string, string | undefined> | undefined)[], servers: [] as { port: number; token: string }[],
+    badge: [] as number[], surveyed: [] as string[],
+    survey: (async () => null) as (id: string) => Promise<unknown> };
 });
 
 vi.mock('electron', () => ({
-  app: { getPath: () => fake.userData },
+  app: { getPath: () => fake.userData, setBadgeCount: (n: number) => { fake.badge.push(n); return true; } },
   BrowserWindow: fake.Win,
   screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
   Notification: fake.Notif,
@@ -74,7 +79,11 @@ vi.mock('technicals/claude', () => ({
   }),
 }));
 
-vi.mock('app/controllers/vibecoder', async (orig) => ({ ...(await orig<object>()), lastView: (id: string) => fake.views[id] ?? null }));
+vi.mock('app/controllers/vibecoder', async (orig) => ({
+  ...(await orig<object>()), lastView: (id: string) => fake.views[id] ?? null,
+  surveyQuiet: (a: { id: string }) => { fake.surveyed.push(a.id); return fake.survey(a.id); },
+  surveyAgent: (a: { id: string }) => { fake.surveyed.push(a.id); return fake.survey(a.id); },
+}));
 
 vi.mock('app/controllers/runs', async (orig) => ({
   ...(await orig<object>()), runSignalOf: (id: string) => fake.signals[id] ?? null,
@@ -96,6 +105,9 @@ beforeEach(() => {
   fake.launched = [];
   fake.turnEnvs = [];
   fake.servers = [];
+  fake.badge = [];
+  fake.surveyed = [];
+  fake.survey = async (id) => fake.views[id] ?? null;
   fake.Notif.shown = [];
   fake.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'whisper-agents-'));
   repo = path.join(fake.userData, 'projet');
@@ -202,19 +214,19 @@ describe('la liste du panneau', () => {
     const { state, pushAgents } = await panel();
     state.convView = { agentId: 'a1', sessionId: null };
     pushAgents();
-    fake.signals = { a2: 'failed', a1: 'failed' }; // l'affiché ne produit pas d'événement
+    fake.signals = { a2: 'failed' };
     pushAgents();
-    expect(fake.Notif.shown.map((n) => n.opts)).toEqual([{ title: 'essai', body: 'a échoué' }]);
+    expect(fake.Notif.shown.map((n) => n.opts)).toEqual([{ title: 'essai', body: phrases('fr').wait.failed }]);
     fake.Notif.shown[0].handlers.click();
     expect(state.convView?.agentId).toBe('a2');
   });
 
-  it('fenêtre qui a le focus : pas de notification', async () => {
+  it('fenêtre qui a le focus : pas de notification pour l’affiché', async () => {
     const { state, win, pushAgents } = await panel();
     state.convView = { agentId: 'a1', sessionId: null };
     win.focused = true;
     pushAgents();
-    fake.signals = { a2: 'asking' };
+    fake.signals = { a1: 'asking' };
     pushAgents();
     expect(fake.Notif.shown).toEqual([]);
   });
@@ -245,13 +257,224 @@ describe('la liste du panneau', () => {
     expect(last().agents.map((a) => [a.id, a.tasks ?? 0])).toEqual([['a1', 0], ['a2', 2], ['a3', 0]]);
   });
 
-  it('une fin (done) ne vaut pas de notification du système', async () => {
+  it('une course qui travaille ne vaut pas de notification du système', async () => {
     const { state, pushAgents } = await panel();
     state.convView = { agentId: 'a1', sessionId: null };
     pushAgents();
-    fake.signals = { a2: 'done' };
+    fake.signals = { a2: 'working' };
     pushAgents();
     expect(fake.Notif.shown).toEqual([]);
+  });
+});
+
+describe('un agent t’attend (note 0.16.0-un-agent-t-attend)', () => {
+  const WAIT = phrases('fr').wait.question;
+  // Un relevé dont la ligne d'état attend l'utilisateur (une question ouverte), et un qui n'attend personne.
+  const asks = { flow: 'create', lang: 'fr', steps: [], note: { filled: true }, questions: [{ n: 1, text: 'Quel nom ?', options: [] }] };
+  const calm = { flow: 'create', lang: 'fr', steps: [], note: null, questions: [] };
+  // Un relevé qui ne rend que quand le cas le décide : release(id, view) le pose (lastView) et le rend.
+  const held: Record<string, (view: unknown) => void> = {};
+  const hold = () => {
+    const pending = new Map<string, Promise<unknown>>();   // un relevé par agent à la fois, comme surveyQuiet
+    fake.survey = (id) => pending.get(id) ?? pending.set(id, new Promise((resolve) => {
+      held[id] = (view) => { fake.views[id] = view as never; pending.delete(id); resolve(view); };
+    })).get(id)!;
+  };
+
+  async function panel(shown: string | null = 'a1', focused = true) {
+    const { state } = await import('app/state');
+    const win = new fake.Win();
+    win.focused = focused;
+    state.panel = win as never;
+    state.convView = shown ? { agentId: shown, sessionId: null } : null;
+    const c = await import('app/controllers');
+    const states = () => win.sent.filter(([ch]) => ch === 'agents:state').map(([, p]) => p as AgentsState);
+    return { ...c, state, win, states, last: () => states().at(-1)! };
+  }
+  const titles = () => fake.Notif.shown.map((n) => [n.opts.title, n.opts.body]);
+
+  it('un autre agent passe en attente, fenêtre au focus : une notification (son nom, sa phrase) ; beep dans agents:state', async () => {
+    const { pushAgents, states } = await panel();
+    pushAgents();
+    fake.signals = { a2: 'asking' };
+    pushAgents();
+    expect(titles()).toEqual([['essai', WAIT]]);
+    expect(states().map((s) => s.beep)).toEqual([undefined, true]);
+    expect(states().at(-1)!.agents.map((a) => [a.id, a.activity])).toEqual([['a1', 'idle'], ['a2', 'waiting'], ['a3', 'idle']]);
+  });
+
+  it('le même passage, deux envois de la liste : une seule notification, un seul beep', async () => {
+    const { pushAgents, states } = await panel();
+    pushAgents();
+    fake.signals = { a2: 'asking' };
+    pushAgents();
+    pushAgents();
+    expect(fake.Notif.shown).toHaveLength(1);
+    expect(states().map((s) => s.beep)).toEqual([undefined, true, undefined]);
+  });
+
+  it('l’affiché, fenêtre au focus : aucune notification, aucun beep ; sans le focus : une', async () => {
+    const focus = await panel('a1', true);
+    focus.pushAgents();
+    fake.signals = { a1: 'asking' };
+    focus.pushAgents();
+    expect(fake.Notif.shown).toEqual([]);
+    expect(focus.states().some((s) => s.beep)).toBe(false);
+    expect(focus.last().agents[0].activity).toBe('waiting');   // il porte le repère, sans bruit
+
+    vi.resetModules();
+    const away = await panel('a1', false);
+    fake.signals = {};
+    away.pushAgents();
+    fake.signals = { a1: 'asking' };
+    away.pushAgents();
+    expect(titles()).toEqual([['projet', WAIT]]);
+    expect(away.last().beep).toBe(true);
+  });
+
+  it('le clic de la notification : l’agent est montré', async () => {
+    const { pushAgents, state } = await panel();
+    pushAgents();
+    fake.signals = { a3: 'asking' };
+    pushAgents();
+    fake.Notif.shown[0].handlers.click();
+    expect(state.convView?.agentId).toBe('a3');
+  });
+
+  it('le compteur : le nombre d’agents qui attendent, 0 quand plus aucun ; plus de repère sur un agent qui n’attend plus', async () => {
+    const { pushAgents, last } = await panel();
+    pushAgents();
+    expect(fake.badge.at(-1)).toBe(0);
+    fake.signals = { a2: 'asking', a3: 'failed' };
+    pushAgents();
+    expect(fake.badge.at(-1)).toBe(2);
+    fake.signals = { a2: 'asking' };
+    pushAgents();
+    expect(fake.badge.at(-1)).toBe(1);
+    expect(last().agents.map((a) => a.activity)).toEqual(['idle', 'waiting', 'idle']);
+    fake.signals = {};
+    pushAgents();
+    expect(fake.badge.at(-1)).toBe(0);
+    expect(last().agents.map((a) => a.activity)).toEqual(['idle', 'idle', 'idle']);
+  });
+
+  it('watchAgents : chaque agent relevé une fois ; un agent qui attendait porte son repère, compté, sans notification ni bip', async () => {
+    fake.views = { a2: asks as never, a3: calm as never };
+    const { watchAgents, pushAgents, states, last } = await panel();
+    await watchAgents();
+    expect([...new Set(fake.surveyed)].sort()).toEqual(['a1', 'a2', 'a3']);
+    expect(fake.surveyed).toHaveLength(3);
+    expect(last().agents.map((a) => [a.id, a.activity, a.detail])).toEqual([
+      ['a1', 'idle', null], ['a2', 'waiting', phrases('fr').line.questions(1)], ['a3', 'idle', null]]);
+    expect(fake.badge.at(-1)).toBe(1);
+    expect(fake.Notif.shown).toEqual([]);
+    expect(states().some((s) => s.beep)).toBe(false);
+    pushAgents();   // la suite : ce qui attendait déjà n'est pas un passage
+    expect(fake.Notif.shown).toEqual([]);
+    fake.signals = { a3: 'asking' };   // un vrai passage, après le lancement : notifié
+    pushAgents();
+    expect(titles()).toEqual([['PR #12', WAIT]]);
+    expect(last().beep).toBe(true);
+  });
+
+  it('watchAgents : avant sa fin, aucun événement, même si la liste repart et qu’un agent attend', async () => {
+    hold();
+    const { watchAgents, pushAgents, states } = await panel();
+    const done = watchAgents();
+    pushAgents();
+    fake.signals = { a3: 'asking' };
+    pushAgents();
+    expect(fake.Notif.shown).toEqual([]);
+    for (const id of ['a1', 'a2', 'a3']) held[id](calm);
+    await done;
+    expect(fake.Notif.shown).toEqual([]);
+    expect(states().some((s) => s.beep)).toBe(false);
+    expect(fake.badge.at(-1)).toBe(1);
+  });
+
+  it('le signal des courses seul : une course finie et lue, rien ; en échec, la phrase de l’échec ; qui travaille, rien à attendre', async () => {
+    const { pushAgents, last } = await panel();
+    pushAgents();
+    fake.signals = { a2: 'done' };
+    pushAgents();
+    expect(last().agents[1]).toMatchObject({ activity: 'idle', detail: null });
+    expect(fake.badge.at(-1)).toBe(0);
+    expect(fake.Notif.shown).toEqual([]);
+    expect(last().beep).toBeUndefined();
+    fake.signals = { a2: 'failed' };
+    pushAgents();
+    expect(last().agents[1]).toMatchObject({ activity: 'waiting', detail: phrases('fr').wait.failed });
+    expect(titles()).toEqual([['essai', phrases('fr').wait.failed]]);
+    fake.signals = { a2: 'working' };
+    pushAgents();
+    expect(last().agents[1]).toMatchObject({ activity: 'working', detail: null });
+    expect(fake.badge.at(-1)).toBe(0);
+  });
+
+  it('un tour fini d’un autre agent : il est relevé (pas l’affiché, pas ceux qui n’ont pas bougé) ; la liste repart dès maintenant, puis au retour du relevé', async () => {
+    hold();
+    const { pushAgents, states, last } = await panel();
+    fake.signals = { a2: 'working' };   // sa course travaille ; elle finit : son robot bouge
+    pushAgents();
+    fake.signals = {};
+    pushAgents();
+    expect(fake.surveyed).toEqual(['a2']);
+    expect(states()).toHaveLength(2);   // la liste n'attend pas le relevé
+    expect(last().agents[1].activity).toBe('idle');
+    held.a2(asks);
+    await vi.waitFor(() => expect(states()).toHaveLength(3));
+    expect(last().agents[1].activity).toBe('waiting');
+    expect(titles()).toEqual([['essai', phrases('fr').line.questions(1)]]);
+    expect(last().beep).toBe(true);
+    expect(fake.surveyed).toEqual(['a2']);   // le retour du relevé ne relance pas de relevé
+  });
+
+  it('deux envois pendant un relevé : un seul relevé, une seule notification à son retour', async () => {
+    hold();
+    const { pushAgents } = await panel();
+    fake.signals = { a2: 'working' };
+    pushAgents();
+    fake.signals = {};
+    pushAgents();
+    pushAgents();
+    pushAgents();
+    expect(fake.surveyed).toEqual(['a2']);
+    held.a2(asks);
+    await vi.waitFor(() => expect(fake.Notif.shown).toHaveLength(1));
+    await Promise.resolve();
+    expect(fake.Notif.shown).toHaveLength(1);
+  });
+
+  it('un relevé qui rend après que l’agent est devenu l’affiché : son repère, sans notification', async () => {
+    hold();
+    const { pushAgents, state, last, states } = await panel();
+    fake.signals = { a2: 'working' };
+    pushAgents();
+    fake.signals = {};
+    pushAgents();
+    state.convView = { agentId: 'a2', sessionId: null };
+    held.a2(asks);
+    await vi.waitFor(() => expect(last().agents[1].activity).toBe('waiting'));
+    expect(fake.Notif.shown).toEqual([]);
+    expect(states().some((s) => s.beep)).toBe(false);
+  });
+
+  it('un relevé qui échoue (null) : la liste ne repart pas pour rien', async () => {
+    const { pushAgents, states } = await panel();
+    pushAgents();
+    fake.signals = { a2: 'working' };
+    pushAgents();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(states()).toHaveLength(2);
+  });
+
+  it('l’affiché n’est jamais relevé par un événement (le panneau le relève) : seulement les autres', async () => {
+    const { pushAgents } = await panel('a2');
+    pushAgents();
+    fake.signals = { a2: 'working' };
+    pushAgents();
+    expect(fake.surveyed).toEqual([]);
   });
 });
 

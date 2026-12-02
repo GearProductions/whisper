@@ -49,7 +49,7 @@ VibeCoder dans le panneau (`docs/tickets/feat/0.8.0-vibecoder.md`) :
 | `core/vibecoder` | pur : Markdown en blocs (jamais de HTML, liens `http(s)` seuls, I-40), lignes changées (`lineDiff`) et lignes retirées avec leur place (`removedGroups`, `placeRemoved`), coloration du pseudo-code des lectures (`highlight`), ce que cite le *Commenter* de chaque bloc (`blockQuotes`, F-104), les lignes entières d'une sélection (`codeBlock`, F-98), libellés FR et EN |
 | `app/panel/vibecoder/` | l'écran (en-tête de la vue C : les robots des agents, `agent-notices`, la palette Ctrl+K, `palette`, F-92 ; l'accueil sans agent, `no-agent` ; fil d'Ariane des étapes, vues des étapes et leurs actions, conversation, actions lancées, tâches et processus en onglets, barre des skills, barre d'état ; `settings-view` : la page des réglages, § 8 ; `prompt-field` : le seul composant de saisie d'un champ où l'on écrit à un agent — trombone, pièces, zone de texte, micro et *Envoyer*, F-68, F-69 ; `prompt-tools` : le micro et *Envoyer* de chaque zone de prompt, F-68 ; `code-view` : le code d'un fichier, numéroté, coloré, éditable, F-113 ; `module-code` : *Voir le code* d'un module, F-100 ; `note-editor` : la note éditable, F-104 ; `file-draft` : la modification gardée d'un fichier suivi, *Enregistrer*, *Abandonner*, partagée par les trois) ; ne connaît pas le pont : `panel-app.tsx` lui passe ses rappels et la colonne de la conversation |
 | `technicals/codemirror` | les réglages de CodeMirror 6, sans métier : le langage d'un fichier et la coloration (`languageFor`, `codeHighlight`, F-113), le Markdown mis en forme au fil de la frappe, liseré, pastilles et boutons en gouttière (`live-markdown`, F-104) |
-| `core/switcher` | pur : la palette Ctrl+K (`paletteItems`, portées, `pick` : ce que fait Entrée ou Maj+Entrée), les raccourcis (`shortcut` : Ctrl+K, Ctrl+Tab, Ctrl+N, Ctrl+Maj+B ; `recent`, `lastShown`), les robots de l'en-tête (`agentWhere`, `treeMark`, `signalKeys` : ce qui vient d'apparaître et bipe, F-55) |
+| `core/switcher` | pur : la palette Ctrl+K (`paletteItems`, portées, `pick` : ce que fait Entrée ou Maj+Entrée), les raccourcis (`shortcut` : Ctrl+K, Ctrl+Tab, Ctrl+N, Ctrl+Maj+B, Ctrl+J ; `recent`, `lastShown`), les robots de l'en-tête (`agentWhere`, `treeMark`, `nextWaiting`, Ctrl+J : l'agent suivant qui attend, F-55 ; les passages en attente, le bip et le compteur sont décidés par le principal) |
 | `core/ui` | le thème de la vue C (`theme.css` : les couleurs en variables, les ombres, les polices Inter et JetBrains Mono embarquées dans `fonts/`, F-92) |
 
 Sans cadre du système (l'en-tête de VibeCoder sert de barre de titre, les
@@ -350,34 +350,15 @@ badge de l'agent affiché : la palette, portée *Agents*. Ctrl+Tab : l'agent
 affiché juste avant. L'agent affiché retiré : le premier qui reste prend sa
 place, sinon l'accueil (*Nouvel agent…*).
 
-**F-55 État d'un robot** : clignote au travail ; « ? » : il me faut ta réponse
-(une demande d'autorisation de la conversation, ou le questionnaire de l'agent,
-`<sorties>/questions.md`, qui a une question sans réponse envoyée ; jusqu'à la
-réponse, le questionnaire vide l'éteint) ; il prime sur « ! » et sur la
-pastille verte : une course finie qui a écrit des questions montre le « ? » ;
-pastille verte quand il a fini (réponse non lue) ; « ! » en échec (erreur). Chacun,
-quand il apparaît, avec le **bip** de la réponse (660 Hz, réglage *Bip*),
-joué par la fenêtre, seulement pour ce qui vient d'apparaître chez un autre
-agent : quitter un agent ne fait jamais sonner ce qu'on avait sous les yeux
-(`beepFor` retient les signaux de tous les agents, l'affiché compris).
-Jamais pour l'agent affiché, dont la réponse est **lue d'office** (ni pastille
-ni bip) : l'afficher, ou lire sa conversation, marque aussi ses courses
-*finies* comme vues (la pastille verte s'efface) ; une course *en échec* garde
-son « ! » jusqu'à l'ouverture de l'onglet *Actions*. Ses **courses** (F-115) aussi, par-dessus
-une conversation au repos (l'état de la conversation d'abord), dans cet
-ordre (ce qui attend l'utilisateur prime sur ce qui travaille seul) :
-*en cours* → le clignotement d'un tour,
-sans bip, *en échec* → « ! », *finie* → pastille verte ; une course
-*arrêtée* ne se signale pas. Infobulle : « dépôt · branche », le titre d'un
-enfant, l'état (*travaille*, *attend ta réponse*, *vient de finir*, *en
-échec*, *au repos*), la question. Au repos, un agent qui a
-des **tâches de fond** — celles de sa conversation et celles de ses courses
-vivantes (F-77, F-115) — pulse lentement (2 s) ; l'infobulle dit « surveille n
-tâche(s) de fond », la palette aussi à la place de « au repos ». Un sous-agent ou une commande lancés en fond ne font pas *travailler* l'agent : son tour fini, il reste joignable, seul un message de l'agent lui-même (une notification qui le réveille) ouvre un nouveau tour, pas ceux d'un sous-agent (note 0.15.0-stabilisation). L'onglet *Actions (n)* de
-l'agent efface *finie* et *en échec* (F-92) ; le « ? » reste jusqu'à la
-réponse. Pas de bandeau ni d'étiquette de notification dans l'en-tête ;
-fenêtre sans le focus : une **notification du système** pour la question ou
-l'échec d'un autre agent que l'affiché (un clic l'affiche).
+**F-55 État d'un robot** (réécrit en 0.16.0, *un agent t'attend* ; reprend T-13, T-14 et T-18 de la note 0.15.0-stabilisation : la pulsation au repos, « en pause » puis « en échec », la pastille verte qui restait) : **deux états seulement**, il travaille ou il t'attend ; au repos, rien.
+- **Il travaille** : le robot clignote (son tour, ou une course en cours, dès son départ), sans bip. Un agent en plein tour reste *travaille*, même si sa ligne d'état attend déjà l'utilisateur : il prévient à la fin de son tour. Un sous-agent ou une commande lancés en fond ne font pas *travailler* l'agent : son tour fini, il reste joignable, seul un message de l'agent lui-même (une notification qui le réveille) ouvre un nouveau tour, pas ceux d'un sous-agent (note 0.15.0-stabilisation).
+- **Il t'attend** : le robot porte **un repère**, dans une couleur réservée (`--vc-wait`) qui ne veut dire que ça ; l'agent affiché aussi. Plus de « ? », de pastille verte ni de « ! », plus de pulsation au repos. Ce qui attend l'utilisateur, le premier cas qui vaut : une demande d'autorisation de la conversation, ou une question de l'agent (le questionnaire `<sorties>/questions.md` qui a une question sans réponse envoyée ; jusqu'à la réponse, le questionnaire vide l'éteint) ; un cas « à vous » de la ligne d'état (F-92 : une question de la note, une note à valider, une pause du moteur, un test à revoir, la PR verte à fusionner, la **CI en échec** — elle ne compte plus comme « le système travaille » —, le moteur arrêté hors d'une pause) ; une course *en échec* ou une conversation en erreur ; un tour fini dont la réponse n'est pas lue. Ne comptent pas, même « à vous » dans la ligne d'état : « Demandez la note » (aucun ticket en cours) et, pour un relecteur, « Choisissez la PR à relire » ; ni une course *finie* seule, sans échec ni question ; une course *arrêtée* ne se signale pas. Le repère part avec sa cause : la question répondue, la réponse lue (afficher l'agent ou lire sa conversation marque aussi ses courses *finies* comme vues), la ligne qui n'est plus « à vous » ; une course *en échec* le garde jusqu'à l'ouverture de l'onglet *Actions* (F-92), qui efface aussi *finie*.
+- **L'infobulle** : « dépôt · branche », le titre d'un enfant, l'état (*travaille*, *t'attend*, *au repos*), « surveille n tâche(s) de fond » au repos seulement (celles de sa conversation et de ses courses vivantes, F-77, F-115), et, s'il attend, **sa phrase d'attente** : une autorisation demandée ou une question ; tant qu'une réponse n'est pas lue, celle de la réponse (le relevé d'avant le tour peut être périmé) ; sinon celle de sa ligne d'état quand elle est « à vous », sinon un échec (action ou conversation). La palette dit les mêmes trois états (« surveille n tâches de fond » au repos).
+- **La notification du système** : quand un agent **passe en attente** (jamais deux pour un même passage ; une autre raison d'attendre pendant qu'il attend déjà : aucune), si c'est un autre agent que l'affiché, ou l'affiché alors que la fenêtre n'a pas le focus (il est sous les yeux sinon). Elle dit le nom de l'agent et sa phrase d'attente, la même qu'à l'infobulle ; un clic affiche l'agent. Pas de bandeau ni d'étiquette dans l'en-tête.
+- **Le bip** (660 Hz, réglage *Bip*), joué par la fenêtre, **seulement avec ce passage en attente** (l'appli le dit dans `agents:state`) : quitter un agent ne fait jamais sonner ce qu'on avait sous les yeux ; ni un clignotement, ni une fin de course sans attente.
+- **Ctrl+J** : affiche l'agent suivant qui attend, dans l'ordre de la barre à partir de l'affiché, en boucle (le seul qui attend est l'affiché : lui ; aucun : rien). Dans la fenêtre seulement, aucun raccourci réservé au système.
+- **Le compteur** : le nombre d'agents qui attendent, sur l'icône de l'appli dans la barre des tâches (`app.setBadgeCount` d'Electron, là où la plateforme le prend en charge ; rien de propre à un bureau) ; 0 quand plus aucun.
+- **Les autres agents** : relevés à chaque événement qui les concerne (la fin d'un tour, la fin d'une course, le questionnaire écrit), par la minuterie déjà en place s'ils ont une PR ouverte (au plus toutes les 60 s, `gh` par son cache sans le forcer : le relevé de l'agent affiché n'attend jamais) et **une fois au lancement de l'appli** : ce relevé du lancement pose les repères et le compteur **sans notification ni bip** (un agent qui attendait déjà avant le lancement n'est pas un passage en attente). Aucune minuterie de plus.
 
 **F-56 Clic droit sur un robot** (en-tête, F-92 ; *◧ Ouvrir VibeCoder*, *💬 Ouvrir la conversation*, *Dernier échange* et *⤢ Conversation complète* retirés en 0.14.0) : nom, dossier ; *Ouvrir sur GitHub —
 propriétaire/dépôt* (remote `origin` du `.git` du dossier, lu à chaque clic
@@ -450,7 +431,7 @@ l'enveloppe mourrait) ; quitter attend de même (F-81, S-26). Une course de Vibe
 pas la conversation de l'agent. Une tâche lancée en
 arrière-plan (commande, surveillance) survit au tour ; à sa fin, Claude Code
 prévient l'agent, qui peut ouvrir un tour de lui-même : sa réponse arrive
-comme une autre (pastille verte, bip). Images avant le texte ; sans image,
+comme une autre (le repère, le bip). Images avant le texte ; sans image,
 le texte seul (forme sous laquelle Claude Code reconnaît une commande
 « / »). Une commande sans réponse écrite → « /x : fait. ».
 
@@ -588,8 +569,8 @@ Code est lancé sans message (30 s au plus) le temps de répondre, sans toucher
 bas du fil : ce qui va s'exécuter **en entier**, *Autoriser*, *Toujours
 autoriser* (seulement s'il y a une règle, qu'il nomme), *Refuser*, « N autres
 en attente ». La fenêtre masquée → elle se montre sur l'agent, **sans
-prendre le clavier** (F-64) ; un autre agent affiché → le « ? » de son robot
-attend (F-55).
+prendre le clavier** (F-64) ; un autre agent affiché → le repère de son robot
+l'attend (F-55).
 
 **F-74 Message en tête du panneau** : notices (« Micro Discord coupé »,
 F-30) et messages de l'appli (téléchargement du modèle, F-8 ; installation de
@@ -669,7 +650,7 @@ par l'🕘 Historique (F-67).
   plus petit juste après son parent : afficher un agent ne déplace
   personne), leur état sur le robot (F-55) ; l'agent affiché, à sa place, en
   **badge éclairé** — son robot, son dépôt, le titre d'un worktree ou d'une
-  PR —, sans état ; clic : la palette sur *Agents* ; clic sur un autre robot :
+  PR —, avec le repère s'il attend ; clic : la palette sur *Agents* ; clic sur un autre robot :
   il s'affiche aussitôt (F-54) ; clic droit sur un robot : son menu (F-56) ;
   avant le premier relevé des agents, le nom de l'agent seul. Puis **+**
   (*Nouvel agent…*, Ctrl+N : le menu de F-52). Puis le segment de la
@@ -702,7 +683,7 @@ par l'🕘 Historique (F-67).
   casse), des **portées** (*Tout*, *Agents*, *Branches*, *PR* ; Tab : la
   suivante) et des groupes : les **agents** par dépôt, avec leurs worktrees
   et leurs PR plus petits sous leur parent, chacun sa pastille, « Étape … ·
-  état » (*travaille*, *attend ta réponse*, *vient de finir*, *en échec*, *au
+  état » (*travaille*, *t'attend*, *au
   repos* — ou « surveille n tâches de fond », F-55) ; les **branches** du dépôt de l'agent affiché, chacune son icône et
   la pastille de l'agent qui la tient ; les **PR** ; les **actions** (*Nouvel
   agent…* Ctrl+N, *Créer une branche…*, *Gérer les branches et les PR…*
@@ -716,7 +697,8 @@ par l'🕘 Historique (F-67).
   vue des branches ; *Mettre de côté* : en direct (F-114) ; flèches pour
   choisir.
   Raccourcis de la fenêtre : Ctrl+K la palette, Ctrl+Tab l'agent affiché
-  juste avant, Ctrl+N *Nouvel agent…*, Ctrl+Maj+B la vue des branches ;
+  juste avant, Ctrl+N *Nouvel agent…*, Ctrl+Maj+B la vue des branches,
+  Ctrl+J l'agent suivant qui attend (F-55) ;
 - au centre, en tête, le **fil d'Ariane** : les étapes en une ligne,
   reliées par un trait (point plein : faite ; anneau à la couleur de
   l'agent, qui pulse : en cours, la première non faite ; gris : à venir ;
@@ -735,7 +717,7 @@ par l'🕘 Historique (F-67).
   validez la note », « Le système écrit les modules », « Regardez vos règles,
   puis reprenez » (la pause après les invariants), « Essayez l'appli, puis
   reprenez » (la pause après les modules), « La PR est ouverte, la CI tourne »,
-  la CI en échec dite, « La PR est verte : à vous de la fusionner ». **La CI est
+  la CI en échec dite (« à vous » : un agent qui l'a attend, F-55, et ne « travaille » plus), « La PR est verte : à vous de la fusionner ». **La CI est
   lue par gh** (les checks du commit de tête, lus en fond avec la PR de la
   branche), jamais d'après `ci.md` : sans check encore (juste après un push, un
   dépôt sans CI), elle compte comme en cours ; gh sans réponse : « La PR est
@@ -1565,13 +1547,13 @@ conversation ; note `0.9.0-actions-independantes.md`).
   absent du flux : l'onglet en montre moins ; l'avancement ne décide jamais
   de l'état d'une course et ne la bloque pas.
 - **Le signal** : une course qui finit ou échoue se
-  signale sur le robot de son agent, avec le bip (F-55) ; finie ou en échec,
-  jusqu'à ce qu'on ouvre son onglet *Actions (n)* (F-92 ; chaque course
-  retient l'état où elle a été vue) — *finie*, aussi quand son agent est
-  affiché ou que sa conversation est lue, *en échec* non : son « ! » reste
-  jusqu'à l'onglet. Ses
+  signale sur le robot de son agent seulement si elle attend l'utilisateur :
+  *en échec*, ou qui a écrit des questions (le repère, F-55, avec la
+  notification et le bip) ; *en échec*, jusqu'à ce qu'on ouvre son onglet
+  *Actions (n)* (F-92 ; chaque course retient l'état où elle a été vue). Une
+  course *finie* seule, sans échec ni question, ne se signale plus. Ses
   tâches de fond (celles des courses vivantes) comptent pour le robot (F-55). Une course en cours fait clignoter le robot dès son départ,
-  sans bip, quand rien d'autre ne se signale. Pas de signal pour une course
+  sans bip, quand rien n'attend l'utilisateur. Pas de signal pour une course
   arrêtée.
 - **Arrêter, puis Garder ou Annuler** : *Arrêter* (onglet *Actions*, ou à côté du
   bouton) interrompt son tour (F-59) ; son processus reste, et elle retient
@@ -4286,9 +4268,9 @@ qui dit combien de commandes de la table sont couvertes, nomme celles sans cas
   demandes passent l'une après l'autre, l'agent ne reste pas bloqué.
 - **S-24** Demande d'autorisation, fenêtre masquée : elle se montre sur
   l'agent, **sans focus**, la demande visible dans le fil ; le texte
-  affiché est complet. Un autre agent affiché : « ? » sur le robot, le bip ;
-  fenêtre sans le focus : une notification du système, un clic affiche
-  l'agent.
+  affiché est complet. Un autre agent affiché : le repère sur le robot, une
+  notification du système (sa phrase : « Autorisation demandée : … »), le bip ;
+  un clic sur la notification affiche l'agent.
 - **S-25** *Toujours autoriser* : seule la règle annoncée, pour la session.
 - **S-26** *Interrompre* pendant une longue commande (lancement par
   `distrobox enter`) : arrêt en moins d'une seconde, plus rien ne tourne
@@ -4307,8 +4289,11 @@ qui dit combien de commandes de la table sont couvertes, nomme celles sans cas
   robots : afficher beta ne déplace aucun robot ; clic sur le badge de
   l'agent affiché → la palette sur *Agents* ; Ctrl+Tab → l'agent d'avant ;
   en changeant d'agent, jamais de page vide.
-- **S-31** alpha affiché, beta qui répond : pastille verte et bip sur le
-  robot de beta ; alpha qui répond : ni pastille ni bip (lue d'office).
+- **S-31** alpha affiché, beta qui répond : le repère sur le robot de beta,
+  une notification (« L'agent a fini : lisez sa réponse »), le bip, le compteur à 1 ;
+  alpha qui répond, fenêtre au focus : ni repère, ni notification, ni bip (lue
+  d'office). Au lancement, un agent qui attendait déjà porte son repère sans
+  notification ni bip. Ctrl+J : l'agent suivant qui attend s'affiche.
 - **S-32** Nouveau dossier : question de confiance ; *Annuler* → rien
   d'ajouté.
 - **S-33** Quitter pendant un tour : l'appli attend l'arrêt de l'agent. Agent
@@ -4328,8 +4313,8 @@ qui dit combien de commandes de la table sont couvertes, nomme celles sans cas
   *Aucun éditeur trouvé* dans ⚙ Réglages. Quitter l'appli : l'éditeur
   reste ouvert.
 - **S-38** « Lance `sleep 30 && echo fini` en arrière-plan et préviens-moi » :
-  le tour finit ; ~30 s plus tard, l'agent répond de lui-même (pastille verte,
-  bip), ou au plus tard avec le message suivant. *Nouvelle session* puis
+  le tour finit ; ~30 s plus tard, l'agent répond de lui-même (le repère, la
+  notification, le bip), ou au plus tard avec le message suivant. *Nouvelle session* puis
   quitter : plus aucun processus `claude` (`pgrep claude`).
 - **S-39** « Lance `for i in 1 2 3 4 5 6; do echo étape $i; sleep 2; done`
   en arrière-plan » : le tour fini, *⚙ Tâches (1)* dans la barre d'état ; le volet montre la commande, sa sortie grandit au fil
@@ -4421,7 +4406,7 @@ relire, une PR d'essai sur GitHub)
   restent. Supprimer le fichier, relancer : il revient tel que livré.
   `actions.fr.json` cassé : les boutons d'origine.
 - **S-58** Mode manuel : *Lancer les vérifications*, puis un autre agent
-  affiché ; à la demande d'autorisation, le « ? » sur son robot ; retour sur
+  affiché ; à la demande d'autorisation, le repère sur son robot ; retour sur
   lui : la demande dans la colonne de la conversation, le
   bouton principal disant « L'agent attend votre autorisation… ».
 - **S-59** Une PR déjà fusionnée : *Charger la PR* → sa fiche, son état ; pas

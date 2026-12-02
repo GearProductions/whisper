@@ -38,6 +38,7 @@ const fake = vi.hoisted(() => {
     loadFile() {} setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {} setResizable() {} setBounds() {}
     getBounds() { return { x: 500, y: 500, width: 64, height: 64 }; }
     isVisible() { return this.visible; } isDestroyed() { return false; } isMinimized() { return false; }
+    isFocused() { return false; }
     show() { this.visible = true; } showInactive() { this.visible = true; } hide() { this.visible = false; }
     focus() { this.emit('focus'); } restore() {} minimize() { this.visible = false; }
   }
@@ -51,9 +52,10 @@ const fake = vi.hoisted(() => {
 });
 
 vi.mock('electron', () => ({
-  app: { getPath: () => fake.userData },
+  app: { getPath: () => fake.userData, setBadgeCount: () => true },
   BrowserWindow: class extends fake.Win { constructor() { super(); fake.windows.push(this); } },
   screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
+  Notification: class { static isSupported() { return false; } on() {} show() {} },
   shell: {}, dialog: {}, clipboard: {}, nativeImage: {},
 }));
 
@@ -924,16 +926,16 @@ describe('le signal des courses : le questionnaire', () => {
 
   it('le robot suit : une question écrite pendant un tour de la conversation, il le dit à la fin du tour, et plus quand elle est vidée', async () => {
     const { runVibeAction } = await open();
-    const activity = () => {
+    const activity = () => {   // ce que le robot dit attendre (sa phrase) : la question, ou autre chose (la réponse à lire)
       const sent = fake.windows.at(-1)!.sent.filter(([ch]) => ch === 'agents:state');
-      return ((sent.at(-1)![1] as { agents: { id: string; activity: string }[] }).agents.find((a) => a.id === 'a1'))!.activity;
+      return ((sent.at(-1)![1] as { agents: { id: string; detail: string | null }[] }).agents.find((a) => a.id === 'a1'))!.detail;
     };
     runVibeAction('new-request', { text: 'une question' });
     await settle();
     write(file(), '## 1. Une question ?\n');
     request('une question')!.finish('ok');
     await settle();
-    expect(activity()).toBe('asking');
+    expect(activity()).toBe("L'agent vous pose une question");
 
     turn('VibeCoder')?.finish('vu');
     runVibeAction('new-request', { text: 'encore' });
@@ -941,7 +943,7 @@ describe('le signal des courses : le questionnaire', () => {
     write(file(), '');
     request('encore')!.finish('ok');
     await settle();
-    expect(activity()).not.toBe('asking');
+    expect(activity()).not.toBe("L'agent vous pose une question");
   });
 });
 

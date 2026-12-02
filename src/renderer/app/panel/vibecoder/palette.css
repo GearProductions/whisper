@@ -25,8 +25,7 @@
 .vc-pal-name.vc-mono { font-size: 12px; }
 .vc-pal-branch { margin-left: 6px; color: var(--vc-soft); font: 11px var(--vc-mono); }
 .vc-pal-sub { color: var(--vc-soft); font-size: 12px; }
-.vc-pal-sub[data-activity="asking"] { color: var(--vc-warn); }
-.vc-pal-sub[data-activity="done"] { color: var(--vc-accent-soft); }
+.vc-pal-sub[data-activity="waiting"] { color: var(--vc-wait); }
 .vc-pal-icon { flex: none; display: inline-flex; color: var(--vc-muted); }
 .vc-pal-icon svg { width: 14px; height: 14px; }
 .vc-pal-act { justify-content: center; width: 24px; color: var(--vc-accent); font-size: 16px; }

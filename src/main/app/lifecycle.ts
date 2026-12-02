@@ -7,7 +7,8 @@
  *  les processus lancés par l'onglet Processus de VibeCoder sont arrêtés.
  *  Au lancement, les familles d'agents sont relues par git (syncFamilies) ;
  *  après ensureVibeFiles, les anciens artefacts sont déplacés (moveLegacyArtifacts)
- *  sans bloquer le démarrage, puis VibeCoder est relu (refreshVibe).
+ *  sans bloquer le démarrage, puis VibeCoder est relu (refreshVibe) ; chaque agent est relevé une fois, sans
+ *  notification ni bip (watchAgents, note 0.16.0-un-agent-t-attend).
  *  Le schéma vibe-artifact (les artefacts de VibeCoder, F-95) : déclaré
  *  avant ready, servi à ready (resolveArtifact). Lancée depuis les sources :
  *  ce qui est reconstruit dans out/ est suivi (app/dev), le relevé de
@@ -29,7 +30,7 @@ import * as tts from 'technicals/pocket-tts';
 import * as windows from 'technicals/windows-helper';
 import {
   agents, closeSocket, commandFromSocket, ensureFolderColors, ensureModel, moveLegacyArtifacts, muter, openSocket, processesRunning,
-  refreshVibe, resolveArtifact, startHealing, stopProcesses, syncFamilies,
+  refreshVibe, resolveArtifact, startHealing, stopProcesses, syncFamilies, watchAgents,
 } from 'app/controllers';
 import { startDev } from 'app/dev';
 import { registerIpc } from 'app/ipc';
@@ -68,8 +69,9 @@ export function start() {
     syncFamilies();
     // VibeCoder : ses fichiers par défaut, sans écraser une retouche ; un échec ne bloque rien (I-29).
     ensureVibeFiles();
-    // Les anciens artefacts rejoignent le dossier de leur projet (ne rejette jamais), puis la vue est relue ; le démarrage n'attend pas.
-    void moveLegacyArtifacts().then(() => refreshVibe());
+    // Les anciens artefacts rejoignent le dossier de leur projet (ne rejette jamais), puis la vue est relue, puis chaque agent
+    // est relevé une fois, sans notification ni bip (watchAgents) ; le démarrage n'attend pas.
+    void moveLegacyArtifacts().then(() => refreshVibe()).then(() => watchAgents());
     // Depuis les sources : recharger ou redémarrer, d'après ce qui est reconstruit (rien en version empaquetée).
     startDev(() => { void refreshVibe({ now: true }); });
     // Une application restée muette après une dictée passée : rétablie dès qu'elle rejoue.

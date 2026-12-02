@@ -143,6 +143,12 @@
  *  runDirect exportée pour controllers/commands) ; runVibeAction et la page
  *  n'en voient que le texte, inchangé.
  *  surveyAgent : le relevé d'un robot quelconque (affiché : comme refreshVibe ; sinon retenu par lastView, rien envoyé à la page).
+ *  surveyQuiet : le relevé d'un autre robot que l'affiché, pour savoir s'il attend l'utilisateur (note
+ *  0.16.0-un-agent-t-attend) : gh lu par son cache sans le forcer (fromGh, au plus toutes les 60 s), retenu par lastView,
+ *  rien envoyé à la page ; un seul à la fois par agent (un appel pendant le sien attend sa fin) ; il ne retarde jamais le
+ *  relevé de l'affiché ni ne l'attend. L'affiché : rien (refreshVibe le relève). La minuterie déjà en place (toutes
+ *  les 4 s, panneau visible) relève aussi par lui chaque autre agent dont la PR est ouverte au dernier relevé ; aucune
+ *  minuterie de plus. null : le relevé a échoué, ou c'est l'affiché.
  *  Vérifier, puis valider la note (0.15.0, note skills-humain-ia ; 0.16.0 : deux gestes). Vérifier : l'action design-check
  *  par son canal (conv:vibeRun, runVibeAction ; proposée au relevé dès que la note est rédigée, relançable à volonté ;
  *  retenue par une course ou une action directe, busy ou changing : en file, queueStart de controllers/runs) ; au départ
@@ -227,7 +233,7 @@
  *  Utilisé par : app/ipc (runVibeAction, vibeRunOp, draftVibe, dropOnArtifacts), app/menus, controllers/conversation,
  *  controllers/runs, controllers/agents et controllers/module-code
  *  (lastView), controllers/artifacts et controllers/artifact-ops (lastView),
- *  controllers/commands (startAction, runDirect, editDraft, surveyAgent). */
+ *  controllers/commands (startAction, runDirect, editDraft, surveyAgent), controllers/agents (surveyQuiet). */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -253,7 +259,7 @@ import { devState, reloadPages, restartApp } from 'app/dev';
 import { loadConfig, saveConfig, saveVibeStore, updateAgent, vibeActions, vibeOutDir, vibeStore } from 'app/settings';
 import { state } from 'app/state';
 import { conversationShown, openConversation } from 'app/windows';
-import { interruptAgent, isBusy, sendToAgent, setAgentSetting, viewAgent } from './agents';
+import { interruptAgent, isBusy, pushAgents, sendToAgent, setAgentSetting, viewAgent } from './agents';
 import { agentPrefix, processAction, processView, promptPrefix, readFile, readTimed } from './processes';
 import { addArtifacts, artifactFile, artifactFiles, copyArtifact, listArtifacts, projectArtifactsDir } from './artifacts';
 import { copyArtifacts, duplicateArtifacts, moveArtifacts, newArtifact, renameArtifact, trashArtifacts } from './artifact-ops';
@@ -405,7 +411,7 @@ export async function refreshVibe({ now = false, fresh = false }: { now?: boolea
     return;
   }
   // Toutes les 4 s, seulement panneau visible.
-  timer ??= setInterval(() => { if (conversationShown()) refreshVibe(); }, VIBE_MS);
+  timer ??= setInterval(() => { if (conversationShown()) { refreshVibe(); surveyOthers(); } }, VIBE_MS);
   // Panneau caché : aucun relevé ; il reprend à sa réapparition.
   // (sauf le premier relevé d'un agent qu'on vient d'afficher : le panneau peut ne pas être encore montré)
   if (!now && !conversationShown() && agent.id === shown) return;
@@ -456,13 +462,41 @@ export async function surveyAgent(agent: AgentConfig): Promise<VibeView | null> 
     return lastView(agent.id);
   }
   askAgain();
-  try {
-    const view = await survey(agent, loadConfig());
-    last.set(agent.id, view);
-    return view;
-  } catch (err) {
-    console.error(`VibeCoder : relevé impossible (${err instanceof Error ? err.message : err})`);
-    return null;
+  return surveyQuiet(agent);
+}
+
+const quietRuns = new Map<string, Promise<VibeView | null>>();   // par agent : son relevé discret en cours
+const quietAt = new Map<string, number>();                       // … et le départ du dernier (la minuterie n'y revient qu'après 60 s)
+
+export async function surveyQuiet(agent: AgentConfig): Promise<VibeView | null> {
+  if (viewAgent()?.id === agent.id) return null;
+  let run = quietRuns.get(agent.id);
+  if (!run) {
+    quietAt.set(agent.id, Date.now());
+    run = survey(agent, loadConfig()).then((view) => { last.set(agent.id, view); return view; }, (err) => {
+      console.error(`VibeCoder : relevé impossible (${err instanceof Error ? err.message : err})`);
+      return null;
+    }).finally(() => quietRuns.delete(agent.id));
+    quietRuns.set(agent.id, run);
+  }
+  return run;
+}
+
+// La clé du cache de gh pour la PR d'une branche.
+const prKey = (dir: string, branch: string | null | undefined) => `pr ${dir} ${branch}`;
+
+// La PR de cet agent est ouverte : d'après son dernier relevé, ou, gh n'ayant répondu qu'après lui, d'après le cache de gh.
+function prOpen(agent: AgentConfig): boolean {
+  const view = last.get(agent.id);
+  const found = ghCache.get(prKey(agent.dir, view?.repo?.branch))?.value as { state?: string } | null | undefined;
+  return view?.pr?.state === 'OPEN' || found?.state === 'OPEN';
+}
+
+// Chaque tour de la minuterie : les autres agents à PR ouverte, relevés au plus toutes les 60 s (leur CI se voit sans événement).
+function surveyOthers() {
+  const shownId = viewAgent()?.id;
+  for (const agent of agentList(loadConfig())) {
+    if (agent.id !== shownId && Date.now() - (quietAt.get(agent.id) ?? 0) >= GH_MS && prOpen(agent)) void surveyQuiet(agent).then((view) => view && pushAgents());
   }
 }
 
@@ -685,7 +719,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   const gh = githubReader(ghRun(agent.dir, agentPrefix(agent, cfg)));
   const feature = here && here.branch !== 'HEAD' && here.base !== here.branch && !here.base.endsWith(`/${here.branch}`)
     ? here.branch : null;
-  const foundKey = `pr ${agent.dir} ${feature}`;
+  const foundKey = prKey(agent.dir, feature);
   const found = feature ? fromGh(foundKey, () => gh.prForBranch(feature)) : null;
   const state = card && pr ? fromGh(`state ${agent.dir} ${pr}`, () => gh.prState(pr)) : null;
   const worktree = worktreeState(agent, pr, !!directs.get(agent.id)?.['pr-worktree']?.running);
