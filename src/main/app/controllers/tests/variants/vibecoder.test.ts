@@ -102,7 +102,7 @@ vi.mock('technicals/github', async (original) => ({
   ...await original<typeof import('technicals/github')>(),
   githubReader: () => ({
     prForBranch: async (branch: string) => { fake.asked.push(branch); return fake.found; }, prState: async () => null, prPeople: async () => fake.people,
-    openPrs: async () => fake.prs, login: async () => fake.login,
+    openPrs: async () => fake.prs, login: async () => fake.login, myPrs: async () => [],
   }),
 }));
 

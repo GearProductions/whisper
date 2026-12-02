@@ -150,7 +150,14 @@ export function githubReader(run: GhRun) {
     // Mes PR ouvertes dans ce dépôt, une seule liste (gh pr list --author @me) avec leurs checks, leur revue, leur
     // conflit et leur brouillon ; null : gh en échec.
     async myPrs(): Promise<GhMyPr[] | null> {
-      throw new Error('not implemented');
+      const l = parse(await run(['pr', 'list', '--author', '@me', '--json',
+        'number,title,headRefName,isDraft,mergeable,reviewDecision,latestReviews,statusCheckRollup']));
+      if (!Array.isArray(l)) return null;
+      return l.filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && okNumber((p as Record<string, unknown>).number)).map((p) => ({
+        number: p.number as number, title: String(p.title ?? ''), head: String(p.headRefName ?? ''), draft: p.isDraft === true,
+        mergeable: p.mergeable === 'MERGEABLE' || p.mergeable === 'CONFLICTING' ? p.mergeable : 'UNKNOWN',
+        ci: ciOf(p.statusCheckRollup), reviews: reviewsOf({ reviewDecision: p.reviewDecision, reviews: p.latestReviews }),
+      }));
     },
     // L'identifiant GitHub de l'utilisateur (gh api user), ou null.
     async login(): Promise<string | null> {

@@ -268,6 +268,7 @@ import { agentPrefix, processAction, processView, promptPrefix, readFile, readTi
 import { addArtifacts, artifactFile, artifactFiles, copyArtifact, listArtifacts, projectArtifactsDir } from './artifacts';
 import { copyArtifacts, duplicateArtifacts, moveArtifacts, newArtifact, renameArtifact, trashArtifacts } from './artifact-ops';
 import { prepareMessage } from './conversation';
+import { surveyMyPrs } from './my-prs';
 import { createWorktree } from './recipe';
 import { SOCKET_DOWN, screenSend, socketDown } from './socket';
 import { expressOn, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
@@ -364,16 +365,15 @@ export const lastView = (agentId: string): VibeView | null => last.get(agentId) 
 // réponse change (par défaut un relevé de plus). Le relevé n'attend jamais gh (I-29).
 // Exportée pour controllers/my-prs (Mes PR : changed, pushAgents).
 export function fromGh<T>(key: string, ask: () => Promise<T | null>, changed: () => void = () => { void refreshVibe({ now: true }); }): T | null {
-  void changed;
   const hit = ghCache.get(key);
   if (!hit || (!hit.pending && Date.now() - hit.at > GH_MS)) {
     if (ghCache.size > 200) ghCache.clear();
     const entry = { at: Date.now(), value: hit?.value ?? null, pending: true };
     ghCache.set(key, entry);
     ask().then((value) => {
-      const changed = JSON.stringify(value) !== JSON.stringify(entry.value);
+      const differs = JSON.stringify(value) !== JSON.stringify(entry.value);
       Object.assign(entry, { value, pending: false, at: Date.now() });
-      if (changed) refreshVibe({ now: true });
+      if (differs) changed();
     });
   }
   return (hit?.value ?? null) as T | null;
@@ -417,7 +417,7 @@ export async function refreshVibe({ now = false, fresh = false }: { now?: boolea
     return;
   }
   // Toutes les 4 s, seulement panneau visible.
-  timer ??= setInterval(() => { if (conversationShown()) { refreshVibe(); surveyOthers(); } }, VIBE_MS);
+  timer ??= setInterval(() => { if (conversationShown()) { refreshVibe(); surveyOthers(); surveyMyPrs(); } }, VIBE_MS);
   // Panneau caché : aucun relevé ; il reprend à sa réapparition.
   // (sauf le premier relevé d'un agent qu'on vient d'afficher : le panneau peut ne pas être encore montré)
   if (!now && !conversationShown() && agent.id === shown) return;

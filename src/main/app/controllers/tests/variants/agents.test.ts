@@ -3,9 +3,11 @@
 // (note fix/0.11.0-vibecoder-invariants-existants-et-courses) : l'état de
 // l'agent par-dessus sa conversation au repos ; showAgent (id vérifié) ;
 // la liste du sélecteur envoyée au panneau, et ce qui t'attend (0.16.0, note un-agent-t-attend) : la notification
-// du système (une par passage en attente), le bip, le compteur de l'icône, le relevé des autres agents et celui du lancement.
+// du système (une par passage en attente), le bip, le compteur de l'icône, le relevé des autres agents et celui du lancement ;
+// et Mes PR dans la liste (0.16.0, note mes-pr) : les PR dans agents:state, la notification d'une PR sans agent qui attend,
+// le compteur, showPrs au clic. Les listes de PR arrivent par surveyMyPrs, la réponse de gh réglée par le cas.
 // Sur le vrai principal (contrôleurs, fenêtres, état, réglages et fichiers sur
-// disque) ; faux : Electron (fenêtres qui relèvent ce qu'on leur envoie), le signal
+// disque) ; faux : Electron (fenêtres qui relèvent ce qu'on leur envoie), gh (githubReader), le signal
 // des courses de chaque agent (runSignalOf, variants dans runs.test.ts), le SDK (chaque processus lancé
 // relève la consigne et l'env reçus, et finit chaque tour aussitôt), le dernier relevé de chaque agent (lastView) et
 // les relevés des agents (surveyQuiet, surveyAgent : rendent ce que `survey` décide, à la main ou aussitôt, variants dans vibecoder.test.ts) ;
@@ -15,7 +17,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentsState } from 'shared/bridge';
+import type { GhMyPr } from 'technicals/github';
 import { phrases } from 'shared/status-line';
+import { quiet } from 'app/tests/harness';
 
 const fake = vi.hoisted(() => {
   class Win {
@@ -76,6 +80,17 @@ vi.mock('technicals/claude', () => ({
         for await (const _ of prompt) yield { type: 'result', subtype: 'success', is_error: false, result: 'ok' };
       }()), { setPermissionMode: async () => {}, setModel: async () => {}, interrupt: async () => {}, rewindFiles: async () => ({}) });
     },
+  }),
+}));
+
+// gh : la réponse de `gh pr list --author @me` (réglée par le cas ; null : gh en échec).
+const gh = vi.hoisted(() => ({ reply: [] as unknown[] | null }));
+vi.mock('technicals/github', async (original) => ({
+  ...await original<typeof import('technicals/github')>(),
+  ghRun: (dir: string) => dir,
+  githubReader: () => ({
+    myPrs: async () => gh.reply,
+    prForBranch: async () => null, prState: async () => null, prPeople: async () => null, openPrs: async () => null, login: async () => null,
   }),
 }));
 
@@ -475,6 +490,155 @@ describe('un agent t’attend (note 0.16.0-un-agent-t-attend)', () => {
     fake.signals = { a2: 'working' };
     pushAgents();
     expect(fake.surveyed).toEqual([]);
+  });
+});
+
+describe('Mes PR dans la liste des agents (note 0.16.0-mes-pr)', () => {
+  const pr = (number: number, o: Partial<GhMyPr> = {}): GhMyPr => ({
+    number, title: `PR ${number}`, head: `feat/${number}`, draft: false, mergeable: 'MERGEABLE',
+    ci: { state: 'pending', failed: [] }, reviews: { decision: null, items: [] }, ...o,
+  });
+  const ready = (number: number, o: Partial<GhMyPr> = {}) => pr(number, { ...o, ci: { state: 'ok', failed: [] } });
+  const red = (number: number) => pr(number, { ci: { state: 'ko', failed: ['build'] } });
+  const realNow = Date.now.bind(Date);
+  let skew = 0;
+  beforeEach(() => { skew = 0; gh.reply = []; vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew); });
+  // La fiche du worktree de la PR #12 : sans elle, le relevé de VibeCoder retire le robot a3, et sa liste repart en plein cas.
+  beforeEach(async () => {
+    const { vibeOutDir } = await import('app/settings');
+    write(path.join(vibeOutDir('a1'), 'pr-12-worktree.json'), '{}');
+  });
+  afterEach(() => { vi.mocked(Date.now).mockRestore(); });
+
+  async function panel(withWindow = true) {
+    const { state } = await import('app/state');
+    const win = new fake.Win();
+    win.focused = true;
+    if (withWindow) state.panel = win as never;
+    state.convView = { agentId: 'a1', sessionId: null };
+    const c = await import('app/controllers');
+    const { surveyMyPrs } = await import('app/controllers/my-prs');
+    const states = () => win.sent.filter(([ch]) => ch === 'agents:state').map(([, p]) => p as AgentsState);
+    // Une liste de gh qui arrive : 60 s de plus (gh n'est relancé qu'une fois par minute), puis l'attente que l'appli se taise (gh a répondu, la liste est repartie).
+    const mine = async (list: GhMyPr[]) => {
+      gh.reply = list;
+      skew += 61_000;
+      surveyMyPrs();
+      await quiet();
+    };
+    return { ...c, state, win, states, last: () => states().at(-1)!, mine };
+  }
+  const titles = () => fake.Notif.shown.map((n) => [n.opts.title, n.opts.body]);
+
+  it('agents:state porte les PR : aucune avant la première liste, puis chacune avec son projet et son attente', async () => {
+    const { pushAgents, last, mine } = await panel();
+    pushAgents();
+    expect(last().prs ?? []).toEqual([]);
+    await mine([pr(1), ready(2)]);
+    expect(last().prs!.map((p) => [p.key, p.waiting])).toEqual([['projet#1', false], ['projet#2', true]]);
+    expect(last().agents).toHaveLength(3);
+  });
+
+  it('la première liste d\'un projet : ses PR qui attendent sont comptées, sans notification ni bip', async () => {
+    const { states, mine } = await panel();
+    await mine([ready(1)]);
+    expect(fake.badge.at(-1)).toBe(1);
+    expect(fake.Notif.shown).toEqual([]);
+    expect(states().some((s) => s.beep)).toBe(false);
+  });
+
+  it('une PR sans agent devient prête : une notification (son projet, son titre) et le bip, même fenêtre au focus', async () => {
+    const { last, mine } = await panel();
+    await mine([pr(1)]);
+    await mine([ready(1)]);
+    expect(titles()).toEqual([['projet', 'PR 1']]);
+    expect(last().beep).toBe(true);
+    expect(last().prs![0].ready).toBe(true);
+    expect(fake.badge.at(-1)).toBe(1);
+  });
+
+  it('sa CI passe au rouge : une notification', async () => {
+    const { last, mine } = await panel();
+    await mine([pr(1)]);
+    await mine([red(1)]);
+    expect(titles()).toEqual([['projet', 'PR 1']]);
+    expect(last().beep).toBe(true);
+  });
+
+  it('le même passage, deux envois : une seule notification, un seul beep', async () => {
+    const { pushAgents, states, mine } = await panel();
+    await mine([pr(1)]);
+    await mine([ready(1)]);
+    pushAgents();
+    pushAgents();
+    expect(fake.Notif.shown).toHaveLength(1);
+    expect(states().filter((s) => s.beep)).toHaveLength(1);
+  });
+
+  it('une PR dont la branche a son agent : ni notification ni compte de plus, elle porte son agent', async () => {
+    const { last, mine } = await panel();
+    await mine([pr(1, { head: 'feat/essai' })]);
+    await mine([ready(1, { head: 'feat/essai' })]);
+    expect(fake.Notif.shown).toEqual([]);
+    expect(fake.badge.at(-1)).toBe(0);
+    expect(last().beep).toBeUndefined();
+    expect(last().prs![0]).toMatchObject({ agentId: 'a2', waiting: false });
+  });
+
+  it('le compteur : agents qui attendent plus PR qui attendent, jamais deux fois une PR portée par son agent', async () => {
+    const { pushAgents, mine } = await panel();
+    await mine([ready(1), ready(2)]);
+    expect(fake.badge.at(-1)).toBe(2);
+    fake.signals = { a3: 'asking' };
+    pushAgents();
+    expect(fake.badge.at(-1)).toBe(3);
+    fake.signals = { a2: 'asking' };   // a2 attend, et sa PR est prête : un seul repère
+    await mine([ready(1), ready(2), ready(3, { head: 'feat/essai' })]);
+    expect(fake.badge.at(-1)).toBe(3);
+    await mine([]);
+    expect(fake.badge.at(-1)).toBe(1);
+  });
+
+  it('le clic de la notification : le panneau montré, showPrs envoyé une fois', async () => {
+    const { state, states, last, pushAgents, mine } = await panel();
+    await mine([pr(1)]);
+    await mine([ready(1)]);
+    state.convView = null;
+    fake.Notif.shown[0].handlers.click();
+    expect(last().shown).toBe('a1');
+    expect(states().filter((s) => s.showPrs)).toHaveLength(1);
+    expect(last().showPrs).toBe(true);
+    pushAgents();
+    expect(last().showPrs).toBeUndefined();
+  });
+
+  it('fenêtre absente : rien d\'envoyé ni de notifié, le compteur posé quand même', async () => {
+    const { pushAgents, states, mine } = await panel(false);
+    pushAgents();
+    await mine([pr(1)]);
+    await mine([ready(1)]);
+    expect(states()).toEqual([]);
+    expect(fake.Notif.shown).toEqual([]);
+    expect(fake.badge.at(-1)).toBe(1);
+  });
+
+  it('watchAgents : une PR qui attend au lancement, ou qui passe pendant le relevé, n\'est pas un passage ; la suivante, si', async () => {
+    const frees: (() => void)[] = [];
+    fake.survey = () => new Promise((resolve) => { frees.push(() => resolve(null)); });
+    const { watchAgents, pushAgents, states, last, mine } = await panel();
+    await mine([pr(1), pr(2)]);
+    const done = watchAgents();
+    await mine([ready(1), pr(2)]);   // pendant le relevé
+    expect(fake.Notif.shown).toEqual([]);
+    expect(fake.badge.at(-1)).toBe(1);
+    frees.forEach((free) => free());
+    await done;
+    pushAgents();
+    expect(fake.Notif.shown).toEqual([]);
+    expect(states().some((s) => s.beep)).toBe(false);
+    await mine([ready(1), ready(2)]);   // un vrai passage, après le lancement
+    expect(titles()).toEqual([['projet', 'PR 2']]);
+    expect(last().beep).toBe(true);
   });
 });
 

@@ -14,7 +14,28 @@ import './my-prs-view.css';
 
 type Props = { prs: MyPr[]; t: Strings; onPick(pr: MyPr): void };
 
+const CI_STATE = { ok: 'ok', ko: 'ko', pending: 'warn' } as const;
+const REVIEW_STATE = { approved: 'ok', changes: 'ko', commented: undefined, none: undefined } as const;
+
 export function MyPrsView({ prs, t, onPick }: Props): ReactElement {
-  void prs; void t; void onPick;
-  throw new Error('not implemented');
+  const s = t.myPrs;
+  if (!prs.length) return <div className="vc-myprs-empty">{s.empty}</div>;
+  return (
+    <ul className="vc-myprs" aria-label={s.title}>
+      {prs.map((p) => (
+        <li key={p.key}>
+          <button type="button" className="vc-myprs-item" data-waiting={p.waiting || undefined} title={s.pick(p.title)} onClick={() => onPick(p)}>
+            <span className="vc-myprs-wait" role={p.waiting ? 'img' : undefined} aria-label={p.waiting ? s.waitingRow : undefined} title={p.waiting ? s.waitingRow : undefined} />
+            <span className="vc-myprs-repo">{p.repo}</span>
+            <span className="vc-myprs-title">{p.title}</span>
+            <span className="vc-myprs-marks">
+              <span data-state={CI_STATE[p.ci]}>{s.ci[p.ci]}</span>
+              <span data-state={REVIEW_STATE[p.review]}>{s.review[p.review]}</span>
+              {p.ready ? <span data-state="ok">{s.ready}</span> : null}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 }

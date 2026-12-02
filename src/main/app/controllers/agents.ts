@@ -28,7 +28,7 @@
  *  agent oublie son processus, ses courses, ses commandes et son jeton ; ses enfants gardent leur parent ;
  *  le dossier d'artefacts du projet n'est pas touché (controllers/artifacts).
  *  Ne connaît pas : le contenu du panneau (controllers/conversation), git
- *  (la branche se lit dans .git).
+ *  (la branche se lit dans .git), gh ni la règle de « prête » (pushAgents ne lit que les listes gardées par myPrsPush).
  *  Utilisé par : app (fenêtres, menus, gestionnaires ; lifecycle : watchAgents). */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +37,7 @@ import type { AgentEvent, AgentView } from 'shared/bridge';
 import { createAgentRuntime, createSessions, type AgentConfig, type OutgoingMessage, type Sdk } from 'core/agents';
 import { agentList, agentVibe, folderColors, needsTrust, type Config } from 'core/config';
 import { agentParent, branchOf } from 'core/family';
-import { agentEvents, movedOthers, switcherAgents, waitingCount, type RobotState } from 'core/switcher';
+import { agentEvents, movedOthers, prsWaitingCount, switcherAgents, waitingCount, type RobotState } from 'core/switcher';
 import { flowRule, questionsRule, roleRule, vibeCliCall } from 'core/vibecoder';
 import { phrases } from 'shared/status-line';
 import { launcher, loadSdk } from 'technicals/claude';
@@ -48,6 +48,7 @@ import { conversationShown, inConversation, openConversation } from 'app/windows
 import { conversationProgress, refreshConversation } from './conversation';
 import { readFile, stopAgentProcesses } from './processes';
 import { projectArtifactsDir } from './artifacts';
+import { myPrsPush, notifyPrs, takeShowPrs } from './my-prs';
 import { robotEnv } from 'core/commands';
 import { closeRuns, runSignalOf, runsFollow, runsShown, runTasksOf, vibeOn } from './runs';
 import { forgetRobot, robotAccess } from './socket';
@@ -135,15 +136,21 @@ export function pushAgents() {
     view: lastView,
   });
   const win = state.panel && !state.panel.isDestroyed() ? state.panel : null;
-  const events = previous && !watching ? agentEvents(previous, list, shown, !!win?.isFocused()) : [];
+  const live = !!previous && !watching;   // ni avant le premier envoi ni pendant le relevé du lancement : aucun événement
+  const events = live ? agentEvents(previous!, list, shown, !!win?.isFocused()) : [];
+  const { prs, events: prEvents } = myPrsPush(list);   // toujours appelé : il retient les listes pour le prochain passage
+  const prsNow = live ? prEvents : [];
   // Un autre robot qui bouge est relevé sans attendre (la liste part tout de suite, et repart à son retour) ; au lancement, watchAgents s'en charge.
   const moved = robotsBefore ? movedOthers(robotsBefore, robots, shown) : [];
   previous = list;
   robotsBefore = robots;
-  app.setBadgeCount(waitingCount(list));
+  app.setBadgeCount(waitingCount(list) + prsWaitingCount(prs));
   if (win) {
-    win.webContents.send('agents:state', { agents: list, shown, ...(events.length && { beep: true as const }) });
+    win.webContents.send('agents:state', {
+      agents: list, shown, prs, ...(takeShowPrs() && { showPrs: true as const }), ...((events.length > 0 || prsNow.length > 0) && { beep: true as const }),
+    });
     notify(events, cfg);
+    notifyPrs(prsNow);
   }
   for (const a of agentList(cfg).filter((x) => moved.includes(x.id))) void surveyQuiet(a).then((view) => view && pushAgents());
   runsFollow(agentList(cfg), cfg); // les avis de fin des courses, conversation libre ; ses demandes, tour fini

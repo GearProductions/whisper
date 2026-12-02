@@ -3,7 +3,8 @@
    clignote au travail ; le repère en haut à droite quand il t'attend (data-activity="waiting"), dans la seule
    couleur réservée à ça (--vc-wait) ; plus de pastille verte, « ? » ni « ! », plus de pulsation au repos
    (note 0.16.0-un-agent-t-attend). L'agent affiché : une pastille allumée (--vc-active-bg et son
-   bord), le robot et son nom. Puis + (Nouvel agent). */
+   bord), le robot et son nom. Puis l'icône Mes PR (enfoncée vue ouverte, le repère --vc-wait quand une PR
+   t'attend), puis + (Nouvel agent). */
 .vc-agents { flex: none; display: flex; align-items: center; gap: 2px; height: 34px; }
 .vc-agent {
   display: flex;
@@ -31,5 +32,9 @@
 /* Le repère : un point sur le robot (l'affiché aussi), dans --vc-wait. */
 .vc-agent-mark { position: absolute; top: -3px; right: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--vc-side); border-radius: 50%; background: var(--vc-wait); }
 @keyframes vc-agent-blink { to { opacity: 0.55; } }
+.vc-agent-prs { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 4px; padding: 0; border: 1px solid transparent; border-radius: 15px; background: transparent; color: var(--vc-soft); cursor: pointer; }
+.vc-agent-prs .vc-agent-robot { color: inherit; }
+.vc-agent-prs:hover { background: var(--vc-hover); color: var(--vc-text); }
+.vc-agent-prs[aria-pressed="true"] { border-color: var(--vc-active-edge); background: var(--vc-active-bg); color: var(--vc-active); }
 .vc-agent-add { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-left: 4px; padding: 0; border: 1px solid var(--vc-line); border-radius: 50%; background: transparent; color: var(--vc-soft); font: 16px/1 var(--vc-sans); cursor: pointer; }
 .vc-agent-add:hover { border-color: var(--vc-edge); background: var(--vc-hover); color: var(--vc-text); }

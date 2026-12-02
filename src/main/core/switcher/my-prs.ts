@@ -10,8 +10,8 @@
  *  fois par clé `<projet>#<numéro>` ; agentId : l'agent du même projet dont la branche est sa tête ; waiting : prête
  *  ou CI rouge, et sans agent (son robot porte déjà le repère) ; url : `<page>/pull/<numéro>` d'après l'origine
  *  GitHub du dépôt (page, core/repo githubPage : I-32), null sans elle.
- *  prEvents(before, after, known): MyPr[] — les passages en attente : waiting dans after, ni waiting ni présente dans
- *  before, d'un projet déjà connu (known : ceux qui avaient une liste au passage d'avant ; la première liste d'un
+ *  prEvents(before, after, known): MyPr[] — les passages en attente : waiting dans after, pas waiting dans before (une
+ *  PR absente de before compte : une PR nouvelle qui attend), d'un projet déjà connu (known : ceux qui avaient une liste au passage d'avant ; la première liste d'un
  *  projet n'est pas un passage).
  *  prsWaitingCount(list): number — les PR qui attendent (ajoutées au compteur de l'icône de l'appli).
  *  Ne connaît pas : Electron, gh (les listes sont données), le disque, la fenêtre.
@@ -23,26 +23,38 @@ import type { GhMyPr } from 'technicals/github';
 export type RepoPrs = { repo: string; page: string | null; prs: GhMyPr[] };
 
 export function reviewOf(reviews: VibeReviews): MyPrReview {
-  void reviews;
-  throw new Error('not implemented');
+  const has = (state: string) => reviews.items.some((r) => r.state === state);
+  if (reviews.decision === 'CHANGES_REQUESTED' || has('CHANGES_REQUESTED')) return 'changes';
+  if (reviews.decision === 'APPROVED' || has('APPROVED')) return 'approved';
+  return reviews.items.length ? 'commented' : 'none';
 }
 
 export function readyOf(pr: GhMyPr): boolean {
-  void pr;
-  throw new Error('not implemented');
+  return pr.ci.state === 'ok' && pr.mergeable === 'MERGEABLE' && !pr.draft
+    && pr.reviews.decision !== 'REVIEW_REQUIRED' && reviewOf(pr.reviews) !== 'changes';
 }
 
 export function myPrViews(repos: RepoPrs[], agents: AgentView[]): MyPr[] {
-  void repos; void agents;
-  throw new Error('not implemented');
+  const seen = new Set<string>();
+  const list: MyPr[] = [];
+  for (const { repo, page, prs } of repos) {
+    for (const pr of prs) {
+      const key = `${repo}#${pr.number}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const ready = readyOf(pr);
+      const agentId = agents.find((a) => a.repo === repo && a.branch === pr.head)?.id ?? null;
+      list.push({
+        key, repo, number: pr.number, title: pr.title, ci: pr.ci.state, review: reviewOf(pr.reviews), ready,
+        waiting: (ready || pr.ci.state === 'ko') && !agentId, agentId, url: page ? `${page}/pull/${pr.number}` : null,
+      });
+    }
+  }
+  return list;
 }
 
 export function prEvents(before: MyPr[], after: MyPr[], known: string[]): MyPr[] {
-  void before; void after; void known;
-  throw new Error('not implemented');
+  return after.filter((p) => p.waiting && known.includes(p.repo) && !before.some((b) => b.key === p.key && b.waiting));
 }
 
-export function prsWaitingCount(list: MyPr[]): number {
-  void list;
-  throw new Error('not implemented');
-}
+export const prsWaitingCount = (list: MyPr[]): number => list.filter((p) => p.waiting).length;

@@ -7,11 +7,10 @@
 import type { MyPr } from 'technicals/bridge';
 
 export function prPick(pr: MyPr): { show: string } | { open: string } | null {
-  void pr;
-  throw new Error('not implemented');
+  if (pr.agentId) return { show: pr.agentId };
+  return pr.url ? { open: pr.url } : null;
 }
 
 export function prsWaiting(prs?: MyPr[]): number {
-  void prs;
-  throw new Error('not implemented');
+  return prs?.filter((p) => p.waiting).length ?? 0;
 }

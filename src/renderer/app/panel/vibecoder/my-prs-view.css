@@ -1,3 +1,33 @@
 /* La vue Mes PR (my-prs-view), à l'allure de la vue des branches : une liste en un seul cadre, une ligne par PR
    (le projet, le titre, la CI, la revue, « prête à fusionner »), le repère d'une PR qui t'attend dans la seule
    couleur réservée à ça (--vc-wait). Sous .vc, couleurs de core/ui/theme.css. */
+
+.vc-myprs-empty { padding: 2px 0; color: var(--vc-muted); font-size: 12.5px; }
+.vc-myprs { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; border: 1px solid var(--vc-sep); border-radius: 10px; overflow: hidden; }
+.vc-myprs li + li { border-top: 1px solid var(--vc-sep-soft); }
+.vc-myprs-item {
+  display: grid;
+  grid-template-columns: 8px auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 6px 14px;
+  border: 0;
+  background: var(--vc-card);
+  color: var(--vc-text);
+  font: 13px/1.4 var(--vc-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.vc-myprs-item:hover { background: var(--vc-hover); }
+.vc-myprs-wait { width: 8px; height: 8px; align-self: center; border-radius: 50%; background: var(--vc-wait); }
+.vc-myprs-item:not([data-waiting]) .vc-myprs-wait { visibility: hidden; }
+.vc-myprs-repo { color: var(--vc-soft); font-size: 12px; }
+.vc-myprs-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-myprs-marks { display: flex; gap: 12px; font-size: 12px; color: var(--vc-muted); }
+.vc-myprs-marks [data-state="ok"] { color: var(--vc-ok-text); }
+.vc-myprs-marks [data-state="ko"] { color: var(--vc-ko-text); }
+.vc-myprs-marks [data-state="warn"] { color: var(--vc-warn); }

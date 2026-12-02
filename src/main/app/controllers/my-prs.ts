@@ -14,26 +14,69 @@
  *  takeShowPrs(): boolean — showMyPrs demandé depuis le dernier appel (puis oublié).
  *  Ne connaît pas : le contenu du panneau, la ligne d'état, les canaux de la page (pushAgents envoie).
  *  Utilisé par : app/controllers/vibecoder (surveyMyPrs), app/controllers/agents (myPrsPush, notifyPrs, takeShowPrs). */
+import { Notification } from 'electron';
 import type { AgentView, MyPr } from 'shared/bridge';
+import { agentList } from 'core/config';
+import { familyGroups } from 'core/family';
+import { githubPage } from 'core/repo';
+import { myPrViews, prEvents, type RepoPrs } from 'core/switcher';
+import { ghRun, githubReader, type GhMyPr } from 'technicals/github';
+import { loadConfig } from 'app/settings';
+import { openConversation } from 'app/windows';
+import { pushAgents, viewAgent } from './agents';
+import { readFile, agentPrefix } from './processes';
+import { fromGh } from './vibecoder';
+
+const lists = new Map<string, GhMyPr[]>();   // par dossier de tête : la dernière liste arrivée (un échec de gh ne l'efface pas)
+let before: MyPr[] = [];                      // les PR rendues au dernier myPrsPush
+let known: string[] = [];                     // les projets qui avaient une liste à ce moment-là
+let showPrs = false;
 
 export function surveyMyPrs(): void {
-  throw new Error('not implemented');
+  const cfg = loadConfig();
+  for (const { agent } of familyGroups(agentList(cfg))) {
+    const gh = githubReader(ghRun(agent.dir, agentPrefix(agent, cfg)));
+    fromGh(`mine ${agent.dir}`, async () => {
+      const list = await gh.myPrs();
+      if (list) lists.set(agent.dir, list);
+      return list;
+    }, pushAgents);
+  }
 }
 
 export function myPrsPush(agents: AgentView[]): { prs: MyPr[]; events: MyPr[] } {
-  void agents;
-  throw new Error('not implemented');
+  const repos: RepoPrs[] = [];
+  for (const { agent } of familyGroups(agentList(loadConfig()))) {
+    const prs = lists.get(agent.dir);
+    if (prs) repos.push({ repo: agent.name, page: githubPage(agent.dir, readFile), prs });
+  }
+  const prs = myPrViews(repos, agents);
+  const events = prEvents(before, prs, known);
+  before = prs;
+  known = repos.map((r) => r.repo);
+  return { prs, events };
 }
 
 export function notifyPrs(events: MyPr[]): void {
-  void events;
-  throw new Error('not implemented');
+  if (!events.length || !Notification.isSupported()) return;
+  for (const e of events) {
+    const n = new Notification({ title: e.repo, body: e.title });
+    n.on('click', showMyPrs);
+    n.show();
+  }
 }
 
 export function showMyPrs(): void {
-  throw new Error('not implemented');
+  const cfg = loadConfig();
+  const list = agentList(cfg);
+  const agent = viewAgent(cfg) ?? list.find((a) => a.id === cfg.agentSelected) ?? list[0];
+  showPrs = true;
+  if (agent) openConversation(agent.id);   // montre le panneau et renvoie la liste des agents
+  else pushAgents();
 }
 
 export function takeShowPrs(): boolean {
-  throw new Error('not implemented');
+  const was = showPrs;
+  showPrs = false;
+  return was;
 }

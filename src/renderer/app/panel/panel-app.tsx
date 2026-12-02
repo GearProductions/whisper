@@ -59,17 +59,17 @@ import {
   withAttached, withPieces, type Draft, type Piece,
 } from 'core/conversation';
 import { createDictation, type Phase } from 'core/dictation';
-import { lastShown, nextWaiting, recent, shortcut, type PaletteMove, type Scope } from 'core/switcher';
+import { lastShown, nextWaiting, prPick, recent, shortcut, type PaletteMove, type Scope } from 'core/switcher';
 import { createSpeechPlayer } from 'core/speech';
 import { createKept, t as vibeStrings, takesConversation, withPrefill } from 'core/vibecoder';
-import type { AgentsState, AgentView, Attached, Command, ConvApi, MicDevice, Notice, ProbeResult, SendResult, SettingsOp, SettingsView, Session, Thread, VibeArgs, VibeCode, VibeView } from 'technicals/bridge';
+import type { AgentsState, AgentView, MyPr, Attached, Command, ConvApi, MicDevice, Notice, ProbeResult, SendResult, SettingsOp, SettingsView, Session, Thread, VibeArgs, VibeCode, VibeView } from 'technicals/bridge';
 import { beep, listInputs, openMic, record } from 'technicals/audio';
 import { dictationField, dictationText, imagePng } from 'technicals/dom';
 import {
   ArchivedBar, Composer, ContextDetail, HistoryList, Lightbox, NoticeBar, showsWorking, TasksPane, ThreadContent,
   type ThreadActions,
 } from './components';
-import { AgentNotices, Mic, NoAgent, Zoom, Palette, SettingsPage, SkillsBar, VibeCoder, type Side, type VibeActs } from './vibecoder';
+import { AgentNotices, Mic, NoAgent, Zoom, Palette, SettingsPage, SkillsBar, VibeCoder, MyPrsView, type Side, type VibeActs } from './vibecoder';
 
 const REPLY_FREQ = 660; // le bip d'un agent qui passe en attente (F-55), celui de l'ancienne icône
 const STATUS_MS = 10000; // un message de l'appli (téléchargement…) s'efface seul
@@ -95,6 +95,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const [agents, setAgents] = useState<AgentsState | null>(null);  // null jusqu'au premier conv:agents
   const [palette, setPalette] = useState<Scope | null>(null);        // ouverte : sa portée
   const [branchesAsk, setBranchesAsk] = useState(0);                // +1 : VibeCoder ouvre ses branches
+  const [prsOpen, setPrsOpen] = useState(false);                    // la vue Mes PR, au centre de VibeCoder
   const [historyOpen, setHistoryOpen] = useState(false);            // l'historique dans la colonne de VibeCoder
   const [settings, setSettings] = useState<{ view: SettingsView; mics: MicDevice[] } | null>(null); // la page des réglages, ouverte
   const attachTo = useRef<((what: Attached) => void) | null>(null);  // le champ qui a ouvert le trombone ; null : la conversation
@@ -208,6 +209,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       if (s.shown) recents.current = recent(recents.current, s.shown);
       recents.current = recents.current.filter((id) => s.agents.some((a) => a.id === id));
       setAgents(s);
+      if (s.showPrs) setPrsOpen(true);
       barRef.current = s.agents;
       // Un agent vient de passer en attente, avec sa notification : le principal demande le bip (réglage Bip).
       if (s.beep) conv.getConfig().then((cfg) => { if (cfg.sound !== false) beep(REPLY_FREQ); });
@@ -251,6 +253,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       if (e.key !== 'Escape') return;
       if (zoomRef.current) setZoom(null);
       else if (overlayRef.current !== 'none') setOverlay('none');
+      else if (!e.defaultPrevented) setPrsOpen(false);   // un menu du champ qui a pris Échap l'a empêché
     });
     conv.ready();
   }, []);
@@ -400,6 +403,12 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
 
   const toggleContext = () => { if (overlay === 'context') setOverlay('none'); else showContext(); };
   const toggleTasks = () => setTasksOpen((o) => !o);
+  // Un clic sur une PR : l'agent sur sa branche, montré (la vue se ferme, l'écran change) ; sinon sa page sur GitHub (la vue reste).
+  const pickPr = (pr: MyPr) => {
+    const go = prPick(pr);
+    if (!go) return;
+    if ('show' in go) { setPrsOpen(false); conv.showAgent(go.show); } else conv.openLink(go.open);
+  };
 
   // Le message de l'appli, le fil (et ses volets), le champ : la colonne de la conversation de VibeCoder.
   const noticeBar = <NoticeBar notice={notice} onClose={() => setNotice(null)} />;
@@ -440,9 +449,11 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
           tasks={<TasksPane tasks={screen.thread.tasks ?? []} onOpenLink={conv.openLink} onShowFile={conv.showFile} />}
           contextOpen={overlay === 'context'} onGauge={toggleContext} onTasks={toggleTasks}
           onSearch={() => setPalette('all')}
-          onSettings={openSettings} branchesAsk={branchesAsk}
+          onSettings={openSettings} branchesAsk={branchesAsk} onPrsClose={() => setPrsOpen(false)}
+          prs={prsOpen ? <MyPrsView prs={agents?.prs ?? []} t={tr} onPick={pickPr} /> : undefined}
           others={agents ? <AgentNotices agents={agents.agents} shown={agents.shown} t={tr}
-            onShow={conv.showAgent} onOpen={() => setPalette('agents')} onMenu={conv.agentMenu} onAdd={conv.addAgent} /> : undefined}
+            onShow={conv.showAgent} onOpen={() => setPalette('agents')} onMenu={conv.agentMenu} onAdd={conv.addAgent}
+            prs={agents.prs} prsOpen={prsOpen} onPrs={() => setPrsOpen((o) => !o)} /> : undefined}
           historyOpen={historyOpen} onHistory={toggleHistory}
           history={<HistoryList open inline sessions={sessions} onOpen={(id) => { setHistoryOpen(false); conv.open(id); }} />}
           side={vibeSide} onSide={setVibeSide} kept={kept}>

@@ -16,10 +16,10 @@
  *  Puis + : Nouvel agent (onAdd).
  *  Ne connaît pas : le pont (que des rappels), le bip (panel-app). Utilisé par : panel-app (dans l'en-tête de vibe-coder). */
 import type { CSSProperties } from 'react';
-import { agentWhere, tasksShown } from 'core/switcher';
+import { agentWhere, prsWaiting, tasksShown } from 'core/switcher';
 import type { Strings } from 'core/vibecoder';
 import type { AgentView, MyPr } from 'technicals/bridge';
-import { Robot } from './icons';
+import { Icon, Robot } from './icons';
 import './agent-notices.css';
 
 type Props = {
@@ -28,11 +28,13 @@ type Props = {
   prs?: MyPr[]; prsOpen?: boolean; onPrs?(): void;
 };
 
-export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd }: Props) {
+export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd, prs, prsOpen, onPrs }: Props) {
   const tip = (a: AgentView) => [
     `${agentWhere(a)}${a.parent ? ` (${t.agentTitle(a.title, a.pr)})` : ''} — ${t.activity[a.activity]}`,
     tasksShown(a) ? t.tasksWatch(tasksShown(a)) : null, a.detail, a.id === shown ? t.pickerClick : null, t.pickerMenu,
   ].filter(Boolean).join('\n');
+  const waiting = prsWaiting(prs);
+  const prsTip = [prsOpen ? t.myPrs.close : t.myPrs.open, waiting ? t.myPrs.waiting(waiting) : null].filter(Boolean).join('\n');
   return (
     <div className="vc-agents" role="group" aria-label={t.agentsLabel}>
       {agents.map((a) => {
@@ -47,6 +49,11 @@ export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd }
           </button>
         );
       })}
+      {onPrs ? (
+        <button type="button" className="vc-agent-prs" aria-pressed={!!prsOpen} aria-label={`${t.myPrs.title}\n${prsTip}`} title={prsTip} onClick={onPrs}>
+          <span className="vc-agent-robot" aria-hidden="true"><Icon name="pr" />{waiting ? <span className="vc-agent-mark" /> : null}</span>
+        </button>
+      ) : null}
       <button type="button" className="vc-agent-add" aria-label={t.addAgent} title={t.addAgent} onClick={onAdd}>+</button>
     </div>
   );

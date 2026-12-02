@@ -220,6 +220,18 @@ l'en-tête de la fenêtre :
   des tâches, affiche le **nombre d'agents qui attendent** (là où la plateforme
   le permet). Au lancement, un agent qui attendait déjà porte son repère, sans
   notification ni bip.
+- **Mes PR** : une icône, juste avant **+**. Un clic ouvre la liste de vos PR
+  ouvertes sur tous les projets ouverts dans VibeCoder (le projet, le titre, la
+  CI, la revue reçue) ; un second clic, ou Échap, la referme. Une PR est
+  **prête à fusionner** quand la CI est verte, que la revue est approuvée (ou
+  non requise), sans conflit ni brouillon ; sans aucun check, jamais. Un clic
+  sur une PR affiche l'agent de sa branche, sinon l'ouvre sur GitHub ; rien
+  n'est fusionné ni commenté d'ici. Une PR **sans agent** qui devient prête ou
+  dont la CI passe au rouge vous attend comme un agent : le repère sur l'icône
+  et sur sa ligne, comptée sur l'icône de l'appli, une notification (le projet
+  et le titre) dont le clic ouvre la liste ; au lancement, le repère sans
+  notification. Une PR dont la branche a son agent est portée par son robot.
+  Relevée toutes les 60 s au plus par dépôt, panneau visible seulement.
 - **Chercher** (en haut à droite, **Ctrl+K**) : la **palette**, par portées
   (*Tout*, *Agents*, *Branches*, *PR* ; **Tab** : la portée suivante). Les
   agents par dépôt, avec leurs worktrees et leurs PR, chacun son étape et son
@@ -1163,7 +1175,8 @@ branches à la place de l'étape (un nouveau clic la referme). Elle montre :
 - les PR ouvertes du dépôt (que l'appli demande à `gh`, sans IA), en trois
   onglets : *Mes PR* (celles que vous avez créées), *À relire* (celles où
   l'on vous demande en relecture), *Toutes les PR* ; un clic sur l'une
-  d'elles la charge, son nom apparaît aussitôt dans le bouton ;
+  d'elles la charge, son nom apparaît aussitôt dans le bouton (la vue *Mes PR*
+  de l'en-tête, elle, couvre tous les projets) ;
 - *Branches locales* : un clic passe sur la branche (`git switch`) ;
 - un champ de recherche, à droite des onglets, filtre l'onglet ouvert : le
   numéro, le titre ou l'auteur d'une PR, le nom d'une branche ;
