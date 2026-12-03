@@ -15,7 +15,7 @@
  *  (prPeople). Mes PR (note 0.16.0-mes-pr) : myPrs(): Promise<GhMyPr[] | null> — un seul `gh pr list --author @me`
  *  (number,title,headRefName,isDraft,mergeable,reviewDecision,latestReviews,statusCheckRollup), chaque PR avec
  *  ses checks (ciOf), sa revue (reviewsOf sur reviewDecision et latestReviews), son conflit (mergeable : MERGEABLE,
- *  CONFLICTING, sinon UNKNOWN) et son brouillon (isDraft) ; une entrée sans numéro écartée ; gh en échec : null.
+ *  CONFLICTING, sinon UNKNOWN) et son brouillon (isDraft) ; aucun check : noCi ; une entrée sans numéro écartée ; gh en échec : null.
  *  ciOf(rollup: unknown): VibeCi — statusCheckRollup → 'ko' si un check est en
  *  échec (ses noms dans failed), sinon 'pending' si un est en cours ou s'il n'y
  *  en a aucun (juste après un push, un dépôt sans CI), sinon 'ok' ; illisible :
@@ -42,6 +42,7 @@ export type GhPr = { number: number; title: string; url: string; state: string; 
 export type GhMyPr = {
   number: number; title: string; head: string; draft: boolean;
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'; ci: VibeCi; reviews: VibeReviews;
+  noCi?: true;   // aucun check sur la PR (un dépôt sans CI, ou des checks expirés) : ci reste 'pending', jamais vert
 };
 
 // statusCheckRollup (gh pr view) → l'état des checks : 'ko' un en échec, 'pending' un en cours ou aucun, sinon 'ok'.
@@ -157,6 +158,7 @@ export function githubReader(run: GhRun) {
         number: p.number as number, title: String(p.title ?? ''), head: String(p.headRefName ?? ''), draft: p.isDraft === true,
         mergeable: p.mergeable === 'MERGEABLE' || p.mergeable === 'CONFLICTING' ? p.mergeable : 'UNKNOWN',
         ci: ciOf(p.statusCheckRollup), reviews: reviewsOf({ reviewDecision: p.reviewDecision, reviews: p.latestReviews }),
+        ...(Array.isArray(p.statusCheckRollup) && p.statusCheckRollup.length ? {} : { noCi: true as const }),
       }));
     },
     // L'identifiant GitHub de l'utilisateur (gh api user), ou null.

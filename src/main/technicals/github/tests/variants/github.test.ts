@@ -151,13 +151,14 @@ describe('mes PR d’après gh pr list --author @me', () => {
 
   it('une PR : numéro, titre, branche de tête, sans brouillon ni conflit', async () => {
     expect(await listing(pr()).myPrs()).toEqual([{ number: 7, title: 't', head: 'feat/x', draft: false, mergeable: 'MERGEABLE',
-      ci: { state: 'pending', failed: [] }, reviews: { decision: null, items: [] } }]);
+      ci: { state: 'pending', failed: [] }, reviews: { decision: null, items: [] }, noCi: true }]);
   });
 
-  it('aucun check : CI en cours ; un check en échec : rouge ; tous verts : ok', async () => {
+  it('aucun check : CI en cours et noCi ; un check en échec : rouge ; tous verts : ok', async () => {
     const [a, b, c] = (await listing(pr(), pr({ number: 8, statusCheckRollup: [done('a', 'SUCCESS'), done('b', 'FAILURE')] }),
       pr({ number: 9, statusCheckRollup: [done('a', 'SUCCESS')] })).myPrs())!;
     expect(a.ci).toEqual({ state: 'pending', failed: [] });
+    expect([a.noCi, b.noCi, c.noCi]).toEqual([true, undefined, undefined]);   // aucun check : noCi
     expect(b.ci).toEqual({ state: 'ko', failed: ['b'] });
     expect(c.ci).toEqual({ state: 'ok', failed: [] });
   });

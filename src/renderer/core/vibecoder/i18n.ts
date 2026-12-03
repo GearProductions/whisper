@@ -306,7 +306,8 @@ const fr = {
     close: 'Fermer Mes PR',
     waiting: (n: number) => (n === 1 ? '1 PR t\'attend' : `${n} PR t'attendent`),
     empty: 'Aucune PR ouverte de ta part.',
-    ci: { ok: 'CI verte', ko: 'CI rouge', pending: 'CI en cours' } as Record<MyPr['ci'], string>,
+    ci: { ok: 'CI verte', ko: 'CI rouge', pending: 'CI en cours', none: '' } as Record<MyPr['ci'], string>,
+    conflict: 'Conflit',
     review: {
       approved: 'Approuvée', changes: 'Changements demandés', commented: 'Commentée', none: 'Pas de revue',
     } as Record<MyPr['review'], string>,
@@ -542,7 +543,8 @@ const en: Strings = {
     close: 'Close My PRs',
     waiting: (n) => (n === 1 ? '1 PR waiting for you' : `${n} PRs waiting for you`),
     empty: 'None of your PRs is open.',
-    ci: { ok: 'CI green', ko: 'CI red', pending: 'CI running' },
+    ci: { ok: 'CI green', ko: 'CI red', pending: 'CI running', none: '' },
+    conflict: 'Conflict',
     review: {
       approved: 'Approved', changes: 'Changes requested', commented: 'Commented', none: 'No review',
     },

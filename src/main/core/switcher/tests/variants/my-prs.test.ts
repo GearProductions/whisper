@@ -16,7 +16,7 @@ const agent = (id: string, repo: string, branch: string | null): AgentView =>
 const page = 'https://github.com/o/r';
 const view = (prs: GhMyPr[], agents: AgentView[] = [], repo = 'r', p: string | null = page) => myPrViews([{ repo, page: p, prs }], agents);
 const mine = (key: string, waiting: boolean): MyPr =>
-  ({ key, repo: key.split('#')[0], number: 1, title: 't', ci: 'ok', review: 'none', ready: waiting, waiting, agentId: null, url: null });
+  ({ key, repo: key.split('#')[0], number: 1, title: 't', ci: 'ok', conflict: false, color: '', review: 'none', ready: waiting, waiting, agentId: null, url: null });
 
 describe('reviewOf', () => {
   it('la décision CHANGES_REQUESTED, ou une dernière revue qui en demande sans décision : changes', () => {
@@ -114,5 +114,21 @@ describe('prsWaitingCount', () => {
   it('les PR qui t\'attendent seulement', () => {
     expect(prsWaitingCount([mine('r#1', true), mine('r#2', false), mine('r#3', true)])).toBe(2);
     expect(prsWaitingCount([])).toBe(0);
+  });
+});
+
+describe('myPrViews : ce que la ligne montre (retours du 3 déc.)', () => {
+  it('aucun check : ci none, jamais prête ; des checks verts : ok', () => {
+    expect(view([gh(1, { ci: ci('pending'), noCi: true })])[0]).toMatchObject({ ci: 'none', ready: false });
+    expect(view([gh(2)])[0]).toMatchObject({ ci: 'ok', ready: true });
+  });
+  it('un conflit : conflict, pas prête ; sinon pas de conflit', () => {
+    expect(view([gh(1, { mergeable: 'CONFLICTING' })])[0]).toMatchObject({ conflict: true, ready: false });
+    expect(view([gh(2)])[0].conflict).toBe(false);
+    expect(view([gh(3, { mergeable: 'UNKNOWN' })])[0].conflict).toBe(false);
+  });
+  it('la couleur du projet : celle de ses robots, même sans agent sur la branche ; aucun agent du projet : vide', () => {
+    expect(view([gh(1)], [{ ...agent('a1', 'r', 'main'), color: '#e57' }])[0]).toMatchObject({ color: '#e57', agentId: null });
+    expect(view([gh(1)], [{ ...agent('a1', 'autre', 'main'), color: '#e57' }])[0].color).toBe('');
   });
 });

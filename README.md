@@ -221,8 +221,9 @@ l'en-tête de la fenêtre :
   le permet). Au lancement, un agent qui attendait déjà porte son repère, sans
   notification ni bip.
 - **Mes PR** : une icône, juste avant **+**. Un clic ouvre la liste de vos PR
-  ouvertes sur tous les projets ouverts dans VibeCoder (le projet, le titre, la
-  CI, la revue reçue) ; un second clic, ou Échap, la referme. Une PR est
+  ouvertes sur tous les projets ouverts dans VibeCoder (le projet, dans la
+  couleur de ses robots, le titre, « Conflit » s'il y en a un, la CI, la revue
+  reçue) ; un second clic, ou Échap, la referme. Une PR est
   **prête à fusionner** quand la CI est verte, que la revue est approuvée (ou
   non requise), sans conflit ni brouillon ; sans aucun check, jamais. Un clic
   sur une PR affiche l'agent de sa branche, sinon l'ouvre sur GitHub ; rien
