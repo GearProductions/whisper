@@ -10,7 +10,9 @@
  *  pour un élément d'À faire, aucun agent du projet sur la base : elle passe
  *  avant view.request, son nom (held.branch) prérempli et modifiable, Nouveau
  *  worktree pour seul choix, avec { direct: true, branch: le nom saisi, todo:
- *  held.rank }.
+ *  held.rank }. Annuler (onCancel, seulement pour la carte tenue) : une petite
+ *  croix au bout du bandeau et Échap dans le champ du nom ; la page oublie la
+ *  carte, rien n'est créé ni envoyé.
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : panel-app. */
 import { Fragment, useState, type ReactElement } from 'react';
 import type { VibeAction, VibeArgs, VibeView } from 'technicals/bridge';
@@ -20,10 +22,10 @@ import { Icon } from './icons';
 const CHOICES = ['new-here', 'new-worktree', 'stash'];
 const NAMED = ['new-here', 'new-worktree'];
 
-type Props = { view: VibeView; busy: boolean; held?: { branch: string; rank: number } | null; onRun(id: string, args?: VibeArgs): void };
+type Props = { view: VibeView; busy: boolean; held?: { branch: string; rank: number } | null; onRun(id: string, args?: VibeArgs): void; onCancel?(): void };
 type Link = (a: VibeAction, args?: VibeArgs, off?: boolean) => ReactElement;
 
-export function SkillsBar({ view, busy, held, onRun }: Props) {
+export function SkillsBar({ view, busy, held, onRun, onCancel }: Props) {
   const pick = (ids: string[]) => view.actions.filter((a) => ids.includes(a.id) && !a.hidden);
   const branch = held?.branch ?? view.request?.branch;   // la carte tenue par la page passe avant la demande retenue
   if (branch === undefined) return null;
@@ -39,22 +41,25 @@ export function SkillsBar({ view, busy, held, onRun }: Props) {
   };
   return (
     <div className="vc-skills">
-      <Request key={`${held?.rank}:${branch}`} branch={branch} rank={held?.rank} en={view.lang === 'en'} choices={pick(held ? ['new-worktree'] : CHOICES)} link={link} />
+      <Request key={`${held?.rank}:${branch}`} branch={branch} rank={held?.rank} en={view.lang === 'en'} choices={pick(held ? ['new-worktree'] : CHOICES)} link={link} onCancel={held ? onCancel : undefined} />
     </div>
   );
 }
 
 // Remonté (key) à chaque nouvelle branche proposée (ou nouvel élément tenu) : le nom saisi repart d'elle.
-function Request({ branch, rank, en, choices, link }: { branch: string; rank?: number; en: boolean; choices: VibeAction[]; link: Link }) {
+function Request({ branch, rank, en, choices, link, onCancel }: { branch: string; rank?: number; en: boolean; choices: VibeAction[]; link: Link; onCancel?(): void }) {
   const [name, setName] = useState(branch);
   const typed = name.trim();
   const label = en ? 'Branch name' : 'Nom de la branche';
+  const cancel = en ? 'Cancel' : 'Annuler';
   return (
     <>
       <span className="vc-barlink">{en ? 'Create the branch' : 'Voulez-vous créer la branche'}</span>
-      <input className="vc-mono" value={name} aria-label={label} title={label} spellCheck={false} onChange={(e) => setName(e.target.value)} />
+      <input className="vc-mono" value={name} aria-label={label} title={label} spellCheck={false} onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Escape' && onCancel) { e.preventDefault(); onCancel(); } }} />
       <span className="vc-barlink">?</span>
       {choices.map((a) => (NAMED.includes(a.id) ? link(a, { direct: true, branch: typed, ...(rank === undefined ? {} : { todo: rank }) }, !typed) : link(a, { direct: true })))}
+      {onCancel ? <button type="button" className="vc-tool vc-skills-cancel" title={cancel} aria-label={cancel} onClick={onCancel}><Icon name="close" /></button> : null}
     </>
   );
 }

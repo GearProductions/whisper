@@ -248,7 +248,8 @@ l'en-tête de la fenêtre :
   principale et propose, dans la carte *Créer*, un nom de branche tiré du
   titre : *Nouveau worktree* crée la branche et son agent sans toucher au
   ticket en cours, dont le champ est rempli du texte de l'élément, à relire
-  et envoyer. Une ligne `Dépend de : <titre>` sous un élément le grise
+  et envoyer ; une petite croix (ou Échap dans le nom) annule la carte, rien
+  n'est créé et l'élément reste lançable. Une ligne `Dépend de : <titre>` sous un élément le grise
   (*attend : <titre>*) tant que ce titre est dans la liste. La branche créée
   est notée sous l'élément, qui est alors grisé ; il disparaît quand vous revenez sur la base après la fusion de la PR, ou
   retirez son worktree.

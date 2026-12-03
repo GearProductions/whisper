@@ -549,7 +549,7 @@ export type VibeView = {
   // 0.16.0-a-faire-worktree-dependances, toujours rempli par le relevé) : l'agent racine de la famille, sur la copie
   // principale, d'où part le worktree d'un élément quand onBase est null ; null : aucun (la racine retirée), les
   // éléments grisés.
-  todo?: { items: VibeTodo[]; onBase: string | null; root?: string | null };
+  todo?: { items: VibeTodo[]; onBase: string | null; root: string | null };
   // Les fichiers que change la branche (ids b<i>, triés ; toujours rempli par le relevé) ; deleted : supprimé
   // par la branche (absent = false) ; git : pas commité, nouveau ou modifié (absent : commité) ; locked : pourquoi
   // il ne s'édite pas (codeLock), null : éditable.

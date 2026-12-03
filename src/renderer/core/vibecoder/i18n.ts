@@ -329,7 +329,7 @@ const fr = {
     waits: (title: string) => `Attend : ${title}`,
     noBase: 'Aucun agent du projet sur la copie principale',
     openFile: 'Ouvrir le fichier',
-    pick: (title: string) => `Faire « ${title} » : remplir le champ de la nouvelle demande`,
+    pick: (title: string) => `Lancer « ${title} »`,
   },
 };
 
@@ -578,7 +578,7 @@ const en: Strings = {
     waits: (title) => `Waiting for: ${title}`,
     noBase: 'No agent of the project on the main copy',
     openFile: 'Open the file',
-    pick: (title) => `Do “${title}”: fill the new request field`,
+    pick: (title) => `Start “${title}”`,
   },
 };
 

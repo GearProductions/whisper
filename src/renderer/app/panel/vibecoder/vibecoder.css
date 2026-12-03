@@ -454,6 +454,7 @@
 .vc-barlink { padding: 0; border: 0; background: none; color: var(--vc-muted); font: 12px/1.6 var(--vc-sans); cursor: pointer; }
 .vc-barlink:hover:not(:disabled) { color: var(--vc-text); text-decoration: underline; text-underline-offset: 2px; }
 .vc-barlink:disabled { color: var(--vc-faint); cursor: default; }
+.vc-skills-cancel { margin-left: auto; }
 
 /* ---- Barre d'état (vue C : 28 px, fond --vc-deep, libellés gris et valeurs claires) ---- */
 .vc-status {

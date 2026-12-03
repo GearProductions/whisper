@@ -1,12 +1,13 @@
 /** vibecoder/todo — la vue À faire sans le DOM (notes 0.16.0-a-faire, 0.16.0-a-faire-worktree-dependances).
  *  todoText(item): string — le texte qui remplit le champ de la nouvelle demande : le titre, puis sa phrase de contexte.
- *  todoBlocked(item, onBase, root?): 'launched' | 'waits' | 'noBase' | null — pourquoi un élément est grisé : il porte
+ *  todoBlocked(item, onBase, root): 'launched' | 'waits' | 'noBase' | null — pourquoi un élément est grisé : il porte
  *  une branche (lancé) ; il attend une dépendance encore dans la liste (waits) ; aucun agent du projet sur la base ni
  *  racine sur la copie principale d'où partir (noBase) ; null : cliquable.
  *  todoPick(todo, rank, shown): { text: string; show: string | null; branch?: string } | null — le clic sur l'élément
  *  de ce rang : le champ à remplir (son texte) et l'agent à montrer d'abord (null : l'affiché). Un agent sur la base :
  *  lui, sans branch (rien ne change). Aucun : la racine (root), et branch, le nom proposé dans la carte Créer que la
  *  page tient (todoBranch) ; un élément grisé, un rang inconnu ou une liste absente : null.
+ *  todoHeld(todo, hold): boolean — la carte tenue vaut encore : l'élément de son rang a le même texte au relevé.
  *  todoBranch(title): string — un nom de branche tiré du titre : en minuscules, sans accents, les autres signes en
  *  tirets (ni au début, ni à la fin, ni deux de suite), borné ; un titre sans lettre ni chiffre : 'todo'.
  *  Ne connaît pas : le DOM, React, le pont, la convention de nommage du projet (le nom se corrige à la main).
@@ -18,10 +19,16 @@ export function todoText(item: VibeTodo): string {
   return context ? `${item.title}\n${context}` : item.title;
 }
 
-export function todoBlocked(item: VibeTodo, onBase: string | null, root?: string | null): 'launched' | 'waits' | 'noBase' | null {
+export function todoBlocked(item: VibeTodo, onBase: string | null, root: string | null): 'launched' | 'waits' | 'noBase' | null {
   if (item.branch) return 'launched';
   if (item.waits) return 'waits';
   return onBase === null && !root ? 'noBase' : null;
+}
+
+// La carte tenue (rang, texte pris au clic) vaut encore : l'élément de ce rang a le même texte au relevé.
+export function todoHeld(todo: VibeView['todo'], hold: { rank: number; text: string }): boolean {
+  const item = todo?.items[hold.rank];
+  return !!item && todoText(item) === hold.text;
 }
 
 export function todoPick(
@@ -31,7 +38,7 @@ export function todoPick(
   if (!todo || !item || todoBlocked(item, todo.onBase, todo.root)) return null;
   const text = todoText(item);
   if (todo.onBase !== null) return { text, show: todo.onBase === shown ? null : todo.onBase };
-  return { text, show: todo.root === shown ? null : todo.root ?? null, branch: todoBranch(item.title) };
+  return { text, show: todo.root === shown ? null : todo.root, branch: todoBranch(item.title) };
 }
 
 const BRANCH_MAX = 50;
