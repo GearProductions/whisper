@@ -139,7 +139,9 @@ export type MyPr = {
   repo: string;                          // le projet (le nom de la famille, comme AgentView.repo)
   number: number;
   title: string;
-  ci: VibeCi['state'];
+  ci: VibeCi['state'] | 'none';         // 'none' : aucun check sur la PR (rien à afficher, jamais prête)
+  conflict: boolean;                     // GitHub voit un conflit avec la base (mergeable CONFLICTING)
+  color: string;                         // la couleur du projet, celle de ses robots ('' : aucun agent du projet)
   review: MyPrReview;
   ready: boolean;
   waiting: boolean;
