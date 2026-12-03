@@ -1357,6 +1357,17 @@ describe('0.12.0 : Créer et Relire sur le même dossier, chaque choix une actio
     expect(fake.messages).toEqual([]);
   });
 
+  // Note 0.16.0-a-faire-groupes-etat (décision du 3 déc.) : une donnée que la commande ne connaît pas refuse l'action
+  // directe, elle n'est pas retirée en silence.
+  it('new-worktree avec une donnée en trop venue de la page (un titre) : refusé, aucun worktree', async () => {
+    gitWith('');
+    await open();
+    const { runVibeAction } = await import('app/controllers');
+    expect(await runVibeAction('new-worktree', { direct: true, branch: 'feat/y', title: 'une tâche' })).toMatchObject({ ok: false });
+    await settle();
+    expect(fake.calls.filter(([c]) => c === 'createWorktree')).toEqual([]);
+  });
+
   // Un autre dossier : rien de celui-ci ne bouge, une action qui modifie la branche ne la retient pas.
   it('Créer une branche dans un worktree pendant une action qui modifie la branche : le worktree est créé', async () => {
     gitWith('');
