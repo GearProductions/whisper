@@ -16,7 +16,8 @@ vi.mock('app/windows', () => ({ conversationNotice: () => {} }));
 vi.mock('app/controllers/agents', () => ({ viewAgent: () => null }));
 vi.mock('app/controllers/vibecoder', () => ({ lastView: (id: string) => fake.views[id] ?? null }));
 
-const { dropTodo, markTodo, openTodo, todoFile, todoView } = await import('app/controllers/todo');
+const { dropTodo, markTodo, openTodo, todoFile, todoView: view } = await import('app/controllers/todo');
+const { loadConfig } = await import('app/settings');
 const { projectArtifactsPath } = await import('app/controllers/artifacts');
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, stdio: 'pipe' });
@@ -24,6 +25,9 @@ const mk = (id: string, dir: string, parent?: string): AgentConfig =>
   ({ id, dir, name: id, model: '', effort: '', mode: 'default', sessionId: null, ...(parent ? { parent: { id: parent } } : {}) });
 const setAgents = (...agents: AgentConfig[]) => fs.writeFileSync(path.join(fake.userData, 'config.json'), JSON.stringify({ agents }));
 const onBranch = (branch: string) => ({ repo: { branch, base: 'main', changed: 0 } });
+
+// Le relevé donne la configuration et le dossier du projet (la racine, créée ou non par le cas).
+const todoView = (a: AgentConfig, here: { branch: string; base: string } | null) => view(a, here, loadConfig(), root);
 
 let dir = '';
 let root = '';

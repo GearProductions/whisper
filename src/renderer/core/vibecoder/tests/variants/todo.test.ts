@@ -3,7 +3,7 @@ import { todoBlocked, todoPick, todoText } from 'core/vibecoder';
 import type { VibeTodo } from 'technicals/bridge';
 
 const item = (over: Partial<VibeTodo> = {}): VibeTodo => (
-  { title: 'Corriger le bip', context: 'Il claque au démarrage.', source: 'défaut', branch: null, ...over }
+  { title: 'Corriger le bip', context: 'Il claque au démarrage.', branch: null, ...over }
 );
 
 describe('todoText : ce qui remplit le champ', () => {
@@ -35,10 +35,10 @@ describe('todoPick : le clic sur l’élément d’un rang', () => {
   const todo = { items: [item(), item({ title: 'Lancé', branch: 'feat/x' })], onBase: 'a1' };
 
   it('l’affiché est sur la base : rien à montrer', () => {
-    expect(todoPick(todo, 0, 'a1')).toEqual({ rank: 0, text: 'Corriger le bip\nIl claque au démarrage.', show: null });
+    expect(todoPick(todo, 0, 'a1')).toEqual({ text: 'Corriger le bip\nIl claque au démarrage.', show: null });
   });
   it('un autre est sur la base : on le montre d’abord', () => {
-    expect(todoPick(todo, 0, 'a2')).toEqual({ rank: 0, text: 'Corriger le bip\nIl claque au démarrage.', show: 'a1' });
+    expect(todoPick(todo, 0, 'a2')).toEqual({ text: 'Corriger le bip\nIl claque au démarrage.', show: 'a1' });
     expect(todoPick(todo, 0, null)?.show).toBe('a1');
   });
   it('grisé : lancé, ou aucun agent sur la base', () => {

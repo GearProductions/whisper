@@ -20,21 +20,20 @@ const THREE = [
 ].join('\n');
 
 describe('parseTodo', () => {
-  it('trois éléments, dans l’ordre : titre, contexte, source, branche', () => {
+  it('trois éléments, dans l’ordre : titre, contexte, branche', () => {
     expect(parseTodo(THREE)).toEqual([
-      { title: 'Réécrire le menu', context: 'Le menu est trop long.', source: 'demande', branch: null },
-      { title: 'Corriger le bip', context: 'Il double sur Wayland.', source: 'défaut', branch: 'fix/bip' },
-      { title: 'Répondre à la revue', context: 'Un nom à changer.', source: 'revue', branch: null },
+      { title: 'Réécrire le menu', context: 'Le menu est trop long.', branch: null },
+      { title: 'Corriger le bip', context: 'Il double sur Wayland.', branch: 'fix/bip' },
+      { title: 'Répondre à la revue', context: 'Un nom à changer.', branch: null },
     ]);
   });
   it('le texte avant le premier ## est ignoré ; un fichier vide : aucun', () => {
     expect(parseTodo('# Liste\n\nBlabla\n')).toEqual([]);
     expect(parseTodo('')).toEqual([]);
   });
-  it('une Source inconnue ou absente : null ; une Branche absente : null', () => {
-    const items = parseTodo('## A\nctx\nSource : autre\n\n## B\nctx\n');
-    expect(items.map((i) => i.source)).toEqual([null, null]);
-    expect(items.map((i) => i.branch)).toEqual([null, null]);
+  it('la ligne Source est reconnue sans être gardée (ni source, ni contexte) ; une Branche absente : null', () => {
+    const items = parseTodo('## A\nctx\nSource : autre\n\n## B\nctx\nSource : demande\n');
+    expect(items).toEqual([{ title: 'A', context: 'ctx', branch: null }, { title: 'B', context: 'ctx', branch: null }]);
   });
   it('au-delà de TODO_MAX éléments : les premiers seulement', () => {
     const text = Array.from({ length: TODO_MAX + 5 }, (_, i) => `## T${i}\nSource : demande\n`).join('\n');
@@ -45,7 +44,7 @@ describe('parseTodo', () => {
   });
   it('fins de ligne CRLF et espaces de fin de ligne', () => {
     const items = parseTodo('## A  \r\nctx  \r\nSource : revue \r\nBranche : x/y  \r\n');
-    expect(items).toEqual([{ title: 'A', context: 'ctx', source: 'revue', branch: 'x/y' }]);
+    expect(items).toEqual([{ title: 'A', context: 'ctx', branch: 'x/y' }]);
   });
   it('un ### n’ouvre pas un élément ; un ## sans titre non plus', () => {
     expect(parseTodo('## A\n### Détail\n##\nSource : demande\n')).toHaveLength(1);

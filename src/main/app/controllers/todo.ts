@@ -2,7 +2,8 @@
  *  à la racine du dossier des artefacts du projet (projectArtifactsPath de controllers/artifacts : partagé par le dépôt,
  *  ses worktrees et leurs robots), hors dépôt ; jamais un chemin venu de la page (I-37).
  *  todoFile(dir): string — son chemin, d'après le dossier d'un agent du projet (sans le créer).
- *  todoView(agent, here): VibeView['todo'] — au relevé : les éléments (parseTodo ; ni la racine ni le fichier un lien ;
+ *  todoView(agent, here, cfg, artifactsDir): VibeView['todo'] — au relevé (cfg et le dossier du projet sont ceux du relevé) :
+ *  les éléments (parseTodo ; ni la racine ni le fichier un lien ;
  *  absent ou illisible : aucun, I-29) et l'agent du projet sur la base (onBase) : l'agent lui-même si `here` (sa branche
  *  et sa base, le relevé en cours) y est, sinon le premier de sa famille (core/family) que son dernier relevé
  *  (lastView) y montre ; aucun : null.
@@ -20,10 +21,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
-import { agentList } from 'core/config';
+import { agentList, type Config } from 'core/config';
 import { familyGroups } from 'core/family';
 import { TODO_FILE, onBase, parseTodo, withBranch, withoutBranch } from 'core/vibecoder';
-import { loadConfig } from 'app/settings';
 import { projectArtifactsPath } from './artifacts';
 import { lastView } from './vibecoder';
 
@@ -32,8 +32,7 @@ const lstat = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
 export const todoFile = (dir: string): string => path.join(projectArtifactsPath(dir), TODO_FILE);
 
 // Le texte du fichier ; null s'il manque, est illisible, ou si la racine ou lui est un lien (I-37, I-29).
-function readTodo(dir: string): string | null {
-  const file = todoFile(dir);
+function readTodo(file: string): string | null {
   try {
     if (!lstat(path.dirname(file))?.isDirectory() || !lstat(file)?.isFile()) return null;
     return fs.readFileSync(file, 'utf8');
@@ -43,19 +42,19 @@ function readTodo(dir: string): string | null {
 // Relit le fichier à cet instant, applique `change` (null : rien à écrire) et écrit : synchrone, d'un trait, pour
 // que deux agents du projet ne s'écrasent pas. Un échec ne bloque rien (I-29).
 function edit(dir: string, change: (text: string) => string | null): void {
-  const text = readTodo(dir);
+  const text = readTodo(todoFile(dir));
   const next = text === null ? null : change(text);
   if (next === null) return;
   try { fs.writeFileSync(todoFile(dir), next); } catch { /* la liste attendra */ }
 }
 
-export function todoView(agent: AgentConfig, here: { branch: string; base: string } | null): NonNullable<VibeView['todo']> {
-  const group = familyGroups(agentList(loadConfig())).find((g) => g.agent.id === agent.id || g.children.some((c) => c.id === agent.id));
+export function todoView(agent: AgentConfig, here: { branch: string; base: string } | null, cfg: Config, artifactsDir: string): NonNullable<VibeView['todo']> {
+  const group = familyGroups(agentList(cfg)).find((g) => g.agent.id === agent.id || g.children.some((c) => c.id === agent.id));
   const family = group ? [group.agent, ...group.children] : [];
   // l'agent d'abord, d'après le relevé en cours ; les autres d'après leur dernier relevé
   const repoOf = (a: AgentConfig) => (a.id === agent.id ? here : lastView(a.id)?.repo ?? null);
   const found = [agent, ...family.filter((a) => a.id !== agent.id)].find((a) => { const r = repoOf(a); return !!r && onBase(r.branch, r.base); });
-  return { items: parseTodo(readTodo(agent.dir) ?? ''), onBase: found?.id ?? null };
+  return { items: parseTodo(readTodo(path.join(artifactsDir, TODO_FILE)) ?? ''), onBase: found?.id ?? null };
 }
 
 export const markTodo = (dir: string, title: string, branch: string): void => edit(dir, (text) => withBranch(text, title, branch));

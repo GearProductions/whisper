@@ -369,7 +369,6 @@ export type VibeArtifact = {
 export type VibeTodo = {
   title: string;               // le titre ## de l'élément
   context: string;             // sa phrase de contexte (vide : aucune)
-  source: 'demande' | 'défaut' | 'revue' | null;   // d'où il vient ; null : ligne Source absente ou inconnue
   branch: string | null;       // la ligne Branche : lancé (son clic ne remplit pas le champ) ; null : pas lancé
 };
 

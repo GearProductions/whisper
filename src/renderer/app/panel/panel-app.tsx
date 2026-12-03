@@ -425,7 +425,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     const go = todoPick(screen?.view.todo, rank, shownRef.current);
     const agent = go && (go.show ?? shownRef.current);
     if (!go || !agent) return;
-    todoRank.current = { agent, rank: go.rank };
+    todoRank.current = { agent, rank };
     setCenter(null);
     if (go.show) { todoFill.current = { agent, text: go.text }; conv.showAgent(go.show); return; }
     focusEnd.current = true;
@@ -477,7 +477,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
           tasks={<TasksPane tasks={screen.thread.tasks ?? []} onOpenLink={conv.openLink} onShowFile={conv.showFile} />}
           contextOpen={overlay === 'context'} onGauge={toggleContext} onTasks={toggleTasks}
           onSearch={() => setPalette('all')}
-          onSettings={openSettings} branchesAsk={branchesAsk} onPrsClose={() => setCenter(null)} onTodoClose={() => setCenter(null)}
+          onSettings={openSettings} branchesAsk={branchesAsk} onCenterClose={() => setCenter(null)}
           prs={center === 'prs' ? <MyPrsView prs={agents?.prs ?? []} t={tr} onPick={pickPr} /> : undefined}
           todo={center === 'todo' && screen.view.todo ? <TodoView todo={screen.view.todo} t={tr} onPick={pickTodo} onOpen={() => conv.vibeOpen('todo')} /> : undefined}
           others={agents ? <AgentNotices agents={agents.agents} shown={agents.shown} t={tr}

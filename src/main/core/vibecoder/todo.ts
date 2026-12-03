@@ -5,6 +5,7 @@
  *  TODO_FILE : le nom du fichier ('a-faire.md'), que le panneau des artefacts ne liste pas (artifactList).
  *  parseTodo(text): VibeTodo[] — les éléments, dans l'ordre ; ce qui précède le premier `##` ignoré ; au plus TODO_MAX
  *  éléments, un titre (TITLE_MAX) et un contexte (CONTEXT_MAX) bornés ; un contexte sur plusieurs lignes tient en une.
+ *  La ligne `Source : …` est reconnue sans être gardée (ni dans le contexte, ni dans l'élément : la page ne l'affiche pas).
  *  Les fins de ligne CRLF et les espaces de fin de ligne sont admis ; `###` n'ouvre pas un élément.
  *  todoTitle(items, rank): string | null — le titre de l'élément de ce rang (le dernier relevé), s'il n'est pas lancé ;
  *  un rang inconnu ou un élément lancé : null (la demande part sans lien).
@@ -26,7 +27,6 @@ export const CONTEXT_MAX = 500;
 
 type Section = VibeTodo & { start: number; end: number; last: number };   // lignes [start, end) ; last : sa dernière non vide
 
-const SOURCES = ['demande', 'défaut', 'revue'] as const;
 const field = (name: string, line: string) => new RegExp(`^${name}[ \\t]*:[ \\t]*(.*?)\\s*$`).exec(line)?.[1];
 
 // Le texte découpé en éléments, sans borne de nombre ; eol : la fin de ligne du fichier, pour le réécrire à l'identique.
@@ -37,7 +37,7 @@ function sections(text: string) {
   lines.forEach((line, i) => {
     const title = /^##[ \t]+(\S.*)$/.exec(line)?.[1];
     if (title !== undefined) {
-      items.push({ title: title.trim().slice(0, TITLE_MAX).trim(), context: '', source: null, branch: null, start: i, end: i + 1, last: i });
+      items.push({ title: title.trim().slice(0, TITLE_MAX).trim(), context: '', branch: null, start: i, end: i + 1, last: i });
       return;
     }
     const cur = items[items.length - 1];
@@ -45,17 +45,16 @@ function sections(text: string) {
     cur.end = i + 1;
     if (!line.trim()) return;
     cur.last = i;
-    const source = field('Source', line);
     const branch = field('Branche', line);
-    if (source !== undefined) cur.source = SOURCES.find((s) => s === source.toLowerCase()) ?? null;
-    else if (branch !== undefined) cur.branch = branch || null;
+    if (field('Source', line) !== undefined) return;   // la ligne Source : reconnue (ni contexte ni lue : la page ne l'affiche pas)
+    if (branch !== undefined) cur.branch = branch || null;
     else cur.context = `${cur.context} ${line.trim()}`.trim().slice(0, CONTEXT_MAX);
   });
   return { lines, eol, items };
 }
 
 export function parseTodo(text: string): VibeTodo[] {
-  return sections(text).items.slice(0, TODO_MAX).map(({ title, context, source, branch }) => ({ title, context, source, branch }));
+  return sections(text).items.slice(0, TODO_MAX).map(({ title, context, branch }) => ({ title, context, branch }));
 }
 
 export function todoTitle(items: VibeTodo[], rank: unknown): string | null {

@@ -27,8 +27,8 @@
  *  l'erreur du relevé, et la vue Mes PR (`prs`, donnée par panel-app, note 0.16.0-mes-pr) si elle est ouverte,
  *  sinon la vue des branches (branches-view) si elle
  *  est ouverte, sinon l'étape choisie (choisir une étape, la vue des branches ou les Artefacts ferme Mes PR :
- *  onPrsClose ; l'ouvrir referme les branches et les Artefacts) ; la vue À faire (`todo`, note 0.16.0-a-faire) de
- *  même, au centre, à la place de Mes PR (onTodoClose : ce qui ferme Mes PR la ferme, Mes PR comprise ; l'ouvrir
+ *  onCenterClose ; l'ouvrir referme les branches et les Artefacts) ; la vue À faire (`todo`, note 0.16.0-a-faire) de
+ *  même, au centre, à la place de Mes PR (ce qui ferme l'une ferme l'autre, par la même prop onCenterClose ; l'ouvrir
  *  referme les branches, les Artefacts et Mes PR) (step-views : son en-tête porte ses
  *  actions) ; le système enchaîne ou pas, le
  *  même fil d'Ariane et la même étape ; à droite, en onglets, la conversation (reçue en
@@ -114,9 +114,8 @@ type Props = {
   others?: ReactNode;          // les robots des agents et leurs notices (agent-notices, panel-app), tout à gauche ; absent jusqu'au premier agents:state
   branchesAsk?: number;        // +1 : ouvre la vue des branches (Ctrl+Maj+B, la palette) et ferme les Artefacts
   prs?: ReactNode;             // la vue Mes PR, ouverte (panel-app : my-prs-view) : elle prend le centre, comme la vue des branches
-  onPrsClose?(): void;         // choisir une étape, la vue des branches ou les Artefacts ferme Mes PR
+  onCenterClose?(): void;      // choisir une étape, la vue des branches ou les Artefacts ferme Mes PR et À faire (le centre de panel-app)
   todo?: ReactNode;            // la vue À faire, ouverte (panel-app : todo-view) : elle prend le centre, comme Mes PR
-  onTodoClose?(): void;        // choisir une étape, la vue des branches, les Artefacts ou Mes PR ferme À faire
   historyOpen: boolean;        // l'historique prend la place du fil
   onHistory(): void;           // 🕘 : l'ouvre / le ferme
   history: ReactNode;          // la liste de l'historique (panel-app)
@@ -136,7 +135,7 @@ export function VibeCoder(props: Props) {
   return <KeptScope.Provider value={screen}><Screen {...props} /></KeptScope.Provider>;
 }
 
-function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGauge, onTasks, onSearch, onSettings, others, branchesAsk = 0, prs, onPrsClose, todo, onTodoClose, historyOpen, onHistory, history, side, onSide, children, kept, code }: Props) {
+function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGauge, onTasks, onSearch, onSettings, others, branchesAsk = 0, prs, onCenterClose, todo, historyOpen, onHistory, history, side, onSide, children, kept, code }: Props) {
   const t = strings(view.lang);
   const [picked, setPicked] = useKept<VibeStepId | null>('picked', null);
   const { steps } = view;
@@ -149,7 +148,7 @@ function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGau
   const branches = branchesOpen && !!view.repo;
   // Le panneau Artefacts : ouvert, il prend le centre ; il ne change pas le rôle (flow).
   const [arts, setArts] = useKept('artifacts', false);
-  const closeOthers = () => { onPrsClose?.(); onTodoClose?.(); };   // Mes PR et À faire : l'un ou l'autre occupe le centre
+  const closeOthers = () => onCenterClose?.();   // Mes PR et À faire : l'un ou l'autre occupe le centre, panel-app le ferme
   const asked = useRef(branchesAsk);
   useEffect(() => {
     if (asked.current === branchesAsk) return;

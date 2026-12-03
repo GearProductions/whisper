@@ -961,7 +961,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   }
   const artifactsDir = projectArtifactsDir(agent.dir);
   const { artifacts, dirs } = listArtifacts(agent.id, artifactsDir, cfg.artifactTextMax);
-  const view = { ...journey, ...proc, artifacts, artifactDirs: dirs, artifactsDir, todo: todoView(agent, repo ? { branch: repo.branch, base: repo.base } : null), dev: devState() };
+  const view = { ...journey, ...proc, artifacts, artifactDirs: dirs, artifactsDir, todo: todoView(agent, repo ? { branch: repo.branch, base: repo.base } : null, cfg, artifactsDir), dev: devState() };
   viewBlobs.set(view, blobs);
   if (role === 'create') {
     pauseVibe(agent, view);   // la pause tenue arrête le moteur, comme le bouton Arrêter
@@ -1091,9 +1091,14 @@ export async function runVibeAction(id: unknown, args: unknown): Promise<SendRes
   if (!wired) return bare(fail(lang, 'heavyPieces'));
   const { direct, ...rest } = wired;
   if (direct === true && DIRECT_ACTIONS.includes(id)) return viaSocket(agent, id, rest, directs.get(agent.id));
-  // Rédiger la note sur la base est une nouvelle demande (startAction) : son todo part par la commande qui le porte.
-  const at = last.get(agent.id)?.repo;
-  if (id === 'note' && rest.todo !== undefined && onBase(at?.branch ?? null, at?.base ?? null)) return viaSocket(agent, 'new-request', rest);
+  // Rédiger la note sur la base est une nouvelle demande (startAction : créateur, sur la base, agent pas occupé) : son todo
+  // part par la commande qui le porte. Sinon (occupé : le refus noteOnBase de startAction ; hors de la base), run.start
+  // refuserait tout en invalid-args à cause de lui : il est retiré.
+  if (id === 'note' && rest.todo !== undefined) {
+    const at = last.get(agent.id);
+    if (at?.flow === 'create' && onBase(at.repo?.branch ?? null, at.repo?.base ?? null) && !isBusy(agent.id)) return viaSocket(agent, 'new-request', rest);
+    delete rest.todo;
+  }
   return START.includes(id) ? viaSocket(agent, id, rest) : viaSocket(agent, 'run.start', { action: id, ...rest });
 }
 

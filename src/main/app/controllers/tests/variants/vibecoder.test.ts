@@ -3178,6 +3178,16 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
     expect(await read()).toBe(MARKED);
   });
 
+  it('Rédiger la note hors de la base avec todo : la note part, todo retiré (pas d’invalid-args)', async () => {
+    await put(LIST);
+    fake.facts = { ...fake.facts as object, branch: 'feat/0.8.0-essai' };
+    await open();
+    const { runVibeAction } = await import('app/controllers');
+    expect(await runVibeAction('note', { text: 'ajouter un bouton', todo: 0 })).toEqual({ ok: true });
+    await until(() => fake.messages.length > 0);
+    expect(fake.messages[0]).toBe(`/vibecoder:note fr ${out} ajouter un bouton`);
+  });
+
   it('le texte envoyé à l’agent : sans le rang ; todo pas dit ignoré', async () => {
     await put(LIST);
     await open();
