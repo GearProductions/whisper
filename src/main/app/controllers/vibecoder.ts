@@ -1394,6 +1394,9 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
     const typed = args.branch === undefined ? undefined : branchName(args.branch);
     const start = local(args.start);
     if (typed === null || (typed && view.branches?.includes(typed)) || start === null) return fail(lang, 'args');
+    // new-worktree avec todo (0.16.0, aucun agent sur la base) : le rang revu sur le dernier relevé, le nom saisi exigé.
+    const item = id === 'new-worktree' && args.todo !== undefined ? todoTitle(view.todo?.items ?? [], args.todo) : undefined;
+    if (item === null || (item && !typed)) return fail(lang, 'args');
     const branch = typed ?? asked?.branch;
     if (!branch) return fail(lang, 'action');
     // La base du dépôt rapatriée, puis le choix. Sans demande retenue, rien ne suit (ni Créer, ni note).
@@ -1417,8 +1420,9 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
       const r = await createWorktree(agent, { branch, base, start: from }, cfg);
       if (!r.ok || !r.dir) return { ok: r.ok, line: r.line, detail: f.detail };
       const child = await openChild(agent, r.dir, { name: branch, create: true });
-      if (!child) return refused(`Worktree created (${r.dir}), but no agent opened there${asked ? ': the request stays here' : ''}.`);
-      if (asked) {
+      if (!child) return refused(`Worktree created (${r.dir}), but no agent opened there${asked && !item ? ': the request stays here' : ''}.`);
+      if (item) markTodo(agent.dir, item, branch);   // la demande retenue n'est ni prise ni oubliée, rien n'est envoyé à l'enfant
+      else if (asked) {
         requests.delete(agent.id);
         firstNotes.set(child.id, asked.text);
         if (asked.todo) markTodo(agent.dir, asked.todo, branch);

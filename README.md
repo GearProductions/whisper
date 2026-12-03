@@ -243,9 +243,14 @@ l'en-tête de la fenêtre :
   demander, ou éditer le fichier, ouvert depuis la vue. Un clic sur un
   élément remplit le champ de la **nouvelle demande** : vous le relisez, vous
   l'envoyez, puis le nom de branche proposé et *Créer*, comme d'habitude (sur
-  la base ; l'agent du projet qui y est s'affiche, sinon l'élément est
-  grisé). La branche créée est notée sous l'élément, qui est alors grisé ;
-  il disparaît quand vous revenez sur la base après la fusion de la PR, ou
+  la base ; l'agent du projet qui y est s'affiche). Sans agent sur la base
+  (le plus souvent, pendant un ticket), le clic montre l'agent de la copie
+  principale et propose, dans la carte *Créer*, un nom de branche tiré du
+  titre : *Nouveau worktree* crée la branche et son agent sans toucher au
+  ticket en cours, dont le champ est rempli du texte de l'élément, à relire
+  et envoyer. Une ligne `Dépend de : <titre>` sous un élément le grise
+  (*attend : <titre>*) tant que ce titre est dans la liste. La branche créée
+  est notée sous l'élément, qui est alors grisé ; il disparaît quand vous revenez sur la base après la fusion de la PR, ou
   retirez son worktree.
 - **Chercher** (en haut à droite, **Ctrl+K**) : la **palette**, par portées
   (*Tout*, *Agents*, *Branches*, *PR* ; **Tab** : la portée suivante). Les

@@ -24,7 +24,7 @@ import path from 'node:path';
 import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { agentList, type Config } from 'core/config';
-import { familyGroups } from 'core/family';
+import { agentParent, familyGroups } from 'core/family';
 import { TODO_FILE, onBase, parseTodo, withBranch, withoutBranch } from 'core/vibecoder';
 import { projectArtifactsPath } from './artifacts';
 import { lastView } from './vibecoder';
@@ -56,7 +56,8 @@ export function todoView(agent: AgentConfig, here: { branch: string; base: strin
   // l'agent d'abord, d'après le relevé en cours ; les autres d'après leur dernier relevé
   const repoOf = (a: AgentConfig) => (a.id === agent.id ? here : lastView(a.id)?.repo ?? null);
   const found = [agent, ...family.filter((a) => a.id !== agent.id)].find((a) => { const r = repoOf(a); return !!r && onBase(r.branch, r.base); });
-  return { items: parseTodo(readTodo(path.join(artifactsDir, TODO_FILE)) ?? ''), onBase: found?.id ?? null };
+  const root = group && !agentParent(group.agent) ? group.agent.id : null;   // la tête, si c'est la copie principale
+  return { items: parseTodo(readTodo(path.join(artifactsDir, TODO_FILE)) ?? ''), onBase: found?.id ?? null, root };
 }
 
 export const markTodo = (dir: string, title: string, branch: string): void => edit(dir, (text) => withBranch(text, title, branch));

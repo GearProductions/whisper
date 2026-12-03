@@ -18,18 +18,24 @@ export function todoText(item: VibeTodo): string {
   return context ? `${item.title}\n${context}` : item.title;
 }
 
-export function todoBlocked(item: VibeTodo, onBase: string | null, _root?: string | null): 'launched' | 'waits' | 'noBase' | null {
-  return item.branch ? 'launched' : onBase === null ? 'noBase' : null;
+export function todoBlocked(item: VibeTodo, onBase: string | null, root?: string | null): 'launched' | 'waits' | 'noBase' | null {
+  if (item.branch) return 'launched';
+  if (item.waits) return 'waits';
+  return onBase === null && !root ? 'noBase' : null;
 }
 
 export function todoPick(
   todo: VibeView['todo'], rank: number, shown: string | null,
 ): { text: string; show: string | null; branch?: string } | null {
   const item = todo?.items[rank];   // un rang négatif ou non entier n'est pas une clé : undefined
-  if (!todo || !item || todoBlocked(item, todo.onBase)) return null;
-  return { text: todoText(item), show: todo.onBase === shown ? null : todo.onBase };
+  if (!todo || !item || todoBlocked(item, todo.onBase, todo.root)) return null;
+  const text = todoText(item);
+  if (todo.onBase !== null) return { text, show: todo.onBase === shown ? null : todo.onBase };
+  return { text, show: todo.root === shown ? null : todo.root ?? null, branch: todoBranch(item.title) };
 }
 
-export function todoBranch(_title: string): string {
-  throw new Error('not implemented');
-}
+const BRANCH_MAX = 50;
+
+export const todoBranch = (title: string): string =>
+  title.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    .slice(0, BRANCH_MAX).replace(/^-+|-+$/g, '') || 'todo';

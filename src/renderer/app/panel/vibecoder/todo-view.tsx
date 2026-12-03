@@ -23,12 +23,13 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
   const s = t.todo;
   return (
     <div className="vc-todo">
-      {todo.items.length && todo.onBase === null ? <p className="vc-todo-reason">{s.noBase}</p> : null}
+      {todo.items.length && todo.onBase === null && !todo.root ? <p className="vc-todo-reason">{s.noBase}</p> : null}
       {todo.items.length ? (
         <ul className="vc-todo-list" aria-label={s.title}>
           {todo.items.map((item, rank) => {
-            const blocked = todoBlocked(item, todo.onBase);
-            const reason = blocked === 'launched' ? s.launched(item.branch ?? '') : null;   // noBase : une fois, au-dessus
+            const blocked = todoBlocked(item, todo.onBase, todo.root);
+            // noBase : une fois, au-dessus
+            const reason = blocked === 'launched' ? s.launched(item.branch ?? '') : blocked === 'waits' ? s.waits(item.waits ?? '') : null;
             return (
               <li key={rank}>
                 <button type="button" className="vc-todo-item" disabled={blocked !== null} title={s.pick(item.title)} onClick={() => onPick(rank)}>

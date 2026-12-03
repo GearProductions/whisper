@@ -23,9 +23,10 @@ const NAMED = ['new-here', 'new-worktree'];
 type Props = { view: VibeView; busy: boolean; held?: { branch: string; rank: number } | null; onRun(id: string, args?: VibeArgs): void };
 type Link = (a: VibeAction, args?: VibeArgs, off?: boolean) => ReactElement;
 
-export function SkillsBar({ view, busy, onRun }: Props) {
+export function SkillsBar({ view, busy, held, onRun }: Props) {
   const pick = (ids: string[]) => view.actions.filter((a) => ids.includes(a.id) && !a.hidden);
-  if (!view.request) return null;
+  const branch = held?.branch ?? view.request?.branch;   // la carte tenue par la page passe avant la demande retenue
+  if (branch === undefined) return null;
   const link: Link = (a, args, off) => {
     const failed = a.direct?.last && !a.direct.last.ok ? a.direct.last.line : null;
     return (
@@ -38,13 +39,13 @@ export function SkillsBar({ view, busy, onRun }: Props) {
   };
   return (
     <div className="vc-skills">
-      <Request key={view.request.branch} branch={view.request.branch} en={view.lang === 'en'} choices={pick(CHOICES)} link={link} />
+      <Request key={`${held?.rank}:${branch}`} branch={branch} rank={held?.rank} en={view.lang === 'en'} choices={pick(held ? ['new-worktree'] : CHOICES)} link={link} />
     </div>
   );
 }
 
-// Remonté (key) à chaque nouvelle branche proposée : le nom saisi repart d'elle.
-function Request({ branch, en, choices, link }: { branch: string; en: boolean; choices: VibeAction[]; link: Link }) {
+// Remonté (key) à chaque nouvelle branche proposée (ou nouvel élément tenu) : le nom saisi repart d'elle.
+function Request({ branch, rank, en, choices, link }: { branch: string; rank?: number; en: boolean; choices: VibeAction[]; link: Link }) {
   const [name, setName] = useState(branch);
   const typed = name.trim();
   const label = en ? 'Branch name' : 'Nom de la branche';
@@ -53,7 +54,7 @@ function Request({ branch, en, choices, link }: { branch: string; en: boolean; c
       <span className="vc-barlink">{en ? 'Create the branch' : 'Voulez-vous créer la branche'}</span>
       <input className="vc-mono" value={name} aria-label={label} title={label} spellCheck={false} onChange={(e) => setName(e.target.value)} />
       <span className="vc-barlink">?</span>
-      {choices.map((a) => (NAMED.includes(a.id) ? link(a, { direct: true, branch: typed }, !typed) : link(a, { direct: true })))}
+      {choices.map((a) => (NAMED.includes(a.id) ? link(a, { direct: true, branch: typed, ...(rank === undefined ? {} : { todo: rank }) }, !typed) : link(a, { direct: true })))}
     </>
   );
 }

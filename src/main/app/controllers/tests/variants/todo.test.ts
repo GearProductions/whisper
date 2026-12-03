@@ -143,6 +143,37 @@ describe('todoView : l’agent sur la base', () => {
   });
 });
 
+describe('todoView : la racine de la famille', () => {
+  const here = (branch: string) => ({ branch, base: 'main' });
+  const child = (id = 'c', parent = 'a1') => mk(id, path.join(fake.userData, id), parent);
+
+  it('l’agent racine affiché : root, lui', () => {
+    setAgents(agent, child());
+    expect(todoView(agent, here('feat')).root).toBe('a1');
+  });
+
+  it('un enfant affiché, sa racine présente : root, la racine', () => {
+    setAgents(agent, child());
+    expect(todoView(child(), here('feat')).root).toBe('a1');
+  });
+
+  it('la racine retirée, un enfant seul : root null', () => {
+    setAgents(child());
+    expect(todoView(child(), here('feat')).root).toBeNull();
+  });
+
+  it('un agent sur la base : onBase inchangé, root rempli aussi', () => {
+    setAgents(agent, child());
+    fake.views.a1 = onBranch('main');
+    expect(todoView(child(), here('feat'))).toMatchObject({ onBase: 'a1', root: 'a1' });
+  });
+
+  it('deux enfants : root est la racine, pas l’autre enfant ; une autre famille ne compte pas', () => {
+    setAgents(agent, child('c1'), child('c2'), mk('o', path.join(fake.userData, 'autre')));
+    expect(todoView(child('c2'), here('feat')).root).toBe('a1');
+  });
+});
+
 describe('markTodo', () => {
   it('la ligne Branche sous l’élément de ce titre', () => {
     put(LIST);

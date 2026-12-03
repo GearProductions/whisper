@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TODO_FILE, TODO_MAX, parseTodo, todoRule, todoTitle, withBranch, withoutBranch } from 'core/vibecoder';
+import { TITLE_MAX, TODO_FILE, TODO_MAX, parseTodo, todoRule, todoTitle, withBranch, withoutBranch } from 'core/vibecoder';
 
 const THREE = [
   'Notes du fichier, avant le premier titre.',
@@ -65,7 +65,53 @@ describe('parseTodo', () => {
   });
 });
 
+describe('parseTodo : Dépend de', () => {
+  const waits = (text: string) => parseTodo(text).map((i) => i.waits);
+  it('un titre de la liste, pas lancé : waits, ce titre', () => {
+    expect(waits('## A\nDépend de : B\n\n## B\nctx\n')).toEqual(['B', undefined]);
+  });
+  it('un élément lancé encore dans la liste : waits', () => {
+    expect(waits('## A\nDépend de : B\n\n## B\nBranche : x\n')).toEqual(['B', undefined]);
+  });
+  it('un titre introuvable : rien n’attend (pas de clé waits)', () => {
+    const [a] = parseTodo('## A\nDépend de : Z\n\n## B\n');
+    expect(a).toEqual({ title: 'A', context: '', branch: null });
+    expect('waits' in a).toBe(false);
+  });
+  it('deux lignes, la première introuvable : la seconde', () => {
+    expect(waits('## A\nDépend de : Z\nDépend de : B\n\n## B\n')[0]).toBe('B');
+  });
+  it('deux lignes, les deux dans la liste : la première', () => {
+    expect(waits('## A\nDépend de : C\nDépend de : B\n\n## B\n\n## C\n')[0]).toBe('C');
+  });
+  it('lui-même, ou deux éléments l’un de l’autre : waits, sans erreur', () => {
+    expect(waits('## A\nDépend de : A\n')).toEqual(['A']);
+    expect(waits('## A\nDépend de : B\n\n## B\nDépend de : A\n')).toEqual(['B', 'A']);
+  });
+  it('la ligne Dépend de n’est ni dans le contexte, ni prise pour Branche', () => {
+    const [a] = parseTodo('## A\nctx\nDépend de : B\nSource : demande\n\n## B\n');
+    expect(a).toMatchObject({ context: 'ctx', branch: null, waits: 'B' });
+  });
+  it('CRLF, espaces autour, ligne vide : une dépendance vide ne bloque pas', () => {
+    expect(waits('## A\r\nDépend de :  B  \r\nDépend de :\r\n\r\n## B\r\n')[0]).toBe('B');
+    expect(waits('## A\nDépend de :\n\n## B\n')[0]).toBeUndefined();
+  });
+  it('un titre de dépendance trop long : comparé borné', () => {
+    const long = 't'.repeat(5000);
+    expect(waits(`## A\nDépend de : ${long}\n\n## ${long}\n`)[0]).toBe('t'.repeat(TITLE_MAX));
+  });
+  it('un titre au-delà de TODO_MAX éléments reste une dépendance', () => {
+    const rest = Array.from({ length: TODO_MAX }, (_, i) => `## T${i}\n`).join('\n');
+    expect(waits(`## A\nDépend de : Dernier\n\n${rest}\n## Dernier\n`)[0]).toBe('Dernier');
+  });
+});
+
 describe('todoTitle', () => {
+  it('un élément qui attend : null', () => {
+    const items = parseTodo('## A\nDépend de : B\n\n## B\n');
+    expect(todoTitle(items, 0)).toBeNull();
+    expect(todoTitle(items, 1)).toBe('B');
+  });
   it('un rang connu, pas lancé : son titre', () => {
     const items = parseTodo(THREE);
     expect(todoTitle(items, 0)).toBe('Réécrire le menu');
@@ -148,6 +194,11 @@ describe('todoRule', () => {
     expect(line).toMatch(/not (done )?right away|not do right away|later/i);
     expect(line).toMatch(/defect/i);
     expect(line).not.toContain('\n');
+  });
+  it('la ligne Dépend de et son titre de la liste', () => {
+    const line = todoRule('/tmp/art/a-faire.md');
+    expect(line).toContain('Dépend de : <title>');
+    expect(line).toMatch(/title of another item in this list/i);
   });
   it('TODO_FILE : le nom du fichier', () => {
     expect(TODO_FILE).toBe('a-faire.md');

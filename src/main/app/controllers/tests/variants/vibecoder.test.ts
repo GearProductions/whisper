@@ -3256,6 +3256,140 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
     expect(fake.messages).toEqual([]);
   });
 
+  // 0.16.0-a-faire-worktree-dependances : Nouveau worktree d'un élément (aucun agent du projet sur la base, la carte Créer
+  // tenue par la page) : le rang revu, le nom saisi, rien envoyé à l'enfant, rien changé à la racine.
+  describe('Nouveau worktree d’un élément (new-worktree avec todo)', () => {
+    // rang 0 : à lancer ; 1 : lancé ; 2 : attend le rang 3 ; 3 : à lancer
+    const LIST4 = '## Un\nContexte un.\nSource : demande\n\n## Deux\nContexte deux.\nSource : défaut\nBranche : feat/deux\n\n'
+      + '## Trois\nContexte trois.\nDépend de : Quatre\n\n## Quatre\nContexte quatre.\n';
+    const WITH_UN = LIST4.replace('Source : demande\n', 'Source : demande\nBranche : feat/un\n');
+    const onBranch = () => { fake.facts = { ...fake.facts as object, branch: 'feat/0.8.0-essai' }; };   // la racine sur une branche en cours
+    const calls = () => fake.calls.map((c) => c[0]);
+    async function launch(args: Record<string, unknown>) {
+      const { runVibeAction, viewAgent } = await import('app/controllers');
+      const r = await runVibeAction('new-worktree', { direct: true, ...args });
+      if (r.ok) await until(async () => viewAgent()?.id === 'c1' || await doneDirect('new-worktree'));
+      await settle();
+      return r;
+    }
+
+    it('la racine sur une branche : worktree depuis origin/<base>, l’enfant ouvert, Branche sous l’élément, rien envoyé', async () => {
+
+      await put(LIST4);
+      await open();
+      expect(await launch({ branch: 'feat/un', todo: 0 })).toEqual({ ok: true });
+      expect(fake.calls).toEqual([
+        ['fetch', 'main'],
+        ['createWorktree', 'a1', { branch: 'feat/un', base: 'main', start: 'origin/main' }],
+        ['openChild', 'a1', '/wt', { name: 'feat/un', create: true }],
+      ]);
+      expect(await read()).toBe(WITH_UN);
+      expect(fake.messages).toEqual([]);   // aucun texte, ni à la racine ni à l'enfant
+    });
+
+    it('le dossier, la branche et la conversation de la racine intacts : aucun switch, aucun message', async () => {
+      onBranch();
+      await put(LIST4);
+      await open();
+      await launch({ branch: 'feat/un', todo: 0 });
+      expect(calls()).not.toContain('switch');
+      expect(calls()).not.toContain('toBase');
+      expect(fake.messages).toEqual([]);
+    });
+
+    it('une demande retenue par la racine : toujours retenue, pas envoyée', async () => {
+      await put(LIST4);
+      await open();
+      await request();
+      const sent = fake.messages.length;
+      expect(await launch({ branch: 'feat/un', todo: 0 })).toEqual({ ok: true });
+      const { lastView, refreshVibe } = await import('app/controllers');
+      await refreshVibe({ now: true });
+      expect((lastView('a1') as unknown as JourneyInput).request).toBe('feat/0.13.0-bouton');
+      expect(fake.messages).toHaveLength(sent);   // seule la demande d'avant est partie
+      expect(await read()).toBe(WITH_UN);
+      // et Créer la prend encore, sans élément : la ligne Branche n'est pas écrite deux fois
+      await create('new-here');
+      expect(await read()).toBe(WITH_UN);
+    });
+
+    it('un élément lancé, qui attend ou d’un rang inconnu : refusé, rien de créé, fichier inchangé', async () => {
+      onBranch();
+      await put(LIST4);
+      await open();
+      for (const todo of [1, 2, 7]) expect(await launch({ branch: 'feat/y', todo })).toMatchObject({ ok: false });
+      await until(() => false);   // laisse partir ce qui partirait
+      expect(fake.calls).toEqual([]);
+      expect(await read()).toBe(LIST4);
+    });
+
+    it('sans nom saisi : refusé, même avec une demande retenue', async () => {
+      await put(LIST4);
+      await open();
+      await request();
+      const sent = fake.calls.length;
+      expect(await launch({ todo: 0 })).toMatchObject({ ok: false });
+      expect(fake.calls).toHaveLength(sent);
+      expect(await read()).toBe(LIST4);
+    });
+
+    it('un nom déjà branche locale : refusé, fichier inchangé', async () => {
+      onBranch();
+      await put(LIST4);
+      await open();
+      expect(await launch({ branch: 'feat/x', todo: 0 })).toMatchObject({ ok: false });   // feat/x : déjà une branche du relevé
+      expect(await read()).toBe(LIST4);
+    });
+
+    it('l’enfant pas ouvert (confiance refusée) : fichier inchangé', async () => {
+      onBranch();
+      await put(LIST4);
+      await open();
+      fake.noChild = true;
+      try {
+        await launch({ branch: 'feat/un', todo: 0 });
+        await until(() => doneDirect('new-worktree'));
+        expect(calls()).toContain('openChild');
+        expect(await read()).toBe(LIST4);
+      } finally { fake.noChild = false; }
+    });
+
+    it('new-request avec todo d’un élément qui attend : la demande part, Créer n’écrit rien', async () => {
+      await put(LIST4);
+      await open();
+      await request({ todo: 2 });
+      expect(fake.messages).toHaveLength(1);
+      await create('new-here');
+      expect(await read()).toBe(LIST4);
+    });
+
+    it('un worktree enfant : refusé (worktree), rien de créé', async () => {
+      onBranch();
+      await put(LIST4);
+      await open();
+      const { runDirect, lastView, viewAgent } = await import('app/controllers');
+      const { loadConfig, vibeActions } = await import('app/settings');
+      const child = { ...viewAgent()!, id: 'c9', parent: { id: 'a1' } };
+      const def = vibeActions('fr').find((a) => a.id === 'new-worktree')!;
+      expect(runDirect(child, def, { direct: true, branch: 'feat/un', todo: 0 }, lastView('a1')!, loadConfig())).toMatchObject({ ok: false });
+      await settle();
+      expect(fake.calls).toEqual([]);
+      expect(await read()).toBe(LIST4);
+    });
+
+    it('todo négatif ou pas un entier : refusé, invalid-args', async () => {
+      await put(LIST4);
+      await open();
+      const { viewAgent } = await import('app/controllers');
+      const { runCommand } = await import('app/controllers/commands');
+      for (const todo of [-1, 1.5, 'x']) {
+        expect(await runCommand(viewAgent()!, { command: 'new-worktree', args: { branch: 'feat/un', todo }, door: 'screen' }))
+          .toMatchObject({ ok: false, error: { code: 'invalid-args' } });
+      }
+      expect(fake.calls).toEqual([]);
+    });
+  });
+
   // La fusion : base ne réussit que sur une PR fusionnée (toBase) ; remove-worktree d'un enfant dont la PR du relevé l'est.
   const DELIVERED = '## Un\nContexte un.\nSource : demande\nBranche : feat/0.8.0-essai\n\n## Deux\nContexte deux.\nSource : défaut\n';
   const KEPT = '## Deux\nContexte deux.\nSource : défaut\n';
