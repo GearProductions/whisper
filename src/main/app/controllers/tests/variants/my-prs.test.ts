@@ -233,6 +233,46 @@ describe('0.16.0 : Mes PR côté contrôleur (le vrai principal)', () => {
     expect((await pushAgain()).showPrs).toBeUndefined();   // une fois
   });
 
+  it('prHeads : les têtes de la dernière liste gardée du projet, celles d\'un autre projet à part', async () => {
+    panel = await openPanel('a1');
+    const { prHeads } = await import('app/controllers/my-prs');
+    gh.reply = async (dir) => (dir === main ? [pr(1), pr(2, { head: 'fix/deux' })] : [pr(9, { head: 'autre/neuf' })]);
+    await tour();
+    expect(prHeads(main)).toEqual(['feat/1', 'fix/deux']);
+    expect(prHeads(other)).toEqual(['autre/neuf']);
+    skew = 61_000;
+    gh.reply = async (dir) => (dir === main ? [pr(3)] : []);
+    await tour();
+    expect(prHeads(main)).toEqual(['feat/3']);   // la dernière liste remplace la précédente
+    expect(prHeads(other)).toEqual([]);   // une liste vide : aucune tête
+    skew = 122_000;
+    gh.reply = async () => null;
+    await tour();
+    expect(prHeads(main)).toEqual(['feat/3']);   // gh en échec : la dernière liste reste
+  });
+
+  it('prHeads sans liste du projet (aucun relevé, dossier inconnu, worktree) : aucune tête', async () => {
+    panel = await openPanel('a1');
+    const { prHeads } = await import('app/controllers/my-prs');
+    expect(prHeads(main)).toEqual([]);   // rien n'est encore arrivé
+    gh.reply = async () => [pr(1)];
+    await tour();
+    expect(prHeads(path.join(root, 'inconnu'))).toEqual([]);
+    expect(prHeads(path.join(root, 'wt'))).toEqual([]);   // la liste est celle de la tête de la famille
+  });
+
+  it('prHeads ne lance pas gh', async () => {
+    panel = await openPanel('a1');
+    const { prHeads } = await import('app/controllers/my-prs');
+    gh.reply = async () => [pr(1)];
+    await tour();
+    const calls = gh.dirs.length;
+    skew = 61_000;   // même passé 60 s : seul un relevé lance gh
+    prHeads(main); prHeads(other); prHeads(path.join(root, 'inconnu'));
+    await quiet();
+    expect(gh.dirs).toHaveLength(calls);
+  });
+
   it('showMyPrs sans agent affiché : le sélectionné, sinon le premier', async () => {
     panel = await openPanel('a1');
     const { state } = await import('app/state');

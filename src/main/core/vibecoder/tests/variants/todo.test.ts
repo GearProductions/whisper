@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TITLE_MAX, TODO_FILE, TODO_MAX, parseTodo, todoRule, todoTitle, withBranch, withoutBranch } from 'core/vibecoder';
+import { TITLE_MAX, TODO_FILE, TODO_MAX, parseTodo, todoRule, todoStates, todoTarget, withBranch, withoutBranch } from 'core/vibecoder';
 
 const THREE = [
   'Notes du fichier, avant le premier titre.',
@@ -46,8 +46,8 @@ describe('parseTodo', () => {
     const items = parseTodo('## A  \r\nctx  \r\nSource : revue \r\nBranche : x/y  \r\n');
     expect(items).toEqual([{ title: 'A', context: 'ctx', branch: 'x/y' }]);
   });
-  it('un ### n’ouvre pas un élément ; un ## sans titre non plus', () => {
-    expect(parseTodo('## A\n### Détail\n##\nSource : demande\n')).toHaveLength(1);
+  it('un ## sans titre n’ouvre pas un élément', () => {
+    expect(parseTodo('## A\n##\nSource : demande\n')).toHaveLength(1);
   });
   it('un titre et un contexte bornés', () => {
     const [it0] = parseTodo(`## ${'t'.repeat(5000)}\n${'c'.repeat(5000)}\n`);
@@ -106,27 +106,6 @@ describe('parseTodo : Dépend de', () => {
   });
 });
 
-describe('todoTitle', () => {
-  it('un élément qui attend : null', () => {
-    const items = parseTodo('## A\nDépend de : B\n\n## B\n');
-    expect(todoTitle(items, 0)).toBeNull();
-    expect(todoTitle(items, 1)).toBe('B');
-  });
-  it('un rang connu, pas lancé : son titre', () => {
-    const items = parseTodo(THREE);
-    expect(todoTitle(items, 0)).toBe('Réécrire le menu');
-    expect(todoTitle(items, 2)).toBe('Répondre à la revue');
-  });
-  it('lancé, inconnu, négatif ou pas un entier : null', () => {
-    const items = parseTodo(THREE);
-    expect(todoTitle(items, 1)).toBeNull();
-    expect(todoTitle(items, 3)).toBeNull();
-    expect(todoTitle(items, -1)).toBeNull();
-    for (const bad of [1.5, NaN, Infinity, '0', null, undefined, {}, [0], true]) expect(todoTitle(items, bad)).toBeNull();
-    expect(todoTitle([], 0)).toBeNull();
-  });
-});
-
 describe('withBranch', () => {
   it('la ligne Branche sous le bon élément, le reste intact', () => {
     const out = withBranch(THREE, 'Répondre à la revue', 'fix/nom')!;
@@ -154,7 +133,7 @@ describe('withBranch', () => {
   });
   it('un titre plus long que la borne : retrouvé par son titre borné', () => {
     const text = `## ${'t'.repeat(5000)}\nSource : demande\n`;
-    const title = todoTitle(parseTodo(text), 0)!;
+    const title = todoTarget(parseTodo(text), 0)!.titles[0];
     expect(withBranch(text, title, 'b')).toContain('Branche : b');
   });
   it('une branche vide ou sur plusieurs lignes : null', () => {
@@ -202,5 +181,207 @@ describe('todoRule', () => {
   });
   it('TODO_FILE : le nom du fichier', () => {
     expect(TODO_FILE).toBe('a-faire.md');
+  });
+});
+
+const GROUP = [
+  'Avant.',
+  '### Orphelin',
+  'Avant le premier ##.',
+  '',
+  '## Groupe',
+  'Le contexte du groupe.',
+  'Source : demande',
+  '',
+  '### Un',
+  'Premier.',
+  'Source : demande',
+  '',
+  '### Deux',
+  'Second.',
+  'Dépend de : Un',
+  'Branche : feat/deux',
+  '',
+  '## Seule',
+  'Une tâche simple.',
+  '',
+].join('\n');
+
+describe('parseTodo : groupes', () => {
+  it('une liste sans ### : les mêmes éléments, sans kind', () => {
+    for (const i of parseTodo(THREE)) expect('kind' in i).toBe(false);
+  });
+  it('## puis deux ### : un groupe, deux sous-tâches, dans l’ordre ; le ### avant le premier ## est ignoré', () => {
+    expect(parseTodo(GROUP)).toEqual([
+      { title: 'Groupe', context: 'Le contexte du groupe.', branch: null, kind: 'group' },
+      { title: 'Un', context: 'Premier.', branch: null, kind: 'sub' },
+      { title: 'Deux', context: 'Second.', branch: 'feat/deux', kind: 'sub', waits: 'Un' },
+      { title: 'Seule', context: 'Une tâche simple.', branch: null },
+    ]);
+  });
+  it('## avec Branche avant ses ### : une tâche simple lancée, seule ; ses ### partent avec elle à la fusion', () => {
+    const text = '## A\nBranche : x\n### Détail\nplus\n\n## B\n';
+    expect(parseTodo(text)).toEqual([
+      { title: 'A', context: '### Détail plus', branch: 'x' },
+      { title: 'B', context: '', branch: null },
+    ]);
+    expect(withoutBranch(text, 'x')).toBe('## B\n');
+  });
+  it('#### : une ligne de contexte, pas un élément', () => {
+    expect(parseTodo('## A\n#### Détail\n')).toEqual([{ title: 'A', context: '#### Détail', branch: null }]);
+    expect(parseTodo('## A\n### S\n#### Détail\n').map((i) => i.title)).toEqual(['A', 'S']);
+  });
+  it('un ### sans titre n’ouvre rien ; un ### vide ne fait pas de groupe', () => {
+    expect(parseTodo('## A\n###\n')).toEqual([{ title: 'A', context: '###', branch: null }]);
+  });
+  it('Dépend de sous le titre d’un groupe : waits sur lui et ses sous-tâches, les leurs d’abord', () => {
+    const items = parseTodo('## G\nDépend de : X\n\n### S1\n\n### S2\nDépend de : Y\n\n## X\n\n## Y\n');
+    expect(items.map((i) => i.waits)).toEqual(['X', 'X', 'Y', undefined, undefined]);
+  });
+  it('Dépend de visant un groupe ou une sous-tâche : waits', () => {
+    const items = parseTodo('## T\nDépend de : G\n\n## U\nDépend de : S\n\n## G\n### S\n');
+    expect(items.map((i) => i.waits)).toEqual(['G', 'S', undefined, undefined]);
+  });
+  it('CRLF : un groupe et ses sous-tâches', () => {
+    expect(parseTodo('## G\r\nc\r\n### S\r\nd\r\n').map((i) => [i.title, i.context, i.kind])).toEqual([['G', 'c', 'group'], ['S', 'd', 'sub']]);
+  });
+  it('le titre d’une sous-tâche, borné ; un ### sans espace n’en est pas un', () => {
+    expect(parseTodo(`## G\n### ${'s'.repeat(5000)}\n`)[1].title).toHaveLength(TITLE_MAX);
+    expect(parseTodo('## G\n###S\n')).toHaveLength(1);
+  });
+  it('un groupe au-delà de TODO_MAX : ses sous-tâches s’arrêtent avec les premiers éléments', () => {
+    const text = `${Array.from({ length: TODO_MAX - 2 }, (_, i) => `## T${i}\n`).join('')}## G\n### S1\n### S2\n`;
+    expect(parseTodo(text).map((i) => i.title).slice(-2)).toEqual(['G', 'S1']);
+  });
+});
+
+describe('todoTarget', () => {
+  const items = parseTodo([
+    '## Libre', 'c', '', '## Lancée', 'Branche : b', '', '## Attend', 'Dépend de : Libre', '',
+    '## G', '### S1', '### S2', 'Branche : b2', '### S3', 'Dépend de : Libre', '### S4', '',
+    '## Tout lancé', '### L1', 'Branche : b3', '### L2', 'Branche : b3', '',
+    '## G attend', 'Dépend de : Libre', '### A1', '',
+    '## Vide', '',
+  ].join('\n'));
+  const at = (title: string) => items.findIndex((i) => i.title === title);
+  it('une tâche libre : groupe null et son titre', () => {
+    expect(todoTarget(items, at('Libre'))).toEqual({ group: null, titles: ['Libre'] });
+  });
+  it('une sous-tâche libre : son groupe et son titre', () => {
+    expect(todoTarget(items, at('S1'))).toEqual({ group: 'G', titles: ['S1'] });
+  });
+  it('un groupe : ses sous-tâches libres seulement (ni lancées ni en attente)', () => {
+    expect(todoTarget(items, at('G'))).toEqual({ group: 'G', titles: ['S1', 'S4'] });
+  });
+  it('un groupe sans sous-tâche libre, ou qui attend : null', () => {
+    expect(todoTarget(items, at('Tout lancé'))).toBeNull();
+    expect(todoTarget(items, at('G attend'))).toBeNull();
+  });
+  it('une tâche ou sous-tâche lancée ou qui attend : null', () => {
+    for (const t of ['Lancée', 'Attend', 'S2', 'S3', 'L1', 'A1']) expect(todoTarget(items, at(t))).toBeNull();
+  });
+  it('un rang inconnu, négatif ou pas un entier : null', () => {
+    for (const bad of [items.length, -1, 1.5, NaN, Infinity, '0', null, undefined, {}, [0], true]) expect(todoTarget(items, bad)).toBeNull();
+    expect(todoTarget([], 0)).toBeNull();
+  });
+  it('un groupe d’un titre homonyme : le groupe du rang, pas un autre', () => {
+    const two = parseTodo('## G\n### S\nBranche : x\n\n## G\n### S\n');
+    expect(todoTarget(two, 0)).toBeNull();
+    expect(todoTarget(two, 3)).toEqual({ group: 'G', titles: ['S'] });
+  });
+});
+
+describe('withBranch : groupes', () => {
+  const text = '## G1\n### S\nc1\n\n## G2\n### S\nc2\n\n## S\nsimple\n';
+  it('avec group : la sous-tâche de ce groupe, pas l’homonyme', () => {
+    const out = withBranch(text, 'S', 'b', 'G2')!;
+    expect(out).toBe('## G1\n### S\nc1\n\n## G2\n### S\nc2\nBranche : b\n\n## S\nsimple\n');
+    expect(parseTodo(out).map((i) => i.branch)).toEqual([null, null, null, 'b', null]);
+  });
+  it('sans group : la tâche simple du titre, pas la sous-tâche homonyme', () => {
+    expect(withBranch(text, 'S', 'b')).toBe(`${text}Branche : b\n`);
+    expect(withBranch(text, 'S', 'b', null)).toBe(withBranch(text, 'S', 'b'));
+  });
+  it('avec group : deux sous-tâches du même titre dans deux groupes du même titre : l’une après l’autre', () => {
+    const t = '## G\n### S\nBranche : un\n## G\n### S\n';
+    expect(withBranch(t, 'S', 'deux', 'G')).toBe('## G\n### S\nBranche : un\n## G\n### S\nBranche : deux\n');
+  });
+  it('avec group : groupe ou sous-tâche introuvable, ou déjà lancée : null ; le groupe lui-même ne se marque pas', () => {
+    expect(withBranch(text, 'S', 'b', 'Autre')).toBeNull();
+    expect(withBranch(text, 'Z', 'b', 'G1')).toBeNull();
+    expect(withBranch(text, 'G1', 'b')).toBeNull();
+    expect(withBranch(text, 'G1', 'b', 'G1')).toBeNull();
+    expect(withBranch('## G\n### S\nBranche : x\n', 'S', 'b', 'G')).toBeNull();
+  });
+  it('une sous-tâche en dernier, sans fin de ligne finale ; CRLF gardé', () => {
+    expect(withBranch('## G\n### S', 'S', 'b', 'G')).toBe('## G\n### S\nBranche : b');
+    expect(withBranch('## G\r\n### S\r\nc\r\n', 'S', 'b', 'G')).toBe('## G\r\n### S\r\nc\r\nBranche : b\r\n');
+  });
+  it('un groupe lancé en entier : un appel par sous-tâche, chacune sa ligne', () => {
+    const t = '## G\n### A\n### B\n';
+    const out = withBranch(withBranch(t, 'A', 'b', 'G')!, 'B', 'b', 'G')!;
+    expect(out).toBe('## G\n### A\nBranche : b\n### B\nBranche : b\n');
+  });
+});
+
+describe('withoutBranch : groupes', () => {
+  const text = '## G\nctx\n\n### A\nBranche : b\n\n### B\nBranche : b\n\n## T\nsimple\n';
+  it('les sous-tâches de la branche, le groupe vidé avec', () => {
+    expect(withoutBranch(text, 'b')).toBe('## T\nsimple\n');
+  });
+  it('une sous-tâche d’une autre branche : le groupe reste, avec elle', () => {
+    const t = '## G\nctx\n\n### A\nBranche : b\n\n### B\nBranche : c\n\n## T\n';
+    expect(withoutBranch(t, 'b')).toBe('## G\nctx\n\n### B\nBranche : c\n\n## T\n');
+  });
+  it('une sous-tâche libre : le groupe reste', () => {
+    const t = '## G\n### A\nBranche : b\n### B\n';
+    expect(withoutBranch(t, 'b')).toBe('## G\n### B\n');
+  });
+  it('un groupe sans sous-tâche de la branche : null ; la branche d’un groupe n’existe pas', () => {
+    expect(withoutBranch('## G\n### A\nBranche : b\n', 'c')).toBeNull();
+  });
+  it('CRLF : le groupe vidé part avec ses fins de ligne', () => {
+    expect(withoutBranch('## G\r\n### A\r\nBranche : b\r\n\r\n## T\r\n', 'b')).toBe('## T\r\n');
+  });
+  it('le texte d’avant le groupe est gardé', () => {
+    expect(withoutBranch('Intro\n\n## G\n### A\nBranche : b\n', 'b')).toBe('Intro\n');
+  });
+});
+
+describe('todoStates', () => {
+  const items = parseTodo('## Libre\n\n## G\n### P\nBranche : p\n### D\nBranche : d\n### O\nBranche : o\n### L\nBranche : l\n### N\nBranche : n\n');
+  const facts = { branches: ['d', 'o', 'l', 'm'], open: ['o', 'm'], merged: ['d', 'm'] };
+  it('merged : done ; open : testing ; branches : doing ; sinon launched', () => {
+    const states = todoStates(items, { branches: ['d', 'o', 'l'], open: ['o'], merged: ['d'] });
+    expect(states.map((i) => i.state)).toEqual([undefined, undefined, 'launched', 'done', 'testing', 'doing', 'launched']);
+  });
+  it('le plus avancé quand plusieurs disent', () => {
+    const [m] = todoStates(parseTodo('## M\nBranche : m\n'), facts);
+    expect(m.state).toBe('done');
+    expect(todoStates(parseTodo('## M\nBranche : o\n'), { ...facts, merged: [] })[0].state).toBe('testing');
+    expect(todoStates(parseTodo('## M\nBranche : o\n'), { branches: [], open: ['o'], merged: [] })[0].state).toBe('testing');
+  });
+  it('un groupe, une tâche pas lancée : sans state (pas de clé)', () => {
+    const states = todoStates(items, facts);
+    expect('state' in states[0]).toBe(false);
+    expect('state' in states[1]).toBe(false);
+  });
+  it('rien d’autre ne change ; l’entrée n’est pas modifiée ; aucun fait : launched', () => {
+    const before = JSON.stringify(items);
+    const states = todoStates(items, { branches: [], open: [], merged: [] });
+    expect(states.map(({ state: _s, ...rest }) => rest)).toEqual(items);
+    expect(states[2].state).toBe('launched');
+    expect(JSON.stringify(items)).toBe(before);
+    expect(todoStates([], facts)).toEqual([]);
+  });
+});
+
+describe('todoRule : groupes', () => {
+  it('dit les ### et les deux niveaux', () => {
+    const line = todoRule('/tmp/art/a-faire.md');
+    expect(line).toContain('###');
+    expect(line).toMatch(/two levels/i);
+    expect(line).toMatch(/sub-task/i);
+    expect(line).not.toContain('\n');
   });
 });

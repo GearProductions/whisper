@@ -373,7 +373,15 @@ export type VibeTodo = {
   // Note 0.16.0-a-faire-worktree-dependances : la première de ses lignes `Dépend de : <titre>` dont le titre est
   // encore dans la liste (lancé ou non) : grisé, « attend : <titre> » ; absent : il n'attend rien (toujours dit par le relevé).
   waits?: string;
+  // Note 0.16.0-a-faire-groupes-etat : kind 'group', un `##` suivi de `###` (ses sous-tâches le suivent dans la
+  // liste, kind 'sub') ; absent : une tâche simple. Un groupe n'a ni branche ni état propres ; une sous-tâche hérite
+  // du waits de son groupe. state : où en est un élément lancé (branch), relu à chaque relevé ; absent : pas lancé.
+  kind?: 'group' | 'sub';
+  state?: VibeTodoState;
 };
+// lancé (sa branche n'existe pas en local) ; en cours (elle existe) ; à tester (sa PR ouverte, Mes PR) ; fait (sa PR
+// fusionnée, d'après le relevé de l'agent sur cette branche) : le plus avancé que disent les sources.
+export type VibeTodoState = 'launched' | 'doing' | 'testing' | 'done';
 
 // Un dossier sous le dossier du projet (ni caché ni lien), tel que le relevé le donne : la page ne le désigne
 // que par son id (I-37), comme un artefact.

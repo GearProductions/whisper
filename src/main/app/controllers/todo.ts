@@ -2,17 +2,23 @@
  *  à la racine du dossier des artefacts du projet (projectArtifactsPath de controllers/artifacts : partagé par le dépôt,
  *  ses worktrees et leurs robots), hors dépôt ; jamais un chemin venu de la page (I-37).
  *  todoFile(dir): string — son chemin, d'après le dossier d'un agent du projet (sans le créer).
- *  todoView(agent, here, cfg, artifactsDir): VibeView['todo'] — au relevé (cfg et le dossier du projet sont ceux du relevé) :
+ *  todoView(agent, here, cfg, artifactsDir, branches?): VibeView['todo'] — au relevé (cfg et le dossier du projet sont ceux du relevé) :
  *  les éléments (parseTodo ; ni la racine ni le fichier un lien ;
  *  absent ou illisible : aucun, I-29) et l'agent du projet sur la base (onBase) : l'agent lui-même si `here` (sa branche
  *  et sa base, le relevé en cours) y est, sinon le premier de sa famille (core/family) que son dernier relevé
  *  (lastView) y montre ; aucun : null. root (note 0.16.0-a-faire-worktree-dependances) : la racine de sa famille
  *  (core/family : la tête du groupe, sans parent enregistré : la copie principale), d'où part le worktree d'un élément
  *  quand aucun n'est sur la base ; la tête est un worktree (la racine retirée) : null.
- *  markTodo(dir, title, branch): void — à Créer (new-here, new-worktree réussis), `Branche : <branch>` écrit sous
- *  l'élément de ce titre, le fichier relu à cet instant (withBranch) ; titre introuvable : rien n'est écrit.
+ *  L'état (note 0.16.0-a-faire-groupes-etat) : branches, les branches locales du relevé (VibeView.branches ; absent :
+ *  aucune) ; here.merged, la PR du relevé en cours fusionnée ; les éléments passés à todoStates avec ces branches, les
+ *  têtes des PR ouvertes du projet (controllers/my-prs prHeads, la liste déjà gardée : aucun appel à gh) et les
+ *  branches fusionnées (l'agent, d'après here ; les autres de sa famille, d'après leur dernier relevé : lastView).
+ *  markTodo(dir, title, branch, group?): void — à Créer (new-here, new-worktree réussis), `Branche : <branch>` écrit
+ *  sous l'élément de ce titre (group : la sous-tâche de ce titre dans ce groupe ; un groupe lancé : un appel par
+ *  sous-tâche libre), le fichier relu à cet instant (withBranch) ; titre introuvable : rien n'est écrit.
  *  dropTodo(dir, branch): void — revenu sur la base après la fusion (base) ou le worktree de la PR fusionnée retiré
- *  (remove-worktree) : l'élément de cette branche retiré, le fichier relu à cet instant (withoutBranch) ; aucun : rien.
+ *  (remove-worktree) : les éléments de cette branche retirés, un groupe vidé avec eux, le fichier relu à cet instant
+ *  (withoutBranch) ; aucun : rien.
  *  openTodo(agent, open): void — ouvrir le fichier dans l'éditeur (open : findEditor, passé) ; absent : créé vide
  *  d'abord (le dossier du projet avec lui) ; un lien : rien.
  *  Une écriture qui échoue ne bloque rien (I-29). Rien d'autre n'est lu ni écrit.
@@ -25,8 +31,9 @@ import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { agentList, type Config } from 'core/config';
 import { agentParent, familyGroups } from 'core/family';
-import { TODO_FILE, onBase, parseTodo, withBranch, withoutBranch } from 'core/vibecoder';
+import { TODO_FILE, onBase, parseTodo, todoStates, withBranch, withoutBranch } from 'core/vibecoder';
 import { projectArtifactsPath } from './artifacts';
+import { prHeads } from './my-prs';
 import { lastView } from './vibecoder';
 
 const lstat = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
@@ -50,17 +57,28 @@ function edit(dir: string, change: (text: string) => string | null): void {
   try { fs.writeFileSync(todoFile(dir), next); } catch { /* la liste attendra */ }
 }
 
-export function todoView(agent: AgentConfig, here: { branch: string; base: string } | null, cfg: Config, artifactsDir: string): NonNullable<VibeView['todo']> {
+export function todoView(
+  agent: AgentConfig, here: { branch: string; base: string; merged?: boolean } | null, cfg: Config, artifactsDir: string,
+  branches?: string[] | null,
+): NonNullable<VibeView['todo']> {
   const group = familyGroups(agentList(cfg)).find((g) => g.agent.id === agent.id || g.children.some((c) => c.id === agent.id));
   const family = group ? [group.agent, ...group.children] : [];
-  // l'agent d'abord, d'après le relevé en cours ; les autres d'après leur dernier relevé
-  const repoOf = (a: AgentConfig) => (a.id === agent.id ? here : lastView(a.id)?.repo ?? null);
-  const found = [agent, ...family.filter((a) => a.id !== agent.id)].find((a) => { const r = repoOf(a); return !!r && onBase(r.branch, r.base); });
+  // l'agent d'abord, d'après le relevé en cours ; les autres d'après leur dernier relevé : son dépôt, et sa branche si fusionnée
+  const viewOf = (a: AgentConfig) => {
+    if (a.id === agent.id) return { repo: here, merged: here?.merged ? here.branch : null };
+    const v = lastView(a.id);
+    return { repo: v?.repo ?? null, merged: v?.pr?.state === 'MERGED' ? v.repo?.branch : null };
+  };
+  const members = [agent, ...family.filter((a) => a.id !== agent.id)];
+  const views = members.map((a) => ({ id: a.id, ...viewOf(a) }));
+  const found = views.find((v) => !!v.repo && onBase(v.repo.branch, v.repo.base));
   const root = group && !agentParent(group.agent) ? group.agent.id : null;   // la tête, si c'est la copie principale
-  return { items: parseTodo(readTodo(path.join(artifactsDir, TODO_FILE)) ?? ''), onBase: found?.id ?? null, root };
+  const merged = views.map((v) => v.merged).filter((b): b is string => !!b);
+  const facts = { branches: branches ?? [], open: prHeads((group?.agent ?? agent).dir), merged };
+  return { items: todoStates(parseTodo(readTodo(path.join(artifactsDir, TODO_FILE)) ?? ''), facts), onBase: found?.id ?? null, root };
 }
 
-export const markTodo = (dir: string, title: string, branch: string): void => edit(dir, (text) => withBranch(text, title, branch));
+export const markTodo = (dir: string, title: string, branch: string, group?: string | null): void => edit(dir, (text) => withBranch(text, title, branch, group));
 
 export const dropTodo = (dir: string, branch: string): void => edit(dir, (text) => withoutBranch(text, branch));
 

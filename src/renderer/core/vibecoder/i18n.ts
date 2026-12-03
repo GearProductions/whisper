@@ -59,10 +59,12 @@
  *  les phrases de la vue (aucune PR, CI, revue, « prête à fusionner », le repère d'une PR qui t'attend, pick).
  *  À faire (note 0.16.0-a-faire) : le groupe todo — l'icône de l'en-tête (title, open, close, son compte), la vue (aucun
  *  élément, les sources, lancé, aucun agent sur la base, ouvrir le fichier, pick) ; note 0.16.0-a-faire-worktree-dependances :
- *  waits(titre), « attend : <titre> », et noBase devenu « Aucun agent du projet sur la copie principale ».
+ *  waits(titre), « attend : <titre> », et noBase devenu « Aucun agent du projet sur la copie principale » ; note
+ *  0.16.0-a-faire-groupes-etat : state(état, branche), « en cours · <branche> », « à tester · <branche> »,
+ *  « fait · <branche> » (lancé seul : « Lancé : <branche> », comme avant ; launched retiré).
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
-  AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId,
+  AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodoState,
 } from 'technicals/bridge';
 import { phrases } from 'shared/status-line';
 import type { MenuEntry } from './artifact-clipboard';
@@ -325,7 +327,8 @@ const fr = {
     close: 'Fermer À faire',
     count: (n: number) => (n === 1 ? '1 élément à faire' : `${n} éléments à faire`),
     empty: 'Rien à faire pour ce projet.',
-    launched: (branch: string) => `Lancé : ${branch}`,
+    state: (state: VibeTodoState, branch: string) => (
+      { launched: 'Lancé :', doing: 'En cours ·', testing: 'À tester ·', done: 'Fait ·' }[state] + ` ${branch}`),
     waits: (title: string) => `Attend : ${title}`,
     noBase: 'Aucun agent du projet sur la copie principale',
     openFile: 'Ouvrir le fichier',
@@ -574,7 +577,8 @@ const en: Strings = {
     close: 'Close To do',
     count: (n) => (n === 1 ? '1 item to do' : `${n} items to do`),
     empty: 'Nothing to do for this project.',
-    launched: (branch) => `Started: ${branch}`,
+    state: (state, branch) => (
+      { launched: 'Started:', doing: 'In progress ·', testing: 'To test ·', done: 'Done ·' }[state] + ` ${branch}`),
     waits: (title) => `Waiting for: ${title}`,
     noBase: 'No agent of the project on the main copy',
     openFile: 'Open the file',

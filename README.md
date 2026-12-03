@@ -251,8 +251,14 @@ l'en-tête de la fenêtre :
   et envoyer ; une petite croix (ou Échap dans le nom) annule la carte, rien
   n'est créé et l'élément reste lançable. Une ligne `Dépend de : <titre>` sous un élément le grise
   (*attend : <titre>*) tant que ce titre est dans la liste. La branche créée
-  est notée sous l'élément, qui est alors grisé ; il disparaît quand vous revenez sur la base après la fusion de la PR, ou
-  retirez son worktree.
+  est notée sous l'élément, qui est alors grisé, avec son état déduit
+  (« en cours » : la branche existe ; « à tester » : sa PR est ouverte ;
+  « fait » : elle est fusionnée) ; il disparaît quand vous revenez sur la base après la fusion de la PR, ou
+  retirez son worktree. Un `##` suivi de `###` est un **groupe**, ses `###` sont
+  ses sous-tâches (deux niveaux) : un clic sur une sous-tâche la lance seule, un
+  clic sur le groupe lance d'un coup toutes ses sous-tâches libres, sur une même
+  branche ; le groupe disparaît avec sa dernière sous-tâche livrée. Un
+  `Dépend de` peut viser un groupe ou une sous-tâche.
 - **Chercher** (en haut à droite, **Ctrl+K**) : la **palette**, par portées
   (*Tout*, *Agents*, *Branches*, *PR* ; **Tab** : la portée suivante). Les
   agents par dépôt, avec leurs worktrees et leurs PR, chacun son étape et son

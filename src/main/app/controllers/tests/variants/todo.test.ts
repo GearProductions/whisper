@@ -1,8 +1,10 @@
 // Variants de la liste À faire côté appli (note 0.16.0-a-faire) : le fichier a-faire.md à la racine du dossier des
 // artefacts du projet (le même pour un dépôt et son worktree), le relevé (éléments, agent sur la base), markTodo et
-// dropTodo (relus à l'instant de l'écriture), openTodo (créé vide au besoin), les liens refusés, les échecs avalés.
-// Sur le vrai contrôleur et de vrais fichiers (userData temporaire, config.json réel) ; faux : Electron (userData) et
-// controllers/vibecoder (le dernier relevé de chaque agent, réglé par le cas).
+// dropTodo (relus à l'instant de l'écriture ; un groupe vidé part avec), l'état de chaque élément lancé (note
+// 0.16.0-a-faire-groupes-etat), openTodo (créé vide au besoin), les liens refusés, les échecs avalés.
+// Sur le vrai contrôleur et de vrais fichiers (userData temporaire, config.json réel) ; faux : Electron (userData),
+// controllers/vibecoder (le dernier relevé de chaque agent, réglé par le cas) et controllers/my-prs (les têtes de PR
+// ouvertes gardées, par dossier de la tête de famille).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,11 +12,15 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentConfig } from 'core/agents';
 
-const fake = vi.hoisted(() => ({ userData: '', views: {} as Record<string, unknown> }));
+const fake = vi.hoisted(() => ({
+  userData: '', views: {} as Record<string, unknown>,
+  heads: {} as Record<string, string[]>, asked: [] as string[],   // les têtes de PR ouvertes gardées, par dossier de la tête de famille
+}));
 vi.mock('electron', () => ({ app: { getPath: () => fake.userData }, dialog: {} }));
 vi.mock('app/windows', () => ({ conversationNotice: () => {} }));
 vi.mock('app/controllers/agents', () => ({ viewAgent: () => null }));
 vi.mock('app/controllers/vibecoder', () => ({ lastView: (id: string) => fake.views[id] ?? null }));
+vi.mock('app/controllers/my-prs', () => ({ prHeads: (dir: string) => { fake.asked.push(dir); return fake.heads[dir] ?? []; } }));
 
 const { dropTodo, markTodo, openTodo, todoFile, todoView: view } = await import('app/controllers/todo');
 const { loadConfig } = await import('app/settings');
@@ -27,7 +33,8 @@ const setAgents = (...agents: AgentConfig[]) => fs.writeFileSync(path.join(fake.
 const onBranch = (branch: string) => ({ repo: { branch, base: 'main', changed: 0 } });
 
 // Le relevé donne la configuration et le dossier du projet (la racine, créée ou non par le cas).
-const todoView = (a: AgentConfig, here: { branch: string; base: string } | null) => view(a, here, loadConfig(), root);
+const todoView = (a: AgentConfig, here: { branch: string; base: string; merged?: boolean } | null, branches?: string[] | null) =>
+  view(a, here, loadConfig(), root, branches);
 
 let dir = '';
 let root = '';
@@ -37,6 +44,8 @@ let agent: AgentConfig;
 beforeEach(() => {
   fake.userData = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'whisper-afaire-')));
   fake.views = {};
+  fake.heads = {};
+  fake.asked = [];
   dir = path.join(fake.userData, 'projet');
   fs.mkdirSync(dir, { recursive: true });
   root = projectArtifactsPath(dir);
@@ -174,7 +183,107 @@ describe('todoView : la racine de la famille', () => {
   });
 });
 
+describe('todoView : l’état des éléments lancés', () => {
+  const here = (branch: string, merged?: boolean) => ({ branch, base: 'main', ...(merged !== undefined && { merged }) });
+  const states = (a: AgentConfig, h: ReturnType<typeof here> | null, branches?: string[] | null) =>
+    todoView(a, h, branches).items.map((i) => i.state);
+  const merged = (branch: string) => ({ repo: { branch, base: 'main', changed: 0 }, pr: { state: 'MERGED' } });
+  beforeEach(() => put('## Un\nContexte un.\nBranche : feat/un\n'));
+
+  it('un élément lancé, sa branche dans branches : doing', () => {
+    setAgents(agent);
+    expect(states(agent, here('main'), ['main', 'feat/un'])).toEqual(['doing']);
+  });
+
+  it('sa branche tête d’une PR ouverte gardée : testing, lue pour le dossier de la tête de la famille', () => {
+    const child = mk('c', path.join(fake.userData, 'enfant'), 'a1');
+    setAgents(agent, child);
+    fake.heads[dir] = ['feat/un'];
+    expect(states(child, here('feat/un'), ['feat/un'])).toEqual(['testing']);
+    expect(fake.asked).toEqual([dir]);
+  });
+
+  it('l’agent sur sa branche voit sa PR fusionnée : done', () => {
+    setAgents(agent);
+    expect(states(agent, here('feat/un', true), ['feat/un'])).toEqual(['done']);
+  });
+
+  it('un autre agent de la famille, PR fusionnée (dernier relevé) : done', () => {
+    const child = mk('c', path.join(fake.userData, 'enfant'), 'a1');
+    setAgents(agent, child);
+    fake.views.c = merged('feat/un');
+    expect(states(agent, here('main'), ['main', 'feat/un'])).toEqual(['done']);
+  });
+
+  it('aucune source : launched', () => {
+    setAgents(agent);
+    expect(states(agent, here('main'), ['main'])).toEqual(['launched']);
+  });
+
+  it('branches null ou absent, pas de relevé : launched', () => {
+    setAgents(agent);
+    expect(states(agent, null, null)).toEqual(['launched']);
+    expect(states(agent, null)).toEqual(['launched']);
+  });
+
+  it('l’agent sur sa branche, PR non fusionnée : doing, pas done', () => {
+    setAgents(agent);
+    expect(states(agent, here('feat/un', false), ['feat/un'])).toEqual(['doing']);
+  });
+
+  it('la PR d’un autre agent fusionnée mais une autre branche : l’élément n’est pas done', () => {
+    const child = mk('c', path.join(fake.userData, 'enfant'), 'a1');
+    setAgents(agent, child);
+    fake.views.c = merged('feat/autre');
+    expect(states(agent, here('main'), ['feat/un'])).toEqual(['doing']);
+  });
+
+  it('une autre famille ne compte pas', () => {
+    const other = mk('o', path.join(fake.userData, 'autre'));
+    setAgents(agent, other);
+    fake.views.o = merged('feat/un');
+    expect(states(agent, here('main'), [])).toEqual(['launched']);
+  });
+
+  it('fusionnée et ouverte à la fois : done', () => {
+    setAgents(agent);
+    fake.heads[dir] = ['feat/un'];
+    expect(states(agent, here('feat/un', true), ['feat/un'])).toEqual(['done']);
+  });
+
+  it('un agent sans famille (absent de la config) : ses PR ouvertes d’après son dossier', () => {
+    setAgents();
+    fake.heads[dir] = ['feat/un'];
+    expect(states(agent, here('main'), ['feat/un'])).toEqual(['testing']);
+  });
+
+  it('un élément sans branche : sans état', () => {
+    put('## Un\nContexte un.\n');
+    setAgents(agent);
+    expect(states(agent, here('main'), ['feat/un'])).toEqual([undefined]);
+  });
+});
+
 describe('markTodo', () => {
+  it('avec group : la ligne sous la sous-tâche de ce groupe, pas sous celle de même titre d’un autre', () => {
+    put('## Autre\nC.\n\n### Étape\nUne.\n\n## Groupe\nC.\n\n### Étape\nDeux.\n');
+    markTodo(dir, 'Étape', 'feat/g', 'Groupe');
+    expect(read()).toBe('## Autre\nC.\n\n### Étape\nUne.\n\n## Groupe\nC.\n\n### Étape\nDeux.\nBranche : feat/g\n');
+  });
+
+  it('un groupe lancé : un appel par sous-tâche libre', () => {
+    put('## Groupe\nC.\n\n### A\nUne.\n\n### B\nDeux.\n');
+    markTodo(dir, 'A', 'feat/g', 'Groupe');
+    markTodo(dir, 'B', 'feat/g', 'Groupe');
+    expect(read()).toBe('## Groupe\nC.\n\n### A\nUne.\nBranche : feat/g\n\n### B\nDeux.\nBranche : feat/g\n');
+  });
+
+  it('group inconnu : fichier inchangé', () => {
+    put('## Groupe\nC.\n\n### A\nUne.\n');
+    markTodo(dir, 'A', 'feat/g', 'Ailleurs');
+    expect(read()).toBe('## Groupe\nC.\n\n### A\nUne.\n');
+  });
+
   it('la ligne Branche sous l’élément de ce titre', () => {
     put(LIST);
     markTodo(dir, 'Deux', 'feat/deux');
@@ -248,6 +357,18 @@ describe('dropTodo', () => {
     put(LAUNCHED);
     dropTodo(dir, 'feat/autre');
     expect(read()).toBe(LAUNCHED);
+  });
+
+  it('le groupe dont la dernière sous-tâche part : retiré avec elle', () => {
+    put('## Groupe\nC.\n\n### A\nUne.\nBranche : feat/g\n\n### B\nDeux.\nBranche : feat/g\n\n## Deux\nD.\n');
+    dropTodo(dir, 'feat/g');
+    expect(read()).toBe('## Deux\nD.\n');
+  });
+
+  it('un groupe dont une sous-tâche n’est pas livrée, ou d’une autre branche : gardé', () => {
+    put('## Groupe\nC.\n\n### A\nUne.\nBranche : feat/g\n\n### B\nDeux.\nBranche : feat/h\n\n### C\nTrois.\n');
+    dropTodo(dir, 'feat/g');
+    expect(read()).toBe('## Groupe\nC.\n\n### B\nDeux.\nBranche : feat/h\n\n### C\nTrois.\n');
   });
 
   it('pas de fichier : rien de créé ; un lien : rien d’écrit', () => {

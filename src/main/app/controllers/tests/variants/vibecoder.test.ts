@@ -1357,6 +1357,17 @@ describe('0.12.0 : Créer et Relire sur le même dossier, chaque choix une actio
     expect(fake.messages).toEqual([]);
   });
 
+  // Note 0.16.0-a-faire-groupes-etat (décision du 3 déc.) : une donnée que la commande ne connaît pas refuse l'action
+  // directe, elle n'est pas retirée en silence.
+  it('new-worktree avec une donnée en trop venue de la page (un titre) : refusé, aucun worktree', async () => {
+    gitWith('');
+    await open();
+    const { runVibeAction } = await import('app/controllers');
+    expect(await runVibeAction('new-worktree', { direct: true, branch: 'feat/y', title: 'une tâche' })).toMatchObject({ ok: false });
+    await settle();
+    expect(fake.calls.filter(([c]) => c === 'createWorktree')).toEqual([]);
+  });
+
   // Un autre dossier : rien de celui-ci ne bouge, une action qui modifie la branche ne la retient pas.
   it('Créer une branche dans un worktree pendant une action qui modifie la branche : le worktree est créé', async () => {
     gitWith('');
@@ -3387,6 +3398,79 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
           .toMatchObject({ ok: false, error: { code: 'invalid-args' } });
       }
       expect(fake.calls).toEqual([]);
+    });
+  });
+
+  // 0.16.0-a-faire-groupes-etat : lancer un groupe ou une sous-tâche. La cible revue sur le dernier relevé (todoTarget),
+  // retenue avec la demande ; Créer marque chacun de ses titres ; rien n'est envoyé à l'enfant ; aucun gh de plus.
+  describe('Groupes : lancer un groupe ou une sous-tâche', () => {
+    // rang 0 : le groupe ; 1 : A (libre) ; 2 : B (attend A) ; 3 : C (libre) ; 4 : une tâche simple
+    const GROUP = '## Groupe\nContexte du groupe.\n\n### A\nContexte A.\n\n### B\nContexte B.\nDépend de : A\n\n### C\nContexte C.\n\n## Seul\nContexte seul.\n';
+    const BR = 'Branche : feat/0.13.0-bouton';
+    const view = (shown: () => unknown) => shown() as unknown as VibeView;
+    const onBranch = () => { fake.facts = { ...fake.facts as object, branch: 'feat/0.8.0-essai' }; };
+    async function launch(args: Record<string, unknown>) {
+      const { runVibeAction, viewAgent } = await import('app/controllers');
+      const r = await runVibeAction('new-worktree', { direct: true, ...args });
+      if (r.ok) await until(async () => viewAgent()?.id === 'c1' || await doneDirect('new-worktree'));
+      await settle();
+      return r;
+    }
+
+    it('new-request avec le rang d’un groupe, puis Créer : Branche sous chaque sous-tâche libre, pas sous celle qui attend ni sous le titre', async () => {
+      await put(GROUP);
+      await open();
+      await request({ todo: 0 });
+      await create('new-here');
+      expect(await read()).toBe(GROUP.replace('Contexte A.\n', `Contexte A.\n${BR}\n`).replace('Contexte C.\n', `Contexte C.\n${BR}\n`));
+    });
+
+    it('new-worktree avec le rang d’un groupe : même chose, rien envoyé', async () => {
+      onBranch();
+      await put(GROUP);
+      await open();
+      expect(await launch({ branch: 'feat/0.13.0-bouton', todo: 0 })).toEqual({ ok: true });
+      expect(await read()).toBe(GROUP.replace('Contexte A.\n', `Contexte A.\n${BR}\n`).replace('Contexte C.\n', `Contexte C.\n${BR}\n`));
+      expect(fake.messages).toEqual([]);
+    });
+
+    it('une sous-tâche seule : sa ligne seulement, le groupe lançable', async () => {
+      const { todoTarget } = await import('core/vibecoder');
+      await put(GROUP);
+      const { view: shown } = await open();
+      await request({ todo: 3 });
+      await create('new-here');
+      expect(await read()).toBe(GROUP.replace('Contexte C.\n', `Contexte C.\n${BR}\n`));
+      const { refreshVibe } = await import('app/controllers');
+      await refreshVibe({ now: true });
+      expect(todoTarget(view(shown).todo!.items, 0)).toEqual({ group: 'Groupe', titles: ['A'] });
+    });
+
+    it('un groupe sans sous-tâche libre : new-worktree refusé, fichier inchangé ; new-request part sans lien', async () => {
+      const NONE = '## Groupe\nContexte.\n\n### A\nContexte A.\nBranche : feat/a\n\n### B\nContexte B.\nDépend de : A\n';
+      onBranch();
+      await put(NONE);
+      await open();
+      expect(await launch({ branch: 'feat/y', todo: 0 })).toMatchObject({ ok: false });
+      expect(fake.calls).toEqual([]);
+      expect(await read()).toBe(NONE);
+      fake.facts = { ...fake.facts as object, branch: 'main' };
+      const { refreshVibe } = await import('app/controllers');
+      await refreshVibe({ now: true });
+      await request({ todo: 0 });
+      expect(fake.messages).toHaveLength(1);
+      await create('new-here');
+      expect(await read()).toBe(NONE);
+    });
+
+    it('aucun appel à gh de plus au relevé : pas un par élément lancé', async () => {
+      const LAUNCHED = '## Groupe\nContexte.\n\n### A\nContexte A.\nBranche : feat/a\n\n### B\nContexte B.\nBranche : feat/b\n';
+      await put(LAUNCHED);
+      const { view: shown } = await open();
+      const { refreshVibe } = await import('app/controllers');
+      await refreshVibe({ now: true });
+      expect(view(shown).todo!.items.map((i) => i.state)).toEqual([undefined, 'launched', 'launched']);
+      expect(fake.asked.filter((b) => b === 'feat/a' || b === 'feat/b')).toEqual([]);
     });
   });
 
