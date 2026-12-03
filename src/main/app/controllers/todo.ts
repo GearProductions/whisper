@@ -16,25 +16,61 @@
  *  Ne connaît pas : la page (ses canaux), git, gh, la forme du fichier (core/vibecoder todo).
  *  Utilisé par : controllers/vibecoder (survey : todoView ; startAction, runDirect : markTodo, dropTodo ;
  *  openVibeItem : openTodo), controllers/agents (todoFile, pour la consigne). */
+import fs from 'node:fs';
+import path from 'node:path';
 import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
+import { agentList } from 'core/config';
+import { familyGroups } from 'core/family';
+import { TODO_FILE, onBase, parseTodo, withBranch, withoutBranch } from 'core/vibecoder';
+import { loadConfig } from 'app/settings';
+import { projectArtifactsPath } from './artifacts';
+import { lastView } from './vibecoder';
 
-export function todoFile(_dir: string): string {
-  throw new Error('not implemented');
+const lstat = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
+
+export const todoFile = (dir: string): string => path.join(projectArtifactsPath(dir), TODO_FILE);
+
+// Le texte du fichier ; null s'il manque, est illisible, ou si la racine ou lui est un lien (I-37, I-29).
+function readTodo(dir: string): string | null {
+  const file = todoFile(dir);
+  try {
+    if (!lstat(path.dirname(file))?.isDirectory() || !lstat(file)?.isFile()) return null;
+    return fs.readFileSync(file, 'utf8');
+  } catch { return null; }
 }
 
-export function todoView(_agent: AgentConfig, _here: { branch: string; base: string } | null): NonNullable<VibeView['todo']> {
-  throw new Error('not implemented');
+// Relit le fichier à cet instant, applique `change` (null : rien à écrire) et écrit : synchrone, d'un trait, pour
+// que deux agents du projet ne s'écrasent pas. Un échec ne bloque rien (I-29).
+function edit(dir: string, change: (text: string) => string | null): void {
+  const text = readTodo(dir);
+  const next = text === null ? null : change(text);
+  if (next === null) return;
+  try { fs.writeFileSync(todoFile(dir), next); } catch { /* la liste attendra */ }
 }
 
-export function markTodo(_dir: string, _title: string, _branch: string): void {
-  throw new Error('not implemented');
+export function todoView(agent: AgentConfig, here: { branch: string; base: string } | null): NonNullable<VibeView['todo']> {
+  const group = familyGroups(agentList(loadConfig())).find((g) => g.agent.id === agent.id || g.children.some((c) => c.id === agent.id));
+  const family = group ? [group.agent, ...group.children] : [];
+  // l'agent d'abord, d'après le relevé en cours ; les autres d'après leur dernier relevé
+  const repoOf = (a: AgentConfig) => (a.id === agent.id ? here : lastView(a.id)?.repo ?? null);
+  const found = [agent, ...family.filter((a) => a.id !== agent.id)].find((a) => { const r = repoOf(a); return !!r && onBase(r.branch, r.base); });
+  return { items: parseTodo(readTodo(agent.dir) ?? ''), onBase: found?.id ?? null };
 }
 
-export function dropTodo(_dir: string, _branch: string): void {
-  throw new Error('not implemented');
-}
+export const markTodo = (dir: string, title: string, branch: string): void => edit(dir, (text) => withBranch(text, title, branch));
 
-export function openTodo(_agent: AgentConfig, _open: (file: string) => void): void {
-  throw new Error('not implemented');
+export const dropTodo = (dir: string, branch: string): void => edit(dir, (text) => withoutBranch(text, branch));
+
+export function openTodo(agent: AgentConfig, open: (file: string) => void): void {
+  const file = todoFile(agent.dir);
+  const root = path.dirname(file);
+  try {
+    const st = lstat(root);
+    if (st && !st.isDirectory()) return;   // un lien : rien
+    fs.mkdirSync(root, { recursive: true });
+    if (!lstat(file)) fs.writeFileSync(file, '', { flag: 'wx' });
+    if (!lstat(file)?.isFile()) return;
+  } catch { return; }   // sans fichier, rien à ouvrir (I-29)
+  open(file);
 }

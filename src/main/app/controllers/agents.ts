@@ -39,7 +39,7 @@ import { createAgentRuntime, createSessions, type AgentConfig, type OutgoingMess
 import { agentList, agentVibe, folderColors, needsTrust, type Config } from 'core/config';
 import { agentParent, branchOf } from 'core/family';
 import { agentEvents, movedOthers, prsWaitingCount, switcherAgents, waitingCount, type RobotState } from 'core/switcher';
-import { flowRule, questionsRule, roleRule, vibeCliCall } from 'core/vibecoder';
+import { flowRule, questionsRule, roleRule, todoRule, vibeCliCall } from 'core/vibecoder';
 import { phrases } from 'shared/status-line';
 import { launcher, loadSdk } from 'technicals/claude';
 import { createJournal } from 'technicals/journal';
@@ -49,6 +49,7 @@ import { conversationShown, inConversation, openConversation } from 'app/windows
 import { conversationProgress, refreshConversation } from './conversation';
 import { readFile, stopAgentProcesses } from './processes';
 import { projectArtifactsDir } from './artifacts';
+import { todoFile } from './todo';
 import { myPrsPush, notifyPrs, takeShowPrs } from './my-prs';
 import { robotEnv } from 'core/commands';
 import { closeRuns, runSignalOf, runsFollow, runsShown, runTasksOf, vibeOn } from './runs';
@@ -196,7 +197,7 @@ export function interruptAgent(id: string) {
 // Ce que reçoit Claude Code pour cet agent, à chaque tour comme à la sonde : la
 // commande, la consigne (la consigne audio, la ligne du questionnaire, questionsRule,
 // puis celle du rôle, roleRule : celui du dernier relevé, sinon celui de la config ; pour un créateur, celle du parcours,
-// flowRule ;
+// flowRule ; puis, pour les deux, la liste À faire, todoRule ;
 // il change, la consigne aussi, donc launchKey : le processus est relancé au tour suivant), le
 // plugin de VibeCoder (seulement s'il est là : ensureVibeFiles a pu échouer), le
 // dossier de sorties de l'agent et le dossier d'artefacts de son projet, et son
@@ -209,7 +210,8 @@ export function launchOptions(agent: AgentConfig, cfg: Config) {
   const audio = agentInstructions();
   const flow = lastView(agent.id)?.flow ?? agentVibe(agent).flow;
   // Un créateur développe par le parcours de VibeCoder, d'office (flowRule) ; un relecteur ne modifie pas la branche.
-  const rule = [questionsRule(vibeOutDir(agent.id)), roleRule(flow), ...(flow === 'create' ? [flowRule()] : [])].join('\n\n');
+  // Les deux rôles : la liste À faire du projet (todoRule), dont le fichier est celui du dépôt, même pour un worktree.
+  const rule = [questionsRule(vibeOutDir(agent.id)), roleRule(flow), ...(flow === 'create' ? [flowRule()] : []), todoRule(todoFile(agent.dir))].join('\n\n');
   const access = robotAccess(agent.id);
   return {
     ...(access && { env: robotEnv(process.env, access.port, access.token) }),

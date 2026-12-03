@@ -9,16 +9,19 @@
  *  Utilisé par : app/panel (panel-app), app/panel/vibecoder (todo-view). */
 import type { VibeTodo, VibeView } from 'technicals/bridge';
 
-export function todoText(_item: VibeTodo): string {
-  throw new Error('not implemented');
+export function todoText(item: VibeTodo): string {
+  const context = item.context.trim();
+  return context ? `${item.title}\n${context}` : item.title;
 }
 
-export function todoBlocked(_item: VibeTodo, _onBase: string | null): 'launched' | 'noBase' | null {
-  throw new Error('not implemented');
+export function todoBlocked(item: VibeTodo, onBase: string | null): 'launched' | 'noBase' | null {
+  return item.branch ? 'launched' : onBase === null ? 'noBase' : null;
 }
 
 export function todoPick(
-  _todo: VibeView['todo'], _rank: number, _shown: string | null,
+  todo: VibeView['todo'], rank: number, shown: string | null,
 ): { rank: number; text: string; show: string | null } | null {
-  throw new Error('not implemented');
+  const item = todo?.items[rank];   // un rang négatif ou non entier n'est pas une clé : undefined
+  if (!todo || !item || todoBlocked(item, todo.onBase)) return null;
+  return { rank, text: todoText(item), show: todo.onBase === shown ? null : todo.onBase };
 }

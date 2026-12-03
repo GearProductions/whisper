@@ -1,3 +1,33 @@
 /* La vue À faire (todo-view), à l'allure de Mes PR : une liste en un seul cadre, une ligne par élément (le titre, sa
    phrase de contexte, sa source), grisée avec sa raison ; le lien qui ouvre le fichier. Sous .vc, couleurs de
    core/ui/theme.css. */
+
+.vc-todo { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.vc-todo-empty { padding: 2px 0; color: var(--vc-muted); font-size: 12.5px; }
+.vc-todo-list { display: flex; flex-direction: column; align-self: stretch; list-style: none; margin: 0; padding: 0; border: 1px solid var(--vc-sep); border-radius: 10px; overflow: hidden; }
+.vc-todo-list li + li { border-top: 1px solid var(--vc-sep-soft); }
+.vc-todo-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 6px 14px;
+  border: 0;
+  background: var(--vc-card);
+  color: var(--vc-text);
+  font: 13px/1.4 var(--vc-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.vc-todo-item:hover:not(:disabled) { background: var(--vc-hover); }
+.vc-todo-item:disabled { cursor: default; opacity: 0.6; }
+.vc-todo-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.vc-todo-source { font-size: 12px; color: var(--vc-muted); }
+.vc-todo-context, .vc-todo-reason { grid-column: 1 / -1; font-size: 12px; color: var(--vc-soft); }
+.vc-todo-reason { color: var(--vc-muted); font-style: italic; }
+.vc-todo-open { padding: 0; border: 0; background: none; color: var(--vc-link); font: 12.5px var(--vc-sans); cursor: pointer; }
+.vc-todo-open:hover { text-decoration: underline; }

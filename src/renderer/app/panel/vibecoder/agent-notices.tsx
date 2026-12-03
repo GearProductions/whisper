@@ -32,13 +32,14 @@ type Props = {
   todo?: number; todoOpen?: boolean; onTodo?(): void;
 };
 
-export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd, prs, prsOpen, onPrs }: Props) {
+export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd, prs, prsOpen, onPrs, todo, todoOpen, onTodo }: Props) {
   const tip = (a: AgentView) => [
     `${agentWhere(a)}${a.parent ? ` (${t.agentTitle(a.title, a.pr)})` : ''} — ${t.activity[a.activity]}`,
     tasksShown(a) ? t.tasksWatch(tasksShown(a)) : null, a.detail, a.id === shown ? t.pickerClick : null, t.pickerMenu,
   ].filter(Boolean).join('\n');
   const waiting = prsWaiting(prs);
   const prsTip = [prsOpen ? t.myPrs.close : t.myPrs.open, waiting ? t.myPrs.waiting(waiting) : null].filter(Boolean).join('\n');
+  const todoTip = [todoOpen ? t.todo.close : t.todo.open, todo === undefined ? null : t.todo.count(todo)].filter(Boolean).join('\n');
   return (
     <div className="vc-agents" role="group" aria-label={t.agentsLabel}>
       {agents.map((a) => {
@@ -56,6 +57,11 @@ export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd, 
       {onPrs ? (
         <button type="button" className="vc-agent-prs" aria-pressed={!!prsOpen} aria-label={`${t.myPrs.title}\n${prsTip}`} title={prsTip} onClick={onPrs}>
           <span className="vc-agent-robot" aria-hidden="true"><Icon name="pr" />{waiting ? <span className="vc-agent-mark" /> : null}</span>
+        </button>
+      ) : null}
+      {onTodo ? (
+        <button type="button" className="vc-agent-prs vc-agent-todo" aria-pressed={!!todoOpen} aria-label={`${t.todo.title}\n${todoTip}`} title={todoTip} onClick={onTodo}>
+          <span className="vc-agent-robot" aria-hidden="true"><Icon name="todo" /></span>
         </button>
       ) : null}
       <button type="button" className="vc-agent-add" aria-label={t.addAgent} title={t.addAgent} onClick={onAdd}>+</button>

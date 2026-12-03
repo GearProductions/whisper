@@ -67,7 +67,7 @@ import {
 import { createDictation, type Phase } from 'core/dictation';
 import { lastShown, nextWaiting, prPick, recent, shortcut, type PaletteMove, type Scope } from 'core/switcher';
 import { createSpeechPlayer } from 'core/speech';
-import { createKept, t as vibeStrings, takesConversation, withPrefill } from 'core/vibecoder';
+import { createKept, t as vibeStrings, takesConversation, todoPick, withPrefill } from 'core/vibecoder';
 import type { AgentsState, AgentView, MyPr, Attached, Command, ConvApi, MicDevice, Notice, ProbeResult, SendResult, SettingsOp, SettingsView, Session, Thread, VibeArgs, VibeCode, VibeView } from 'technicals/bridge';
 import { beep, listInputs, openMic, record } from 'technicals/audio';
 import { dictationField, dictationText, imagePng } from 'technicals/dom';
@@ -75,7 +75,7 @@ import {
   ArchivedBar, Composer, ContextDetail, HistoryList, Lightbox, NoticeBar, showsWorking, TasksPane, ThreadContent,
   type ThreadActions,
 } from './components';
-import { AgentNotices, Mic, NoAgent, Zoom, Palette, SettingsPage, SkillsBar, VibeCoder, MyPrsView, type Side, type VibeActs } from './vibecoder';
+import { AgentNotices, Mic, NoAgent, Zoom, Palette, SettingsPage, SkillsBar, VibeCoder, MyPrsView, TodoView, type Side, type VibeActs } from './vibecoder';
 
 const REPLY_FREQ = 660; // le bip d'un agent qui passe en attente (F-55), celui de l'ancienne icône
 const STATUS_MS = 10000; // un message de l'appli (téléchargement…) s'efface seul
@@ -101,7 +101,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const [agents, setAgents] = useState<AgentsState | null>(null);  // null jusqu'au premier conv:agents
   const [palette, setPalette] = useState<Scope | null>(null);        // ouverte : sa portée
   const [branchesAsk, setBranchesAsk] = useState(0);                // +1 : VibeCoder ouvre ses branches
-  const [prsOpen, setPrsOpen] = useState(false);                    // la vue Mes PR, au centre de VibeCoder
+  const [center, setCenter] = useState<'prs' | 'todo' | null>(null);  // la vue Mes PR ou À faire, au centre de VibeCoder (une seule)
   const [historyOpen, setHistoryOpen] = useState(false);            // l'historique dans la colonne de VibeCoder
   const [settings, setSettings] = useState<{ view: SettingsView; mics: MicDevice[] } | null>(null); // la page des réglages, ouverte
   const attachTo = useRef<((what: Attached) => void) | null>(null);  // le champ qui a ouvert le trombone ; null : la conversation
@@ -112,6 +112,8 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const commands = useRef(new Map<string, Command[]>()).current;
   const current = useRef<Thread | null>(null);  // la conversation affichée, pour les écoutes
   const overlayRef = useRef<Overlay>('none');
+  const todoRank = useRef<{ agent: string; rank: number } | null>(null);  // l'élément d'À faire dont le champ de cet agent est rempli
+  const todoFill = useRef<{ agent: string; text: string } | null>(null); // le champ à remplir quand l'agent de la base arrive
   const recents = useRef<string[]>([]);         // les agents affichés, du dernier au plus ancien (Ctrl+Tab)
   const shownRef = useRef<string | null>(null);
   const barRef = useRef<AgentView[]>([]);       // les agents dans l'ordre de la barre (Ctrl+J)
@@ -192,7 +194,10 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       const switched = d.key !== (before && before.key);
       if (switched) {
         const from = before && before.key;
-        setDraft((cur) => drafts.switchTo(from, cur, d.key));
+        const fill = todoFill.current?.agent === d.key ? todoFill.current : null;
+        todoFill.current = null;
+        setDraft((cur) => { const next = drafts.switchTo(from, cur, d.key); return fill ? { ...next, text: fill.text } : next; });
+        if (fill) focusEnd.current = true;
         setStatus('');
         setOverlay('none');
         setHistoryOpen(false);
@@ -215,7 +220,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       if (s.shown) recents.current = recent(recents.current, s.shown);
       recents.current = recents.current.filter((id) => s.agents.some((a) => a.id === id));
       setAgents(s);
-      if (s.showPrs) setPrsOpen(true);
+      if (s.showPrs) setCenter('prs');
       barRef.current = s.agents;
       // Un agent vient de passer en attente, avec sa notification : le principal demande le bip (réglage Bip).
       if (s.beep) conv.getConfig().then((cfg) => { if (cfg.sound !== false) beep(REPLY_FREQ); });
@@ -259,7 +264,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       if (e.key !== 'Escape') return;
       if (zoomRef.current) setZoom(null);
       else if (overlayRef.current !== 'none') setOverlay('none');
-      else if (!e.defaultPrevented) setPrsOpen(false);   // un menu du champ qui a pris Échap l'a empêché
+      else if (!e.defaultPrevented) setCenter(null);   // un menu du champ qui a pris Échap l'a empêché
     });
     conv.ready();
   }, []);
@@ -320,6 +325,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     if (res && res.ok) {
       revoke(draft.pieces);
       setDraft(EMPTY);
+      forgetTodo();
       drafts.drop(current.current && current.current.key);
       setStatus('');
       if (el.thread.current) el.thread.current.scrollTop = el.thread.current.scrollHeight;
@@ -350,10 +356,12 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     setStatus('');
     setSending(true);
     let res: SendResult | null = null;
-    try { res = await conv.vibeRun(id, field ? { ...args, text: field, ...(pieces ? { pieces } : {}) } : args); } catch { res = null; }
+    // Le rang d'À faire dont ce champ est rempli part avec la demande, une fois (le principal le vérifie, Rédiger la note hors base comprise).
+    const todo = field && (id === 'new-request' || id === 'note') && todoRank.current?.agent === shownRef.current ? todoRank.current.rank : undefined;
+    try { res = await conv.vibeRun(id, field ? { ...args, text: field, ...(pieces ? { pieces } : {}), ...(todo !== undefined ? { todo } : {}) } : args); } catch { res = null; }
     setSending(false);
     if (res && res.ok) {
-      if (field) setDraft((d) => ({ ...d, text: '', ...(request ? { pieces: [] } : {}) }));
+      if (field) { setDraft((d) => ({ ...d, text: '', ...(request ? { pieces: [] } : {}) })); forgetTodo(); }
       if (request) revoke(draft.pieces);
       if (el.thread.current) el.thread.current.scrollTop = el.thread.current.scrollHeight;
       return true;
@@ -409,11 +417,25 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
 
   const toggleContext = () => { if (overlay === 'context') setOverlay('none'); else showContext(); };
   const toggleTasks = () => setTasksOpen((o) => !o);
+  // Le champ de l'agent affiché est vidé ou envoyé : le rang d'À faire qu'il portait est oublié.
+  function forgetTodo() { if (todoRank.current?.agent === shownRef.current) todoRank.current = null; }
+  // Un clic sur un élément d'À faire : l'agent sur la base, montré au besoin ; son champ rempli (à relire, rien ne part),
+  // le rang retenu pour la demande qui en partira. La vue se ferme, comme Mes PR.
+  const pickTodo = (rank: number) => {
+    const go = todoPick(screen?.view.todo, rank, shownRef.current);
+    const agent = go && (go.show ?? shownRef.current);
+    if (!go || !agent) return;
+    todoRank.current = { agent, rank: go.rank };
+    setCenter(null);
+    if (go.show) { todoFill.current = { agent, text: go.text }; conv.showAgent(go.show); return; }
+    focusEnd.current = true;
+    setDraft((d) => ({ ...d, text: go.text }));
+  };
   // Un clic sur une PR : l'agent sur sa branche, montré (la vue se ferme, l'écran change) ; sinon sa page sur GitHub (la vue reste).
   const pickPr = (pr: MyPr) => {
     const go = prPick(pr);
     if (!go) return;
-    if ('show' in go) { setPrsOpen(false); conv.showAgent(go.show); } else conv.openLink(go.open);
+    if ('show' in go) { setCenter(null); conv.showAgent(go.show); } else conv.openLink(go.open);
   };
 
   // Le message de l'appli, le fil (et ses volets), le champ : la colonne de la conversation de VibeCoder.
@@ -434,7 +456,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   );
   const composer = (
     <Composer draft={draft} live={live} name={data?.name || ''} busy={!!data && isBusy(data.status)} sending={sending}
-      setText={(text) => setDraft((d) => ({ ...d, text }))}
+      setText={(text) => { if (!text.trim()) forgetTodo(); setDraft((d) => ({ ...d, text })); }}
       removePiece={(p) => { revoke([p]); setDraft((d) => ({ ...d, pieces: d.pieces.filter((x) => x !== p) })); }}
       artifacts={vibeShown?.artifacts} artifactsDir={vibeShown?.artifactsDir}
       status={status} setStatus={setStatus} dir={data?.dir || ''} commands={commands} probe={conv.probe}
@@ -455,11 +477,14 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
           tasks={<TasksPane tasks={screen.thread.tasks ?? []} onOpenLink={conv.openLink} onShowFile={conv.showFile} />}
           contextOpen={overlay === 'context'} onGauge={toggleContext} onTasks={toggleTasks}
           onSearch={() => setPalette('all')}
-          onSettings={openSettings} branchesAsk={branchesAsk} onPrsClose={() => setPrsOpen(false)}
-          prs={prsOpen ? <MyPrsView prs={agents?.prs ?? []} t={tr} onPick={pickPr} /> : undefined}
+          onSettings={openSettings} branchesAsk={branchesAsk} onPrsClose={() => setCenter(null)} onTodoClose={() => setCenter(null)}
+          prs={center === 'prs' ? <MyPrsView prs={agents?.prs ?? []} t={tr} onPick={pickPr} /> : undefined}
+          todo={center === 'todo' && screen.view.todo ? <TodoView todo={screen.view.todo} t={tr} onPick={pickTodo} onOpen={() => conv.vibeOpen('todo')} /> : undefined}
           others={agents ? <AgentNotices agents={agents.agents} shown={agents.shown} t={tr}
             onShow={conv.showAgent} onOpen={() => setPalette('agents')} onMenu={conv.agentMenu} onAdd={conv.addAgent}
-            prs={agents.prs} prsOpen={prsOpen} onPrs={() => setPrsOpen((o) => !o)} /> : undefined}
+            prs={agents.prs} prsOpen={center === 'prs'} onPrs={() => setCenter((c) => c === 'prs' ? null : 'prs')}
+            todo={screen.view.todo?.items.length} todoOpen={center === 'todo'}
+            onTodo={screen.view.todo ? () => setCenter((c) => c === 'todo' ? null : 'todo') : undefined} /> : undefined}
           historyOpen={historyOpen} onHistory={toggleHistory}
           history={<HistoryList open inline sessions={sessions} onOpen={(id) => { setHistoryOpen(false); conv.open(id); }} />}
           side={vibeSide} onSide={setVibeSide} kept={kept}>

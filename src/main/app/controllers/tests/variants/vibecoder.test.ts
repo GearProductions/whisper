@@ -3091,3 +3091,215 @@ describe('0.16.0 : surveyQuiet, le relevé d\'un autre agent', () => {
     expect(lastView('a1')).toMatchObject({ agentId: 'a1' });
   });
 });
+
+// 0.16.0-a-faire : la liste du projet au relevé, le titre d'un élément retenu avec la demande, Créer qui écrit
+// `Branche : …` sous lui, la fusion qui le retire (le fichier : controllers/todo, ses propres variants).
+describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
+  const ACTIONS = [
+    { id: 'remove-worktree', flow: 'both', step: 'pr', kind: 'send', needs: 'none', label: 'Retirer', text: 'retirer' },
+    { id: 'base', flow: 'create', step: 'pr', kind: 'send', needs: 'none', label: 'Base', text: 'base' },
+    { id: 'note', flow: 'create', step: 'note', kind: 'send', needs: 'text', label: 'Rédiger la note', text: '/vibecoder:note {{lang}} {{out}} {{text}}' },
+    { id: 'new-request', flow: 'both', step: null, kind: 'send', needs: 'text', reads: true, label: 'Nouvelle demande', text: '/vibecoder:nouvelle-demande {{lang}} {{out}} {{text}}' },
+    { id: 'new-here', flow: 'both', step: null, kind: 'send', needs: 'none', label: 'Changer de branche', text: 'ici' },
+    { id: 'new-worktree', flow: 'both', step: null, kind: 'send', needs: 'none', label: 'Dans un nouveau worktree', text: 'worktree' },
+  ];
+  // Rang 0 : à lancer ; rang 1 : déjà lancé (Branche : …).
+  const LIST = '## Un\nContexte un.\nSource : demande\n\n## Deux\nContexte deux.\nSource : défaut\nBranche : feat/deux\n';
+  const MARKED = '## Un\nContexte un.\nSource : demande\nBranche : feat/0.13.0-bouton\n\n## Deux\nContexte deux.\nSource : défaut\nBranche : feat/deux\n';
+  const gitWith = (status: string | null) => {
+    fake.git = (args) => (args[0] === 'status' ? status : args[0] === 'rev-parse' ? 'main\n' : null);
+  };
+  const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 60 && !await ok(); i++) await settle(); };
+  const doneDirect = async (id: string) =>
+    ((await import('app/controllers')).lastView('a1') as unknown as JourneyInput | null)?.direct?.[id]?.running === false;
+  const listFile = async () => (await import('app/controllers/todo')).todoFile(dir);
+  const put = async (text: string) => write(await listFile(), text);
+  const read = async () => fs.readFileSync(await listFile(), 'utf8');
+  // Une demande (new-request ou note) partie, sa fiche relevée : request au relevé.
+  async function request(args: Record<string, unknown> = {}, id = 'new-request') {
+    const { refreshVibe, runVibeAction } = await import('app/controllers');
+    const sent = fake.messages.length;
+    expect(await runVibeAction(id, { text: 'ajouter un bouton', ...args })).toEqual({ ok: true });
+    await until(() => fake.messages.length > sent);
+    write(path.join(out, 'new-request.json'), JSON.stringify({ branch: 'feat/0.13.0-bouton' }));
+    await refreshVibe({ now: true });
+  }
+  async function create(id: 'new-here' | 'new-worktree') {
+    const { runVibeAction, viewAgent } = await import('app/controllers');
+    await runVibeAction(id, { direct: true });
+    await until(async () => (id === 'new-here' ? await doneDirect(id) : viewAgent()?.id === 'c1' || await doneDirect(id)));
+    await settle();
+  }
+  beforeEach(() => {
+    write(path.join(fake.userData, 'vibecoder', 'actions.fr.json'), JSON.stringify(ACTIONS));
+    fake.facts = { ...fake.facts as object, branch: 'main' };   // sur la base : la nouvelle demande est permise
+    gitWith('');
+  });
+
+  it('le relevé porte la liste du projet, et onBase : null hors de la base, l’agent sur elle', async () => {
+    await put(LIST);
+    fake.facts = { ...fake.facts as object, branch: 'feat/0.8.0-essai' };
+    const { view: shownView } = await open();
+    const view = () => shownView() as unknown as VibeView;
+    expect(view()).toMatchObject({ todo: { onBase: null, items: [{ title: 'Un', branch: null }, { title: 'Deux', branch: 'feat/deux' }] } });
+    fake.facts = { ...fake.facts as object, branch: 'main' };
+    const { refreshVibe } = await import('app/controllers');
+    await refreshVibe({ now: true });
+    expect(view()!.todo).toMatchObject({ onBase: 'a1' });
+  });
+
+  it('new-request avec todo puis new-here : Branche sous cet élément', async () => {
+    await put(LIST);
+    await open();
+    await request({ todo: 0 });
+    await create('new-here');
+    expect(await read()).toBe(MARKED);
+  });
+
+  it('new-request avec todo puis new-worktree : Branche sous cet élément, écrite une fois l’enfant ouvert', async () => {
+    await put(LIST);
+    await open();
+    await request({ todo: 0 });
+    fake.noChild = true;   // la question de confiance refusée : rien d'écrit
+    try {
+      await create('new-worktree');
+      expect(await read()).toBe(LIST);
+    } finally { fake.noChild = false; }
+    await create('new-worktree');
+    expect(await read()).toBe(MARKED);
+  });
+
+  it('Rédiger la note sur la base avec todo : comme new-request', async () => {
+    await put(LIST);
+    await open();
+    await request({ todo: 0 }, 'note');
+    expect(fake.messages[0]).toBe(`/vibecoder:nouvelle-demande fr ${out} ajouter un bouton`);
+    await create('new-here');
+    expect(await read()).toBe(MARKED);
+  });
+
+  it('le texte envoyé à l’agent : sans le rang ; todo pas dit ignoré', async () => {
+    await put(LIST);
+    await open();
+    const { startAction, lastView, viewAgent } = await import('app/controllers');
+    const { loadConfig, vibeActions } = await import('app/settings');
+    const def = vibeActions('fr').find((a) => a.id === 'new-request')!;
+    expect(startAction(viewAgent()!, def, { text: 'ajouter un bouton', todo: 0 }, lastView('a1')!, loadConfig())).toEqual({ ok: true });
+    await until(() => fake.messages.length > 0);
+    expect(fake.messages).toEqual([`/vibecoder:nouvelle-demande fr ${out} ajouter un bouton`]);
+  });
+
+  it('new-request sans todo, puis Créer : fichier inchangé', async () => {
+    await put(LIST);
+    await open();
+    await request();
+    await create('new-here');
+    expect(await read()).toBe(LIST);
+  });
+
+  it('deux demandes de suite : le titre de la dernière seul ; sans todo la seconde, plus rien', async () => {
+    await put('## Un\nA.\nSource : demande\n\n## Trois\nC.\nSource : défaut\n');
+    await open();
+    await request({ todo: 0 });
+    await request({ todo: 1 });
+    await create('new-here');
+    expect(await read()).toBe('## Un\nA.\nSource : demande\n\n## Trois\nC.\nSource : défaut\nBranche : feat/0.13.0-bouton\n');
+  });
+
+  it('todo d’un élément lancé, ou d’un rang inconnu : la demande part, Créer n’écrit rien', async () => {
+    for (const todo of [1, 7]) {
+      vi.resetModules();
+      fake.messages = [];
+      await put(LIST);
+      await open();
+      await request({ todo });
+      await create('new-here');
+      expect(await read()).toBe(LIST);
+    }
+  });
+
+  it('le dossier modifié, Créer refusé : fichier inchangé ; l’appli relancée entre la demande et Créer : rien d’écrit', async () => {
+    await put(LIST);
+    await open();
+    await request({ todo: 0 });
+    gitWith(' M a.txt\n');
+    await create('new-here');
+    expect(await read()).toBe(LIST);
+    vi.resetModules();   // l'appli relancée : la demande retenue en mémoire est perdue
+    gitWith('');
+    await open();
+    const { runVibeAction } = await import('app/controllers');
+    expect(await runVibeAction('new-here', { direct: true })).toMatchObject({ ok: false });
+    expect(await read()).toBe(LIST);
+  });
+
+  it('todo négatif ou pas un entier : refusé (invalid-args), rien envoyé', async () => {
+    await put(LIST);
+    await open();
+    const { viewAgent } = await import('app/controllers');
+    const { runCommand } = await import('app/controllers/commands');
+    for (const todo of [-1, 1.5, 'x']) {
+      expect(await runCommand(viewAgent()!, { command: 'new-request', args: { text: 'ajouter un bouton', todo }, door: 'screen' }))
+        .toMatchObject({ ok: false, error: { code: 'invalid-args' } });
+    }
+    await settle();
+    expect(fake.messages).toEqual([]);
+  });
+
+  // La fusion : base ne réussit que sur une PR fusionnée (toBase) ; remove-worktree d'un enfant dont la PR du relevé l'est.
+  const DELIVERED = '## Un\nContexte un.\nSource : demande\nBranche : feat/0.8.0-essai\n\n## Deux\nContexte deux.\nSource : défaut\n';
+  const KEPT = '## Deux\nContexte deux.\nSource : défaut\n';
+  const delivered = () => { fake.facts = { ...fake.facts as object, branch: 'feat/0.8.0-essai' }; };   // sur la branche livrée
+
+  it('base réussi après la fusion : l’élément de la branche retirée', async () => {
+    delivered();
+    await put(DELIVERED);
+    await open();
+    const { runVibeAction } = await import('app/controllers');
+    expect(await runVibeAction('base', { direct: true })).toEqual({ ok: true });
+    await until(() => doneDirect('base'));
+    expect(fake.calls).toEqual([['toBase', 'feat/0.8.0-essai', 'main']]);
+    expect(await read()).toBe(KEPT);
+  });
+
+  it('base refusé (dossier modifié) : l’élément reste', async () => {
+    delivered();
+    await put(DELIVERED);
+    gitWith(' M a.txt\n');
+    await open();
+    const { runVibeAction } = await import('app/controllers');
+    await runVibeAction('base', { direct: true });
+    await until(() => doneDirect('base'));
+    expect(fake.calls).toEqual([]);
+    expect(await read()).toBe(DELIVERED);
+  });
+
+  it('remove-worktree de la PR fusionnée : l’élément retiré ; PR ouverte : il reste', async () => {
+    delivered();
+    await put(DELIVERED);
+    await open();
+    const { runDirect, lastView, viewAgent } = await import('app/controllers');
+    const { loadConfig, vibeActions } = await import('app/settings');
+    const child = { ...viewAgent()!, id: 'c9', parent: { id: 'a1' } };
+    const def = vibeActions('fr').find((a) => a.id === 'remove-worktree')!;
+    const remove = async (state: string) => {
+      fake.calls = [];
+      const view = { ...lastView('a1')!, pr: { number: 12, state } } as never;
+      expect(runDirect(child, def, { direct: true }, view, loadConfig())).toEqual({ ok: true });
+      await until(() => fake.calls.length > 0);
+      await settle();
+    };
+    await remove('OPEN');
+    expect(await read()).toBe(DELIVERED);
+    await remove('MERGED');
+    expect(await read()).toBe(KEPT);
+  });
+
+  it('openVibeItem(todo) : le fichier ouvert dans l’éditeur, créé vide s’il manque', async () => {
+    await open();
+    const { openVibeItem } = await import('app/controllers');
+    await openVibeItem('todo');
+    expect(fake.edited).toEqual([[await listFile(), undefined]]);
+    expect(await read()).toBe('');
+  });
+});

@@ -233,6 +233,20 @@ l'en-tête de la fenêtre :
   et le titre) dont le clic ouvre la liste ; au lancement, le repère sans
   notification. Une PR dont la branche a son agent est portée par son robot.
   Relevée toutes les 60 s au plus par dépôt, panneau visible seulement.
+- **À faire** : une icône, à côté de *Mes PR*. Un clic ouvre la liste de ce
+  qu'il reste à faire sur le projet de l'agent affiché (le dépôt et ses
+  worktrees) ; un second clic, ou Échap, la referme. C'est un fichier,
+  `a-faire.md`, dans le dossier des artefacts du projet, hors du dépôt : un
+  titre par élément, une phrase de contexte, sa source (demande, défaut,
+  revue). L'agent l'alimente quand vous lui demandez quelque chose qu'on ne
+  fait pas tout de suite, ou qu'il relève un défaut ; vous pouvez le lui
+  demander, ou éditer le fichier, ouvert depuis la vue. Un clic sur un
+  élément remplit le champ de la **nouvelle demande** : vous le relisez, vous
+  l'envoyez, puis le nom de branche proposé et *Créer*, comme d'habitude (sur
+  la base ; l'agent du projet qui y est s'affiche, sinon l'élément est
+  grisé). La branche créée est notée sous l'élément, qui est alors grisé ;
+  il disparaît quand vous revenez sur la base après la fusion de la PR, ou
+  retirez son worktree.
 - **Chercher** (en haut à droite, **Ctrl+K**) : la **palette**, par portées
   (*Tout*, *Agents*, *Branches*, *PR* ; **Tab** : la portée suivante). Les
   agents par dépôt, avec leurs worktrees et leurs PR, chacun son étape et son

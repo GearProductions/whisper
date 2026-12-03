@@ -659,6 +659,38 @@ describe('la consigne de la conversation', () => {
     const cfg = loadConfig();
     expect(launchOptions(cfg.agents![1] as never, cfg).dirs).toEqual([vibeOutDir('a2'), projectArtifactsPath(wt)]);
   });
+
+  // La liste À faire (note 0.16.0-a-faire) : la ligne todoRule, avec le fichier a-faire.md du projet.
+  const rule = async (index: number, flow: string) => {
+    fake.views = { [`a${index + 1}`]: { flow, steps: [], questions: [] } };
+    const { launchOptions } = await import('app/controllers');
+    const { todoFile } = await import('app/controllers/todo');
+    const { todoRule } = await import('core/vibecoder');
+    const { loadConfig } = await import('app/settings');
+    const cfg = loadConfig();
+    const agent = cfg.agents![index];
+    return { instructions: launchOptions(agent as never, cfg).instructions, line: todoRule(todoFile(agent.dir)), file: todoFile(agent.dir) };
+  };
+
+  it('launchOptions : la consigne d’un créateur porte la ligne de la liste À faire et le chemin du fichier', async () => {
+    const { instructions, line, file } = await rule(0, 'create');
+    expect(file.endsWith('a-faire.md')).toBe(true);
+    expect(instructions).toContain(line);
+    expect(instructions).toContain(file);
+  });
+
+  it('launchOptions : celle d’un relecteur aussi', async () => {
+    const { instructions, line } = await rule(0, 'review');
+    expect(instructions).toContain(line);
+  });
+
+  it('launchOptions : un worktree reçoit le chemin du fichier de son dépôt, le même que celui du dépôt', async () => {
+    write(path.join(repo, '.git', 'worktrees', 'essai', 'commondir'), '../..\n');   // un vrai worktree : sans lui, un sous-module
+    const { instructions, line, file } = await rule(1, 'create');
+    const { todoFile } = await import('app/controllers/todo');
+    expect(instructions).toContain(line);
+    expect(file).toBe(todoFile(repo));
+  });
 });
 
 describe('la consigne dit le rôle (T-19)', () => {

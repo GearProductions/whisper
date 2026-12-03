@@ -4,7 +4,7 @@
    couleur réservée à ça (--vc-wait) ; plus de pastille verte, « ? » ni « ! », plus de pulsation au repos
    (note 0.16.0-un-agent-t-attend). L'agent affiché : une pastille allumée (--vc-active-bg et son
    bord), le robot et son nom. Puis l'icône Mes PR (enfoncée vue ouverte, le repère --vc-wait quand une PR
-   t'attend), puis + (Nouvel agent). */
+   t'attend), puis l'icône À faire (la même, sans repère, collée à elle : .vc-agent-todo), puis + (Nouvel agent). */
 .vc-agents { flex: none; display: flex; align-items: center; gap: 2px; height: 34px; }
 .vc-agent {
   display: flex;
@@ -36,5 +36,6 @@
 .vc-agent-prs .vc-agent-robot { color: inherit; }
 .vc-agent-prs:hover { background: var(--vc-hover); color: var(--vc-text); }
 .vc-agent-prs[aria-pressed="true"] { border-color: var(--vc-active-edge); background: var(--vc-active-bg); color: var(--vc-active); }
+.vc-agent-prs.vc-agent-todo { margin-left: 0; }
 .vc-agent-add { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-left: 4px; padding: 0; border: 1px solid var(--vc-line); border-radius: 50%; background: transparent; color: var(--vc-soft); font: 16px/1 var(--vc-sans); cursor: pointer; }
 .vc-agent-add:hover { border-color: var(--vc-edge); background: var(--vc-hover); color: var(--vc-text); }

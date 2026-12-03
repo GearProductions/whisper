@@ -25,6 +25,7 @@ import { commonDirOf } from 'core/family';
 import { plainName } from 'helpers';
 import type { VibeArtifact, VibeArtifactDir, VibeLang, VibeView } from 'shared/bridge';
 import type { TreeReport } from 'technicals/file-tree';
+import { TODO_FILE } from './todo';
 
 export const ARTIFACTS = 'artifacts';
 export const ARTIFACTS_ROOT = 'vibecoder-artifacts';
@@ -58,7 +59,8 @@ export function artifactType(name: string): string {
 export function artifactList(
   agentId: string, files: { name: string; size: number; time: number }[], max: number,
 ): VibeArtifact[] {
-  return [...files]
+  return files
+    .filter((f) => f.name !== TODO_FILE)
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     .map((f, i) => {
       const id = `a${i}`;
