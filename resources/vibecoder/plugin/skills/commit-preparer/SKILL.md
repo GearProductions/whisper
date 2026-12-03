@@ -25,7 +25,7 @@ First `gh pr view --json state,number` (before anything about fixups): `OPEN` �
 
 ## 2. The files — one commit, one module (guide §5.2)
 
-- First commit of the branch: the note (with its Forme), the file headers or skeletons, the red invariant tests. A note git ignores: the skeletons and the red invariant tests only.
+- First commit of the branch: everything `git status --short` lists, new files included (the note with its Forme, the file headers or skeletons, the red invariant tests, and any other change in the working copy). No sorting file by file: at this step only the note, the Forme and the invariants have written. A note git ignores is the one exception: never staged, not even forced (`git add -f`).
 - Otherwise one module: its files and its tests — the first in the Forme's order (pure → orchestration → UI → doc) among those changed. The rest waits for the next commit: say so.
 - A file already owned by an earlier commit of the branch (`git log --format=%h <base>..HEAD -- <file>`):
   - PR open → never a fixup or an amend. It is a new commit of its own: stage it and write a message that says why the file changes again (the reason, not only the what), in the module's subject style.
@@ -41,4 +41,4 @@ The project's convention: its `gear-commit-message` skill if present (`.claude/s
 
 The file holds the exact message only — subject, blank line, body — no code fence, no comment.
 
-Answer in English, 1 to 3 lines: the subject (`fixup! …` for a fixup), the staged files (count), what was left out.
+Answer in English, 1 to 3 lines: the subject (`fixup! …` for a fixup), the staged files (count; first commit: the list, so a file unrelated to the ticket is visible), what was left out.
