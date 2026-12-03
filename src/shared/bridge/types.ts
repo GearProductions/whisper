@@ -370,6 +370,9 @@ export type VibeTodo = {
   title: string;               // le titre ## de l'élément
   context: string;             // sa phrase de contexte (vide : aucune)
   branch: string | null;       // la ligne Branche : lancé (son clic ne remplit pas le champ) ; null : pas lancé
+  // Note 0.16.0-a-faire-worktree-dependances : la première de ses lignes `Dépend de : <titre>` dont le titre est
+  // encore dans la liste (lancé ou non) : grisé, « attend : <titre> » ; absent : il n'attend rien (toujours dit par le relevé).
+  waits?: string;
 };
 
 // Un dossier sous le dossier du projet (ni caché ni lien), tel que le relevé le donne : la page ne le désigne
@@ -542,8 +545,11 @@ export type VibeView = {
   artifactsDir?: string;                 // le dossier du projet qui les contient (pour le `@`)
   artifactDirs?: VibeArtifactDir[];      // ses dossiers, même vides (toujours rempli par le relevé)
   // La liste À faire du projet (toujours remplie par le relevé) ; onBase : l'id de l'agent du projet qui est sur
-  // la base (l'affiché s'il y est), à qui va la demande d'un élément ; null : aucun, les éléments grisés.
-  todo?: { items: VibeTodo[]; onBase: string | null };
+  // la base (l'affiché s'il y est), à qui va la demande d'un élément ; null : aucun. root (note
+  // 0.16.0-a-faire-worktree-dependances, toujours rempli par le relevé) : l'agent racine de la famille, sur la copie
+  // principale, d'où part le worktree d'un élément quand onBase est null ; null : aucun (la racine retirée), les
+  // éléments grisés.
+  todo?: { items: VibeTodo[]; onBase: string | null; root?: string | null };
   // Les fichiers que change la branche (ids b<i>, triés ; toujours rempli par le relevé) ; deleted : supprimé
   // par la branche (absent = false) ; git : pas commité, nouveau ou modifié (absent : commité) ; locked : pourquoi
   // il ne s'édite pas (codeLock), null : éditable.
@@ -573,7 +579,7 @@ export type VibeArgs = {
   names?: string[];            // trash-artifacts : les noms confirmés, comparés au relevé, jamais lus comme des chemins
   effort?: string;             // posé par le principal d'après la configuration : ce que la page envoie est ignoré
   pieces?: Omit<OutgoingDraft, 'text'>;  // les pièces jointes du champ de l'action (images, fichiers, sélection)
-  todo?: number;               // new-request : le rang d'un élément de VibeView.todo.items (le champ rempli par son clic)
+  todo?: number;               // new-request, new-worktree : le rang d'un élément de VibeView.todo.items (son clic), revu par le principal
 };
 
 export type VibePatch = {

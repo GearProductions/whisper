@@ -6,16 +6,22 @@
  *  parseTodo(text): VibeTodo[] — les éléments, dans l'ordre ; ce qui précède le premier `##` ignoré ; au plus TODO_MAX
  *  éléments, un titre (TITLE_MAX) et un contexte (CONTEXT_MAX) bornés ; un contexte sur plusieurs lignes tient en une.
  *  La ligne `Source : …` est reconnue sans être gardée (ni dans le contexte, ni dans l'élément : la page ne l'affiche pas).
+ *  Les lignes `Dépend de : <titre>` (note 0.16.0-a-faire-worktree-dependances), hors du contexte, une ou plusieurs :
+ *  `waits`, le premier de ces titres encore dans la liste (un élément de ce titre, lancé ou non, parmi tous ceux du
+ *  fichier, comparé borné comme le titre) ; aucun : absent. Un titre introuvable ne bloque pas ; lui-même ou une
+ *  boucle : rien de spécial (il attend, la raison le montre).
  *  Les fins de ligne CRLF et les espaces de fin de ligne sont admis ; `###` n'ouvre pas un élément.
- *  todoTitle(items, rank): string | null — le titre de l'élément de ce rang (le dernier relevé), s'il n'est pas lancé ;
- *  un rang inconnu ou un élément lancé : null (la demande part sans lien).
+ *  todoTitle(items, rank): string | null — le titre de l'élément de ce rang (le dernier relevé), s'il n'est ni lancé
+ *  ni en attente (waits) ; un rang inconnu, un élément lancé ou qui attend : null (la demande part sans lien,
+ *  new-worktree refuse).
  *  withBranch(text, title, branch): string | null — le texte avec `Branche : <branch>` sous l'élément de ce titre (le
  *  premier de ce titre qui n'est pas déjà lancé : deux éléments du même titre se lancent l'un après l'autre) ; titre
  *  introuvable ou tous lancés : null, rien à écrire. Le titre se compare borné, comme parseTodo le rend.
  *  withoutBranch(text, branch): string | null — le texte sans l'élément dont la ligne Branche est celle-ci (livré) ;
  *  aucun : null, rien à écrire.
  *  todoRule(file): string — la ligne « VibeCoder: » de la consigne d'un agent : où est le fichier, sa forme, quand
- *  l'alimenter (une demande qu'on ne fait pas tout de suite, un défaut relevé en route) ; ses outils ordinaires.
+ *  l'alimenter (une demande qu'on ne fait pas tout de suite, un défaut relevé en route), la ligne `Dépend de : <titre>`
+ *  (un titre de la liste du projet seulement) ; ses outils ordinaires.
  *  Ne connaît pas : le disque, Electron, git, la page, le dossier des artefacts (le chemin est passé).
  *  Utilisé par : core/vibecoder (artifacts : TODO_FILE), app/controllers (todo, vibecoder, agents : todoRule). */
 import type { VibeTodo } from 'shared/bridge';

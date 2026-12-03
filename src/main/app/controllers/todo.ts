@@ -6,7 +6,9 @@
  *  les éléments (parseTodo ; ni la racine ni le fichier un lien ;
  *  absent ou illisible : aucun, I-29) et l'agent du projet sur la base (onBase) : l'agent lui-même si `here` (sa branche
  *  et sa base, le relevé en cours) y est, sinon le premier de sa famille (core/family) que son dernier relevé
- *  (lastView) y montre ; aucun : null.
+ *  (lastView) y montre ; aucun : null. root (note 0.16.0-a-faire-worktree-dependances) : la racine de sa famille
+ *  (core/family : la tête du groupe, sans parent enregistré : la copie principale), d'où part le worktree d'un élément
+ *  quand aucun n'est sur la base ; la tête est un worktree (la racine retirée) : null.
  *  markTodo(dir, title, branch): void — à Créer (new-here, new-worktree réussis), `Branche : <branch>` écrit sous
  *  l'élément de ce titre, le fichier relu à cet instant (withBranch) ; titre introuvable : rien n'est écrit.
  *  dropTodo(dir, branch): void — revenu sur la base après la fusion (base) ou le worktree de la PR fusionnée retiré

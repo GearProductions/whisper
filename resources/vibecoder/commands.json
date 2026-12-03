@@ -1312,7 +1312,7 @@
     },
     {
       "name": "new-worktree",
-      "description": "Creates a worktree on a new branch from a start point, opens an agent there and, if a new request is held, hands it its text. Run by the app itself, without an agent. Fails when another direct action of this folder is running, when a run holds the folder, or when no survey of the folder is available. Refused when the typed name is an existing local branch, or when there is neither a typed name nor a held request.",
+      "description": "Creates a worktree on a new branch from a start point, opens an agent there and, if a new request is held, hands it its text. Run by the app itself, without an agent. Fails when another direct action of this folder is running, when a run holds the folder, or when no survey of the folder is available. Refused when the typed name is an existing local branch, or when there is neither a typed name nor a held request. With todo: the worktree is for that item of the project's to-do list, a typed name is required, the held request is neither handed over nor dropped, and the item is refused when launched, waiting for another, or unknown.",
       "kind": "write",
       "agent": true,
       "args": {
@@ -1322,6 +1322,11 @@
             "type": "string",
             "description": "The new branch name, a safe git ref name that is not already a local branch; none: the name of the held request.",
             "pattern": "^(?!-)(?!.*\\.\\.)[A-Za-z0-9._/-]+$"
+          },
+          "todo": {
+            "type": "integer",
+            "description": "0-based rank of an item of the project's to-do list (the last survey's todo.items), launched in this worktree: its Branche line is written once the agent is open. Optional.",
+            "minimum": 0
           },
           "start": {
             "type": "string",
@@ -1764,7 +1769,7 @@
           },
           "todo": {
             "type": "integer",
-            "description": "0-based rank of an item of the project's to-do list (the last survey's todo.items): the request comes from it, and creating its branch notes it there. Optional; an item already launched, or an unknown rank, is ignored.",
+            "description": "0-based rank of an item of the project's to-do list (the last survey's todo.items): the request comes from it, and creating its branch notes it there. Optional; an item already launched, waiting for another (Dépend de), or an unknown rank, is ignored.",
             "minimum": 0
           },
           "pieces": {

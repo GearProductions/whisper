@@ -1,9 +1,12 @@
-/** todo-view — la vue À faire (note 0.16.0-a-faire), ouverte par l'icône À faire de l'en-tête, au centre comme Mes PR :
+/** todo-view — la vue À faire (notes 0.16.0-a-faire, 0.16.0-a-faire-worktree-dependances), ouverte par l'icône À faire
+ *  de l'en-tête, au centre comme Mes PR :
  *  la liste du projet de l'agent affiché (VibeView.todo, dans l'ordre du fichier). Une ligne par élément : son titre et
  *  sa phrase de contexte (sa source, lue dans le fichier, n'est pas affichée : retour d'essai du 3 déc.) ; grisé
- *  (todoBlocked de core/vibecoder) : lancé, sa branche dite sur sa ligne ; aucun agent du projet sur la base, dit une
- *  seule fois, au-dessus de la liste. Un clic sur un élément cliquable : onPick(rang) (panel-app :
- *  le champ de la nouvelle demande rempli, l'agent sur la base montré au besoin). Un seul autre geste : ouvrir le
+ *  (todoBlocked de core/vibecoder, avec onBase et root) : lancé, sa branche dite sur sa ligne ; en attente d'une
+ *  dépendance, « attend : <titre> » sur sa ligne ; aucun agent du projet sur la copie principale (ni sur la base),
+ *  dit une seule fois, au-dessus de la liste. Un clic sur un élément cliquable : onPick(rang) (panel-app :
+ *  le champ de la nouvelle demande rempli, l'agent sur la base montré au besoin ; sinon la racine montrée, sa carte
+ *  Créer tenue par la page). Un seul autre geste : ouvrir le
  *  fichier dans l'éditeur (onOpen) ; aucun bouton pour ajouter, retirer ou réordonner. Aucun élément : une phrase.
  *  Le texte d'un élément est rendu en texte, jamais comme du HTML.
  *  Ne connaît pas : le pont (des rappels), le fichier, gh, git.

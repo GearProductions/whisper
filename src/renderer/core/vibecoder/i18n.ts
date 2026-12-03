@@ -58,7 +58,8 @@
  *  Mes PR (note 0.16.0-mes-pr) : le groupe myPrs — title, open, close, waiting(n) (l'icône de l'en-tête et son compte),
  *  les phrases de la vue (aucune PR, CI, revue, « prête à fusionner », le repère d'une PR qui t'attend, pick).
  *  À faire (note 0.16.0-a-faire) : le groupe todo — l'icône de l'en-tête (title, open, close, son compte), la vue (aucun
- *  élément, les sources, lancé, aucun agent sur la base, ouvrir le fichier, pick).
+ *  élément, les sources, lancé, aucun agent sur la base, ouvrir le fichier, pick) ; note 0.16.0-a-faire-worktree-dependances :
+ *  waits(titre), « attend : <titre> », et noBase devenu « Aucun agent du projet sur la copie principale ».
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId,

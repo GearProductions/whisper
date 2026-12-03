@@ -50,7 +50,12 @@
  *  dans vibe-coder ; un clic sur un élément (todoPick de core/vibecoder) : l'agent sur la base montré au besoin
  *  (conv.showAgent), puis son champ rempli du texte de l'élément et le rang retenu ; la demande qui part de ce champ
  *  (new-request, Rédiger la note sur la base comprise) porte args.todo, une fois ; le champ vidé, le rang oublié ;
- *  ouvrir le fichier : conv.vibeOpen('todo') ; aucun canal de plus,
+ *  ouvrir le fichier : conv.vibeOpen('todo') ; aucun canal de plus ;
+ *  aucun agent du projet sur la base (note 0.16.0-a-faire-worktree-dependances : todoPick rend branch) : la racine
+ *  montrée au besoin, rien ne lui est envoyé, sa carte Créer tenue ici (le nom proposé, le rang ; skills-bar held),
+ *  oubliée quand l'agent affiché change ; Nouveau worktree réussi avec ce rang : le nom envoyé et le texte de
+ *  l'élément (pris dans le relevé au clic) retenus, et le premier agent montré sur cette branche (son relevé) a son
+ *  champ rempli, une fois ; aucun canal ni champ de relevé de plus,
  *  l'historique à la place du fil dans la colonne de VibeCoder (🕘), ⚙ Réglages : la page des réglages
  *  (SettingsPage, par-dessus l'écran) ouverte par conv.settings(null), les micros énumérés ici (listInputs) ;
  *  un réglage ou une commande (onSet, onRun) passe par conv.settings(op), qui rend la page relue, montrée à

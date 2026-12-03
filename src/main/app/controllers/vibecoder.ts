@@ -158,6 +158,10 @@
  *  la demande ; args.todo retiré avant le gabarit (jamais dit ignoré, jamais envoyé à l'agent). new-here, new-worktree
  *  réussis avec une demande qui en retient un : markTodo (Branche : <branche>). base réussi, ou remove-worktree réussi,
  *  la PR du relevé fusionnée (MERGED) : dropTodo de la branche quittée. openVibeItem('todo') : openTodo.
+ *  new-worktree avec args.todo (note 0.16.0-a-faire-worktree-dependances : aucun agent du projet sur la base, la carte
+ *  Créer tenue par la page) : le rang revu sur le dernier relevé (todoTitle : lancé, en attente d'une dépendance ou
+ *  inconnu, refusé, rien de créé), le nom saisi exigé ; la demande retenue de l'agent n'est ni prise ni oubliée ; le
+ *  worktree et l'enfant comme d'habitude, puis markTodo de ce titre ; rien n'est envoyé à l'enfant.
  *  Vérifier, puis valider la note (0.15.0, note skills-humain-ia ; 0.16.0 : deux gestes). Vérifier : l'action design-check
  *  par son canal (conv:vibeRun, runVibeAction ; proposée au relevé dès que la note est rédigée, relançable à volonté ;
  *  retenue par une course ou une action directe, busy ou changing : en file, queueStart de controllers/runs) ; au départ

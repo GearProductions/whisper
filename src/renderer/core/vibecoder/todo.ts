@@ -1,11 +1,15 @@
-/** vibecoder/todo — la vue À faire sans le DOM (note 0.16.0-a-faire).
+/** vibecoder/todo — la vue À faire sans le DOM (notes 0.16.0-a-faire, 0.16.0-a-faire-worktree-dependances).
  *  todoText(item): string — le texte qui remplit le champ de la nouvelle demande : le titre, puis sa phrase de contexte.
- *  todoBlocked(item, onBase): 'launched' | 'noBase' | null — pourquoi un élément est grisé : il porte une branche
- *  (lancé), ou aucun agent du projet n'est sur la base ; null : cliquable.
- *  todoPick(todo, rank, shown): { text: string; show: string | null } | null — le clic sur l'élément de
- *  ce rang : le champ à remplir (son texte) et l'agent à montrer d'abord (celui sur la
- *  base, s'il n'est pas l'affiché ; null : l'affiché y est) ; un élément grisé ou un rang inconnu : null.
- *  Ne connaît pas : le DOM, React, le pont.
+ *  todoBlocked(item, onBase, root?): 'launched' | 'waits' | 'noBase' | null — pourquoi un élément est grisé : il porte
+ *  une branche (lancé) ; il attend une dépendance encore dans la liste (waits) ; aucun agent du projet sur la base ni
+ *  racine sur la copie principale d'où partir (noBase) ; null : cliquable.
+ *  todoPick(todo, rank, shown): { text: string; show: string | null; branch?: string } | null — le clic sur l'élément
+ *  de ce rang : le champ à remplir (son texte) et l'agent à montrer d'abord (null : l'affiché). Un agent sur la base :
+ *  lui, sans branch (rien ne change). Aucun : la racine (root), et branch, le nom proposé dans la carte Créer que la
+ *  page tient (todoBranch) ; un élément grisé, un rang inconnu ou une liste absente : null.
+ *  todoBranch(title): string — un nom de branche tiré du titre : en minuscules, sans accents, les autres signes en
+ *  tirets (ni au début, ni à la fin, ni deux de suite), borné ; un titre sans lettre ni chiffre : 'todo'.
+ *  Ne connaît pas : le DOM, React, le pont, la convention de nommage du projet (le nom se corrige à la main).
  *  Utilisé par : app/panel (panel-app), app/panel/vibecoder (todo-view). */
 import type { VibeTodo, VibeView } from 'technicals/bridge';
 
@@ -14,14 +18,18 @@ export function todoText(item: VibeTodo): string {
   return context ? `${item.title}\n${context}` : item.title;
 }
 
-export function todoBlocked(item: VibeTodo, onBase: string | null): 'launched' | 'noBase' | null {
+export function todoBlocked(item: VibeTodo, onBase: string | null, _root?: string | null): 'launched' | 'waits' | 'noBase' | null {
   return item.branch ? 'launched' : onBase === null ? 'noBase' : null;
 }
 
 export function todoPick(
   todo: VibeView['todo'], rank: number, shown: string | null,
-): { text: string; show: string | null } | null {
+): { text: string; show: string | null; branch?: string } | null {
   const item = todo?.items[rank];   // un rang négatif ou non entier n'est pas une clé : undefined
   if (!todo || !item || todoBlocked(item, todo.onBase)) return null;
   return { text: todoText(item), show: todo.onBase === shown ? null : todo.onBase };
+}
+
+export function todoBranch(_title: string): string {
+  throw new Error('not implemented');
 }

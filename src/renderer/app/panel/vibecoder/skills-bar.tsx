@@ -6,6 +6,11 @@
  *  branch: le nom saisi } ; stash avec { direct: true }, F-114), grisés avec
  *  leur raison, absents si masqués ; le dernier échec de chaque lien à côté
  *  (icône ko). Les skills se trouvent par « / » dans le champ.
+ *  held (note 0.16.0-a-faire-worktree-dependances) : la carte tenue par la page
+ *  pour un élément d'À faire, aucun agent du projet sur la base : elle passe
+ *  avant view.request, son nom (held.branch) prérempli et modifiable, Nouveau
+ *  worktree pour seul choix, avec { direct: true, branch: le nom saisi, todo:
+ *  held.rank }.
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : panel-app. */
 import { Fragment, useState, type ReactElement } from 'react';
 import type { VibeAction, VibeArgs, VibeView } from 'technicals/bridge';
@@ -15,7 +20,7 @@ import { Icon } from './icons';
 const CHOICES = ['new-here', 'new-worktree', 'stash'];
 const NAMED = ['new-here', 'new-worktree'];
 
-type Props = { view: VibeView; busy: boolean; onRun(id: string, args?: VibeArgs): void };
+type Props = { view: VibeView; busy: boolean; held?: { branch: string; rank: number } | null; onRun(id: string, args?: VibeArgs): void };
 type Link = (a: VibeAction, args?: VibeArgs, off?: boolean) => ReactElement;
 
 export function SkillsBar({ view, busy, onRun }: Props) {
