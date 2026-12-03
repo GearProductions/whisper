@@ -32,8 +32,8 @@ export function todoText(item: VibeTodo, subs?: VibeTodo[]): string {
 export function todoFree(items: VibeTodo[], rank: number): VibeTodo[] {
   if (items[rank]?.kind !== 'group') return [];   // un rang négatif ou non entier n'est pas une clé : undefined
   const subs: VibeTodo[] = [];
-  for (let i = rank + 1; items[i]?.kind === 'sub'; i++) subs.push(items[i]);
-  return subs.filter((s) => !s.branch && !s.waits);
+  for (let i = rank + 1; items[i]?.kind === 'sub'; i++) if (!items[i].branch && !items[i].waits) subs.push(items[i]);
+  return subs;
 }
 
 export function todoBlocked(

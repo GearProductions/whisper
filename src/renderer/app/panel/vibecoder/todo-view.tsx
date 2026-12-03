@@ -31,7 +31,7 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
       {todo.items.length ? (
         <ul className="vc-todo-list" aria-label={s.title}>
           {todo.items.map((item, rank) => {
-            const blocked = todoBlocked(item, todo.onBase, todo.root, item.kind === 'group' ? todoFree(todo.items, rank).length : undefined);
+            const blocked = todoBlocked(item, todo.onBase, todo.root, todoFree(todo.items, rank).length);
             // noBase : une fois, au-dessus ; noFree : grisé sans raison
             const reason = blocked === 'launched' ? s.state(item.state ?? 'launched', item.branch ?? '') : blocked === 'waits' ? s.waits(item.waits ?? '') : null;
             return (

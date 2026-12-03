@@ -63,17 +63,17 @@ export function todoView(
 ): NonNullable<VibeView['todo']> {
   const group = familyGroups(agentList(cfg)).find((g) => g.agent.id === agent.id || g.children.some((c) => c.id === agent.id));
   const family = group ? [group.agent, ...group.children] : [];
-  // l'agent d'abord, d'après le relevé en cours ; les autres d'après leur dernier relevé
-  const repoOf = (a: AgentConfig) => (a.id === agent.id ? here : lastView(a.id)?.repo ?? null);
-  const members = [agent, ...family.filter((a) => a.id !== agent.id)];
-  const found = members.find((a) => { const r = repoOf(a); return !!r && onBase(r.branch, r.base); });
-  const root = group && !agentParent(group.agent) ? group.agent.id : null;   // la tête, si c'est la copie principale
-  // les branches fusionnées : celle de l'agent d'après le relevé en cours, celles des autres d'après leur dernier relevé
-  const merged = members.map((a) => {
-    if (a.id === agent.id) return here?.merged ? here.branch : null;
+  // l'agent d'abord, d'après le relevé en cours ; les autres d'après leur dernier relevé : son dépôt, et sa branche si fusionnée
+  const viewOf = (a: AgentConfig) => {
+    if (a.id === agent.id) return { repo: here, merged: here?.merged ? here.branch : null };
     const v = lastView(a.id);
-    return v?.pr?.state === 'MERGED' ? v.repo?.branch : null;
-  }).filter((b): b is string => !!b);
+    return { repo: v?.repo ?? null, merged: v?.pr?.state === 'MERGED' ? v.repo?.branch : null };
+  };
+  const members = [agent, ...family.filter((a) => a.id !== agent.id)];
+  const views = members.map((a) => ({ id: a.id, ...viewOf(a) }));
+  const found = views.find((v) => !!v.repo && onBase(v.repo.branch, v.repo.base));
+  const root = group && !agentParent(group.agent) ? group.agent.id : null;   // la tête, si c'est la copie principale
+  const merged = views.map((v) => v.merged).filter((b): b is string => !!b);
   const facts = { branches: branches ?? [], open: prHeads((group?.agent ?? agent).dir), merged };
   return { items: todoStates(parseTodo(readTodo(path.join(artifactsDir, TODO_FILE)) ?? ''), facts), onBase: found?.id ?? null, root };
 }
