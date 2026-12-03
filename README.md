@@ -954,7 +954,16 @@ relire une PR (le relecteur, plus bas) :
    failles et code mort sont ceux de la ponytail review, qui relit toute la branche
    juste après. Typage et tests des fichiers modifiés après chaque vague (toute la
    suite si le projet ne sait pas les choisir), rien avant la première ; la suite
-   complète une seule fois, à la fin ; sans commit. Générer
+   complète une seule fois, à la fin ; sans commit. Pour savoir si un échec existait
+   avant son code, le développeur ne touche jamais l'arbre de travail ni l'index
+   (`stash`, `checkout`…) : un échec hors de ses fichiers, il le signale sans le
+   prouver. Un échec qu'aucun module du ticket ne possède est rapporté par la course
+   sous « Failure outside the ticket », sans être prouvé : l'agent de la conversation
+   vous demande s'il faut vérifier sur la base (une copie de la base, hors du projet,
+   où seul ce test ou contrôle est lancé, puis effacée). Il échoue aussi là : ajouté à
+   « À faire », la PR n'est pas bloquée ; il y passe : c'est vous qui désignez le
+   module qui le reprend. En mode Vibe, le moteur s'arrête et vous pose la question
+   avant la preuve des invariants. Générer
    et commiter sont deux gestes : *Commiter les modules* (un commit par module dans l'ordre de la Forme, un fixup
    pour un module déjà commité ; le typage de chaque commit est vérifié sur son
    contenu, hors du dossier de travail, avec les `node_modules` du dossier reliés à leur place,

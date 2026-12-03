@@ -3479,7 +3479,22 @@ au même sous-agent, au second échec le module relancé sur Opus ; la suite
 complète une seule fois, à la fin de *Générer les modules*, par Opus (le
 typage et les tests des fichiers modifiés après chaque vague, avec l'outil du
 projet, la suite complète si le projet ne sait pas les choisir ; rien avant
-la première vague). Aucun skill livré ne fait
+la première vague). Pour savoir si un échec existait avant son code, le
+`developpeur` ne touche jamais l'arbre de travail ni l'index (`stash`,
+`checkout`, `restore`, `reset`, `switch`…) et ne fait aucune copie : un échec
+qui ne semble pas venir de ses fichiers, il le signale dans sa réponse
+(« not in my files »), sans le prouver. Un échec qu'aucun module du ticket ne
+possède n'est renvoyé à aucun développeur ni prouvé : `modules` et `module` le
+rapportent sous « Failure outside the ticket » (le test ou le contrôle, sa
+sortie) et la course se termine ; l'agent de la conversation demande alors à
+l'utilisateur s'il faut vérifier sur la base (skill `actions`). Sur « oui » :
+une copie de la base lue dans git, posée dans le dossier de sorties (jamais
+l'arbre ni l'index réels), ses `node_modules` liés, le seul test ou contrôle en
+échec lancé là, la copie effacée. Il échoue aussi sur la base : ajouté à
+« À faire » (`Source : défaut`), la PR n'est pas bloquée ; il passe sur la
+base : rapporté, l'utilisateur désigne le module qui le reprend ; sur « non »,
+rapporté tel quel. En mode Vibe, cette ligne est une question bloquante avant
+la preuve des invariants (skill `vibe`, étape 5). Aucun skill livré ne fait
 `git push --force` ni ne fusionne une PR.
 
 **F-106 Modèles** : chaque skill fixe son modèle et son effort (son

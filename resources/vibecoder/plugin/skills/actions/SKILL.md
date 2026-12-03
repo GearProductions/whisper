@@ -32,6 +32,18 @@ Run it when the user asks (« où en sont les actions ? »): answer in a few lin
 - After a start, end your turn, or start `run wait` in the background and carry on: when the action ends, it wakes you (the app also sends you one line « VibeCoder : « <label> » … » at the end of an action).
 - A request the app refuses (unknown action, not offered on screen, already running, invalid argument) makes the command exit 1 with the reason: fix the cause before asking again, never the same request unchanged. An argument the action does not read, or a model or effort it does not offer, does not refuse it: it starts, and the answer says « arguments ignorés : <keys> ».
 
+## Failure outside the ticket
+
+The end notice of *Generate the modules* or *Generate this module* (`modules`, `module`) whose reply has a « Failure outside the ticket » line: a test or a check failed that no module of the ticket owns, and the run reported it without proving it (a run cannot wait for an answer). It is yours, as the conversation agent: you talk to the user and you know the project's « To do » file.
+
+1. Ask the user whether to check if the failure already exists on the base (the PR's base branch: the `base=` the run was given, else `git symbolic-ref --short refs/remotes/origin/HEAD`, else `origin/main`, `origin/master`, `main` or `master`, the first that exists). Quote the test or check and its output. In *Vibe*, the `vibe` skill has already stopped on it: same question.
+2. **No** → report the failure as it is; the user decides. Nothing else.
+3. **Yes** → check on a copy of the base in your output folder `<out>`, never in the real working tree or index (the app may be running there). Same method as *Commit the modules* (skill `commiter-modules`, § 3), each command one Bash call, paths in double quotes: `GIT_INDEX_FILE="<out>/base-tree.idx" git read-tree <base>`, then `GIT_INDEX_FILE="<out>/base-tree.idx" git checkout-index -a --prefix="<out>/base-tree/"` (the base read in git, no checkout); link each `node_modules` of the working folder at its place in the copy (`ln -s`, the root and every workspace, never `install`); run **only** the failing test or check there, the project's command as `AGENTS.md` writes it; then `rm -r "<out>/base-tree" "<out>/base-tree.idx"`, whatever the result.
+4. Its verdict:
+   - **fails on the base too** → a defect from before the ticket: say so to the user and add it to the « To do » list as your to-do rule says (`Source : défaut`); the PR is not blocked.
+   - **passes on the base** → the ticket broke it, even outside its files: report it (the test or check, its output, « passes on the base »); no module owns it, so the user names the module that takes it over. Never guess one.
+5. Never `git stash`, `checkout`, `restore`, `reset`, `switch` on the real working tree or index, whatever the reason: you do not have the runs' deny list, only this rule holds you.
+
 ## Rules
 
 - **The note's check runs in a chain**: the app starts `design-check` by itself when *Write the note* or *Send the answers* ends with no question left, until a check finds nothing — never start it again after those; when you write the user's answers to the note's questions yourself (in the conversation), start it once they are all written.
