@@ -100,13 +100,20 @@ let robotsBefore: Record<string, RobotState> | null = null;
 let watching = false;   // le relevé du lancement en cours : aucun événement avant sa fin
 
 // Notification du système, une par passage en attente : le nom de l'agent, la phrase de son attente ; un clic montre l'agent.
-function notify(events: AgentEvent[], cfg: Config) {
-  if (!events.length || !Notification.isSupported()) return;
-  for (const e of events) {
-    const n = new Notification({ title: agentList(cfg).find((a) => a.id === e.agentId)?.name ?? '', body: e.detail ?? '' });
-    n.on('click', () => showAgent(e.agentId));
+// Les PR (notifyPrs, controllers/my-prs) passent par la même : showNotifications.
+export function showNotifications(items: { title: string; body: string; click(): void }[]) {
+  if (!Notification.isSupported()) return;
+  for (const { title, body, click } of items) {
+    const n = new Notification({ title, body });
+    n.on('click', click);
     n.show();
   }
+}
+
+function notify(events: AgentEvent[], cfg: Config) {
+  showNotifications(events.map((e) => ({
+    title: agentList(cfg).find((a) => a.id === e.agentId)?.name ?? '', body: e.detail ?? '', click: () => showAgent(e.agentId),
+  })));
 }
 
 // Au lancement : chaque agent relevé une fois (l'affiché par le relevé du panneau, les autres surveyQuiet), puis la liste

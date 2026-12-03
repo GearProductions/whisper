@@ -15,7 +15,7 @@
  *  projet n'est pas un passage).
  *  prsWaitingCount(list): number — les PR qui attendent (ajoutées au compteur de l'icône de l'appli).
  *  Ne connaît pas : Electron, gh (les listes sont données), le disque, la fenêtre.
- *  Utilisé par : app/controllers/my-prs. */
+ *  Utilisé par : app/controllers/my-prs, app/controllers/agents (prsWaitingCount). */
 import type { AgentView, MyPr, MyPrReview, VibeReviews } from 'shared/bridge';
 import type { GhMyPr } from 'technicals/github';
 

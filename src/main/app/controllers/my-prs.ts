@@ -14,7 +14,6 @@
  *  takeShowPrs(): boolean — showMyPrs demandé depuis le dernier appel (puis oublié).
  *  Ne connaît pas : le contenu du panneau, la ligne d'état, les canaux de la page (pushAgents envoie).
  *  Utilisé par : app/controllers/vibecoder (surveyMyPrs), app/controllers/agents (myPrsPush, notifyPrs, takeShowPrs). */
-import { Notification } from 'electron';
 import type { AgentView, MyPr } from 'shared/bridge';
 import { agentList } from 'core/config';
 import { familyGroups } from 'core/family';
@@ -23,7 +22,7 @@ import { myPrViews, prEvents, type RepoPrs } from 'core/switcher';
 import { ghRun, githubReader, type GhMyPr } from 'technicals/github';
 import { loadConfig } from 'app/settings';
 import { openConversation } from 'app/windows';
-import { pushAgents, viewAgent } from './agents';
+import { pushAgents, showNotifications, viewAgent } from './agents';
 import { readFile, agentPrefix } from './processes';
 import { fromGh } from './vibecoder';
 
@@ -58,12 +57,7 @@ export function myPrsPush(agents: AgentView[]): { prs: MyPr[]; events: MyPr[] } 
 }
 
 export function notifyPrs(events: MyPr[]): void {
-  if (!events.length || !Notification.isSupported()) return;
-  for (const e of events) {
-    const n = new Notification({ title: e.repo, body: e.title });
-    n.on('click', showMyPrs);
-    n.show();
-  }
+  showNotifications(events.map((e) => ({ title: e.repo, body: e.title, click: showMyPrs })));
 }
 
 export function showMyPrs(): void {
