@@ -10,25 +10,31 @@
  *  palette, portée Agents). Un autre : clic → onShow (il est affiché). Clic droit sur n'importe lequel :
  *  onMenu (son menu, F-56). Infobulle : l'agent, son titre s'il est un enfant, son état, ses tâches de fond au repos,
  *  et s'il attend la phrase de son attente (detail : celle de sa ligne d'état, la même que la notification).
+ *  Puis, après les robots et avant + (note 0.16.0-mes-pr), une seule icône Mes PR (onPrs : ouvrir ou fermer la vue ;
+ *  prsOpen : enfoncée quand elle est ouverte) ; elle porte le repère --vc-wait quand une PR t'attend (prsWaiting de
+ *  core/switcher), son infobulle le nombre ; sans onPrs, pas d'icône.
  *  Puis + : Nouvel agent (onAdd).
  *  Ne connaît pas : le pont (que des rappels), le bip (panel-app). Utilisé par : panel-app (dans l'en-tête de vibe-coder). */
 import type { CSSProperties } from 'react';
-import { agentWhere, tasksShown } from 'core/switcher';
+import { agentWhere, prsWaiting, tasksShown } from 'core/switcher';
 import type { Strings } from 'core/vibecoder';
-import type { AgentView } from 'technicals/bridge';
-import { Robot } from './icons';
+import type { AgentView, MyPr } from 'technicals/bridge';
+import { Icon, Robot } from './icons';
 import './agent-notices.css';
 
 type Props = {
   agents: AgentView[]; shown: string | null; t: Strings;
   onShow(agentId: string): void; onOpen(): void; onMenu(agentId: string): void; onAdd(): void;
+  prs?: MyPr[]; prsOpen?: boolean; onPrs?(): void;
 };
 
-export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd }: Props) {
+export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd, prs, prsOpen, onPrs }: Props) {
   const tip = (a: AgentView) => [
     `${agentWhere(a)}${a.parent ? ` (${t.agentTitle(a.title, a.pr)})` : ''} — ${t.activity[a.activity]}`,
     tasksShown(a) ? t.tasksWatch(tasksShown(a)) : null, a.detail, a.id === shown ? t.pickerClick : null, t.pickerMenu,
   ].filter(Boolean).join('\n');
+  const waiting = prsWaiting(prs);
+  const prsTip = [prsOpen ? t.myPrs.close : t.myPrs.open, waiting ? t.myPrs.waiting(waiting) : null].filter(Boolean).join('\n');
   return (
     <div className="vc-agents" role="group" aria-label={t.agentsLabel}>
       {agents.map((a) => {
@@ -43,6 +49,11 @@ export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd }
           </button>
         );
       })}
+      {onPrs ? (
+        <button type="button" className="vc-agent-prs" aria-pressed={!!prsOpen} aria-label={`${t.myPrs.title}\n${prsTip}`} title={prsTip} onClick={onPrs}>
+          <span className="vc-agent-robot" aria-hidden="true"><Icon name="pr" />{waiting ? <span className="vc-agent-mark" /> : null}</span>
+        </button>
+      ) : null}
       <button type="button" className="vc-agent-add" aria-label={t.addAgent} title={t.addAgent} onClick={onAdd}>+</button>
     </div>
   );

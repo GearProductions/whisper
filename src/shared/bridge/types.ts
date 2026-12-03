@@ -129,8 +129,26 @@ export type AgentView = {
 // Un agent vient de passer en attente (un autre que l'affiché, ou l'affiché fenêtre sans le focus) : une notification du
 // système (principal seul), detail : la phrase de son attente.
 export type AgentEvent = { agentId: string; detail: string | null };
+// Mes PR (note 0.16.0-mes-pr) : une PR ouverte dont l'utilisateur est l'auteur, dans un projet ouvert dans VibeCoder.
+// review : la revue reçue ; ready : prête à fusionner (CI verte, revue approuvée ou non requise, aucun conflit, pas en
+// brouillon) ; waiting : prête ou CI rouge, sans agent sur sa branche (le repère --vc-wait) ; agentId : l'agent sur sa
+// branche (un clic le montre) ; url : sa page sur GitHub d'après l'origine du dépôt (I-32), null : aucune.
+export type MyPrReview = 'approved' | 'changes' | 'commented' | 'none';
+export type MyPr = {
+  key: string;                           // `<projet>#<numéro>` : unique dans la liste
+  repo: string;                          // le projet (le nom de la famille, comme AgentView.repo)
+  number: number;
+  title: string;
+  ci: VibeCi['state'];
+  review: MyPrReview;
+  ready: boolean;
+  waiting: boolean;
+  agentId: string | null;
+  url: string | null;
+};
 // beep : un agent vient de passer en attente, avec sa notification (jamais au relevé du lancement) : la page bipe.
-export type AgentsState = { agents: AgentView[]; shown: string | null; beep?: true };
+// prs : Mes PR, de tous les projets (absent : aucune) ; showPrs : la page ouvre la vue Mes PR (le clic d'une notification).
+export type AgentsState = { agents: AgentView[]; shown: string | null; beep?: true; prs?: MyPr[]; showPrs?: true };
 
 export interface ConvApi {
   onThread(fn: (data: Thread) => void): void;

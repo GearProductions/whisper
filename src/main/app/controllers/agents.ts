@@ -10,6 +10,10 @@
  *  l'état du robot bouge (movedOthers : un tour fini, une course finie, le questionnaire écrit) est relevé
  *  (surveyQuiet), puis la liste repart. watchAgents, au lancement (app/lifecycle) : chaque agent relevé une fois, puis
  *  la liste posée sans notification ni bip (ce qui attendait déjà n'est pas un passage) ; avant, aucun événement.
+ *  Mes PR (note 0.16.0-mes-pr) : pushAgents envoie aussi les PR de tous les projets (AgentsState.prs, myPrsPush de
+ *  controllers/my-prs) ; une PR sans agent qui passe en attente (prête ou CI rouge) : sa notification (notifyPrs) et le
+ *  bip, comme un agent ; le compteur compte aussi les PR qui attendent (prsWaitingCount ; celle dont la branche a son
+ *  agent est portée par son robot, jamais deux fois) ; showMyPrs demandé (takeShowPrs) : AgentsState.showPrs, une fois.
  *  Chaque lancement de Claude Code (tour, sonde) reçoit
  *  le plugin de VibeCoder, le dossier de sorties de l'agent, le dossier d'artefacts de son projet et son
  *  environnement (le port du socket et le jeton du robot, en mémoire : jamais sur le disque ni vers la page ; socket fermé, aucun).
@@ -24,7 +28,7 @@
  *  agent oublie son processus, ses courses, ses commandes et son jeton ; ses enfants gardent leur parent ;
  *  le dossier d'artefacts du projet n'est pas touché (controllers/artifacts).
  *  Ne connaît pas : le contenu du panneau (controllers/conversation), git
- *  (la branche se lit dans .git).
+ *  (la branche se lit dans .git), gh ni la règle de « prête » (pushAgents ne lit que les listes gardées par myPrsPush).
  *  Utilisé par : app (fenêtres, menus, gestionnaires ; lifecycle : watchAgents). */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +37,7 @@ import type { AgentEvent, AgentView } from 'shared/bridge';
 import { createAgentRuntime, createSessions, type AgentConfig, type OutgoingMessage, type Sdk } from 'core/agents';
 import { agentList, agentVibe, folderColors, needsTrust, type Config } from 'core/config';
 import { agentParent, branchOf } from 'core/family';
-import { agentEvents, movedOthers, switcherAgents, waitingCount, type RobotState } from 'core/switcher';
+import { agentEvents, movedOthers, prsWaitingCount, switcherAgents, waitingCount, type RobotState } from 'core/switcher';
 import { flowRule, questionsRule, roleRule, vibeCliCall } from 'core/vibecoder';
 import { phrases } from 'shared/status-line';
 import { launcher, loadSdk } from 'technicals/claude';
@@ -44,6 +48,7 @@ import { conversationShown, inConversation, openConversation } from 'app/windows
 import { conversationProgress, refreshConversation } from './conversation';
 import { readFile, stopAgentProcesses } from './processes';
 import { projectArtifactsDir } from './artifacts';
+import { myPrsPush, notifyPrs, takeShowPrs } from './my-prs';
 import { robotEnv } from 'core/commands';
 import { closeRuns, runSignalOf, runsFollow, runsShown, runTasksOf, vibeOn } from './runs';
 import { forgetRobot, robotAccess } from './socket';
@@ -95,13 +100,20 @@ let robotsBefore: Record<string, RobotState> | null = null;
 let watching = false;   // le relevé du lancement en cours : aucun événement avant sa fin
 
 // Notification du système, une par passage en attente : le nom de l'agent, la phrase de son attente ; un clic montre l'agent.
-function notify(events: AgentEvent[], cfg: Config) {
-  if (!events.length || !Notification.isSupported()) return;
-  for (const e of events) {
-    const n = new Notification({ title: agentList(cfg).find((a) => a.id === e.agentId)?.name ?? '', body: e.detail ?? '' });
-    n.on('click', () => showAgent(e.agentId));
+// Les PR (notifyPrs, controllers/my-prs) passent par la même : showNotifications.
+export function showNotifications(items: { title: string; body: string; click(): void }[]) {
+  if (!Notification.isSupported()) return;
+  for (const { title, body, click } of items) {
+    const n = new Notification({ title, body });
+    n.on('click', click);
     n.show();
   }
+}
+
+function notify(events: AgentEvent[], cfg: Config) {
+  showNotifications(events.map((e) => ({
+    title: agentList(cfg).find((a) => a.id === e.agentId)?.name ?? '', body: e.detail ?? '', click: () => showAgent(e.agentId),
+  })));
 }
 
 // Au lancement : chaque agent relevé une fois (l'affiché par le relevé du panneau, les autres surveyQuiet), puis la liste
@@ -131,15 +143,21 @@ export function pushAgents() {
     view: lastView,
   });
   const win = state.panel && !state.panel.isDestroyed() ? state.panel : null;
-  const events = previous && !watching ? agentEvents(previous, list, shown, !!win?.isFocused()) : [];
+  const live = !!previous && !watching;   // ni avant le premier envoi ni pendant le relevé du lancement : aucun événement
+  const events = live ? agentEvents(previous!, list, shown, !!win?.isFocused()) : [];
+  const { prs, events: prEvents } = myPrsPush(list);   // toujours appelé : il retient les listes pour le prochain passage
+  const prsNow = live ? prEvents : [];
   // Un autre robot qui bouge est relevé sans attendre (la liste part tout de suite, et repart à son retour) ; au lancement, watchAgents s'en charge.
   const moved = robotsBefore ? movedOthers(robotsBefore, robots, shown) : [];
   previous = list;
   robotsBefore = robots;
-  app.setBadgeCount(waitingCount(list));
+  app.setBadgeCount(waitingCount(list) + prsWaitingCount(prs));
   if (win) {
-    win.webContents.send('agents:state', { agents: list, shown, ...(events.length && { beep: true as const }) });
+    win.webContents.send('agents:state', {
+      agents: list, shown, prs, ...(takeShowPrs() && { showPrs: true as const }), ...((events.length > 0 || prsNow.length > 0) && { beep: true as const }),
+    });
     notify(events, cfg);
+    notifyPrs(prsNow);
   }
   for (const a of agentList(cfg).filter((x) => moved.includes(x.id))) void surveyQuiet(a).then((view) => view && pushAgents());
   runsFollow(agentList(cfg), cfg); // les avis de fin des courses, conversation libre ; ses demandes, tour fini

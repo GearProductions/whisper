@@ -12,13 +12,16 @@
  *  les PR ouvertes du dépôt en trois listes (openPrs : les miennes, à relire,
  *  toutes), l'état d'une PR suivie (prState, inchangé : `--json state` seul),
  *  l'identifiant de l'utilisateur (login), l'auteur et les assignés d'une PR
- *  (prPeople).
+ *  (prPeople). Mes PR (note 0.16.0-mes-pr) : myPrs(): Promise<GhMyPr[] | null> — un seul `gh pr list --author @me`
+ *  (number,title,headRefName,isDraft,mergeable,reviewDecision,latestReviews,statusCheckRollup), chaque PR avec
+ *  ses checks (ciOf), sa revue (reviewsOf sur reviewDecision et latestReviews), son conflit (mergeable : MERGEABLE,
+ *  CONFLICTING, sinon UNKNOWN) et son brouillon (isDraft) ; une entrée sans numéro écartée ; gh en échec : null.
  *  ciOf(rollup: unknown): VibeCi — statusCheckRollup → 'ko' si un check est en
  *  échec (ses noms dans failed), sinon 'pending' si un est en cours ou s'il n'y
  *  en a aucun (juste après un push, un dépôt sans CI), sinon 'ok' ; illisible :
  *  'pending' (jamais vert).
  *  Ne connaît pas : VibeCoder, Electron, la configuration, ci.md.
- *  Utilisé par : app/controllers/vibecoder. */
+ *  Utilisé par : app/controllers/vibecoder, app/controllers/my-prs (myPrs), core/switcher (GhMyPr). */
 import { execFile } from 'node:child_process';
 import type { VibeCi, VibeReview, VibeReviews } from 'shared/bridge';
 import { okRef } from 'technicals/git';
@@ -34,6 +37,12 @@ export type GhRun = (args: string[]) => Promise<string | null>;
 // La fiche d'une PR, comme pr.json et pr-<n>.json ; ci : les checks de sa tête, posés par prForBranch seul (jamais
 // écrits dans une fiche : prCardText ne les garde pas).
 export type GhPr = { number: number; title: string; url: string; state: string; base: string; head: string; ci?: VibeCi; reviews?: VibeReviews };
+
+// Une PR de `gh pr list --author @me` (myPrs) : sa branche de tête, brouillon ou non, son conflit, ses checks, sa revue.
+export type GhMyPr = {
+  number: number; title: string; head: string; draft: boolean;
+  mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'; ci: VibeCi; reviews: VibeReviews;
+};
 
 // statusCheckRollup (gh pr view) → l'état des checks : 'ko' un en échec, 'pending' un en cours ou aucun, sinon 'ok'.
 // CheckRun : status COMPLETED + conclusion (vide tant qu'il tourne) ; StatusContext : state. Seules ces valeurs
@@ -137,6 +146,18 @@ export function githubReader(run: GhRun) {
       const seen = new Set(searched.map((p) => (p as { number?: unknown } | null)?.number));
       const review = [...searched, ...all.filter((p, i) => asked(full[i]) && !seen.has(p.number))];
       return { mine, review, all };
+    },
+    // Mes PR ouvertes dans ce dépôt, une seule liste (gh pr list --author @me) avec leurs checks, leur revue, leur
+    // conflit et leur brouillon ; null : gh en échec.
+    async myPrs(): Promise<GhMyPr[] | null> {
+      const l = parse(await run(['pr', 'list', '--author', '@me', '--json',
+        'number,title,headRefName,isDraft,mergeable,reviewDecision,latestReviews,statusCheckRollup']));
+      if (!Array.isArray(l)) return null;
+      return l.filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && okNumber((p as Record<string, unknown>).number)).map((p) => ({
+        number: p.number as number, title: String(p.title ?? ''), head: String(p.headRefName ?? ''), draft: p.isDraft === true,
+        mergeable: p.mergeable === 'MERGEABLE' || p.mergeable === 'CONFLICTING' ? p.mergeable : 'UNKNOWN',
+        ci: ciOf(p.statusCheckRollup), reviews: reviewsOf({ reviewDecision: p.reviewDecision, reviews: p.latestReviews }),
+      }));
     },
     // L'identifiant GitHub de l'utilisateur (gh api user), ou null.
     async login(): Promise<string | null> {

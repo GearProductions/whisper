@@ -136,6 +136,68 @@ describe('les PR ouvertes', () => {
   });
 });
 
+// Mes PR (note 0.16.0-mes-pr) : un seul gh pr list --author @me, tout lu de sa réponse.
+describe('mes PR d’après gh pr list --author @me', () => {
+  const pr = (o: object = {}) => ({ number: 7, title: 't', headRefName: 'feat/x', isDraft: false, mergeable: 'MERGEABLE', reviewDecision: '',
+    latestReviews: [], statusCheckRollup: [], ...o });
+  const listing = (...l: unknown[]) => githubReader(answering(JSON.stringify(l)));
+
+  it('un seul appel : pr list --author @me et ses huit champs', async () => {
+    const calls: string[][] = [];
+    await githubReader(async (args) => { calls.push(args); return '[]'; }).myPrs();
+    expect(calls).toEqual([['pr', 'list', '--author', '@me', '--json',
+      'number,title,headRefName,isDraft,mergeable,reviewDecision,latestReviews,statusCheckRollup']]);
+  });
+
+  it('une PR : numéro, titre, branche de tête, sans brouillon ni conflit', async () => {
+    expect(await listing(pr()).myPrs()).toEqual([{ number: 7, title: 't', head: 'feat/x', draft: false, mergeable: 'MERGEABLE',
+      ci: { state: 'pending', failed: [] }, reviews: { decision: null, items: [] } }]);
+  });
+
+  it('aucun check : CI en cours ; un check en échec : rouge ; tous verts : ok', async () => {
+    const [a, b, c] = (await listing(pr(), pr({ number: 8, statusCheckRollup: [done('a', 'SUCCESS'), done('b', 'FAILURE')] }),
+      pr({ number: 9, statusCheckRollup: [done('a', 'SUCCESS')] })).myPrs())!;
+    expect(a.ci).toEqual({ state: 'pending', failed: [] });
+    expect(b.ci).toEqual({ state: 'ko', failed: ['b'] });
+    expect(c.ci).toEqual({ state: 'ok', failed: [] });
+  });
+
+  it('la revue : la décision et les dernières revues lues', async () => {
+    const [p] = (await listing(pr({ reviewDecision: 'CHANGES_REQUESTED', latestReviews: [
+      { author: { login: 'bob' }, state: 'CHANGES_REQUESTED', body: 'Renomme x', submittedAt: '2026-11-27T10:00:00Z' }] })).myPrs())!;
+    expect(p.reviews).toEqual({ decision: 'CHANGES_REQUESTED', items: [{ author: 'bob', state: 'CHANGES_REQUESTED', body: 'Renomme x', at: '2026-11-27T10:00:00Z' }] });
+  });
+
+  it('mergeable CONFLICTING gardé ; absent ou autre : UNKNOWN', async () => {
+    const r = (await listing(pr({ mergeable: 'CONFLICTING' }), pr({ number: 8, mergeable: 'UNKNOWN' }), pr({ number: 9, mergeable: 'BIZARRE' }),
+      pr({ number: 10, mergeable: undefined }), pr({ number: 11, mergeable: 3 })).myPrs())!;
+    expect(r.map((p) => p.mergeable)).toEqual(['CONFLICTING', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN']);
+  });
+
+  it('isDraft vrai : en brouillon ; autre chose que vrai : non', async () => {
+    const r = (await listing(pr({ isDraft: true }), pr({ number: 8, isDraft: 'true' }), pr({ number: 9, isDraft: undefined })).myPrs())!;
+    expect(r.map((p) => p.draft)).toEqual([true, false, false]);
+  });
+
+  it('une entrée sans numéro : écartée ; les autres gardées, dans l’ordre', async () => {
+    const r = (await listing(pr({ number: 3 }), pr({ number: undefined }), null, 'x', pr({ number: '4' }), pr({ number: 0 }), pr({ number: 5 })).myPrs())!;
+    expect(r.map((p) => p.number)).toEqual([3, 5]);
+  });
+
+  it('une PR sans titre ni branche lisibles : chaînes vides', async () => {
+    const [p] = (await listing({ number: 1 }).myPrs())!;
+    expect(p).toMatchObject({ title: '', head: '', draft: false, mergeable: 'UNKNOWN' });
+  });
+
+  it('[] : aucune ; gh en échec, une sortie illisible ou pas une liste : null', async () => {
+    expect(await githubReader(answering('[]')).myPrs()).toEqual([]);
+    expect(await githubReader(answering(null)).myPrs()).toBeNull();
+    expect(await githubReader(answering('pas du json')).myPrs()).toBeNull();
+    expect(await githubReader(answering('{}')).myPrs()).toBeNull();
+    expect(await githubReader(answering('null')).myPrs()).toBeNull();
+  });
+});
+
 describe('l’état d’une PR', () => {
   it('OPEN, CLOSED, MERGED ; autre chose : null', async () => {
     expect(await githubReader(answering('{"state":"MERGED"}')).prState(7)).toBe('MERGED');

@@ -55,9 +55,11 @@
  *  Un agent t'attend (note 0.16.0-un-agent-t-attend) : les phrases de la ligne d'état (statusLine,
  *  essentialReview.statusLine, pause, runProgress) viennent de shared/status-line (phrases), une seule copie pour la
  *  page et le principal ; activity : « travaille », « t'attend », « au repos ».
+ *  Mes PR (note 0.16.0-mes-pr) : le groupe myPrs — title, open, close, waiting(n) (l'icône de l'en-tête et son compte),
+ *  les phrases de la vue (aucune PR, CI, revue, « prête à fusionner », le repère d'une PR qui t'attend, pick).
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
-  AgentActivity, AgentView, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId,
+  AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId,
 } from 'technicals/bridge';
 import { phrases } from 'shared/status-line';
 import type { MenuEntry } from './artifact-clipboard';
@@ -297,6 +299,21 @@ const fr = {
   historyBack: '← Conversation en cours',
   welcomeTitle: 'Aucun agent',
   welcomeText: 'Crée un agent pour commencer à travailler sur un dépôt.',
+  // Mes PR (note 0.16.0-mes-pr) : l'icône de l'en-tête (title, open, close, waiting) et la vue (my-prs-view).
+  myPrs: {
+    title: 'Mes PR',
+    open: 'Ouvrir Mes PR : tes PR ouvertes dans tous les projets',
+    close: 'Fermer Mes PR',
+    waiting: (n: number) => (n === 1 ? '1 PR t\'attend' : `${n} PR t'attendent`),
+    empty: 'Aucune PR ouverte de ta part.',
+    ci: { ok: 'CI verte', ko: 'CI rouge', pending: 'CI en cours' } as Record<MyPr['ci'], string>,
+    review: {
+      approved: 'Approuvée', changes: 'Changements demandés', commented: 'Commentée', none: 'Pas de revue',
+    } as Record<MyPr['review'], string>,
+    ready: 'Prête à fusionner',
+    waitingRow: 'Elle t\'attend',
+    pick: (title: string) => `Ouvrir la PR « ${title} »`,
+  },
 };
 
 export type Strings = typeof fr;
@@ -519,6 +536,20 @@ const en: Strings = {
   historyBack: '← Current conversation',
   welcomeTitle: 'No agent',
   welcomeText: 'Create an agent to start working on a repository.',
+  myPrs: {
+    title: 'My PRs',
+    open: 'Open My PRs: your open PRs in all the projects',
+    close: 'Close My PRs',
+    waiting: (n) => (n === 1 ? '1 PR waiting for you' : `${n} PRs waiting for you`),
+    empty: 'None of your PRs is open.',
+    ci: { ok: 'CI green', ko: 'CI red', pending: 'CI running' },
+    review: {
+      approved: 'Approved', changes: 'Changes requested', commented: 'Commented', none: 'No review',
+    },
+    ready: 'Ready to merge',
+    waitingRow: 'It is waiting for you',
+    pick: (title) => `Open the PR “${title}”`,
+  },
 };
 
 const STRINGS: Record<VibeLang, Strings> = { fr, en };
