@@ -1,6 +1,6 @@
 ---
 name: commit-preparer
-description: "Pick and stage the files of the next commit — one module, note + forme + invariants for the first one, or a fixup of an earlier commit (the note or the forme changed since, before the PR) — and write its exact message to <out>/commit.md, without committing. In a project that declares a simple history: after the first commit, one ordinary commit of what changed, never a fixup."
+description: "Pick and stage the files of the next commit — one module, note + skeletons of the forme + red invariants for the first one, or a fixup of an earlier commit (the note or the forme changed since, before the PR) — and write its exact message to <out>/commit.md, without committing. In a project that declares a simple history: after the first commit, one ordinary commit of what changed, never a fixup."
 argument-hint: "<lang> <out> [base=<ref>]"
 disable-model-invocation: true
 context: fork
@@ -25,7 +25,7 @@ First `gh pr view --json state,number` (before anything about fixups): `OPEN` �
 
 ## 2. The files — one commit, one module (guide §5.2)
 
-- First commit of the branch: everything `git status --short` lists, new files included (the note with its Forme, the file headers or skeletons, the red invariant tests, and any other change in the working copy). No sorting file by file: at this step only the note, the Forme and the invariants have written. A note git ignores is the one exception: never staged, not even forced (`git add -f`).
+- First commit of the branch: everything that changed, new files, deletions and renames included, staged by `git add -A` (it leaves an ignored note out by itself, § 1: never `git add -f`); no sorting file by file. `git status --short` only lists the files for your answer.
 - Otherwise one module: its files and its tests — the first in the Forme's order (pure → orchestration → UI → doc) among those changed. The rest waits for the next commit: say so.
 - A file already owned by an earlier commit of the branch (`git log --format=%h <base>..HEAD -- <file>`):
   - PR open → never a fixup or an amend. It is a new commit of its own: stage it and write a message that says why the file changes again (the reason, not only the what), in the module's subject style.
@@ -37,7 +37,7 @@ Stage exactly those: `git add -- <paths>`. Files already staged that don't belon
 
 ## 3. The message → `<out>/commit.md`
 
-The project's convention: its `gear-commit-message` skill if present (`.claude/skills/gear-commit-message/SKILL.md`): follow its rules and format, write to the file instead of the clipboard. Otherwise the guide §5.2 (`docs/dev_guide/*.html`) and the style of `git log <base>`: subject `<module> : <what changes>`, a blank line, then the module's contract in a few lines (what it exposes, what it does not know, who uses it); first commit: the note, the forme and the red invariants. End with the attribution trailer your own instructions ask for, if any: the `commit` skill adds nothing. Change after the PR opened: the body starts with why the module changes again. A fixup: `fixup! <subject>` alone, nothing else (no body, no trailer): the fold keeps its target's message.
+The project's convention: its `gear-commit-message` skill if present (`.claude/skills/gear-commit-message/SKILL.md`): follow its rules and format, write to the file instead of the clipboard. Otherwise the guide §5.2 (`docs/dev_guide/*.html`) and the style of `git log <base>`: subject `<module> : <what changes>`, a blank line, then the module's contract in a few lines (what it exposes, what it does not know, who uses it); first commit: the note, the skeletons of the forme, the red invariants, and any other file staged with them. End with the attribution trailer your own instructions ask for, if any: the `commit` skill adds nothing. Change after the PR opened: the body starts with why the module changes again. A fixup: `fixup! <subject>` alone, nothing else (no body, no trailer): the fold keeps its target's message.
 
 The file holds the exact message only — subject, blank line, body — no code fence, no comment.
 
