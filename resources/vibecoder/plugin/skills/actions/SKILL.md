@@ -32,6 +32,18 @@ Run it when the user asks (« où en sont les actions ? »): answer in a few lin
 - After a start, end your turn, or start `run wait` in the background and carry on: when the action ends, it wakes you (the app also sends you one line « VibeCoder : « <label> » … » at the end of an action).
 - A request the app refuses (unknown action, not offered on screen, already running, invalid argument) makes the command exit 1 with the reason: fix the cause before asking again, never the same request unchanged. An argument the action does not read, or a model or effort it does not offer, does not refuse it: it starts, and the answer says « arguments ignorés : <keys> ».
 
+## Failure outside the ticket
+
+The end notice of *Generate the modules* or *Generate this module* (`modules`, `module`) whose reply has a « Failure outside the ticket » line: a test or a check failed that no module of the ticket owns, and the run reported it without proving it (a run cannot wait for an answer). It is yours, as the conversation agent: you talk to the user and you know the project's « To do » file.
+
+1. Ask the user whether to check if the failure already exists on the base (the PR's base branch: the `base: <ref>` the line carries, else `git symbolic-ref --short refs/remotes/origin/HEAD`, else `origin/main`, `origin/master`, `main` or `master`, the first that exists). Quote the test or check and its output. In *Vibe*, the `vibe` skill has already stopped on it and asked the question: the user's « yes » comes back to you in this conversation with the instruction to check, so don't ask it again, go to step 3.
+2. **No** → report the failure as it is; the user decides. Nothing else.
+3. **Yes** → check on a copy of the base in your output folder `<out>`: follow steps 1 to 5 of *Commit the modules* (skill `commiter-modules`, § 3) with `base-tree` for `commit-tree`, `<base>` for `HEAD`, no `git add`, and **only** the failing test or check as the command instead of the typecheck (the project's command as `AGENTS.md` writes it). First make sure the failing test's file exists in the copy: absent (created or renamed since the base) → « does not exist on the base », which is the « passes on the base » case below, not « fails on the base too ».
+4. Its verdict:
+   - **fails on the base too** → a defect from before the ticket: say so to the user and add it to the « To do » list as your to-do rule says (`Source : défaut`); the PR is not blocked.
+   - **passes on the base** → the ticket broke it, even outside its files: report it (the test or check, its output, « passes on the base »); no module owns it, so the user names the module that takes it over. Never guess one.
+5. Never `git stash`, `checkout`, `restore`, `reset`, `switch` on the real working tree or index, whatever the reason: you do not have the runs' deny list, only this rule holds you.
+
 ## Rules
 
 - **The note's check runs in a chain**: the app starts `design-check` by itself when *Write the note* or *Send the answers* ends with no question left, until a check finds nothing — never start it again after those; when you write the user's answers to the note's questions yourself (in the conversation), start it once they are all written.
