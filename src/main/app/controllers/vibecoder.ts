@@ -152,6 +152,12 @@
  *  Mes PR (note 0.16.0-mes-pr) : la même minuterie appelle aussi surveyMyPrs (controllers/my-prs), panneau visible
  *  seulement ; fromGh est exportée, avec ce qu'elle fait quand la réponse change (changed : par défaut un relevé de
  *  plus ; Mes PR : pushAgents).
+ *  À faire (note 0.16.0-a-faire ; controllers/todo) : chaque relevé porte la liste du projet (VibeView.todo : todoView,
+ *  ses éléments et l'agent du projet sur la base). new-request (Rédiger la note sur la base comprise) avec args.todo,
+ *  le rang d'un élément du dernier relevé : son titre (todoTitle ; rang inconnu ou élément lancé : aucun) retenu avec
+ *  la demande ; args.todo retiré avant le gabarit (jamais dit ignoré, jamais envoyé à l'agent). new-here, new-worktree
+ *  réussis avec une demande qui en retient un : markTodo (Branche : <branche>). base réussi, ou remove-worktree réussi,
+ *  la PR du relevé fusionnée (MERGED) : dropTodo de la branche quittée. openVibeItem('todo') : openTodo.
  *  Vérifier, puis valider la note (0.15.0, note skills-humain-ia ; 0.16.0 : deux gestes). Vérifier : l'action design-check
  *  par son canal (conv:vibeRun, runVibeAction ; proposée au relevé dès que la note est rédigée, relançable à volonté ;
  *  retenue par une course ou une action directe, busy ou changing : en file, queueStart de controllers/runs) ; au départ

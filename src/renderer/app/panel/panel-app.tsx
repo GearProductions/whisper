@@ -45,6 +45,12 @@
  *  referme ; AgentsState.showPrs, le clic d'une notification, l'ouvre), ses PR (AgentsState.prs) passées à my-prs-view
  *  dans vibe-coder ; un clic sur une PR (prPick de core/switcher) : conv.showAgent, sinon conv.openLink de son adresse,
  *  aucun canal de plus,
+ *  À faire (note 0.16.0-a-faire) : la vue ouverte ou fermée ici (l'icône d'agent-notices, un second clic ou Échap la
+ *  referme ; ouvrir l'une de Mes PR ou d'À faire ferme l'autre), la liste du relevé (VibeView.todo) passée à todo-view
+ *  dans vibe-coder ; un clic sur un élément (todoPick de core/vibecoder) : l'agent sur la base montré au besoin
+ *  (conv.showAgent), puis son champ rempli du texte de l'élément et le rang retenu ; la demande qui part de ce champ
+ *  (new-request, Rédiger la note sur la base comprise) porte args.todo, une fois ; le champ vidé, le rang oublié ;
+ *  ouvrir le fichier : conv.vibeOpen('todo') ; aucun canal de plus,
  *  l'historique à la place du fil dans la colonne de VibeCoder (🕘), ⚙ Réglages : la page des réglages
  *  (SettingsPage, par-dessus l'écran) ouverte par conv.settings(null), les micros énumérés ici (listInputs) ;
  *  un réglage ou une commande (onSet, onRun) passe par conv.settings(op), qui rend la page relue, montrée à

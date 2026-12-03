@@ -1,7 +1,8 @@
 /** artifacts — les artefacts du projet d'un agent (le dossier du projet, ses anciens : vibecoder-out/<agent>/artifacts/) :
  *  le nom du dossier et du schéma qui les sert, le genre et le type MIME d'un
  *  fichier d'après son extension, la liste du relevé (ids a<i> dans l'ordre
- *  des noms, url, truncated), les dossiers du relevé (artifactDirs : ids d<i>
+ *  des noms, url, truncated ; sans la liste À faire, TODO_FILE à la racine, que seule sa vue montre :
+ *  note 0.16.0-a-faire), les dossiers du relevé (artifactDirs : ids d<i>
  *  dans l'ordre des noms), et l'artefact d'un id du dernier relevé (la page
  *  ne donne qu'un id, jamais un chemin : I-37 ; artifactItem : a<i> ou d<i>,
  *  folderOf : le dossier d'un d<i>, '' pour la racine, within : un nom est-il

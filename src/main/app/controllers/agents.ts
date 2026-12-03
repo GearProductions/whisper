@@ -15,7 +15,8 @@
  *  bip, comme un agent ; le compteur compte aussi les PR qui attendent (prsWaitingCount ; celle dont la branche a son
  *  agent est portée par son robot, jamais deux fois) ; showMyPrs demandé (takeShowPrs) : AgentsState.showPrs, une fois.
  *  Chaque lancement de Claude Code (tour, sonde) reçoit
- *  le plugin de VibeCoder, le dossier de sorties de l'agent, le dossier d'artefacts de son projet et son
+ *  le plugin de VibeCoder, la consigne (dont la ligne de la liste À faire, todoRule, les deux rôles : note
+ *  0.16.0-a-faire), le dossier de sorties de l'agent, le dossier d'artefacts de son projet et son
  *  environnement (le port du socket et le jeton du robot, en mémoire : jamais sur le disque ni vers la page ; socket fermé, aucun).
  *  Tant que le mode Vibe de l'agent est en cours, sa conversation accepte d'elle-même la CLI de VibeCoder (autoAllow : vibeCliCall). À chaque
  *  changement des agents, les courses suivent (controllers/runs : les avis de

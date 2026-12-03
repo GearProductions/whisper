@@ -13,6 +13,9 @@
  *  Puis, après les robots et avant + (note 0.16.0-mes-pr), une seule icône Mes PR (onPrs : ouvrir ou fermer la vue ;
  *  prsOpen : enfoncée quand elle est ouverte) ; elle porte le repère --vc-wait quand une PR t'attend (prsWaiting de
  *  core/switcher), son infobulle le nombre ; sans onPrs, pas d'icône.
+ *  À côté d'elle (note 0.16.0-a-faire), l'icône À faire (onTodo : ouvrir ou fermer la vue ; todoOpen : enfoncée quand
+ *  elle est ouverte ; todo : le nombre d'éléments du projet de l'agent affiché, dans son infobulle) ; sans onTodo, pas
+ *  d'icône.
  *  Puis + : Nouvel agent (onAdd).
  *  Ne connaît pas : le pont (que des rappels), le bip (panel-app). Utilisé par : panel-app (dans l'en-tête de vibe-coder). */
 import type { CSSProperties } from 'react';
@@ -26,6 +29,7 @@ type Props = {
   agents: AgentView[]; shown: string | null; t: Strings;
   onShow(agentId: string): void; onOpen(): void; onMenu(agentId: string): void; onAdd(): void;
   prs?: MyPr[]; prsOpen?: boolean; onPrs?(): void;
+  todo?: number; todoOpen?: boolean; onTodo?(): void;
 };
 
 export function AgentNotices({ agents, shown, t, onShow, onOpen, onMenu, onAdd, prs, prsOpen, onPrs }: Props) {

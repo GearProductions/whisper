@@ -27,7 +27,9 @@
  *  l'erreur du relevé, et la vue Mes PR (`prs`, donnée par panel-app, note 0.16.0-mes-pr) si elle est ouverte,
  *  sinon la vue des branches (branches-view) si elle
  *  est ouverte, sinon l'étape choisie (choisir une étape, la vue des branches ou les Artefacts ferme Mes PR :
- *  onPrsClose ; l'ouvrir referme les branches et les Artefacts) (step-views : son en-tête porte ses
+ *  onPrsClose ; l'ouvrir referme les branches et les Artefacts) ; la vue À faire (`todo`, note 0.16.0-a-faire) de
+ *  même, au centre, à la place de Mes PR (onTodoClose : ce qui ferme Mes PR la ferme, Mes PR comprise ; l'ouvrir
+ *  referme les branches, les Artefacts et Mes PR) (step-views : son en-tête porte ses
  *  actions) ; le système enchaîne ou pas, le
  *  même fil d'Ariane et la même étape ; à droite, en onglets, la conversation (reçue en
  *  children) avec, au bout de la rangée, 🕘 : l'historique (`history`, donné
@@ -113,6 +115,8 @@ type Props = {
   branchesAsk?: number;        // +1 : ouvre la vue des branches (Ctrl+Maj+B, la palette) et ferme les Artefacts
   prs?: ReactNode;             // la vue Mes PR, ouverte (panel-app : my-prs-view) : elle prend le centre, comme la vue des branches
   onPrsClose?(): void;         // choisir une étape, la vue des branches ou les Artefacts ferme Mes PR
+  todo?: ReactNode;            // la vue À faire, ouverte (panel-app : todo-view) : elle prend le centre, comme Mes PR
+  onTodoClose?(): void;        // choisir une étape, la vue des branches, les Artefacts ou Mes PR ferme À faire
   historyOpen: boolean;        // l'historique prend la place du fil
   onHistory(): void;           // 🕘 : l'ouvre / le ferme
   history: ReactNode;          // la liste de l'historique (panel-app)
