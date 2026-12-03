@@ -158,6 +158,10 @@
  *  la demande ; args.todo retiré avant le gabarit (jamais dit ignoré, jamais envoyé à l'agent). new-here, new-worktree
  *  réussis avec une demande qui en retient un : markTodo (Branche : <branche>). base réussi, ou remove-worktree réussi,
  *  la PR du relevé fusionnée (MERGED) : dropTodo de la branche quittée. openVibeItem('todo') : openTodo.
+ *  new-worktree avec args.todo (note 0.16.0-a-faire-worktree-dependances : aucun agent du projet sur la base, la carte
+ *  Créer tenue par la page) : le rang revu sur le dernier relevé (todoTitle : lancé, en attente d'une dépendance ou
+ *  inconnu, refusé, rien de créé), le nom saisi exigé ; la demande retenue de l'agent n'est ni prise ni oubliée ; le
+ *  worktree et l'enfant comme d'habitude, puis markTodo de ce titre ; rien n'est envoyé à l'enfant.
  *  Vérifier, puis valider la note (0.15.0, note skills-humain-ia ; 0.16.0 : deux gestes). Vérifier : l'action design-check
  *  par son canal (conv:vibeRun, runVibeAction ; proposée au relevé dès que la note est rédigée, relançable à volonté ;
  *  retenue par une course ou une action directe, busy ou changing : en file, queueStart de controllers/runs) ; au départ
@@ -1390,6 +1394,9 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
     const typed = args.branch === undefined ? undefined : branchName(args.branch);
     const start = local(args.start);
     if (typed === null || (typed && view.branches?.includes(typed)) || start === null) return fail(lang, 'args');
+    // new-worktree avec todo (0.16.0, aucun agent sur la base) : le rang revu sur le dernier relevé, le nom saisi exigé.
+    const item = id === 'new-worktree' && args.todo !== undefined ? todoTitle(view.todo?.items ?? [], args.todo) : undefined;
+    if (item === null || (item && !typed)) return fail(lang, 'args');
     const branch = typed ?? asked?.branch;
     if (!branch) return fail(lang, 'action');
     // La base du dépôt rapatriée, puis le choix. Sans demande retenue, rien ne suit (ni Créer, ni note).
@@ -1413,8 +1420,9 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
       const r = await createWorktree(agent, { branch, base, start: from }, cfg);
       if (!r.ok || !r.dir) return { ok: r.ok, line: r.line, detail: f.detail };
       const child = await openChild(agent, r.dir, { name: branch, create: true });
-      if (!child) return refused(`Worktree created (${r.dir}), but no agent opened there${asked ? ': the request stays here' : ''}.`);
-      if (asked) {
+      if (!child) return refused(`Worktree created (${r.dir}), but no agent opened there${asked && !item ? ': the request stays here' : ''}.`);
+      if (item) markTodo(agent.dir, item, branch);   // la demande retenue n'est ni prise ni oubliée, rien n'est envoyé à l'enfant
+      else if (asked) {
         requests.delete(agent.id);
         firstNotes.set(child.id, asked.text);
         if (asked.todo) markTodo(agent.dir, asked.todo, branch);

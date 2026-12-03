@@ -50,7 +50,12 @@
  *  dans vibe-coder ; un clic sur un élément (todoPick de core/vibecoder) : l'agent sur la base montré au besoin
  *  (conv.showAgent), puis son champ rempli du texte de l'élément et le rang retenu ; la demande qui part de ce champ
  *  (new-request, Rédiger la note sur la base comprise) porte args.todo, une fois ; le champ vidé, le rang oublié ;
- *  ouvrir le fichier : conv.vibeOpen('todo') ; aucun canal de plus,
+ *  ouvrir le fichier : conv.vibeOpen('todo') ; aucun canal de plus ;
+ *  aucun agent du projet sur la base (note 0.16.0-a-faire-worktree-dependances : todoPick rend branch) : la racine
+ *  montrée au besoin, rien ne lui est envoyé, sa carte Créer tenue ici (le nom proposé, le rang ; skills-bar held),
+ *  oubliée quand l'agent affiché change ; Nouveau worktree réussi avec ce rang : le nom envoyé et le texte de
+ *  l'élément (pris dans le relevé au clic) retenus, et le premier agent montré sur cette branche (son relevé) a son
+ *  champ rempli, une fois ; aucun canal ni champ de relevé de plus,
  *  l'historique à la place du fil dans la colonne de VibeCoder (🕘), ⚙ Réglages : la page des réglages
  *  (SettingsPage, par-dessus l'écran) ouverte par conv.settings(null), les micros énumérés ici (listInputs) ;
  *  un réglage ou une commande (onSet, onRun) passe par conv.settings(op), qui rend la page relue, montrée à
@@ -59,7 +64,7 @@
  *  conversation (piecesOf) ; le trombone d'un champ (vibeAct.attach) retient ce champ, le choix du
  *  dialogue (onAttached) va à lui seul, sinon (le trombone de la conversation) au champ de la conversation.
  *  Ne connaît pas : le principal autrement que par le pont. Utilisé par : main.tsx. */
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   appendDictation, createDrafts, createPermissionGuard, EMPTY, followsEnd, IMAGE_TYPES, isBusy, piecesArg, revoke, titleOf, toDraft,
   withAttached, withPieces, type Draft, type Piece,
@@ -67,7 +72,7 @@ import {
 import { createDictation, type Phase } from 'core/dictation';
 import { lastShown, nextWaiting, prPick, recent, shortcut, type PaletteMove, type Scope } from 'core/switcher';
 import { createSpeechPlayer } from 'core/speech';
-import { createKept, t as vibeStrings, takesConversation, todoPick, withPrefill } from 'core/vibecoder';
+import { createKept, t as vibeStrings, takesConversation, todoHeld, todoPick, withPrefill } from 'core/vibecoder';
 import type { AgentsState, AgentView, MyPr, Attached, Command, ConvApi, MicDevice, Notice, ProbeResult, SendResult, SettingsOp, SettingsView, Session, Thread, VibeArgs, VibeCode, VibeView } from 'technicals/bridge';
 import { beep, listInputs, openMic, record } from 'technicals/audio';
 import { dictationField, dictationText, imagePng } from 'technicals/dom';
@@ -112,6 +117,8 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const commands = useRef(new Map<string, Command[]>()).current;
   const current = useRef<Thread | null>(null);  // la conversation affichée, pour les écoutes
   const overlayRef = useRef<Overlay>('none');
+  const [todoHold, setTodoHold] = useState<{ agent: string; branch: string; rank: number; text: string } | null>(null);  // la carte Créer tenue ici : un élément d'À faire, aucun agent sur la base
+  const todoOnBranch = useRef<{ branch: string; text: string; root: string; time: number } | null>(null);  // Nouveau worktree parti : le champ du premier agent de cette famille (root) montré sur cette branche
   const todoRank = useRef<{ agent: string; rank: number } | null>(null);  // l'élément d'À faire dont le champ de cet agent est rempli
   const todoFill = useRef<{ agent: string; text: string } | null>(null); // le champ à remplir quand l'agent de la base arrive
   const recents = useRef<string[]>([]);         // les agents affichés, du dernier au plus ancien (Ctrl+Tab)
@@ -158,6 +165,21 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const held = useRef<{ view: VibeView; thread: Thread } | null>(null);
   if (vibeShown && data) held.current = { view: vibeShown, thread: data };
   const screen = held.current;
+  // Le premier agent montré sur la branche du worktree d'un élément (son relevé, son fil déjà là) : son champ rempli, une fois ; rien ne part (I-2).
+  useEffect(() => {
+    const f = todoOnBranch.current;
+    if (!f) return;
+    // Le worktree a échoué (le relevé de la racine montre un échec postérieur au départ) : l'attente est oubliée.
+    const last = vibe?.agentId === f.root ? vibe.actions.find((a) => a.id === 'new-worktree')?.direct?.last : null;
+    if (last && !last.ok && last.time >= f.time) { todoOnBranch.current = null; return; }
+    if (!vibeShown || vibeShown.todo?.root !== f.root || vibeShown.repo?.branch !== f.branch || shownRef.current !== vibeShown.agentId) return;
+    todoOnBranch.current = null;
+    focusEnd.current = true;
+    setDraft((d) => ({ ...d, text: f.text }));
+  });
+  // La carte tenue ne vaut que tant que l'élément de son rang a le même texte au relevé (la liste a pu bouger) : sinon oubliée.
+  const hold = todoHold && todoHeld(screen?.view.todo, todoHold) ? todoHold : null;
+  useEffect(() => { if (todoHold && !hold) setTodoHold(null); });
   const archived = <ArchivedBar data={data} onCurrent={() => conv.current()} onResume={() => conv.resume()} />;
 
   // Des File en pièces jointes (pour la conversation comme pour chaque champ de VibeCoder) : une image
@@ -216,6 +238,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     conv.onVibe(setVibe);
     conv.onVibeCode(setVibeCode);
     conv.onAgents((s) => {
+      if (s.shown !== shownRef.current) setTodoHold((h) => (h && h.agent === s.shown ? h : null));   // l'affiché change : la carte oubliée
       shownRef.current = s.shown;
       if (s.shown) recents.current = recent(recents.current, s.shown);
       recents.current = recents.current.filter((id) => s.agents.some((a) => a.id === id));
@@ -361,6 +384,8 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     try { res = await conv.vibeRun(id, field ? { ...args, text: field, ...(pieces ? { pieces } : {}), ...(todo !== undefined ? { todo } : {}) } : args); } catch { res = null; }
     setSending(false);
     if (res && res.ok) {
+      // Nouveau worktree d'un élément parti : son nom et son texte (pris au clic, dans le relevé) attendent l'agent de cette branche.
+      if (id === 'new-worktree' && todoHold && args.todo === todoHold.rank && args.branch) todoOnBranch.current = { branch: args.branch, text: todoHold.text, root: todoHold.agent, time: Date.now() };
       if (field) { setDraft((d) => ({ ...d, text: '', ...(request ? { pieces: [] } : {}) })); forgetTodo(); }
       if (request) revoke(draft.pieces);
       if (el.thread.current) el.thread.current.scrollTop = el.thread.current.scrollHeight;
@@ -425,8 +450,14 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     const go = todoPick(screen?.view.todo, rank, shownRef.current);
     const agent = go && (go.show ?? shownRef.current);
     if (!go || !agent) return;
-    todoRank.current = { agent, rank };
     setCenter(null);
+    if (go.branch) {   // aucun agent du projet sur la base : la racine montrée, sa carte Créer tenue ici, rien d'envoyé
+      setTodoHold({ agent, branch: go.branch, rank, text: go.text });
+      if (go.show) conv.showAgent(go.show);
+      return;
+    }
+    setTodoHold(null);
+    todoRank.current = { agent, rank };
     if (go.show) { todoFill.current = { agent, text: go.text }; conv.showAgent(go.show); return; }
     focusEnd.current = true;
     setDraft((d) => ({ ...d, text: go.text }));
@@ -491,7 +522,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
           {noticeBar}
           {archived}
           {body}
-          <SkillsBar view={screen.view} busy={isBusy(screen.thread.status)} onRun={vibeRun} />
+          <SkillsBar view={screen.view} busy={isBusy(screen.thread.status)} held={hold?.agent === screen.view.agentId ? hold : null} onRun={vibeRun} onCancel={() => setTodoHold(null)} />
           {composer}
         </VibeCoder>
         </Zoom.Provider>
