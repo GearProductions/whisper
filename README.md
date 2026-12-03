@@ -962,8 +962,10 @@ relire une PR (le relecteur, plus bas) :
    vous demande s'il faut vérifier sur la base (une copie de la base, hors du projet,
    où seul ce test ou contrôle est lancé, puis effacée). Il échoue aussi là : ajouté à
    « À faire », la PR n'est pas bloquée ; il y passe : c'est vous qui désignez le
-   module qui le reprend. En mode Vibe, le moteur s'arrête et vous pose la question
-   avant la preuve des invariants. Générer
+   module qui le reprend (un test que la base n'a pas encore compte comme cassé par
+   le ticket). En mode Vibe, le moteur s'arrête et vous pose la question avant la
+   preuve des invariants : répondez « oui » dans la conversation, où l'agent fait la
+   vérification, puis reprenez Vibe. Générer
    et commiter sont deux gestes : *Commiter les modules* (un commit par module dans l'ordre de la Forme, un fixup
    pour un module déjà commité ; le typage de chaque commit est vérifié sur son
    contenu, hors du dossier de travail, avec les `node_modules` du dossier reliés à leur place,

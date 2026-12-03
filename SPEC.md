@@ -3494,7 +3494,10 @@ l'arbre ni l'index réels), ses `node_modules` liés, le seul test ou contrôle 
 « À faire » (`Source : défaut`), la PR n'est pas bloquée ; il passe sur la
 base : rapporté, l'utilisateur désigne le module qui le reprend ; sur « non »,
 rapporté tel quel. En mode Vibe, cette ligne est une question bloquante avant
-la preuve des invariants (skill `vibe`, étape 5). Aucun skill livré ne fait
+la preuve des invariants (skill `vibe`, étape 5) : le « oui » se donne dans la
+conversation principale, l'agent y fait la vérification, et Vibe lit le verdict
+dans le message de reprise. Un test absent de la base compte comme cassé par le
+ticket. Aucun skill livré ne fait
 `git push --force` ni ne fusionne une PR.
 
 **F-106 Modèles** : chaque skill fixe son modèle et son effort (son
