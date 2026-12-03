@@ -8,12 +8,12 @@
  *  Robot : le petit robot d'un agent (celui de l'ancienne icône), à currentColor.
  *  Ne connaît pas : le pont, le relevé, le métier ; aucune dépendance.
  *  Utilisé par : les vues de vibecoder (Robot : agent-notices ; l'en-tête et la palette : branch, search,
- *  chevron, history ; agent-notices : pr, l'icône Mes PR ; ask : Poser une question à l'agent (relecteur) ; prompt-tools : mic, send ; l'en-tête : gear), note-editor ; components (composer : attach). */
+ *  chevron, history ; agent-notices : pr, l'icône Mes PR, et todo, l'icône À faire ; ask : Poser une question à l'agent (relecteur) ; prompt-tools : mic, send ; l'en-tête : gear), note-editor ; components (composer : attach). */
 import type { MouseEvent } from 'react';
 
 export type IconName = 'close' | 'open' | 'external' | 'diff' | 'comment' | 'ask' | 'ok' | 'ko' | 'warn'
   | 'stop' | 'play' | 'refresh' | 'edit' | 'pull' | 'push' | 'rebase'
-  | 'attach' | 'send' | 'branch' | 'search' | 'chevron' | 'history' | 'mic' | 'gear' | 'folder' | 'pr';
+  | 'attach' | 'send' | 'branch' | 'search' | 'chevron' | 'history' | 'mic' | 'gear' | 'folder' | 'pr' | 'todo';
 
 const X = ['M4 4l8 8', 'M12 4l-8 8'];
 const PATHS: Record<IconName, string[]> = {
@@ -43,6 +43,8 @@ const PATHS: Record<IconName, string[]> = {
   // Une PR : la branche de tête (à gauche) et la flèche qui revient vers la base (à droite), distincte de branch.
   pr: ['M2.7 3.3a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0', 'M2.7 12.7a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0', 'M4 4.6v6.8',
     'M10.7 12.7a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0', 'M12 11.4V5.5c0-1-.5-1.5-1.5-1.5H7.5', 'M9 2.5L7.5 4L9 5.5'],
+  // À faire : trois lignes d'une liste, chacune sa puce.
+  todo: ['M2.5 4h1', 'M6 4h7.5', 'M2.5 8h1', 'M6 8h7.5', 'M2.5 12h1', 'M6 12h7.5'],
   search: ['M2.3 7a4.7 4.7 0 1 0 9.4 0a4.7 4.7 0 1 0-9.4 0', 'M13.3 13.3l-2.9-2.9'],
   chevron: ['M4.5 6.5L8 10l3.5-3.5'],
   history: ['M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0', 'M8 4.5V8l2.5 1.5'],

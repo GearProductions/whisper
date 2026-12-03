@@ -4,7 +4,7 @@
  *  défaut, les validations, la note de référence du surlignage, le signal des courses sur le robot, les droits d'une course (sa liste,
  *  le contrôle de ses fichiers), son dossier temporaire, la validation des étapes et leur cascade, les fichiers qu'elles retiennent,
  *  ce qu'une réponse « Accepter » ajoute à la note validée, l'état du dossier de travail et de l'index d'avant et
- *  d'après une course. Disque et git passés. */
+ *  d'après une course, la liste À faire du projet (todo : a-faire.md lu et écrit sans le disque). Disque et git passés. */
 export * from './accepted';
 export * from './actions';
 export * from './artifacts';
@@ -27,6 +27,7 @@ export * from './sync';
 export * from './signal';
 export * from './step-checks';
 export * from './test-files';
+export * from './todo';
 export * from './validated';
 export * from './vibe-mode';
 export * from './work-state';

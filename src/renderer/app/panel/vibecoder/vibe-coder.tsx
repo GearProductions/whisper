@@ -27,7 +27,9 @@
  *  l'erreur du relevé, et la vue Mes PR (`prs`, donnée par panel-app, note 0.16.0-mes-pr) si elle est ouverte,
  *  sinon la vue des branches (branches-view) si elle
  *  est ouverte, sinon l'étape choisie (choisir une étape, la vue des branches ou les Artefacts ferme Mes PR :
- *  onPrsClose ; l'ouvrir referme les branches et les Artefacts) (step-views : son en-tête porte ses
+ *  onCenterClose ; l'ouvrir referme les branches et les Artefacts) ; la vue À faire (`todo`, note 0.16.0-a-faire) de
+ *  même, au centre, à la place de Mes PR (ce qui ferme l'une ferme l'autre, par la même prop onCenterClose ; l'ouvrir
+ *  referme les branches, les Artefacts et Mes PR) (step-views : son en-tête porte ses
  *  actions) ; le système enchaîne ou pas, le
  *  même fil d'Ariane et la même étape ; à droite, en onglets, la conversation (reçue en
  *  children) avec, au bout de la rangée, 🕘 : l'historique (`history`, donné
@@ -112,7 +114,8 @@ type Props = {
   others?: ReactNode;          // les robots des agents et leurs notices (agent-notices, panel-app), tout à gauche ; absent jusqu'au premier agents:state
   branchesAsk?: number;        // +1 : ouvre la vue des branches (Ctrl+Maj+B, la palette) et ferme les Artefacts
   prs?: ReactNode;             // la vue Mes PR, ouverte (panel-app : my-prs-view) : elle prend le centre, comme la vue des branches
-  onPrsClose?(): void;         // choisir une étape, la vue des branches ou les Artefacts ferme Mes PR
+  onCenterClose?(): void;      // choisir une étape, la vue des branches ou les Artefacts ferme Mes PR et À faire (le centre de panel-app)
+  todo?: ReactNode;            // la vue À faire, ouverte (panel-app : todo-view) : elle prend le centre, comme Mes PR
   historyOpen: boolean;        // l'historique prend la place du fil
   onHistory(): void;           // 🕘 : l'ouvre / le ferme
   history: ReactNode;          // la liste de l'historique (panel-app)
@@ -132,7 +135,7 @@ export function VibeCoder(props: Props) {
   return <KeptScope.Provider value={screen}><Screen {...props} /></KeptScope.Provider>;
 }
 
-function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGauge, onTasks, onSearch, onSettings, others, branchesAsk = 0, prs, onPrsClose, historyOpen, onHistory, history, side, onSide, children, kept, code }: Props) {
+function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGauge, onTasks, onSearch, onSettings, others, branchesAsk = 0, prs, onCenterClose, todo, historyOpen, onHistory, history, side, onSide, children, kept, code }: Props) {
   const t = strings(view.lang);
   const [picked, setPicked] = useKept<VibeStepId | null>('picked', null);
   const { steps } = view;
@@ -145,20 +148,21 @@ function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGau
   const branches = branchesOpen && !!view.repo;
   // Le panneau Artefacts : ouvert, il prend le centre ; il ne change pas le rôle (flow).
   const [arts, setArts] = useKept('artifacts', false);
+  const closeOthers = () => onCenterClose?.();   // Mes PR et À faire : l'un ou l'autre occupe le centre, panel-app le ferme
   const asked = useRef(branchesAsk);
   useEffect(() => {
     if (asked.current === branchesAsk) return;
     asked.current = branchesAsk;
     setArts(false);
     setBranchesOpen(true);
-    onPrsClose?.();
+    closeOthers();
   }, [branchesAsk]);
-  // Mes PR s'ouvre : les branches et les Artefacts se referment (un seul occupe le centre).
-  useEffect(() => { if (prs) { setArts(false); setBranchesOpen(false); } }, [!!prs]);
+  // Mes PR ou À faire s'ouvre : les branches et les Artefacts se referment (un seul occupe le centre).
+  useEffect(() => { if (prs || todo) { setArts(false); setBranchesOpen(false); } }, [!!prs, !!todo]);
   // La ligne de la note où aller (son texte, mustNot) : en mémoire, jusqu'à ce que NoteView l'ait atteinte (goToNote(null))
   // ou qu'une autre étape soit choisie.
   const [noteFocus, setNoteFocus] = useState<string | null>(null);
-  const pick = (id: VibeStepId) => { onPrsClose?.(); setBranchesOpen(false); setArts(false); setPicked(id); setNoteFocus(null); };
+  const pick = (id: VibeStepId) => { closeOthers(); setBranchesOpen(false); setArts(false); setPicked(id); setNoteFocus(null); };
   const goToNote: StepProps['goToNote'] = (line) => { if (line !== null) pick('note'); setNoteFocus(line); };
   const [answers, setAnswers] = useKept<Answers>('answers', {});
   const onAnswer: StepProps['onAnswer'] = (q, a) => setAnswers((all) => ({ ...all, [q]: a }));
@@ -204,7 +208,7 @@ function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGau
   };
   // L'étape change, la vue des branches ou les Artefacts s'ouvrent ou se ferment, ou l'écran se ferme
   // (il est recréé à chaque changement d'agent) : plus aucun fichier suivi. Les Artefacts suivent le leur (onChoose).
-  const center = prs ? ':prs' : arts ? ':artifacts' : branches ? ':branches' : step && step.id;
+  const center = prs ? ':prs' : todo ? ':todo' : arts ? ':artifacts' : branches ? ':branches' : step && step.id;
   useEffect(() => () => given.follow(null), [center]);
   // L'onglet Actions ouvert : ses courses vues ; quitté, ou l'écran fermé (dont un changement d'agent) : plus vues.
   const runsOpen = pane === 'runs';
@@ -243,9 +247,9 @@ function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGau
       <div className="vc" ref={root} data-conv={side.open ? undefined : 'hidden'} style={{ '--vc-conv': `${side.width}px` } as CSSProperties}>
         <Top view={view} thread={thread} busy={busy} t={t} act={act} side={side} onSide={onSide}
           onSearch={onSearch} onSettings={onSettings} others={others}
-          branches={branches} onBranches={() => { onPrsClose?.(); setArts(false); setBranchesOpen(!branches); }}
-          arts={arts} onArts={() => { onPrsClose?.(); setArts(!arts); }} />
-        {arts && !prs ? (
+          branches={branches} onBranches={() => { closeOthers(); setArts(false); setBranchesOpen(!branches); }}
+          arts={arts} onArts={() => { closeOthers(); setArts(!arts); }} />
+        {arts && !prs && !todo ? (
           <div className="vc-arts">
             <Guard t={t}>
               <ArtifactsView artifacts={view.artifacts ?? []} artifactDirs={view.artifactDirs ?? []} lang={view.lang} code={code}
@@ -255,7 +259,7 @@ function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGau
           </div>
         ) : (
         <section className="vc-center">
-          <Breadcrumb view={view} t={t} selected={branches || prs ? null : step && step.id} onPick={pick}
+          <Breadcrumb view={view} t={t} selected={branches || prs || todo ? null : step && step.id} onPick={pick}
             vibe={vibeAction ? { a: vibeAction, on: !!view.vibe } : null} onVibe={() => act.run('vibe')} onStopVibe={() => act.set({ vibe: false })}
             onExpress={view.flow === 'review' ? undefined : (express) => act.set({ express })}
             onPrepare={async () => { for (const id of view.prepare ?? []) await act.run(id); }}
@@ -263,6 +267,8 @@ function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGau
           {view.error ? <div className="vc-error" role="status"><b>{view.error}</b> {t.errorHint}</div> : null}
           {prs ? (
             <div className="vc-step scroll" key="prs"><Guard t={t}>{prs}</Guard></div>
+          ) : todo ? (
+            <div className="vc-step scroll" key="todo"><Guard t={t}>{todo}</Guard></div>
           ) : branches ? (
             <div className="vc-step scroll" key="branches"><Guard t={t}><BranchesView view={view} t={t} act={act} busy={busy} /></Guard></div>
           ) : (

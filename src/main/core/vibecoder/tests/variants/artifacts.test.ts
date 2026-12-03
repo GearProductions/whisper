@@ -50,6 +50,34 @@ describe('artifactList', () => {
   });
 });
 
+describe('artifactList : la liste À faire', () => {
+  const files = (...names: string[]) => names.map((name, i) => ({ name, size: 1, time: i }));
+
+  it('a-faire.md à la racine : absent de la liste, les ids suivants sans trou', () => {
+    const list = artifactList('ag', files('a-faire.md', 'b.md', 'a.md', 'z.png'), 10);
+    expect(list.map((a) => [a.id, a.name])).toEqual([['a0', 'a.md'], ['a1', 'b.md'], ['a2', 'z.png']]);
+    expect(list.some((a) => a.name === 'a-faire.md' || a.url?.includes('a-faire'))).toBe(false);
+  });
+
+  it('un id ne désigne jamais a-faire.md : ni artifactItem, ni artifactOf', () => {
+    const view = { artifacts: artifactList('ag', files('a-faire.md', 'b.md'), 10) } as VibeView;
+    for (const id of ['a0', 'a1', 'a2'])
+      expect(artifactItem(view, id)?.name).not.toBe('a-faire.md');
+    expect(artifactItem(view, 'a-faire.md')).toBeNull();
+    expect(artifactOf(view, 'a-faire.md')).toBeNull();
+  });
+
+  it('un a-faire.md dans un sous-dossier : listé', () => {
+    const list = artifactList('ag', files('a-faire.md', 'notes/a-faire.md'), 10);
+    expect(list.map((a) => [a.id, a.name])).toEqual([['a0', 'notes/a-faire.md']]);
+  });
+
+  it('seul le nom exact à la racine est écarté : A-FAIRE.md, a-faire.md.bak et le contenu d’un dossier a-faire.md restent listés', () => {
+    const list = artifactList('ag', files('A-FAIRE.md', 'a-faire.md.bak', 'a-faire.md/x.md'), 10);
+    expect(list.map((a) => a.name)).toEqual(['A-FAIRE.md', 'a-faire.md.bak', 'a-faire.md/x.md']);
+  });
+});
+
 describe('artifactOf', () => {
   const view = { artifacts: artifactList('ag', [{ name: 'notes.md', size: 1, time: 1 }], 10) } as VibeView;
 

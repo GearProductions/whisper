@@ -152,6 +152,12 @@
  *  Mes PR (note 0.16.0-mes-pr) : la même minuterie appelle aussi surveyMyPrs (controllers/my-prs), panneau visible
  *  seulement ; fromGh est exportée, avec ce qu'elle fait quand la réponse change (changed : par défaut un relevé de
  *  plus ; Mes PR : pushAgents).
+ *  À faire (note 0.16.0-a-faire ; controllers/todo) : chaque relevé porte la liste du projet (VibeView.todo : todoView,
+ *  ses éléments et l'agent du projet sur la base). new-request (Rédiger la note sur la base comprise) avec args.todo,
+ *  le rang d'un élément du dernier relevé : son titre (todoTitle ; rang inconnu ou élément lancé : aucun) retenu avec
+ *  la demande ; args.todo retiré avant le gabarit (jamais dit ignoré, jamais envoyé à l'agent). new-here, new-worktree
+ *  réussis avec une demande qui en retient un : markTodo (Branche : <branche>). base réussi, ou remove-worktree réussi,
+ *  la PR du relevé fusionnée (MERGED) : dropTodo de la branche quittée. openVibeItem('todo') : openTodo.
  *  Vérifier, puis valider la note (0.15.0, note skills-humain-ia ; 0.16.0 : deux gestes). Vérifier : l'action design-check
  *  par son canal (conv:vibeRun, runVibeAction ; proposée au relevé dès que la note est rédigée, relançable à volonté ;
  *  retenue par une course ou une action directe, busy ou changing : en file, queueStart de controllers/runs) ; au départ
@@ -249,7 +255,7 @@ import { agentParent } from 'core/family';
 import { githubPage } from 'core/repo';
 import { START, type CommandError } from 'core/commands';
 import {
-  acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, hasComment, keepNote, noteDesign, parseQuestions, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
+  acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTitle, hasComment, keepNote, noteDesign, parseQuestions, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
   CHECKED, filesText, parseFiles, stepChecks, stepContents, validateStep, versionName, withdraw, withdrawn, type CheckedStep, type FileBlobs, type Marks, type StepContent, type StepFiles,
   blockedBy, BRANCH_CHANGES, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef,
 } from 'core/vibecoder';
@@ -269,6 +275,7 @@ import { addArtifacts, artifactFile, artifactFiles, copyArtifact, listArtifacts,
 import { copyArtifacts, duplicateArtifacts, moveArtifacts, newArtifact, renameArtifact, trashArtifacts } from './artifact-ops';
 import { prepareMessage } from './conversation';
 import { surveyMyPrs } from './my-prs';
+import { dropTodo, markTodo, openTodo, todoView } from './todo';
 import { createWorktree } from './recipe';
 import { SOCKET_DOWN, screenSend, socketDown } from './socket';
 import { expressOn, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
@@ -336,7 +343,7 @@ type GitState = { branches: string[] | null; sync: { behind: number | null; base
 const gitCache = new Map<string, { key: string; at: number; value: GitState | null; pending: boolean }>();  // par agent : branches et sync
 const directs = new Map<string, Record<string, NonNullable<VibeAction['direct']>>>();  // par agent : ses actions directes (F-114)
 const prsFound = new Map<string, { mine: unknown[]; review: unknown[]; all: unknown[] } | false>();   // les PR ouvertes, par agent (la dernière réponse de gh ; false : en échec)
-const requests = new Map<string, { text: string; branch?: string }>();  // new-request : la demande partie, par agent (en mémoire), puis sa branche
+const requests = new Map<string, { text: string; branch?: string; todo?: string }>();  // new-request : la demande partie, par agent (en mémoire), puis sa branche ; todo : le titre de l'élément À faire d'où elle vient
 const clicked = new Map<string, string>();     // par agent : l'empreinte de la conception de la note au départ de la dernière course design-check, quel que soit le geste qui l'a lancée
 const designSeen = new Map<string, number>();  // par agent : le départ de la dernière course design-check dont la fin est rangée
 const noteSeen = new Map<string, number>();    // par agent : le départ de la dernière course Rédiger la note / Envoyer les réponses dont la fin est rangée
@@ -954,7 +961,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   }
   const artifactsDir = projectArtifactsDir(agent.dir);
   const { artifacts, dirs } = listArtifacts(agent.id, artifactsDir, cfg.artifactTextMax);
-  const view = { ...journey, ...proc, artifacts, artifactDirs: dirs, artifactsDir, dev: devState() };
+  const view = { ...journey, ...proc, artifacts, artifactDirs: dirs, artifactsDir, todo: todoView(agent, repo ? { branch: repo.branch, base: repo.base } : null, cfg, artifactsDir), dev: devState() };
   viewBlobs.set(view, blobs);
   if (role === 'create') {
     pauseVibe(agent, view);   // la pause tenue arrête le moteur, comme le bouton Arrêter
@@ -1084,6 +1091,14 @@ export async function runVibeAction(id: unknown, args: unknown): Promise<SendRes
   if (!wired) return bare(fail(lang, 'heavyPieces'));
   const { direct, ...rest } = wired;
   if (direct === true && DIRECT_ACTIONS.includes(id)) return viaSocket(agent, id, rest, directs.get(agent.id));
+  // Rédiger la note sur la base est une nouvelle demande (startAction : créateur, sur la base, agent pas occupé) : son todo
+  // part par la commande qui le porte. Sinon (occupé : le refus noteOnBase de startAction ; hors de la base), run.start
+  // refuserait tout en invalid-args à cause de lui : il est retiré.
+  if (id === 'note' && rest.todo !== undefined) {
+    const at = last.get(agent.id);
+    if (at?.flow === 'create' && onBase(at.repo?.branch ?? null, at.repo?.base ?? null) && !isBusy(agent.id)) return viaSocket(agent, 'new-request', rest);
+    delete rest.todo;
+  }
   return START.includes(id) ? viaSocket(agent, id, rest) : viaSocket(agent, 'run.start', { action: id, ...rest });
 }
 
@@ -1119,7 +1134,7 @@ export function startAction(
   if (shown?.disabled && shown.disabled !== greyed(def, view, lang)) return { ok: false, error: shown.disabled, reason: 'disabled' };
   // Le modèle et l'effort d'une action : ceux de la configuration (jamais Fable, I-36), ce que la page ou la demande
   // en dit est écarté ; buildMessage les revoit contre l'action affichée, et ne les rend pas dans ignored (ils ne viennent pas de l'appelant).
-  const { model: _model, effort: _effort, ...given } = args;
+  const { model: _model, effort: _effort, todo, ...given } = args;   // todo (new-request) : le rang d'un élément À faire, jamais envoyé ni dit ignoré
   const message = buildMessage(def, { ...given, ...actionPicks(cfg, def.id) }, {
     view, out: vibeOutDir(agent.id), lang: agentLang(cfg), prefix: promptPrefix(agent, cfg),
   });
@@ -1161,7 +1176,7 @@ export function startAction(
   // Nouvelle demande : la demande retenue ; une fiche d'avant et les derniers résultats de ses choix, oubliés.
   if (sent.ok && def.id === 'new-request') {
     fs.rmSync(path.join(vibeOutDir(agent.id), 'new-request.json'), { force: true });
-    requests.set(agent.id, { text: args.text as string });
+    requests.set(agent.id, { text: args.text as string, todo: todoTitle(view.todo?.items ?? [], todo) ?? undefined });
     for (const id of ['new-here', 'new-worktree']) delete directs.get(agent.id)?.[id];
   }
   const ignored = ignoredText(def, args) ? [...notGiven, 'text' as const] : notGiven.length ? notGiven : undefined;   // un texte que le gabarit ne lit pas : dit aussi (F-115)
@@ -1390,6 +1405,7 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
         if (!r.ok || !asked) return r;
         requests.delete(agent.id);
         firstNotes.set(agent.id, asked.text);
+        if (asked.todo) markTodo(agent.dir, asked.todo, branch);
         return r;
       }
       // Le worktree de la branche depuis son départ, l'enfant (la question de confiance), affiché ;
@@ -1401,6 +1417,7 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
       if (asked) {
         requests.delete(agent.id);
         firstNotes.set(child.id, asked.text);
+        if (asked.todo) markTodo(agent.dir, asked.todo, branch);
       }
       openConversation(child.id);
       return { ok: true, line: r.line, detail: f.detail };
@@ -1411,6 +1428,8 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
       const pr = agentParent(agent)?.pr;
       const parent = worktreeParent(agent);
       const r = await removeWorktreeChild(agent);
+      const left = view.repo?.branch;   // la branche de l'enfant retiré, sa PR fusionnée : son élément À faire est livré
+      if (r.ok && parent && left && view.pr?.state === 'MERGED') dropTodo(parent.dir, left);
       if (!r.ok || !pr || !parent) return { ...r, detail: '' };
       const d = await directRunner({ dir: parent.dir, out: vibeOutDir(parent.id), prefix: agentPrefix(parent, cfg) }).dropPrBranch(pr);
       return d.ok ? { ...r, detail: d.detail } : d;
@@ -1419,7 +1438,12 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
     const branch = view.repo?.branch;
     const base = view.pr?.base || view.repo?.base.replace(/^origin\//, '');
     if (!branch || !base) return fail(lang, 'repo');
-    job = async () => moved(await clean() ? await run.toBase(branch, base) : refused(DIRTY));
+    // toBase ne réussit que sur une PR fusionnée : la branche quittée est livrée, son élément À faire retiré.
+    job = async () => {
+      const r = moved(await clean() ? await run.toBase(branch, base) : refused(DIRTY));
+      if (r.ok) dropTodo(agent.dir, branch);
+      return r;
+    };
   }
   directs.set(agent.id, mine);
   // Fini, les branches et l'état distant relus (Actualiser, Pull, Rebase… : HEAD ne bouge pas toujours) ;
@@ -1675,7 +1699,8 @@ export async function vibeProcess(op: unknown, index?: unknown) {
 // - `c<rang>` : le diff du commit (git show), écrit dans <sorties>/files/<hash>.diff ;
 // - `gh:c<rang>` : la page du commit sur GitHub, dans le navigateur, d'après
 //   l'origine du dépôt (githubPage, I-32) ; sans origine GitHub, rien ;
-// - `a<i>` : un artefact du projet de l'agent, dans l'éditeur (artifactFile : dans son dossier, sans lien).
+// - `a<i>` : un artefact du projet de l'agent, dans l'éditeur (artifactFile : dans son dossier, sans lien) ;
+// - `todo` : la liste À faire du projet, dans l'éditeur (openTodo : créée vide si elle manque).
 export async function openVibeItem(id: unknown, line?: unknown) {
   const cfg = loadConfig();
   const agent = viewAgent(cfg);
@@ -1687,6 +1712,7 @@ export async function openVibeItem(id: unknown, line?: unknown) {
   const git = gitReader(gitRun(agent.dir));
   const commit = itemCommit(view, id);
   if (/^a\d+$/.test(id)) open(artifactFile(agent.id, artifactOf(view, id)));
+  else if (id === 'todo') openTodo(agent, open);
   else if (/^dir:a\d+$/.test(id)) {
     // Montrer dans le dossier : le gestionnaire de fichiers, le fichier choisi, jamais ouvert (un script se lancerait).
     const file = artifactFile(agent.id, artifactOf(view, id.slice(4)));

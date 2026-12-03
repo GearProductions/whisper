@@ -11,7 +11,7 @@
  *  actions qui tournent, la largeur de la colonne de la conversation ; la saisie de l'écran gardée
  *  par agent ; la recherche de la vue des branches et les PR où se demander en
  *  relecture ; la ligne qui dit où en est le parcours (status-line) ; le journal du moteur, ses étapes faites et ses
- *  décisions prises seul (journal). */
+ *  décisions prises seul (journal) ; le clic d'un élément de la liste À faire, et pourquoi il est grisé (todo). */
 export * from './artifact-clipboard';
 export * from './artifact-tree';
 export * from './diff';
@@ -34,5 +34,6 @@ export * from './screen';
 export * from './search';
 export { statusLine, waitingLine, type StatusLine } from 'shared/status-line';
 export * from './tags';
+export * from './todo';
 export * from './tree-keys';
 export * from './validation';
