@@ -61,7 +61,7 @@
  *  élément, les sources, lancé, aucun agent sur la base, ouvrir le fichier, pick).
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
-  AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodo,
+  AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId,
 } from 'technicals/bridge';
 import { phrases } from 'shared/status-line';
 import type { MenuEntry } from './artifact-clipboard';
@@ -324,7 +324,6 @@ const fr = {
     close: 'Fermer À faire',
     count: (n: number) => (n === 1 ? '1 élément à faire' : `${n} éléments à faire`),
     empty: 'Rien à faire pour ce projet.',
-    source: { demande: 'Demande', défaut: 'Défaut', revue: 'Revue' } as Record<NonNullable<VibeTodo['source']>, string>,
     launched: (branch: string) => `Lancé : ${branch}`,
     noBase: 'Aucun agent du projet sur la base',
     openFile: 'Ouvrir le fichier',
@@ -573,7 +572,6 @@ const en: Strings = {
     close: 'Close To do',
     count: (n) => (n === 1 ? '1 item to do' : `${n} items to do`),
     empty: 'Nothing to do for this project.',
-    source: { demande: 'Request', défaut: 'Defect', revue: 'Review' },
     launched: (branch) => `Started: ${branch}`,
     noBase: 'No agent of the project on the base',
     openFile: 'Open the file',
