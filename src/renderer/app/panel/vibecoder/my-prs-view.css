@@ -25,7 +25,7 @@
 .vc-myprs-item:hover { background: var(--vc-hover); }
 .vc-myprs-wait { width: 8px; height: 8px; align-self: center; border-radius: 50%; background: var(--vc-wait); }
 .vc-myprs-item:not([data-waiting]) .vc-myprs-wait { visibility: hidden; }
-.vc-myprs-repo { color: var(--vc-soft); font-size: 12px; }
+.vc-myprs-repo { color: var(--vc-agent, var(--vc-soft)); font-size: 12px; font-weight: 600; }
 .vc-myprs-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc-myprs-marks { display: flex; gap: 12px; font-size: 12px; color: var(--vc-muted); }
 .vc-myprs-marks [data-state="ok"] { color: var(--vc-ok-text); }

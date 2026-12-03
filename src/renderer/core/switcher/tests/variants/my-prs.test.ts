@@ -3,7 +3,7 @@ import { prPick, prsWaiting } from 'core/switcher';
 import type { MyPr } from 'technicals/bridge';
 
 const pr = (o: Partial<MyPr> = {}): MyPr => ({
-  key: 'gear#1', repo: 'gear', number: 1, title: 't', ci: 'ok', review: 'none', ready: false, waiting: false, agentId: null, url: null, ...o,
+  key: 'gear#1', repo: 'gear', number: 1, title: 't', ci: 'ok', conflict: false, color: '', review: 'none', ready: false, waiting: false, agentId: null, url: null, ...o,
 });
 
 it('prPick : un agent sur sa branche → le montrer (son id), même avec une adresse', () => {

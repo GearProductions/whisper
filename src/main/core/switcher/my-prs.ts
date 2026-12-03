@@ -7,7 +7,8 @@
  *  approuvée ou non requise (aucune décision et aucune des dernières revues ne demande de changements), aucun conflit
  *  (mergeable 'MERGEABLE' ; 'UNKNOWN' : pas prête), pas en brouillon.
  *  myPrViews(repos, agents): MyPr[] — chaque PR de chaque projet (un projet, une liste), dans l'ordre donné, une seule
- *  fois par clé `<projet>#<numéro>` ; agentId : l'agent du même projet dont la branche est sa tête ; waiting : prête
+ *  fois par clé `<projet>#<numéro>` ; ci : 'none' sans aucun check (noCi) ; conflict : mergeable 'CONFLICTING' ; color : celle
+ *  des robots du projet ('' sans agent du projet) ; agentId : l'agent du même projet dont la branche est sa tête ; waiting : prête
  *  ou CI rouge, et sans agent (son robot porte déjà le repère) ; url : `<page>/pull/<numéro>` d'après l'origine
  *  GitHub du dépôt (page, core/repo githubPage : I-32), null sans elle.
  *  prEvents(before, after, known): MyPr[] — les passages en attente : waiting dans after, pas waiting dans before (une
@@ -45,7 +46,8 @@ export function myPrViews(repos: RepoPrs[], agents: AgentView[]): MyPr[] {
       const ready = readyOf(pr);
       const agentId = agents.find((a) => a.repo === repo && a.branch === pr.head)?.id ?? null;
       list.push({
-        key, repo, number: pr.number, title: pr.title, ci: pr.ci.state, review: reviewOf(pr.reviews), ready,
+        key, repo, number: pr.number, title: pr.title, ci: pr.noCi ? 'none' : pr.ci.state, conflict: pr.mergeable === 'CONFLICTING',
+        color: agents.find((a) => a.repo === repo)?.color ?? '', review: reviewOf(pr.reviews), ready,
         waiting: (ready || pr.ci.state === 'ko') && !agentId, agentId, url: page ? `${page}/pull/${pr.number}` : null,
       });
     }
