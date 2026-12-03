@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { todoBlocked, todoBranch, todoHeld, todoPick, todoText } from 'core/vibecoder';
+import { todoBlocked, todoBranch, todoFree, todoHeld, todoPick, todoText } from 'core/vibecoder';
 import type { VibeTodo } from 'technicals/bridge';
 
 const item = (over: Partial<VibeTodo> = {}): VibeTodo => (
@@ -132,5 +132,112 @@ describe('todoBranch : un nom de branche tiré du titre', () => {
     expect(todoBranch('???')).toBe('todo');
     expect(todoBranch('')).toBe('todo');
     expect(todoBranch('日本語')).toBe('todo');
+  });
+});
+
+// Une liste plate : un groupe, puis ses sous-tâches ; les sous-tâches d'un groupe qui attend héritent de son waits.
+const sub = (title: string, over: Partial<VibeTodo> = {}): VibeTodo =>
+  item({ title, context: `Phrase de ${title}.`, kind: 'sub', ...over });
+const group = (over: Partial<VibeTodo> = {}): VibeTodo =>
+  item({ title: 'Groupe', context: 'Le groupe.', kind: 'group', ...over });
+const GROUP_TEXT = 'Groupe\nLe groupe.\n- A : Phrase de A.\n- C : Phrase de C.';
+const list = [group(), sub('A'), sub('B', { branch: 'feat/b' }), sub('C'), sub('D', { waits: 'Autre' })];
+const todo = { items: list, onBase: 'a1', root: null };
+
+describe('todoFree : les sous-tâches libres d’un groupe', () => {
+  it('ni lancées ni en attente, dans l’ordre', () => {
+    expect(todoFree(list, 0).map((s) => s.title)).toEqual(['A', 'C']);
+  });
+  it('s’arrête au prochain élément : une tâche simple, un autre groupe', () => {
+    const items = [group(), sub('A'), item({ title: 'Simple' }), sub('Z'), group({ title: 'G2' }), sub('E')];
+    expect(todoFree(items, 0).map((s) => s.title)).toEqual(['A']);
+    expect(todoFree(items, 4).map((s) => s.title)).toEqual(['E']);
+  });
+  it('un groupe en fin de liste, ou sans sous-tâche : aucune', () => {
+    expect(todoFree([item(), group()], 1)).toEqual([]);
+    expect(todoFree([group(), item()], 0)).toEqual([]);
+  });
+  it('pas un groupe : aucune', () => {
+    expect(todoFree(list, 1)).toEqual([]);
+    expect(todoFree([item(), sub('A')], 0)).toEqual([]);
+  });
+  it('rang inconnu, négatif ou pas un entier : aucune', () => {
+    expect(todoFree(list, 9)).toEqual([]);
+    expect(todoFree(list, -1)).toEqual([]);
+    expect(todoFree(list, 0.5)).toEqual([]);
+  });
+});
+
+describe('todoText : un groupe', () => {
+  it('son titre, sa phrase, puis une ligne par sous-tâche libre', () => {
+    expect(todoText(list[0], todoFree(list, 0))).toBe(GROUP_TEXT);
+  });
+  it('une sous-tâche sans phrase : son titre seul', () => {
+    expect(todoText(group(), [sub('A', { context: '' })])).toBe('Groupe\nLe groupe.\n- A');
+  });
+  it('un groupe sans phrase', () => {
+    expect(todoText(group({ context: '' }), [sub('A')])).toBe('Groupe\n- A : Phrase de A.');
+  });
+  it('une tâche ou une sous-tâche : comme avant', () => {
+    expect(todoText(item())).toBe('Corriger le bip\nIl claque au démarrage.');
+    expect(todoText(list[1])).toBe('A\nPhrase de A.');
+  });
+});
+
+describe('todoBlocked : un groupe', () => {
+  it('sans sous-tâche libre : noFree', () => {
+    expect(todoBlocked(group(), 'a1', null, 0)).toBe('noFree');
+  });
+  it('avec des sous-tâches libres : cliquable', () => {
+    expect(todoBlocked(group(), 'a1', null, 2)).toBeNull();
+  });
+  it('qui attend : waits, avant noFree', () => {
+    expect(todoBlocked(group({ waits: 'Autre' }), 'a1', null, 0)).toBe('waits');
+  });
+  it('libres mais ni agent ni racine : noBase', () => {
+    expect(todoBlocked(group(), null, null, 2)).toBe('noBase');
+  });
+});
+
+describe('todoPick : un groupe, une sous-tâche', () => {
+  it('un groupe : le texte du groupe', () => {
+    expect(todoPick(todo, 0, 'a1')).toEqual({ text: GROUP_TEXT, show: null });
+  });
+  it('un groupe, aucun agent sur la base : la racine, la branche tirée du titre du groupe', () => {
+    expect(todoPick({ ...todo, onBase: null, root: 'r' }, 0, null))
+      .toEqual({ text: GROUP_TEXT, show: 'r', branch: 'groupe' });
+  });
+  it('un groupe sans sous-tâche libre : null', () => {
+    expect(todoPick({ ...todo, items: [group(), sub('B', { branch: 'feat/b' })] }, 0, 'a1')).toBeNull();
+    expect(todoPick({ ...todo, items: [group()] }, 0, 'a1')).toBeNull();
+  });
+  it('un groupe qui attend : null', () => {
+    expect(todoPick({ ...todo, items: [group({ waits: 'Autre' }), sub('A', { waits: 'Autre' })] }, 0, 'a1')).toBeNull();
+  });
+  it('une sous-tâche libre : son texte seul', () => {
+    expect(todoPick(todo, 1, 'a1')).toEqual({ text: 'A\nPhrase de A.', show: null });
+  });
+  it('une sous-tâche lancée ou en attente : null', () => {
+    expect(todoPick(todo, 2, 'a1')).toBeNull();
+    expect(todoPick(todo, 4, 'a1')).toBeNull();
+  });
+  it('une liste sans groupe : comme avant', () => {
+    expect(todoPick({ items: [item()], onBase: 'a1', root: null }, 0, 'a1'))
+      .toEqual({ text: 'Corriger le bip\nIl claque au démarrage.', show: null });
+  });
+});
+
+describe('todoHeld : un groupe', () => {
+  const hold = { rank: 0, text: GROUP_TEXT };
+  it('les mêmes sous-tâches libres : oui', () => {
+    expect(todoHeld(todo, hold)).toBe(true);
+  });
+  it('une sous-tâche libérée entre-temps : non', () => {
+    const freed = list.map((s) => (s.title === 'D' ? { ...s, waits: undefined } : s));
+    expect(todoHeld({ ...todo, items: freed }, hold)).toBe(false);
+  });
+  it('une sous-tâche lancée ou retirée entre-temps : non', () => {
+    expect(todoHeld({ ...todo, items: list.map((s) => (s.title === 'A' ? { ...s, branch: 'feat/a' } : s)) }, hold)).toBe(false);
+    expect(todoHeld({ ...todo, items: list.filter((s) => s.title !== 'C') }, hold)).toBe(false);
   });
 });

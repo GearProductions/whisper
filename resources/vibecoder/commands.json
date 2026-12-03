@@ -1325,7 +1325,7 @@
           },
           "todo": {
             "type": "integer",
-            "description": "0-based rank of an item of the project's to-do list (the last survey's todo.items), launched in this worktree: its Branche line is written once the agent is open. Optional.",
+            "description": "0-based rank of an item of the project's to-do list (the last survey's todo.items), launched in this worktree: its Branche line is written once the agent is open. The rank of a group launches its free sub-tasks (neither launched nor waiting for another) together, one Branche line under each; the rank of a sub-task launches it alone. Optional; an item already launched or waiting (Dépend de), a group with no free sub-task, or an unknown rank is refused.",
             "minimum": 0
           },
           "start": {
@@ -1769,7 +1769,7 @@
           },
           "todo": {
             "type": "integer",
-            "description": "0-based rank of an item of the project's to-do list (the last survey's todo.items): the request comes from it, and creating its branch notes it there. Optional; an item already launched, waiting for another (Dépend de), or an unknown rank, is ignored.",
+            "description": "0-based rank of an item of the project's to-do list (the last survey's todo.items): the request comes from it, and creating its branch notes it there. The rank of a group takes its free sub-tasks (neither launched nor waiting for another), one Branche line under each; the rank of a sub-task takes it alone. Optional; an item already launched or waiting (Dépend de), a group with no free sub-task, or an unknown rank, is ignored.",
             "minimum": 0
           },
           "pieces": {

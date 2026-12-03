@@ -73,8 +73,8 @@ export function showMyPrs(): void {
   else pushAgents();
 }
 
-export function prHeads(_dir: string): string[] {
-  throw new Error('not implemented');
+export function prHeads(dir: string): string[] {
+  return lists.get(dir)?.map((p) => p.head) ?? [];
 }
 
 export function takeShowPrs(): boolean {

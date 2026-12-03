@@ -17,7 +17,7 @@
  *  Utilisé par : panel-app (passée à vibe-coder). */
 import type { ReactElement } from 'react';
 import type { Strings } from 'core/vibecoder';
-import { todoBlocked } from 'core/vibecoder';
+import { todoBlocked, todoFree } from 'core/vibecoder';
 import type { VibeView } from 'technicals/bridge';
 import './todo-view.css';
 
@@ -31,11 +31,11 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
       {todo.items.length ? (
         <ul className="vc-todo-list" aria-label={s.title}>
           {todo.items.map((item, rank) => {
-            const blocked = todoBlocked(item, todo.onBase, todo.root);
-            // noBase : une fois, au-dessus
-            const reason = blocked === 'launched' ? s.launched(item.branch ?? '') : blocked === 'waits' ? s.waits(item.waits ?? '') : null;
+            const blocked = todoBlocked(item, todo.onBase, todo.root, item.kind === 'group' ? todoFree(todo.items, rank).length : undefined);
+            // noBase : une fois, au-dessus ; noFree : grisé sans raison
+            const reason = blocked === 'launched' ? s.state(item.state ?? 'launched', item.branch ?? '') : blocked === 'waits' ? s.waits(item.waits ?? '') : null;
             return (
-              <li key={rank}>
+              <li key={rank} className={item.kind === 'sub' ? 'vc-todo-sub' : undefined}>
                 <button type="button" className="vc-todo-item" disabled={blocked !== null} title={s.pick(item.title)} onClick={() => onPick(rank)}>
                   <span className="vc-todo-title">{item.title}</span>
                   {item.context ? <span className="vc-todo-context">{item.context}</span> : null}

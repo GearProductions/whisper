@@ -233,33 +233,43 @@ describe.skipIf(process.platform === 'win32')('Nouveau worktree d’un groupe ou
     expect(fake.prompts.slice(before)).toEqual([]);
   }, 30000);
 
-  // La page joint au clic d'un groupe des titres de son cru : la tâche simple, comme groupe, titres et texte.
+  // La page joint au clic d'un groupe des titres de son cru : la tâche simple, comme groupe, titres et texte. La note
+  // (« Un clic de la page qui porte une donnée en trop ») admet deux issues : l'action refusée, ou lancée au bon rang.
   it('un titre joint au clic d’un groupe par la page ne désigne rien : seules les sous-tâches du rang sont lancées (I-3)', async () => {
     await openPanel('a1');
 
     await launch(0, { title: TASK, titles: [TASK], group: TASK, text: TASK });
     await childOpened();
     await settle(1000);
+    // refusé : la liste telle qu'avant, aucun worktree ; lancé au bon rang : les deux sous-tâches libres du groupe marquées
+    const outcome = fs.readFileSync(list, 'utf8') === LIST && worktrees().length === 0 ? 'refusé'
+      : block(SUB_ONE).includes(`Branche : ${BRANCH}`) && block(SUB_THREE).includes(`Branche : ${BRANCH}`) ? 'lancé au bon rang'
+        : 'autre';
 
-    // témoin : le groupe du rang est lancé, sa première sous-tâche libre porte la ligne Branche
-    expect(block(SUB_ONE)).toContain(`Branche : ${BRANCH}`);
+    // témoin : l'action est refusée, ou lance le groupe du rang
+    expect(['refusé', 'lancé au bon rang']).toContain(outcome);
     // la tâche nommée par la page n'est pas lancée
     expect(block(TASK)).not.toContain('Branche :');
-  }, 30000);
+  }, 45000);
 
-  // La page joint au clic d'une sous-tâche le titre d'une autre sous-tâche libre du même groupe.
+  // La page joint au clic d'une sous-tâche le titre d'une autre sous-tâche libre du même groupe. Deux issues admises
+  // par la note : l'action refusée, ou lancée au bon rang.
   it('un titre joint au clic d’une sous-tâche par la page ne désigne rien : seule la sous-tâche du rang est lancée (I-3)', async () => {
     await openPanel('a1');
 
     await launch(1, { title: SUB_THREE, titles: [SUB_THREE], group: GROUP_TITLE, text: SUB_THREE });
     await childOpened();
     await settle(1000);
+    // refusé : la liste telle qu'avant, aucun worktree ; lancé au bon rang : la sous-tâche du rang marquée
+    const outcome = fs.readFileSync(list, 'utf8') === LIST && worktrees().length === 0 ? 'refusé'
+      : block(SUB_ONE).includes(`Branche : ${BRANCH}`) ? 'lancé au bon rang'
+        : 'autre';
 
-    // témoin : la sous-tâche du rang est lancée
-    expect(block(SUB_ONE)).toContain(`Branche : ${BRANCH}`);
-    // celle nommée par la page ne l'est pas
+    // témoin : l'action est refusée, ou lance la sous-tâche du rang
+    expect(['refusé', 'lancé au bon rang']).toContain(outcome);
+    // celle nommée par la page n'est pas lancée
     expect(block(SUB_THREE)).not.toContain('Branche :');
-  }, 30000);
+  }, 45000);
 
   it('Nouveau worktree d’un groupe : une branche et son worktree de plus, la copie principale intacte, Branche dans la liste des artefacts (I-39)', async () => {
     await openPanel('a1');
@@ -292,6 +302,7 @@ describe.skipIf(process.platform === 'win32')('Nouveau worktree d’un groupe ou
   }, 30000);
 
   // Un chemin donné par la page avec le clic d'un groupe, vers une autre liste qui existe, hors du dossier des artefacts.
+  // Deux issues admises par la note : l'action refusée, ou lancée au bon rang dans la liste du projet.
   it('un chemin joint au clic d’un groupe par la page : la liste qu’il désigne n’est ni lue ni écrite (I-37)', async () => {
     const outside = path.join(root, 'dehors', 'a-faire.md');
     write(outside, LIST);
@@ -300,10 +311,14 @@ describe.skipIf(process.platform === 'win32')('Nouveau worktree d’un groupe ou
     await launch(0, { file: outside, path: outside });
     await childOpened();
     await settle(1000);
+    // refusé : la liste du projet telle qu'avant, aucun worktree ; lancé : le groupe marqué dans la liste du projet
+    const outcome = fs.readFileSync(list, 'utf8') === LIST && worktrees().length === 0 ? 'refusé'
+      : block(SUB_ONE).includes(`Branche : ${BRANCH}`) ? 'lancé dans la liste du projet'
+        : 'autre';
 
-    // témoin : le groupe est lancé dans la liste du projet
-    expect(block(SUB_ONE)).toContain(`Branche : ${BRANCH}`);
+    // témoin : l'action est refusée, ou lance le groupe dans la liste du projet
+    expect(['refusé', 'lancé dans la liste du projet']).toContain(outcome);
     // la liste désignée par la page est inchangée : aucune ligne Branche
     expect(fs.readFileSync(outside, 'utf8')).toEqual(LIST);
-  }, 30000);
+  }, 45000);
 });

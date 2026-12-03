@@ -1,5 +1,5 @@
 /* La vue À faire (todo-view), à l'allure de Mes PR : une liste en un seul cadre, une ligne par élément (le titre, sa
-   phrase de contexte), grisée ; la raison d'une ligne lancée sur elle, celle de toute la liste au-dessus ; le lien qui
+   phrase de contexte), grisée ; une sous-tâche en retrait sous son groupe ; la raison d'une ligne lancée sur elle, celle de toute la liste au-dessus ; le lien qui
    ouvre le fichier. Sous .vc, couleurs de
    core/ui/theme.css. */
 
@@ -24,6 +24,7 @@
   cursor: pointer;
   transition: background-color 0.12s;
 }
+.vc-todo-sub .vc-todo-item { padding-left: 34px; }
 .vc-todo-item:hover:not(:disabled) { background: var(--vc-hover); }
 .vc-todo-item:disabled { cursor: default; opacity: 0.6; }
 .vc-todo-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }

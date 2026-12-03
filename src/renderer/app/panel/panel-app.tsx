@@ -57,7 +57,7 @@
  *  l'élément (pris dans le relevé au clic) retenus, et le premier agent montré sur cette branche (son relevé) a son
  *  champ rempli, une fois ; aucun canal ni champ de relevé de plus ; note 0.16.0-a-faire-groupes-etat : le rang
  *  retenu garde aussi le texte pris au clic, et n'est envoyé (args.todo) que si l'élément de ce rang a encore ce texte
- *  au relevé (todoHeld : un groupe, ses sous-tâches libres comprises) ; sinon la demande part sans lien,
+ *  au relevé (todoHeld : un groupe, ses sous-tâches libres comprises) ; sinon la demande part sans lien (et la carte Créer tenue est retirée),
  *  l'historique à la place du fil dans la colonne de VibeCoder (🕘), ⚙ Réglages : la page des réglages
  *  (SettingsPage, par-dessus l'écran) ouverte par conv.settings(null), les micros énumérés ici (listInputs) ;
  *  un réglage ou une commande (onSet, onRun) passe par conv.settings(op), qui rend la page relue, montrée à
@@ -121,7 +121,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const overlayRef = useRef<Overlay>('none');
   const [todoHold, setTodoHold] = useState<{ agent: string; branch: string; rank: number; text: string } | null>(null);  // la carte Créer tenue ici : un élément d'À faire, aucun agent sur la base
   const todoOnBranch = useRef<{ branch: string; text: string; root: string; time: number } | null>(null);  // Nouveau worktree parti : le champ du premier agent de cette famille (root) montré sur cette branche
-  const todoRank = useRef<{ agent: string; rank: number } | null>(null);  // l'élément d'À faire dont le champ de cet agent est rempli
+  const todoRank = useRef<{ agent: string; rank: number; text: string } | null>(null);  // l'élément d'À faire dont le champ de cet agent est rempli, son texte pris au clic
   const todoFill = useRef<{ agent: string; text: string } | null>(null); // le champ à remplir quand l'agent de la base arrive
   const recents = useRef<string[]>([]);         // les agents affichés, du dernier au plus ancien (Ctrl+Tab)
   const shownRef = useRef<string | null>(null);
@@ -382,7 +382,9 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     setSending(true);
     let res: SendResult | null = null;
     // Le rang d'À faire dont ce champ est rempli part avec la demande, une fois (le principal le vérifie, Rédiger la note hors base comprise).
-    const todo = field && (id === 'new-request' || id === 'note') && todoRank.current?.agent === shownRef.current ? todoRank.current.rank : undefined;
+    // Sans lien si le texte de cet élément a changé au relevé depuis le clic (todoHeld : une sous-tâche libérée, ajoutée ou retirée).
+    const kept = todoRank.current;
+    const todo = field && (id === 'new-request' || id === 'note') && kept?.agent === shownRef.current && todoHeld(screen?.view.todo, kept) ? kept.rank : undefined;
     try { res = await conv.vibeRun(id, field ? { ...args, text: field, ...(pieces ? { pieces } : {}), ...(todo !== undefined ? { todo } : {}) } : args); } catch { res = null; }
     setSending(false);
     if (res && res.ok) {
@@ -459,7 +461,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       return;
     }
     setTodoHold(null);
-    todoRank.current = { agent, rank };
+    todoRank.current = { agent, rank, text: go.text };
     if (go.show) { todoFill.current = { agent, text: go.text }; conv.showAgent(go.show); return; }
     focusEnd.current = true;
     setDraft((d) => ({ ...d, text: go.text }));

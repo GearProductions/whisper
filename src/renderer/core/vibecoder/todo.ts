@@ -21,35 +21,45 @@
  *  Utilisé par : app/panel (panel-app), app/panel/vibecoder (todo-view). */
 import type { VibeTodo, VibeView } from 'technicals/bridge';
 
-export function todoText(item: VibeTodo, _subs?: VibeTodo[]): string {
+export function todoText(item: VibeTodo, subs?: VibeTodo[]): string {
   const context = item.context.trim();
-  return context ? `${item.title}\n${context}` : item.title;
+  const head = context ? `${item.title}\n${context}` : item.title;
+  const lines = (subs ?? []).map((s) => (s.context.trim() ? `- ${s.title} : ${s.context.trim()}` : `- ${s.title}`));
+  return [head, ...lines].join('\n');
 }
 
-export function todoFree(_items: VibeTodo[], _rank: number): VibeTodo[] {
-  throw new Error('not implemented');
+// Les sous-tâches qui suivent le groupe de ce rang dans la liste plate, libres : ni lancées, ni en attente.
+export function todoFree(items: VibeTodo[], rank: number): VibeTodo[] {
+  if (items[rank]?.kind !== 'group') return [];   // un rang négatif ou non entier n'est pas une clé : undefined
+  const subs: VibeTodo[] = [];
+  for (let i = rank + 1; items[i]?.kind === 'sub'; i++) subs.push(items[i]);
+  return subs.filter((s) => !s.branch && !s.waits);
 }
 
 export function todoBlocked(
-  item: VibeTodo, onBase: string | null, root: string | null, _free?: number,
+  item: VibeTodo, onBase: string | null, root: string | null, free?: number,
 ): 'launched' | 'waits' | 'noFree' | 'noBase' | null {
   if (item.branch) return 'launched';
   if (item.waits) return 'waits';
+  if (item.kind === 'group' && free === 0) return 'noFree';
   return onBase === null && !root ? 'noBase' : null;
 }
+
+// Le texte du champ pour l'élément de ce rang : un groupe emporte ses sous-tâches libres.
+const textAt = (items: VibeTodo[], rank: number, item: VibeTodo): string => todoText(item, todoFree(items, rank));
 
 // La carte tenue (rang, texte pris au clic) vaut encore : l'élément de ce rang a le même texte au relevé.
 export function todoHeld(todo: VibeView['todo'], hold: { rank: number; text: string }): boolean {
   const item = todo?.items[hold.rank];
-  return !!item && todoText(item) === hold.text;
+  return !!item && textAt(todo.items, hold.rank, item) === hold.text;
 }
 
 export function todoPick(
   todo: VibeView['todo'], rank: number, shown: string | null,
 ): { text: string; show: string | null; branch?: string } | null {
   const item = todo?.items[rank];   // un rang négatif ou non entier n'est pas une clé : undefined
-  if (!todo || !item || todoBlocked(item, todo.onBase, todo.root)) return null;
-  const text = todoText(item);
+  if (!todo || !item || todoBlocked(item, todo.onBase, todo.root, todoFree(todo.items, rank).length)) return null;
+  const text = textAt(todo.items, rank, item);
   if (todo.onBase !== null) return { text, show: todo.onBase === shown ? null : todo.onBase };
   return { text, show: todo.root === shown ? null : todo.root, branch: todoBranch(item.title) };
 }

@@ -154,18 +154,19 @@
  *  plus ; Mes PR : pushAgents).
  *  À faire (note 0.16.0-a-faire ; controllers/todo) : chaque relevé porte la liste du projet (VibeView.todo : todoView,
  *  ses éléments et l'agent du projet sur la base). new-request (Rédiger la note sur la base comprise) avec args.todo,
- *  le rang d'un élément du dernier relevé : son titre (todoTitle ; rang inconnu ou élément lancé : aucun) retenu avec
- *  la demande ; args.todo retiré avant le gabarit (jamais dit ignoré, jamais envoyé à l'agent). new-here, new-worktree
- *  réussis avec une demande qui en retient un : markTodo (Branche : <branche>). base réussi, ou remove-worktree réussi,
- *  la PR du relevé fusionnée (MERGED) : dropTodo de la branche quittée. openVibeItem('todo') : openTodo.
- *  new-worktree avec args.todo (note 0.16.0-a-faire-worktree-dependances : aucun agent du projet sur la base, la carte
- *  Créer tenue par la page) : le rang revu sur le dernier relevé (todoTitle : lancé, en attente d'une dépendance ou
- *  inconnu, refusé, rien de créé), le nom saisi exigé ; la demande retenue de l'agent n'est ni prise ni oubliée ; le
- *  worktree et l'enfant comme d'habitude, puis markTodo de ce titre ; rien n'est envoyé à l'enfant.
+ *  le rang d'un élément du dernier relevé : sa cible (todoTarget ; rang inconnu, élément lancé ou en attente : aucune)
+ *  retenue avec la demande ; args.todo retiré avant le gabarit (jamais dit ignoré, jamais envoyé à l'agent). new-here,
+ *  new-worktree réussis avec une demande qui en retient une : markTodo (Branche : <branche>). base réussi, ou
+ *  remove-worktree réussi, la PR du relevé fusionnée (MERGED) : dropTodo de la branche quittée. openVibeItem('todo') :
+ *  openTodo. new-worktree avec args.todo (note 0.16.0-a-faire-worktree-dependances : aucun agent du projet sur la base,
+ *  la carte Créer tenue par la page) : le rang revu sur le dernier relevé (todoTarget : lancé, en attente d'une
+ *  dépendance, groupe sans sous-tâche libre ou inconnu, refusé, rien de créé), le nom saisi exigé ; la demande retenue
+ *  de l'agent n'est ni prise ni oubliée ; le worktree et l'enfant comme d'habitude, puis markTodo ; rien n'est envoyé
+ *  à l'enfant.
  *  Groupes et état (note 0.16.0-a-faire-groupes-etat) : le rang se revoit par todoTarget (une tâche, une sous-tâche, ou
  *  les sous-tâches libres d'un groupe, relues sur le dernier relevé), à l'envoi de new-request comme à new-worktree ;
  *  la cible retenue avec la demande ; à Créer, markTodo pour chacun de ses titres (avec son groupe). Le relevé passe à
- *  todoView ses branches locales et si sa PR est fusionnée (l'état de chaque élément lancé).
+ *  todoView ses branches locales et si sa PR est fusionnée (l'état de chaque élément lancé) : aucun appel à gh de plus.
  *  Vérifier, puis valider la note (0.15.0, note skills-humain-ia ; 0.16.0 : deux gestes). Vérifier : l'action design-check
  *  par son canal (conv:vibeRun, runVibeAction ; proposée au relevé dès que la note est rédigée, relançable à volonté ;
  *  retenue par une course ou une action directe, busy ou changing : en file, queueStart de controllers/runs) ; au départ
@@ -263,9 +264,9 @@ import { agentParent } from 'core/family';
 import { githubPage } from 'core/repo';
 import { START, type CommandError } from 'core/commands';
 import {
-  acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTitle, hasComment, keepNote, noteDesign, parseQuestions, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
+  acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTarget, hasComment, keepNote, noteDesign, parseQuestions, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
   CHECKED, filesText, parseFiles, stepChecks, stepContents, validateStep, versionName, withdraw, withdrawn, type CheckedStep, type FileBlobs, type Marks, type StepContent, type StepFiles,
-  blockedBy, BRANCH_CHANGES, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef,
+  blockedBy, BRANCH_CHANGES, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
 } from 'core/vibecoder';
 import { draftText, isVerdict } from 'shared/review';
 import { findEditor } from 'technicals/editor';
@@ -351,7 +352,8 @@ type GitState = { branches: string[] | null; sync: { behind: number | null; base
 const gitCache = new Map<string, { key: string; at: number; value: GitState | null; pending: boolean }>();  // par agent : branches et sync
 const directs = new Map<string, Record<string, NonNullable<VibeAction['direct']>>>();  // par agent : ses actions directes (F-114)
 const prsFound = new Map<string, { mine: unknown[]; review: unknown[]; all: unknown[] } | false>();   // les PR ouvertes, par agent (la dernière réponse de gh ; false : en échec)
-const requests = new Map<string, { text: string; branch?: string; todo?: string }>();  // new-request : la demande partie, par agent (en mémoire), puis sa branche ; todo : le titre de l'élément À faire d'où elle vient
+const requests = new Map<string, { text: string; branch?: string; todo?: TodoTarget }>();  // new-request : la demande partie, par agent (en mémoire), puis sa branche ; todo : la cible À faire d'où elle vient (son groupe, ses titres)
+const markTarget = (dir: string, t: TodoTarget | undefined, branch: string) => t?.titles.forEach((title) => markTodo(dir, title, branch, t.group));   // Créer : la ligne Branche sous chaque titre de la cible
 const clicked = new Map<string, string>();     // par agent : l'empreinte de la conception de la note au départ de la dernière course design-check, quel que soit le geste qui l'a lancée
 const designSeen = new Map<string, number>();  // par agent : le départ de la dernière course design-check dont la fin est rangée
 const noteSeen = new Map<string, number>();    // par agent : le départ de la dernière course Rédiger la note / Envoyer les réponses dont la fin est rangée
@@ -969,7 +971,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   }
   const artifactsDir = projectArtifactsDir(agent.dir);
   const { artifacts, dirs } = listArtifacts(agent.id, artifactsDir, cfg.artifactTextMax);
-  const view = { ...journey, ...proc, artifacts, artifactDirs: dirs, artifactsDir, todo: todoView(agent, repo ? { branch: repo.branch, base: repo.base } : null, cfg, artifactsDir), dev: devState() };
+  const view = { ...journey, ...proc, artifacts, artifactDirs: dirs, artifactsDir, todo: todoView(agent, repo ? { branch: repo.branch, base: repo.base, merged: journey.pr?.state === 'MERGED' } : null, cfg, artifactsDir, branches), dev: devState() };
   viewBlobs.set(view, blobs);
   if (role === 'create') {
     pauseVibe(agent, view);   // la pause tenue arrête le moteur, comme le bouton Arrêter
@@ -1184,7 +1186,7 @@ export function startAction(
   // Nouvelle demande : la demande retenue ; une fiche d'avant et les derniers résultats de ses choix, oubliés.
   if (sent.ok && def.id === 'new-request') {
     fs.rmSync(path.join(vibeOutDir(agent.id), 'new-request.json'), { force: true });
-    requests.set(agent.id, { text: args.text as string, todo: todoTitle(view.todo?.items ?? [], todo) ?? undefined });
+    requests.set(agent.id, { text: args.text as string, todo: todoTarget(view.todo?.items ?? [], todo) ?? undefined });
     for (const id of ['new-here', 'new-worktree']) delete directs.get(agent.id)?.[id];
   }
   const ignored = ignoredText(def, args) ? [...notGiven, 'text' as const] : notGiven.length ? notGiven : undefined;   // un texte que le gabarit ne lit pas : dit aussi (F-115)
@@ -1399,7 +1401,7 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
     const start = local(args.start);
     if (typed === null || (typed && view.branches?.includes(typed)) || start === null) return fail(lang, 'args');
     // new-worktree avec todo (0.16.0, aucun agent sur la base) : le rang revu sur le dernier relevé, le nom saisi exigé.
-    const item = id === 'new-worktree' && args.todo !== undefined ? todoTitle(view.todo?.items ?? [], args.todo) : undefined;
+    const item = id === 'new-worktree' && args.todo !== undefined ? todoTarget(view.todo?.items ?? [], args.todo) : undefined;
     if (item === null || (item && !typed)) return fail(lang, 'args');
     const branch = typed ?? asked?.branch;
     if (!branch) return fail(lang, 'action');
@@ -1416,7 +1418,7 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
         if (!r.ok || !asked) return r;
         requests.delete(agent.id);
         firstNotes.set(agent.id, asked.text);
-        if (asked.todo) markTodo(agent.dir, asked.todo, branch);
+        markTarget(agent.dir, asked.todo, branch);
         return r;
       }
       // Le worktree de la branche depuis son départ, l'enfant (la question de confiance), affiché ;
@@ -1425,11 +1427,11 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
       if (!r.ok || !r.dir) return { ok: r.ok, line: r.line, detail: f.detail };
       const child = await openChild(agent, r.dir, { name: branch, create: true });
       if (!child) return refused(`Worktree created (${r.dir}), but no agent opened there${asked && !item ? ': the request stays here' : ''}.`);
-      if (item) markTodo(agent.dir, item, branch);   // la demande retenue n'est ni prise ni oubliée, rien n'est envoyé à l'enfant
+      if (item) markTarget(agent.dir, item, branch);   // la demande retenue n'est ni prise ni oubliée, rien n'est envoyé à l'enfant
       else if (asked) {
         requests.delete(agent.id);
         firstNotes.set(child.id, asked.text);
-        if (asked.todo) markTodo(agent.dir, asked.todo, branch);
+        markTarget(agent.dir, asked.todo, branch);
       }
       openConversation(child.id);
       return { ok: true, line: r.line, detail: f.detail };

@@ -31,8 +31,9 @@ import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { agentList, type Config } from 'core/config';
 import { agentParent, familyGroups } from 'core/family';
-import { TODO_FILE, onBase, parseTodo, withBranch, withoutBranch } from 'core/vibecoder';
+import { TODO_FILE, onBase, parseTodo, todoStates, withBranch, withoutBranch } from 'core/vibecoder';
 import { projectArtifactsPath } from './artifacts';
+import { prHeads } from './my-prs';
 import { lastView } from './vibecoder';
 
 const lstat = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
@@ -58,18 +59,26 @@ function edit(dir: string, change: (text: string) => string | null): void {
 
 export function todoView(
   agent: AgentConfig, here: { branch: string; base: string; merged?: boolean } | null, cfg: Config, artifactsDir: string,
-  _branches?: string[] | null,
+  branches?: string[] | null,
 ): NonNullable<VibeView['todo']> {
   const group = familyGroups(agentList(cfg)).find((g) => g.agent.id === agent.id || g.children.some((c) => c.id === agent.id));
   const family = group ? [group.agent, ...group.children] : [];
   // l'agent d'abord, d'après le relevé en cours ; les autres d'après leur dernier relevé
   const repoOf = (a: AgentConfig) => (a.id === agent.id ? here : lastView(a.id)?.repo ?? null);
-  const found = [agent, ...family.filter((a) => a.id !== agent.id)].find((a) => { const r = repoOf(a); return !!r && onBase(r.branch, r.base); });
+  const members = [agent, ...family.filter((a) => a.id !== agent.id)];
+  const found = members.find((a) => { const r = repoOf(a); return !!r && onBase(r.branch, r.base); });
   const root = group && !agentParent(group.agent) ? group.agent.id : null;   // la tête, si c'est la copie principale
-  return { items: parseTodo(readTodo(path.join(artifactsDir, TODO_FILE)) ?? ''), onBase: found?.id ?? null, root };
+  // les branches fusionnées : celle de l'agent d'après le relevé en cours, celles des autres d'après leur dernier relevé
+  const merged = members.map((a) => {
+    if (a.id === agent.id) return here?.merged ? here.branch : null;
+    const v = lastView(a.id);
+    return v?.pr?.state === 'MERGED' ? v.repo?.branch : null;
+  }).filter((b): b is string => !!b);
+  const facts = { branches: branches ?? [], open: prHeads((group?.agent ?? agent).dir), merged };
+  return { items: todoStates(parseTodo(readTodo(path.join(artifactsDir, TODO_FILE)) ?? ''), facts), onBase: found?.id ?? null, root };
 }
 
-export const markTodo = (dir: string, title: string, branch: string, _group?: string | null): void => edit(dir, (text) => withBranch(text, title, branch));
+export const markTodo = (dir: string, title: string, branch: string, group?: string | null): void => edit(dir, (text) => withBranch(text, title, branch, group));
 
 export const dropTodo = (dir: string, branch: string): void => edit(dir, (text) => withoutBranch(text, branch));
 
