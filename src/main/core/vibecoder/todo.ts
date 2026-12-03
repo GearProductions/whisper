@@ -10,18 +10,34 @@
  *  `waits`, le premier de ces titres encore dans la liste (un élément de ce titre, lancé ou non, parmi tous ceux du
  *  fichier, comparé borné comme le titre) ; aucun : absent. Un titre introuvable ne bloque pas ; lui-même ou une
  *  boucle : rien de spécial (il attend, la raison le montre).
- *  Les fins de ligne CRLF et les espaces de fin de ligne sont admis ; `###` n'ouvre pas un élément.
- *  todoTitle(items, rank): string | null — le titre de l'élément de ce rang (le dernier relevé), s'il n'est ni lancé
- *  ni en attente (waits) ; un rang inconnu, un élément lancé ou qui attend : null (la demande part sans lien,
- *  new-worktree refuse).
- *  withBranch(text, title, branch): string | null — le texte avec `Branche : <branch>` sous l'élément de ce titre (le
- *  premier de ce titre qui n'est pas déjà lancé : deux éléments du même titre se lancent l'un après l'autre) ; titre
+ *  Les fins de ligne CRLF et les espaces de fin de ligne sont admis.
+ *  Groupes (note 0.16.0-a-faire-groupes-etat) : un `##` suivi de `###` est un groupe (kind 'group'), ses `###` ses
+ *  sous-tâches (kind 'sub', à la suite dans la liste), chacune lue comme un élément (contexte, Source, Dépend de,
+ *  Branche) ; un `##` sans `###` : une tâche simple, comme avant. Un `##` qui porte sa ligne Branche avant son premier
+ *  `###` reste une tâche simple lancée : ses `###` ne sont pas des éléments. `####` n'ouvre rien (une ligne de
+ *  contexte) ; un `###` avant le premier `##` est ignoré. Les titres de Dépend de se cherchent parmi groupes,
+ *  sous-tâches et tâches ; un Dépend de sous le titre d'un groupe (avant ses `###`) : waits sur le groupe et sur
+ *  chacune de ses sous-tâches (la leur d'abord). Un groupe reste dans la liste tant qu'il a une sous-tâche.
+ *  TodoTarget : ce que marque un lancement : group, le titre du groupe des sous-tâches (null : une tâche simple) ;
+ *  titles, les titres à marquer (une tâche, une sous-tâche, ou les sous-tâches libres d'un groupe).
+ *  todoTarget(items, rank): TodoTarget | null — la cible de l'élément de ce rang (le dernier relevé) : une tâche ou une
+ *  sous-tâche ni lancée ni en attente (waits) ; un groupe : ses sous-tâches libres (ni lancées ni en attente), s'il
+ *  en a et n'attend pas ; sinon, ou un rang inconnu : null (la demande part sans lien, new-worktree refuse).
+ *  todoTitle(items, rank): string | null — remplacé par todoTarget : retiré avec ses cas.
+ *  withBranch(text, title, branch, group?): string | null — le texte avec `Branche : <branch>` sous l'élément de ce
+ *  titre (le premier de ce titre qui n'est pas déjà lancé : deux éléments du même titre se lancent l'un après
+ *  l'autre) ; group : une sous-tâche de ce titre sous le `##` de ce groupe ; absent ou null : une tâche simple ; titre
  *  introuvable ou tous lancés : null, rien à écrire. Le titre se compare borné, comme parseTodo le rend.
- *  withoutBranch(text, branch): string | null — le texte sans l'élément dont la ligne Branche est celle-ci (livré) ;
- *  aucun : null, rien à écrire.
+ *  withoutBranch(text, branch): string | null — le texte sans les éléments (tâches, sous-tâches) dont la ligne Branche
+ *  est celle-ci (livrés) ; un groupe vidé par ce retrait part avec eux ; aucun : null, rien à écrire.
+ *  TodoFacts : ce que l'appli relève déjà : branches, les branches locales ; open, les têtes des PR ouvertes (Mes PR) ;
+ *  merged, les branches dont l'agent qui y est voit la PR fusionnée.
+ *  todoStates(items, facts): VibeTodo[] — les éléments, chaque lancé avec son state, le plus avancé : done (merged),
+ *  testing (open), doing (branches), sinon launched ; rien n'est retenu d'un relevé à l'autre ; un groupe, une tâche
+ *  pas lancée : sans state.
  *  todoRule(file): string — la ligne « VibeCoder: » de la consigne d'un agent : où est le fichier, sa forme, quand
  *  l'alimenter (une demande qu'on ne fait pas tout de suite, un défaut relevé en route), la ligne `Dépend de : <titre>`
- *  (un titre de la liste du projet seulement) ; ses outils ordinaires.
+ *  (un titre de la liste du projet seulement), les groupes (`##` puis ses `###`, deux niveaux) ; ses outils ordinaires.
  *  Ne connaît pas : le disque, Electron, git, la page, le dossier des artefacts (le chemin est passé).
  *  Utilisé par : core/vibecoder (artifacts : TODO_FILE), app/controllers (todo, vibecoder, agents : todoRule). */
 import type { VibeTodo } from 'shared/bridge';
@@ -70,13 +86,25 @@ export function parseTodo(text: string): VibeTodo[] {
   });
 }
 
+export type TodoTarget = { group: string | null; titles: string[] };
+
+export function todoTarget(_items: VibeTodo[], _rank: unknown): TodoTarget | null {
+  throw new Error('not implemented');
+}
+
+export type TodoFacts = { branches: string[]; open: string[]; merged: string[] };
+
+export function todoStates(_items: VibeTodo[], _facts: TodoFacts): VibeTodo[] {
+  throw new Error('not implemented');
+}
+
 export function todoTitle(items: VibeTodo[], rank: unknown): string | null {
   if (typeof rank !== 'number' || !Number.isInteger(rank) || rank < 0) return null;
   const item = items[rank];
   return item && !item.branch && !item.waits ? item.title : null;
 }
 
-export function withBranch(text: string, title: string, branch: string): string | null {
+export function withBranch(text: string, title: string, branch: string, _group?: string | null): string | null {
   if (!branch.trim() || /[\r\n]/.test(branch)) return null;
   const { lines, eol, items } = sections(text);
   const item = items.find((i) => i.title === title && !i.branch);

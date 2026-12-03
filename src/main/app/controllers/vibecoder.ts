@@ -162,6 +162,10 @@
  *  Créer tenue par la page) : le rang revu sur le dernier relevé (todoTitle : lancé, en attente d'une dépendance ou
  *  inconnu, refusé, rien de créé), le nom saisi exigé ; la demande retenue de l'agent n'est ni prise ni oubliée ; le
  *  worktree et l'enfant comme d'habitude, puis markTodo de ce titre ; rien n'est envoyé à l'enfant.
+ *  Groupes et état (note 0.16.0-a-faire-groupes-etat) : le rang se revoit par todoTarget (une tâche, une sous-tâche, ou
+ *  les sous-tâches libres d'un groupe, relues sur le dernier relevé), à l'envoi de new-request comme à new-worktree ;
+ *  la cible retenue avec la demande ; à Créer, markTodo pour chacun de ses titres (avec son groupe). Le relevé passe à
+ *  todoView ses branches locales et si sa PR est fusionnée (l'état de chaque élément lancé).
  *  Vérifier, puis valider la note (0.15.0, note skills-humain-ia ; 0.16.0 : deux gestes). Vérifier : l'action design-check
  *  par son canal (conv:vibeRun, runVibeAction ; proposée au relevé dès que la note est rédigée, relançable à volonté ;
  *  retenue par une course ou une action directe, busy ou changing : en file, queueStart de controllers/runs) ; au départ

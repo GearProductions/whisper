@@ -12,8 +12,12 @@
  *  showMyPrs(): void — le panneau montré (l'agent affiché, sinon le sélectionné, sinon le premier) et la vue Mes PR
  *  ouverte : le prochain agents:state porte showPrs, une fois (takeShowPrs).
  *  takeShowPrs(): boolean — showMyPrs demandé depuis le dernier appel (puis oublié).
+ *  prHeads(dir): string[] — (note 0.16.0-a-faire-groupes-etat) les branches de tête des PR ouvertes du projet dont la
+ *  tête de famille est dans ce dossier, d'après la dernière liste gardée (GhMyPr.head) ; aucune liste : aucune. Aucun
+ *  appel à gh.
  *  Ne connaît pas : le contenu du panneau, la ligne d'état, les canaux de la page (pushAgents envoie).
- *  Utilisé par : app/controllers/vibecoder (surveyMyPrs), app/controllers/agents (myPrsPush, notifyPrs, takeShowPrs). */
+ *  Utilisé par : app/controllers/vibecoder (surveyMyPrs), app/controllers/agents (myPrsPush, notifyPrs, takeShowPrs),
+ *  app/controllers/todo (prHeads). */
 import type { AgentView, MyPr } from 'shared/bridge';
 import { agentList } from 'core/config';
 import { familyGroups } from 'core/family';
@@ -67,6 +71,10 @@ export function showMyPrs(): void {
   showPrs = true;
   if (agent) openConversation(agent.id);   // montre le panneau et renvoie la liste des agents
   else pushAgents();
+}
+
+export function prHeads(_dir: string): string[] {
+  throw new Error('not implemented');
 }
 
 export function takeShowPrs(): boolean {

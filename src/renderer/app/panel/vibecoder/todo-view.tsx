@@ -4,7 +4,11 @@
  *  sa phrase de contexte (sa source, lue dans le fichier, n'est pas affichée : retour d'essai du 3 déc.) ; grisé
  *  (todoBlocked de core/vibecoder, avec onBase et root) : lancé, sa branche dite sur sa ligne ; en attente d'une
  *  dépendance, « attend : <titre> » sur sa ligne ; aucun agent du projet sur la copie principale (ni sur la base),
- *  dit une seule fois, au-dessus de la liste. Un clic sur un élément cliquable : onPick(rang) (panel-app :
+ *  dit une seule fois, au-dessus de la liste. Groupes et état (note 0.16.0-a-faire-groupes-etat) : les sous-tâches en
+ *  retrait sous leur groupe ; un groupe sans sous-tâche libre (noFree) grisé sans raison sur sa ligne ; un élément
+ *  lancé dit son état et sa branche (« en cours · feat/x », « à tester · feat/x », « fait · feat/x » ; lancé seul :
+ *  « lancé : feat/x », comme avant) ; un élément pas lancé n'en dit rien. Un clic sur un élément cliquable, groupe,
+ *  sous-tâche ou tâche : onPick(rang) (panel-app :
  *  le champ de la nouvelle demande rempli, l'agent sur la base montré au besoin ; sinon la racine montrée, sa carte
  *  Créer tenue par la page). Un seul autre geste : ouvrir le
  *  fichier dans l'éditeur (onOpen) ; aucun bouton pour ajouter, retirer ou réordonner. Aucun élément : une phrase.

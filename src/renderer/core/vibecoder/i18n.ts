@@ -59,7 +59,9 @@
  *  les phrases de la vue (aucune PR, CI, revue, « prête à fusionner », le repère d'une PR qui t'attend, pick).
  *  À faire (note 0.16.0-a-faire) : le groupe todo — l'icône de l'en-tête (title, open, close, son compte), la vue (aucun
  *  élément, les sources, lancé, aucun agent sur la base, ouvrir le fichier, pick) ; note 0.16.0-a-faire-worktree-dependances :
- *  waits(titre), « attend : <titre> », et noBase devenu « Aucun agent du projet sur la copie principale ».
+ *  waits(titre), « attend : <titre> », et noBase devenu « Aucun agent du projet sur la copie principale » ; note
+ *  0.16.0-a-faire-groupes-etat : state(état, branche), « en cours · <branche> », « à tester · <branche> »,
+ *  « fait · <branche> » (lancé seul : launched, inchangé).
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId,

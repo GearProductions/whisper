@@ -55,7 +55,9 @@
  *  montrée au besoin, rien ne lui est envoyé, sa carte Créer tenue ici (le nom proposé, le rang ; skills-bar held),
  *  oubliée quand l'agent affiché change ; Nouveau worktree réussi avec ce rang : le nom envoyé et le texte de
  *  l'élément (pris dans le relevé au clic) retenus, et le premier agent montré sur cette branche (son relevé) a son
- *  champ rempli, une fois ; aucun canal ni champ de relevé de plus,
+ *  champ rempli, une fois ; aucun canal ni champ de relevé de plus ; note 0.16.0-a-faire-groupes-etat : le rang
+ *  retenu garde aussi le texte pris au clic, et n'est envoyé (args.todo) que si l'élément de ce rang a encore ce texte
+ *  au relevé (todoHeld : un groupe, ses sous-tâches libres comprises) ; sinon la demande part sans lien,
  *  l'historique à la place du fil dans la colonne de VibeCoder (🕘), ⚙ Réglages : la page des réglages
  *  (SettingsPage, par-dessus l'écran) ouverte par conv.settings(null), les micros énumérés ici (listInputs) ;
  *  un réglage ou une commande (onSet, onRun) passe par conv.settings(op), qui rend la page relue, montrée à
