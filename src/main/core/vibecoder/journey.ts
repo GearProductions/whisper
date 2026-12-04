@@ -646,7 +646,7 @@ export function vibeView(input: JourneyInput): VibeView {
     pause = !note ? null
       : first && note.mark !== 'ok' ? 'note'
         : refused ? `withdrawn:${refused}`
-          : ready && !unread && ((!first && !begun && !commitMd) || relook) ? 'invariants'
+          : ready && !unread && ((!first && !begun && !commitMd && invariants.length > 0) || relook) ? 'invariants'
             : done.modules && !checks && !ponytail && !pr ? 'modules'
               : null;
     next = {
@@ -656,9 +656,10 @@ export function vibeView(input: JourneyInput): VibeView {
       // et la pause après eux dit où l'on en est.
       invariants: !invariants.length ? 'invariants' : unread && !first ? 'read-invariants' : pause === 'invariants' ? 'vibe'
         : commitMd ? 'commit' : dirty.length ? 'commit-prepare' : null,
-      // À la pause après les invariants (sans ligne « → invariant », l'étape Invariants est déjà faite) : Vibe. Sinon Générer les modules tant qu'il en reste un pas commencé (un à un sur sa
+      // À la pause après les invariants : Vibe. Le premier commit pas fait (sans test de la branche : pas de pause) : Préparer le commit,
+      // puis Commiter. Sinon Générer les modules tant qu'il en reste un pas commencé (un à un sur sa
       // ligne, au choix), puis Prouver les invariants (avant Commiter les modules), puis Commiter les modules.
-      modules: pause === 'invariants' ? 'vibe' : commitMd ? 'commit' : unstarted ? 'modules' : !proved ? 'prove'
+      modules: pause === 'invariants' ? 'vibe' : commitMd ? 'commit' : !first && !begun && !unread && dirty.length ? 'commit-prepare' : unstarted ? 'modules' : !proved ? 'prove'
         : modules.some((m) => m.uncommitted) ? 'commit-modules' : pending ? 'commit-prepare' : null,
       // Lancer les vérifications demande aussi la ponytail review (F-115) : elle n'a plus son bouton. À la pause après les modules : Vibe.
       revue: pause === 'modules' ? 'vibe' : !checksOk || !ponytail ? 'checks' : fixups ? 'fixups' : null,

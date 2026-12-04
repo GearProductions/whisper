@@ -425,7 +425,7 @@ lui redire à chaque étape (« fais la note », « c'est bon, commit et passe a
 suivant », « replie les fixups et sors la PR ») : VibeCoder, l'écran de
 l'appli, montre pour l'agent affiché où en est
 le travail. Le système enchaîne les étapes : vous validez la note, vous
-regardez aux deux pauses, vous répondez aux questions `[toi]`, et le reste se
+regardez aux pauses, vous répondez aux questions `[toi]`, et le reste se
 demande à l'agent, qui lance les actions (le bon message, avec le bon skill et
 le bon modèle) par la CLI de VibeCoder. Un seul parcours, pour **créer**
 une feature sur la branche du dossier de l'agent comme pour **relire** une PR
@@ -1369,8 +1369,11 @@ tout seul) ; plus rien n'attend vos validations autres que celle de la note. Les
 rythmes ne diffèrent que par leurs pauses :
 
 - **Le rythme par défaut, deux pauses.** La première après les invariants, avant
-  le premier commit : vous vérifiez ce qui a été posé (la forme, les invariants),
-  rien n'est encore commité, puis vous reprenez et le premier commit part. La seconde après les modules, avant la revue : vous essayez à
+  le premier commit, seulement si le ticket a écrit ou changé un test d'invariant :
+  vous vérifiez ce qui a été posé (la forme, les invariants), rien n'est encore
+  commité, puis vous reprenez et le premier commit part. Sans test d'invariant
+  (règles déjà tenues par des tests existants, ticket de textes), rien de neuf à
+  regarder : pas de pause, le premier commit part tout de suite. La seconde après les modules, avant la revue : vous essayez à
   l'écran, sans que les tokens de la revue soient déjà dépensés ; si c'est bon,
   vous reprenez, et la revue, la PR et la CI suivent. À une pause le moteur est
   arrêté, le bouton dit *Reprendre* et la ligne d'état dit quoi regarder (« Regardez vos

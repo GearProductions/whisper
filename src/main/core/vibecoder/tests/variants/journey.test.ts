@@ -2223,10 +2223,61 @@ describe('le contrôle en trois points (0.16.0)', () => {
       expect(vibeView(ready({ marks: MARKED, repo: repo([HELLO_PATH], [FIRST]) })).pause ?? null).toBeNull();
     });
 
-    it('sans ligne « → invariant », la Forme posée, pas encore de commit : la pause (la forme est à voir) ; le premier commit fait : plus de pause', () => {
-      const before = noInv({ repo: repo() });
-      expect([before.pause, primary(before)]).toEqual(['invariants', 'vibe']);
+    it('sans ligne « → invariant », la Forme posée, pas encore de commit : pas de pause, Préparer le commit ; le premier commit fait : plus de pause', () => {
+      const before = noInv({ repo: repo([NOTE_PATH]) });
+      expect([before.pause ?? null, primary(before)]).toEqual([null, 'commit-prepare']);
       expect(noInv().pause ?? null).toBeNull();
+    });
+
+    // Sans test d'invariant de la branche (note 0.16.0-pause-sans-nouveau-test) : rien de neuf à regarder, le premier commit tout de suite.
+    describe('sans test d\'invariant de la branche', () => {
+      const PREMIER = repo([NOTE_PATH, HELLO_PATH]);   // rien de commité
+      const nothing = (over: Partial<JourneyInput> = {}) => vibeView(input({ note, marks: { ...NOTE_OK, nothing: ok(NOTE) }, repo: PREMIER, ...over }));
+      const finished = (id: string) => ({ id, label: id, who: 'agent', state: 'done' as const, since: 4, end: 5, reply: '', permission: null });
+
+      it('✓ Rien à écrire : pas de pause, Préparer le commit', () => {
+        const v = nothing();
+        expect([status(v).invariants, v.pause ?? null, primary(v)]).toEqual(['done', null, 'commit-prepare']);
+      });
+
+      it('la course Écrire les invariants (ou Vérifier l\'alignement) finie, sans test : pas de pause, Préparer le commit', () => {
+        for (const id of ['invariants', 'align']) {
+          const v = nothing({ marks: NOTE_OK, runs: [finished(id)] });
+          expect([v.pause ?? null, primary(v)]).toEqual([null, 'commit-prepare']);
+        }
+      });
+
+      it('aucune ligne « → invariant », la Forme posée : pas de pause, aux deux rythmes', () => {
+        for (const express of [false, true, undefined]) expect(noInv({ repo: PREMIER, express }).pause ?? null).toBeNull();
+      });
+
+      it('commit.md écrit : Commiter, pas Générer les modules', () => {
+        const v = nothing({ outputs: { 'commit.md': out('x') } });
+        expect([v.pause ?? null, primary(v)]).toEqual([null, 'commit']);
+      });
+
+      it('le premier commit fait : Générer les modules', () => {
+        const v = nothing({ repo: repo([], [commit('a', 'Note, forme', [NOTE_PATH])]) });
+        expect([v.pause ?? null, primary(v)]).toEqual([null, 'modules']);
+      });
+
+      it('un module commencé, le premier commit sans la note : Générer les modules, jamais Préparer le commit', () => {
+        expect(primary(nothing({ repo: repo([], [HELLO]) }))).toBe('modules');
+      });
+
+      it('la Forme pas posée ou la note sans son ✓ : ni pause ni commit', () => {
+        const bare = NOTE.slice(0, NOTE.indexOf('## Forme'));
+        const noForme = nothing({ note: { ...note, text: bare }, marks: { note: ok(noteDesign(bare)), nothing: ok(bare) } });
+        expect([noForme.pause ?? null, primary(noForme)]).toEqual([null, 'forme']);
+        const unvalidated = nothing({ marks: { nothing: ok(NOTE) } });
+        expect([unvalidated.pause ?? null, primary(unvalidated)]).toEqual([null, null]);
+      });
+
+      it('un test de la branche : la pause demeure (témoin), aussi sans ligne « → invariant »', () => {
+        const v = vibeView(ready({ repo: PREMIER }));
+        expect([v.pause, primary(v)]).toEqual(['invariants', 'vibe']);
+        expect(noInv({ tests: [test], repo: PREMIER }).pause).toBe('invariants');
+      });
     });
 
     it('les modules faits, ni vérifications ni ponytail review : la pause après les modules', () => {

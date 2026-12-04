@@ -2441,7 +2441,7 @@ créateur ; le relecteur, F-101) :
 **Le contrôle en trois points** (0.16.0, note `0.16.0-controle-en-trois-points` ;
 créateur). L'utilisateur intervient à peu d'endroits : la note qu'il valide
 (ses lignes « → invariant » comprises, F-102), deux pauses où il regarde puis
-reprend, et une question `[toi]` (F-95) ; le reste est fait et contrôlé par le
+reprend (la première seulement si le ticket écrit un test d'invariant), et une question `[toi]` (F-95) ; le reste est fait et contrôlé par le
 système (F-103). Le parcours dit où il se tient (`pause`, au relevé) :
 - **`note`** : un commit porte la note (ou, ignorée par git, la branche a un
   commit) et elle n'a plus son ✓ ;
@@ -2462,8 +2462,14 @@ système (F-103). Le parcours dit où il se tient (`pause`, au relevé) :
   pseudo-code, rien de commité ni de commit préparé, aucun module commencé :
   l'utilisateur regarde ses règles avant que quoi que ce soit soit commité, et
   le premier commit part une fois le moteur repris (c'est alors la prochaine
-  action de l'étape Invariants, encore en cours). Sans ligne « → invariant »,
-  elle se tient de même, la Forme posée (c'est elle qui est à voir). Le premier
+  action de l'étape Invariants, encore en cours). **Seulement si la branche a
+  écrit ou changé un test d'invariant** (au moins un fichier de test d'invariant
+  parmi ses tests) : sans (✓ *Rien à écrire*, la course *Écrire les invariants*
+  finie sans test, aucune ligne « → invariant »), il n'y a rien de neuf à
+  regarder, pas de pause, et le premier commit part tout de suite : la prochaine
+  action de l'étape Modules est *Préparer le commit*, puis *Commiter*, jamais
+  *Générer les modules* tant qu'il n'est pas fait ; rien ne dit la pause
+  sautée (l'étape Invariants dit déjà « rien à écrire » ou zéro test). Le premier
   commit fait, ou un commit préparé : plus cette pause ;
 - **`modules`** : l'étape Modules faite, la Revue pas commencée (ni
   vérifications ni ponytail review) ;
@@ -2972,9 +2978,11 @@ par *Arrêter*, l'orchestrateur ne lance ni n'arrête rien qu'on ne lui demande,
 l'on peut lancer chaque action d'un clic. Deux **rythmes**, qui ne diffèrent
 que par leurs pauses :
 - **Le rythme par défaut, deux pauses** : après les invariants, avant le
-  premier commit (l'utilisateur vérifie ce qui a été posé, la forme et les
-  invariants, rien n'étant encore commité, puis reprend : le premier commit
-  part alors) et après les modules (il essaie à l'écran, avant que les tokens de la
+  premier commit, **seulement si le ticket a écrit ou changé un test d'invariant**
+  (l'utilisateur vérifie ce qui a été posé, la forme et les invariants, rien
+  n'étant encore commité, puis reprend : le premier commit part alors ; sans
+  test d'invariant, rien de neuf à regarder, le premier commit part tout de
+  suite) et après les modules (il essaie à l'écran, avant que les tokens de la
   revue soient dépensés ; si c'est bon, il reprend, et la revue, la PR et la CI
   suivent). Une pause est l'arrêt du moteur comme par *Arrêter* : l'appli le
   tient dès que le relevé dit que le parcours s'y trouve (F-100), la demande
@@ -4660,8 +4668,9 @@ relire, une PR d'essai sur GitHub)
 - **S-78** Le contrôle en trois points (0.16.0) : une note vérifiée sans rien de
   bloquant, puis validée (*Vérifier*, puis *Valider la note*, deux gestes) → le moteur
   part seul, le bouton à côté de la ligne d'état dit *Arrêter* (plus de bouton *Vibe*) ; au
-  rythme par défaut, il s'arrête après les invariants (*Reprendre*, la ligne dit
-  quoi regarder), puis après les modules, avant la revue ; *Express* allumé à une
+  rythme par défaut, il s'arrête après les invariants quand le ticket a écrit un
+  test d'invariant (*Reprendre*, la ligne dit quoi regarder ; sans test, le
+  premier commit part tout de suite), puis après les modules, avant la revue ; *Express* allumé à une
   pause → il repart sans autre clic et ne s'arrête plus jusqu'à la PR ; l'appli
   relancée → le rythme par défaut, rien d'écrit dans les réglages, le moteur arrêté
   (*Reprendre*, il ne repart pas seul). Le ✓ de la Forme retiré à la main (un clic sur le badge de l'étape) → le
