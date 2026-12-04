@@ -45,6 +45,9 @@
  *  failed ou stopped, sa réponse) ; null : ni l'une ni l'autre, ou la demande n'a plus de course (file vidée, invalide, agent oublié).
  *  La course Commit (commit) : l'appli efface <sorties>/commit.md à sa fin si le commit est passé (HEAD a bougé depuis son départ ;
  *  dropCommitMessage) — le skill ne l'efface pas.
+ *  La course Commiter les modules (commit-modules ; note 0.16.0-commit-message-du-ticket) : l'appli efface
+ *  <sorties>/commit-message.txt à son départ (startRun, une fois partie : pas retenue), avant que l'agent ne parte —
+ *  jamais le message d'un ticket ou d'un passage d'avant ; aucune autre sortie touchée.
  *  Les deux rythmes (note 0.16.0-controle-en-trois-points), en mémoire avec le mode : expressOn (le rythme express de
  *  l'agent ; absent : par défaut), setExpress (le régler : l'interrupteur Express du fil d'Ariane) ; vibeStart(agent, released) retient la pause
  *  d'où l'utilisateur relance (celle du dernier relevé : elle n'est plus tenue) ; pauseVibe(agent, view), à chaque
@@ -361,6 +364,7 @@ export function startRun(
     sessionId: def.id === 'answers' ? runs.get(key)?.sessionId ?? null : null, guard: guardOf(def.id, agent.dir),
   };
   if (def.id === 'commit') run.head = { dir: agent.dir, before: gitRun(agent.dir)(['rev-parse', 'HEAD']) };
+  if (def.id === 'commit-modules') fs.rmSync(path.join(vibeOutDir(agent.id), 'commit-message.txt'), { force: true });   // le message de ce passage, écrit à neuf
   runs.set(key, run);   // tout de suite : un second clic la voit (blockedBy)
   signalFollow(agent.id);   // le robot clignote dès le départ
   const entry: AgentConfig = {

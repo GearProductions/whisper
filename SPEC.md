@@ -1505,6 +1505,10 @@ conversation ; note `0.9.0-actions-independantes.md`).
   les commandes du projet derrière le préfixe de l'agent (`{{prefix}}`, comme
   `verifier` et `commiter-modules`). *Commit* ne supprime plus `commit.md` : à
   la fin de la course, si `HEAD` a bougé depuis son départ, l'appli l'efface.
+  *Commiter les modules* (`commit-modules`) : au départ de la course (pas si
+  elle est retenue), l'appli efface `commit-message.txt` de ses sorties, avant
+  que l'agent ne parte ; le skill l'écrit à neuf avant chaque commit, jamais le
+  message d'un ticket ou d'un passage d'avant. Aucune autre sortie n'est touchée.
 - **Son dossier temporaire** (0.15.0, I-58 ; `controllers/run-tmp`,
   `runEnv` et `tmpLine` de `core/vibecoder/run-tmp`) : chaque course a le sien,
   `<sorties de l'agent>/tmp/<clé de la course>`, que Claude Code reçoit par
