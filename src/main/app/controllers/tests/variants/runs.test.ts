@@ -301,7 +301,7 @@ describe('Commit : commit.md effacé par l’appli', () => {
 // que rien ne la retient ; jamais le message d'un ticket ou d'un passage d'avant, aucune autre sortie touchée.
 describe('Commiter les modules : commit-message.txt effacé au départ', () => {
   const msg = () => path.join(out, 'commit-message.txt');
-  async function go(id: string, first?: string) {
+  async function go(id: string, first?: string, left = true) {
     const { startRun } = await open();
     const { loadConfig, vibeActions } = await import('app/settings');
     const { agentList, vibeLang } = await import('core/config');
@@ -310,15 +310,9 @@ describe('Commiter les modules : commit-message.txt effacé au départ', () => {
     const agent = agentList(cfg)[0];
     const start = (what: string) => startRun(agent, defs.find((d) => d.id === what)!, { text: `/vibecoder:${what === 'commit-modules' ? 'commiter-modules' : what} fr out`, images: [] }, cfg);
     if (first) expect(start(first)).toEqual({ ok: true });
-    write(msg(), 'feat: un ticket d’avant\n');
+    if (left) write(msg(), 'feat: un ticket d’avant\n');
     return start(id);
   }
-
-  it('un commit-message.txt laissé : effacé au départ de commit-modules', async () => {
-    expect(await go('commit-modules')).toEqual({ ok: true });
-    await settle();
-    expect(fs.existsSync(msg())).toBe(false);
-  });
 
   it('effacé avant que son message parte : déjà absent au retour de startRun, le faux SDK ne le voit plus', async () => {
     expect(await go('commit-modules')).toEqual({ ok: true });
@@ -329,13 +323,7 @@ describe('Commiter les modules : commit-message.txt effacé au départ', () => {
   });
 
   it('aucun fichier laissé : la course part, sans erreur', async () => {
-    const { startRun } = await open();
-    const { loadConfig, vibeActions } = await import('app/settings');
-    const { agentList, vibeLang } = await import('core/config');
-    const cfg = loadConfig();
-    const def = vibeActions(vibeLang(cfg)).find((d) => d.id === 'commit-modules')!;
-    fs.mkdirSync(out, { recursive: true });
-    expect(startRun(agentList(cfg)[0], def, { text: '/vibecoder:commiter-modules fr out', images: [] }, cfg)).toEqual({ ok: true });
+    expect(await go('commit-modules', undefined, false)).toEqual({ ok: true });
     await settle();
     expect(turn('/vibecoder:commiter-modules')).toBeDefined();
   });
@@ -355,12 +343,7 @@ describe('Commiter les modules : commit-message.txt effacé au départ', () => {
     expect(fs.existsSync(msg())).toBe(true);
     turn('/vibecoder:forme')!.finish('ok');
     await settle();
-    const { startRun } = await open();
-    const { loadConfig, vibeActions } = await import('app/settings');
-    const { agentList, vibeLang } = await import('core/config');
-    const cfg = loadConfig();
-    write(path.join(out, 'commit.md'), 'feat: x\n');
-    startRun(agentList(cfg)[0], vibeActions(vibeLang(cfg)).find((d) => d.id === 'commit')!, { text: '/vibecoder:commit fr out', images: [] }, cfg);
+    await go('commit');
     await settle();
     expect(fs.existsSync(msg())).toBe(true);
   });
