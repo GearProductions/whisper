@@ -105,9 +105,10 @@
  *    contenu d'aujourd'hui de l'étape, stepContents) — le contenu changé, ou l'étape revalidée à la main (le retrait
  *    oublié) : plus cette pause ; 'withdrawn:invariants' aussi tant qu'un test d'invariant de la branche est noté
  *    « À revoir » par l'utilisateur (sa marque 'ko', pour son contenu d'aujourd'hui : le test corrigé ou revalidé, plus
- *    cette pause) ; sinon 'invariants', avant le premier commit : la note et la Forme faites, les tests
- *    d'invariants prêts (alignés ou chaque cas validé à la main ; sans ligne « → invariant », rien à attendre) et lus,
- *    rien de commité ni de commit préparé (commit.md : le moteur a été repris, le premier commit est en route), aucun
+ *    cette pause) ; sinon 'invariants', avant le premier commit, seulement si la branche a un test d'invariant (sans :
+ *    ✓ Rien à écrire, la course finie sans test, ou sans ligne « → invariant », rien de neuf à regarder : pas de pause,
+ *    le premier commit tout de suite ; note 0.16.0-pause-sans-nouveau-test) : la note et la Forme faites, les tests
+ *    d'invariants prêts (alignés ou chaque cas validé à la main) et lus, rien de commité ni de commit préparé (commit.md : le moteur a été repris, le premier commit est en route), aucun
  *    module commencé — l'utilisateur regarde ses règles avant que quoi que ce soit soit commité, et le premier commit
  *    part une fois le moteur repris ; le premier commit fait : plus cette pause — sauf quand les tests changent après ce
  *    premier regard (l'étape Invariants validée pour un autre contenu, 'changed' : une correction, un test que
@@ -117,7 +118,8 @@
  *    null ; le relecteur : toujours null ; express (recopié de l'entrée) n'y change rien, c'est holdsPause de vibe-mode
  *    qui tranche ; done et next ne dépendent pas du retrait (l'étape reste faite, ses actions à la main restent) ;
  *  - Vibe (le moteur, repris à une pause) : la prochaine action d'une pause 'invariants' (de l'étape Invariants, encore
- *    en cours ; de l'étape Modules sans ligne « → invariant ») ou 'modules' ; masquée à une
+ *    en cours) ou 'modules' ; l'étape Invariants faite sans test de la branche, le premier commit pas fait : la
+ *    prochaine action de l'étape Modules est Préparer le commit, puis Commiter, jamais Générer les modules ; masquée à une
  *    pause 'withdrawn:<étape>' (refused : « étape refusée », comme unvalidated pour la note sans son ✓), elle revient
  *    quand la pause est levée : Reprendre n'est proposé ni à l'écran ni par la CLI tant que le retrait tient ; Vérifier la
  *    conception (design-check : Vérifier, un geste à part de Valider la note) proposée en créateur dès que la note est
