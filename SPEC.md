@@ -2049,7 +2049,8 @@ créateur ; le relecteur, F-101) :
    qu'il ne connaît pas, qui l'utilise, sa ligne « variants : » et ses cas ; la
    mise en page que lit l'écran ne change pas (le chemin en début de ligne, les
    suites indentées, une ligne vide entre deux entrées) ; une retouche, à n'importe quelle étape,
-   modifie la note et les squelettes ensemble, sans les régénérer ; un écart
+   modifie la rubrique « Forme » de la note et les squelettes ensemble, sans les
+   régénérer ; les autres rubriques de la note ne changent pas, son ✓ reste ; un écart
    d'alignement de la forme se corrige sans être remonté. Puis la Forme est
    validée par le système (squelettes posés), le badge de l'étape porte son ✓
    (F-93, F-102) ; plus de bouton *Valider la forme* à l'écran : le geste à la

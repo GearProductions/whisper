@@ -879,9 +879,10 @@ relire une PR (le relecteur, plus bas) :
    carte du commit proposé à l'écran) ; *Replier les fixups*, à la Revue, le fond dans son commit.
    La PR déjà ouverte : un nouveau commit qui dit pourquoi, pas de fixup. Un projet
    en historique simple (voir *Modules*) : toujours un commit ordinaire, rien à replier.
-   Une retouche de la forme, à n'importe quelle étape, change la note et les
-   squelettes ensemble (on modifie, on ne régénère pas) ; l'étape n'attend aucun
-   clic de vous.
+   Une retouche de la forme, à n'importe quelle étape, change la rubrique « Forme »
+   de la note et les squelettes ensemble (on modifie, on ne régénère pas) ; les
+   autres rubriques de la note ne changent pas, son ✓ reste ; l'étape n'attend
+   aucun clic de vous.
 3. **Invariants** : *Écrire les invariants (rouges)*, d'après la note ou
    d'après la note, à partir des squelettes
    — dans la même action, l'alignement ne regarde que les invariants (chaque
