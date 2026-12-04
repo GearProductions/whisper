@@ -95,8 +95,8 @@ export function mergeProject(current: string, proposal: string): string | null {
 }
 
 // Le fichier du projet → où il tient sa liste À faire : 'github' pour `"todo": "github"`, sinon 'file'.
-export function todoSource(_text: string | null | undefined): 'file' | 'github' {
-  throw new Error('not implemented');
+export function todoSource(text: string | null | undefined): 'file' | 'github' {
+  try { return (JSON.parse(text ?? '') as { todo?: unknown } | null)?.todo === 'github' ? 'github' : 'file'; } catch { return 'file'; }
 }
 
 // `distrobox enter <box> … --` en tête de la commande de l'agent : ce préfixe ; sinon [].

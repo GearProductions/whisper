@@ -259,6 +259,18 @@ l'en-tête de la fenêtre :
   clic sur le groupe lance d'un coup toutes ses sous-tâches libres, sur une même
   branche ; le groupe disparaît avec sa dernière sous-tâche livrée. Un
   `Dépend de` peut viser un groupe ou une sous-tâche.
+  **Dans les issues GitHub** : avec `"todo": "github"` dans
+  `.vibecoder/project.json` (à la main, ou par l'agent ; aucun bouton), la liste
+  est celle des **issues ouvertes du dépôt** (100 au plus, lues en fond par
+  `gh issue list`, une fois par minute au plus), au lieu de `a-faire.md`, qui
+  reste sur le disque, intact. Mêmes gestes, même état déduit ; « #42 » devant
+  le titre. Un groupe est une issue qui liste ses sous-issues en lignes
+  `- [ ] #13`, une dépendance une ligne `Dépend de : #12`. Le champ rempli
+  porte « #42 Titre » ; à *Créer*, l'appli note `#42 → branche` dans
+  `a-faire-issues.md`, à côté de `a-faire.md`, sans rien écrire sur GitHub. La
+  note garde le numéro (`Issues : #42`) et la PR porte `Closes #42` : l'issue
+  se ferme à la fusion. L'agent crée une issue par `gh issue create` ; le lien
+  *Ouvrir les issues* ouvre la page des issues du dépôt.
 - **Chercher** (en haut à droite, **Ctrl+K**) : la **palette**, par portées
   (*Tout*, *Agents*, *Branches*, *PR* ; **Tab** : la portée suivante). Les
   agents par dépôt, avec leurs worktrees et leurs PR, chacun son étape et son

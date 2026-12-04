@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { VibeTodo } from 'shared/bridge';
 import { TITLE_MAX, TODO_FILE, TODO_MAX, parseTodo, todoRule, todoStates, todoTarget, withBranch, withoutBranch } from 'core/vibecoder';
 
 const THREE = [
@@ -291,6 +292,35 @@ describe('todoTarget', () => {
   });
 });
 
+describe('todoTarget : issues', () => {
+  const it0 = (title: string, issue: number, extra: Partial<VibeTodo> = {}): VibeTodo => ({ title, context: '', branch: null, issue, ...extra });
+  const items: VibeTodo[] = [
+    it0('Libre', 12),
+    it0('Groupe', 20, { kind: 'group' }), it0('S1', 21, { kind: 'sub' }), it0('S2', 22, { kind: 'sub', branch: 'b' }),
+    it0('S3', 23, { kind: 'sub', waits: 'Libre' }), it0('S4', 24, { kind: 'sub' }),
+    it0('Tout lancé', 30, { kind: 'group' }), it0('L1', 31, { kind: 'sub', branch: 'b3' }),
+  ];
+  const at = (title: string) => items.findIndex((i) => i.title === title);
+  it('une issue libre : issues, son numéro', () => {
+    expect(todoTarget(items, at('Libre'))).toEqual({ group: null, titles: ['Libre'], issues: [12] });
+  });
+  it('une sous-issue choisie directement : son groupe, son numéro', () => {
+    expect(todoTarget(items, at('S1'))).toEqual({ group: 'Groupe', titles: ['S1'], issues: [21] });
+  });
+  it('un groupe d’issues : les numéros de ses sous-issues libres, pas le sien', () => {
+    expect(todoTarget(items, at('Groupe'))).toEqual({ group: 'Groupe', titles: ['S1', 'S4'], issues: [21, 24] });
+  });
+  it('un groupe dont toutes les sous-issues attendent ou sont lancées : null, comme avant', () => {
+    expect(todoTarget(items, at('Tout lancé'))).toBeNull();
+    expect(todoTarget(items, at('S2'))).toBeNull();
+    expect(todoTarget(items, at('S3'))).toBeNull();
+  });
+  it('des éléments du fichier, sans issue : aucune clé issues', () => {
+    const file = parseTodo('## A\n\n## G\n### S1\n### S2\n');
+    for (const rank of [0, 1, 2]) expect('issues' in todoTarget(file, rank)!).toBe(false);
+  });
+});
+
 describe('withBranch : groupes', () => {
   const text = '## G1\n### S\nc1\n\n## G2\n### S\nc2\n\n## S\nsimple\n';
   it('avec group : la sous-tâche de ce groupe, pas l’homonyme', () => {
@@ -373,6 +403,28 @@ describe('todoStates', () => {
     expect(states[2].state).toBe('launched');
     expect(JSON.stringify(items)).toBe(before);
     expect(todoStates([], facts)).toEqual([]);
+  });
+});
+
+describe('todoRule : source', () => {
+  const file = '/tmp/art/a-faire.md';
+  it('sans source ou file : le texte d’avant', () => {
+    expect(todoRule(file, 'file')).toBe(todoRule(file));
+    expect(todoRule(file)).toContain(file);
+  });
+  it('github : gh issue create, Dépend de : #n, - [ ] #n, ni le fichier ni Branche', () => {
+    const line = todoRule(file, 'github');
+    expect(line.startsWith('VibeCoder:')).toBe(true);
+    expect(line).toContain('gh issue create');
+    expect(line).toContain('Dépend de : #<n>');
+    expect(line).toContain('- [ ] #<n>');
+    expect(line).toMatch(/never (edit|close|comment)/i);
+    expect(line).toMatch(/not done right away/i);
+    expect(line).toMatch(/defect/i);
+    expect(line).not.toContain(file);
+    expect(line).not.toContain('a-faire');
+    expect(line).not.toContain('Branche');
+    expect(line).not.toContain('\n');
   });
 });
 

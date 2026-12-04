@@ -108,15 +108,19 @@ export function todoTarget(items: VibeTodo[], rank: unknown): TodoTarget | null 
   if (typeof rank !== 'number' || !Number.isInteger(rank) || rank < 0) return null;
   const item = items[rank];
   if (!item || item.branch || item.waits) return null;
+  const target = (group: string | null, picked: VibeTodo[]): TodoTarget => {
+    const issues = picked.flatMap((i) => i.issue ?? []);   // les numéros, quand ils en portent ; jamais celui du groupe
+    return { group, titles: picked.map((i) => i.title), ...(issues.length && { issues }) };
+  };
   if (item.kind === 'sub') {
     let g = rank - 1;
     while (items[g]?.kind === 'sub') g--;
-    return items[g]?.kind === 'group' ? { group: items[g].title, titles: [item.title] } : null;
+    return items[g]?.kind === 'group' ? target(items[g].title, [item]) : null;
   }
-  if (item.kind !== 'group') return { group: null, titles: [item.title] };
-  const titles: string[] = [];
-  for (let i = rank + 1; items[i]?.kind === 'sub'; i++) if (!items[i].branch && !items[i].waits) titles.push(items[i].title);
-  return titles.length ? { group: item.title, titles } : null;
+  if (item.kind !== 'group') return target(null, [item]);
+  const free: VibeTodo[] = [];
+  for (let i = rank + 1; items[i]?.kind === 'sub'; i++) if (!items[i].branch && !items[i].waits) free.push(items[i]);
+  return free.length ? target(item.title, free) : null;
 }
 
 export type TodoFacts = { branches: string[]; open: string[]; merged: string[] };
@@ -147,7 +151,16 @@ export function withoutBranch(text: string, branch: string): string | null {
   return lines.filter((_, n) => !drop.some((i) => n >= i.start && n < i.end)).join(eol);
 }
 
-export function todoRule(file: string, _source: 'file' | 'github' = 'file'): string {
+export function todoRule(file: string, source: 'file' | 'github' = 'file'): string {
+  if (source === 'github') {
+    return 'VibeCoder: the project\'s to-do list is the repository\'s open GitHub issues, shown by VibeCoder\'s "To do" view. '
+      + 'Add an item by creating the issue yourself with `gh issue create` (your own permissions): a short title, then a sentence of context in its body. '
+      + 'To make an issue wait for another, add a line `Dépend de : #<n>` in its body (one line per dependency; it stays greyed out until that issue is closed). '
+      + 'To split an issue into sub-tasks, make it a group: create each sub-issue, then list them in the group\'s body, one line `- [ ] #<n>` each. '
+      + 'Never edit, close or comment an issue: it closes when its pull request is merged. '
+      + 'Create an issue when the user asks for something that is not done right away, '
+      + 'and when you notice a defect on the way that is not yours to fix now; do not create one for what you do straight away.';
+  }
   return `VibeCoder: the project's to-do list is the Markdown file ${file} (outside the repository, shared by its worktrees; `
     + 'the Artifacts panel does not list it), kept with your ordinary tools (Read, Edit, Write) and read by VibeCoder\'s "To do" view. '
     + 'One item per `## <short title>` heading, then one sentence of context, then a line `Source : demande | défaut | revue` '

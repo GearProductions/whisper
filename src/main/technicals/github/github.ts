@@ -31,7 +31,7 @@ import type { VibeCi, VibeReview, VibeReviews } from 'shared/bridge';
 import { okRef } from 'technicals/git';
 
 // Les seules sous-commandes lancées : en lecture.
-export const GH_READ = [['pr', 'view'], ['pr', 'list']] as const;
+export const GH_READ = [['pr', 'view'], ['pr', 'list'], ['issue', 'list']] as const;
 // La seule commande gh api : exacte (lire son identifiant, login).
 export const GH_LOGIN = ['api', 'user', '--jq', '.login'] as const;
 
@@ -170,7 +170,10 @@ export function githubReader(run: GhRun) {
     },
     // Les issues ouvertes du dépôt, 100 au plus, dans l'ordre de GitHub (gh issue list) ; null : gh en échec.
     async openIssues(): Promise<GhIssue[] | null> {
-      throw new Error('not implemented');
+      const l = parse(await run(['issue', 'list', '--limit', '100', '--json', 'number,title,body']));
+      if (!Array.isArray(l)) return null;
+      return l.filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && okNumber((p as Record<string, unknown>).number))
+        .map((p) => ({ number: p.number as number, title: typeof p.title === 'string' ? p.title : '', body: typeof p.body === 'string' ? p.body : '' }));
     },
     // L'identifiant GitHub de l'utilisateur (gh api user), ou null.
     async login(): Promise<string | null> {

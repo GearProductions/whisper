@@ -333,6 +333,8 @@ const fr = {
     waits: (title: string) => `Attend : ${title}`,
     noBase: 'Aucun agent du projet sur la copie principale',
     openFile: 'Ouvrir le fichier',
+    openIssues: 'Ouvrir les issues',
+    emptyIssues: 'Aucune issue ouverte pour ce projet.',
     pick: (title: string) => `Lancer « ${title} »`,
   },
 };
@@ -583,6 +585,8 @@ const en: Strings = {
     waits: (title) => `Waiting for: ${title}`,
     noBase: 'No agent of the project on the main copy',
     openFile: 'Open the file',
+    openIssues: 'Open the issues',
+    emptyIssues: 'No open issue for this project.',
     pick: (title) => `Start “${title}”`,
   },
 };

@@ -289,7 +289,7 @@ import { addArtifacts, artifactFile, artifactFiles, copyArtifact, listArtifacts,
 import { copyArtifacts, duplicateArtifacts, moveArtifacts, newArtifact, renameArtifact, trashArtifacts } from './artifact-ops';
 import { prepareMessage } from './conversation';
 import { surveyMyPrs } from './my-prs';
-import { dropTodo, markTodo, openTodo, todoView } from './todo';
+import { dropTodo, markIssues, markTodo, openTodo, todoSourceOf, todoView } from './todo';
 import { createWorktree } from './recipe';
 import { SOCKET_DOWN, screenSend, socketDown } from './socket';
 import { expressOn, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
@@ -358,7 +358,11 @@ const gitCache = new Map<string, { key: string; at: number; value: GitState | nu
 const directs = new Map<string, Record<string, NonNullable<VibeAction['direct']>>>();  // par agent : ses actions directes (F-114)
 const prsFound = new Map<string, { mine: unknown[]; review: unknown[]; all: unknown[] } | false>();   // les PR ouvertes, par agent (la dernière réponse de gh ; false : en échec)
 const requests = new Map<string, { text: string; branch?: string; todo?: TodoTarget }>();  // new-request : la demande partie, par agent (en mémoire), puis sa branche ; todo : la cible À faire d'où elle vient (son groupe, ses titres)
-const markTarget = (dir: string, t: TodoTarget | undefined, branch: string) => t?.titles.forEach((title) => markTodo(dir, title, branch, t.group));   // Créer : la ligne Branche sous chaque titre de la cible
+// Créer : la ligne Branche sous chaque titre de la cible ; une cible à numéros (issues GitHub) : « #n → branche » dans le fichier des issues lancées
+const markTarget = (dir: string, t: TodoTarget | undefined, branch: string) => {
+  if (t?.issues) markIssues(dir, t.issues, branch);
+  else t?.titles.forEach((title) => markTodo(dir, title, branch, t.group));
+};
 const clicked = new Map<string, string>();     // par agent : l'empreinte de la conception de la note au départ de la dernière course design-check, quel que soit le geste qui l'a lancée
 const designSeen = new Map<string, number>();  // par agent : le départ de la dernière course design-check dont la fin est rangée
 const noteSeen = new Map<string, number>();    // par agent : le départ de la dernière course Rédiger la note / Envoyer les réponses dont la fin est rangée
@@ -1448,7 +1452,7 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
       const parent = worktreeParent(agent);
       const r = await removeWorktreeChild(agent);
       const left = view.repo?.branch;   // la branche de l'enfant retiré, sa PR fusionnée : son élément À faire est livré
-      if (r.ok && parent && left && view.pr?.state === 'MERGED') dropTodo(parent.dir, left);
+      if (r.ok && parent && left && view.pr?.state === 'MERGED' && todoSourceOf(agent, cfg) === 'file') dropTodo(parent.dir, left);
       if (!r.ok || !pr || !parent) return { ...r, detail: '' };
       const d = await directRunner({ dir: parent.dir, out: vibeOutDir(parent.id), prefix: agentPrefix(parent, cfg) }).dropPrBranch(pr);
       return d.ok ? { ...r, detail: d.detail } : d;
@@ -1460,7 +1464,7 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
     // toBase ne réussit que sur une PR fusionnée : la branche quittée est livrée, son élément À faire retiré.
     job = async () => {
       const r = moved(await clean() ? await run.toBase(branch, base) : refused(DIRTY));
-      if (r.ok) dropTodo(agent.dir, branch);
+      if (r.ok && todoSourceOf(agent, cfg) === 'file') dropTodo(agent.dir, branch);
       return r;
     };
   }
@@ -1719,7 +1723,8 @@ export async function vibeProcess(op: unknown, index?: unknown) {
 // - `gh:c<rang>` : la page du commit sur GitHub, dans le navigateur, d'après
 //   l'origine du dépôt (githubPage, I-32) ; sans origine GitHub, rien ;
 // - `a<i>` : un artefact du projet de l'agent, dans l'éditeur (artifactFile : dans son dossier, sans lien) ;
-// - `todo` : la liste À faire du projet, dans l'éditeur (openTodo : créée vide si elle manque).
+// - `todo` : la liste À faire du projet, dans l'éditeur (openTodo : créée vide si elle manque) ; dans les issues
+//   GitHub : la page des issues du dépôt, dans le navigateur (githubPage + /issues) ; sans origine GitHub, rien.
 export async function openVibeItem(id: unknown, line?: unknown) {
   const cfg = loadConfig();
   const agent = viewAgent(cfg);
@@ -1731,7 +1736,11 @@ export async function openVibeItem(id: unknown, line?: unknown) {
   const git = gitReader(gitRun(agent.dir));
   const commit = itemCommit(view, id);
   if (/^a\d+$/.test(id)) open(artifactFile(agent.id, artifactOf(view, id)));
-  else if (id === 'todo') openTodo(agent, open);
+  else if (id === 'todo') {
+    // la liste dans les issues : leur page sur GitHub (I-32), sans origine GitHub rien ; sinon le fichier
+    if (todoSourceOf(agent, cfg) === 'github') { const page = githubPage(agent.dir, readFile); if (page) shell.openExternal(`${page}/issues`); }
+    else openTodo(agent, open);
+  }
   else if (/^dir:a\d+$/.test(id)) {
     // Montrer dans le dossier : le gestionnaire de fichiers, le fichier choisi, jamais ouvert (un script se lancerait).
     const file = artifactFile(agent.id, artifactOf(view, id.slice(4)));

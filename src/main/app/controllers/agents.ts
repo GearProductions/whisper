@@ -50,7 +50,7 @@ import { conversationShown, inConversation, openConversation } from 'app/windows
 import { conversationProgress, refreshConversation } from './conversation';
 import { readFile, stopAgentProcesses } from './processes';
 import { projectArtifactsDir } from './artifacts';
-import { todoFile } from './todo';
+import { todoFile, todoSourceOf } from './todo';
 import { myPrsPush, notifyPrs, takeShowPrs } from './my-prs';
 import { robotEnv } from 'core/commands';
 import { closeRuns, runSignalOf, runsFollow, runsShown, runTasksOf, vibeOn } from './runs';
@@ -212,7 +212,7 @@ export function launchOptions(agent: AgentConfig, cfg: Config) {
   const flow = lastView(agent.id)?.flow ?? agentVibe(agent).flow;
   // Un créateur développe par le parcours de VibeCoder, d'office (flowRule) ; un relecteur ne modifie pas la branche.
   // Les deux rôles : la liste À faire du projet (todoRule), dont le fichier est celui du dépôt, même pour un worktree.
-  const rule = [questionsRule(vibeOutDir(agent.id)), roleRule(flow), ...(flow === 'create' ? [flowRule()] : []), todoRule(todoFile(agent.dir))].join('\n\n');
+  const rule = [questionsRule(vibeOutDir(agent.id)), roleRule(flow), ...(flow === 'create' ? [flowRule()] : []), todoRule(todoFile(agent.dir), todoSourceOf(agent, cfg))].join('\n\n');
   const access = robotAccess(agent.id);
   return {
     ...(access && { env: robotEnv(process.env, access.port, access.token) }),

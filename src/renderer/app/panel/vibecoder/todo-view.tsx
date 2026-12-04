@@ -28,6 +28,7 @@ type Props = { todo: NonNullable<VibeView['todo']>; t: Strings; onPick(rank: num
 
 export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
   const s = t.todo;
+  const github = todo.source === 'github';
   return (
     <div className="vc-todo">
       {todo.items.length && todo.onBase === null && !todo.root ? <p className="vc-todo-reason">{s.noBase}</p> : null}
@@ -40,7 +41,7 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
             return (
               <li key={rank} className={item.kind === 'sub' ? 'vc-todo-sub' : undefined}>
                 <button type="button" className="vc-todo-item" disabled={blocked !== null} title={s.pick(item.title)} onClick={() => onPick(rank)}>
-                  <span className="vc-todo-title">{item.title}</span>
+                  <span className="vc-todo-title">{item.issue ? `#${item.issue} ${item.title}` : item.title}</span>
                   {item.context ? <span className="vc-todo-context">{item.context}</span> : null}
                   {reason ? <span className="vc-todo-reason">{reason}</span> : null}
                 </button>
@@ -48,8 +49,8 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
             );
           })}
         </ul>
-      ) : <div className="vc-todo-empty">{s.empty}</div>}
-      <button type="button" className="vc-todo-open" onClick={onOpen}>{s.openFile}</button>
+      ) : <div className="vc-todo-empty">{github ? s.emptyIssues : s.empty}</div>}
+      <button type="button" className="vc-todo-open" onClick={onOpen}>{github ? s.openIssues : s.openFile}</button>
     </div>
   );
 }

@@ -5,7 +5,7 @@
  *  Issues GitHub (note 0.16.0-a-faire-issues-github) : un élément qui porte un numéro (VibeTodo.issue) commence par
  *  « #<n> » (« #42 Titre », « - #13 Titre : phrase ») ; whole, un groupe dont subs sont toutes ses sous-issues encore
  *  ouvertes : son numéro aussi ; sinon le titre du groupe sans numéro (son issue ne se ferme pas avec cette PR).
- *  textAt (interne, todoPick et todoHeld) passe whole.
+ *  textAt (interne, todoPick et todoHeld) calcule whole : toutes les sous-tâches qui suivent le groupe sont libres.
  *  todoFree(items, rank): VibeTodo[] — les sous-tâches libres (ni lancées, ni en attente) du groupe de ce rang, dans
  *  l'ordre ; pas un groupe, ou un rang inconnu : aucune.
  *  todoBlocked(item, onBase, root, free?): 'launched' | 'waits' | 'noFree' | 'noBase' | null — pourquoi un élément est
@@ -25,10 +25,14 @@
  *  Utilisé par : app/panel (panel-app), app/panel/vibecoder (todo-view). */
 import type { VibeTodo, VibeView } from 'technicals/bridge';
 
-export function todoText(item: VibeTodo, subs?: VibeTodo[], _whole?: boolean): string {
+// « #n » devant un titre d'issue ; un élément du fichier (sans issue) : le titre seul.
+const named = (s: VibeTodo, numbered = true): string => (numbered && s.issue ? `#${s.issue} ${s.title}` : s.title);
+
+export function todoText(item: VibeTodo, subs?: VibeTodo[], whole?: boolean): string {
   const context = item.context.trim();
-  const head = context ? `${item.title}\n${context}` : item.title;
-  const lines = (subs ?? []).map((s) => (s.context.trim() ? `- ${s.title} : ${s.context.trim()}` : `- ${s.title}`));
+  const title = named(item, item.kind !== 'group' || !!whole);   // un groupe incomplet : son issue ne se ferme pas
+  const head = context ? `${title}\n${context}` : title;
+  const lines = (subs ?? []).map((s) => (s.context.trim() ? `- ${named(s)} : ${s.context.trim()}` : `- ${named(s)}`));
   return [head, ...lines].join('\n');
 }
 
@@ -50,7 +54,12 @@ export function todoBlocked(
 }
 
 // Le texte du champ pour l'élément de ce rang : un groupe emporte ses sous-tâches libres.
-const textAt = (items: VibeTodo[], rank: number, item: VibeTodo): string => todoText(item, todoFree(items, rank));
+const textAt = (items: VibeTodo[], rank: number, item: VibeTodo): string => {
+  const free = todoFree(items, rank);
+  let subs = 0;   // whole : toutes les sous-tâches du groupe sont libres (les fermées ne sont plus dans la liste)
+  while (items[rank + 1 + subs]?.kind === 'sub') subs++;
+  return todoText(item, free, free.length === subs);
+};
 
 // La carte tenue (rang, texte pris au clic) vaut encore : l'élément de ce rang a le même texte au relevé.
 export function todoHeld(todo: VibeView['todo'], hold: { rank: number; text: string }): boolean {

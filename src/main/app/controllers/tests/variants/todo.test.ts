@@ -3,8 +3,11 @@
 // dropTodo (relus à l'instant de l'écriture ; un groupe vidé part avec), l'état de chaque élément lancé (note
 // 0.16.0-a-faire-groupes-etat), openTodo (créé vide au besoin), les liens refusés, les échecs avalés.
 // Sur le vrai contrôleur et de vrais fichiers (userData temporaire, config.json réel) ; faux : Electron (userData),
-// controllers/vibecoder (le dernier relevé de chaque agent, réglé par le cas) et controllers/my-prs (les têtes de PR
-// ouvertes gardées, par dossier de la tête de famille).
+// controllers/vibecoder (le dernier relevé de chaque agent, réglé par le cas ; fromGh : une réponse par clé, gardée
+// jusqu'à `expire`, comme les 60 s), controllers/my-prs (les têtes de PR ouvertes gardées, par dossier de la tête de
+// famille) et technicals/github (ghRun relève le dossier et le préfixe, openIssues rend la réponse du cas).
+// Les issues GitHub (note 0.16.0-a-faire-issues-github) : le réglage `todo` du fichier du projet, la liste lue par gh,
+// les issues lancées, l'état, les lignes des issues fermées retirées, markIssues.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,14 +18,35 @@ import type { AgentConfig } from 'core/agents';
 const fake = vi.hoisted(() => ({
   userData: '', views: {} as Record<string, unknown>,
   heads: {} as Record<string, string[]>, asked: [] as string[],   // les têtes de PR ouvertes gardées, par dossier de la tête de famille
+  cache: new Map<string, { value: unknown }>(), keys: [] as string[], asks: [] as Promise<unknown>[],   // fromGh
+  answers: [] as unknown[], calls: 0, runs: [] as { dir: string; prefix: string[] }[],                    // gh
 }));
 vi.mock('electron', () => ({ app: { getPath: () => fake.userData }, dialog: {} }));
 vi.mock('app/windows', () => ({ conversationNotice: () => {} }));
 vi.mock('app/controllers/agents', () => ({ viewAgent: () => null }));
-vi.mock('app/controllers/vibecoder', () => ({ lastView: (id: string) => fake.views[id] ?? null }));
+vi.mock('app/controllers/vibecoder', () => ({
+  lastView: (id: string) => fake.views[id] ?? null,
+  // une seule demande par clé tant que `expire` n'est pas passé ; jamais attendue (la valeur gardée, sinon null)
+  fromGh: (key: string, ask: () => Promise<unknown>) => {
+    fake.keys.push(key);
+    let hit = fake.cache.get(key);
+    if (!hit) {
+      const entry = { value: null as unknown };
+      fake.cache.set(key, entry);
+      hit = entry;
+      fake.asks.push(ask().then((v) => { entry.value = v; }));
+    }
+    return hit.value;
+  },
+}));
+vi.mock('technicals/github', async (importOriginal) => ({
+  ...await importOriginal<typeof import('technicals/github')>(),
+  ghRun: (dir: string, prefix: string[]) => { fake.runs.push({ dir, prefix }); return () => Promise.resolve(null); },
+  githubReader: () => ({ openIssues: () => { fake.calls++; return fake.answers.length ? Promise.resolve(fake.answers.shift()) : new Promise(() => {}); } }),
+}));
 vi.mock('app/controllers/my-prs', () => ({ prHeads: (dir: string) => { fake.asked.push(dir); return fake.heads[dir] ?? []; } }));
 
-const { dropTodo, markTodo, openTodo, todoFile, todoView: view } = await import('app/controllers/todo');
+const { dropTodo, markIssues, markTodo, openTodo, todoFile, todoSourceOf, todoView: view } = await import('app/controllers/todo');
 const { loadConfig } = await import('app/settings');
 const { projectArtifactsPath } = await import('app/controllers/artifacts');
 
@@ -46,6 +70,12 @@ beforeEach(() => {
   fake.views = {};
   fake.heads = {};
   fake.asked = [];
+  fake.cache.clear();
+  fake.keys = [];
+  fake.asks = [];
+  fake.answers = [];
+  fake.calls = 0;
+  fake.runs = [];
   dir = path.join(fake.userData, 'projet');
   fs.mkdirSync(dir, { recursive: true });
   root = projectArtifactsPath(dir);
@@ -434,5 +464,255 @@ describe('openTodo', () => {
     fs.writeFileSync(path.dirname(root), 'x');
     expect(() => openTodo(agent, open)).not.toThrow();
     expect(opened).toEqual([]);
+  });
+});
+
+// Les issues GitHub : le projet de `dir` porte "todo": "github" dans son fichier du projet.
+describe('les issues GitHub', () => {
+  const ISSUES = [{ number: 7, title: 'Sept', body: 'Texte sept.' }, { number: 9, title: 'Neuf', body: 'Texte neuf.' }];
+  const here = (branch: string, merged?: boolean) => ({ branch, base: 'main', ...(merged !== undefined && { merged }) });
+  const issuesFile = () => path.join(root, 'a-faire-issues.md');
+  const setting = (home: string, json: string) => {
+    fs.mkdirSync(path.join(home, '.vibecoder'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.vibecoder', 'project.json'), json);
+  };
+  const github = (home = dir) => setting(home, '{"todo":"github"}');
+  const arrive = () => Promise.all(fake.asks);
+  const expire = () => { fake.cache.clear(); };   // les 60 s passées : fromGh redemande
+  const titles = (a: AgentConfig = agent) => todoView(a, null).items.map((i) => i.title);
+
+  describe('todoSourceOf', () => {
+    it('un projet sans clé todo, sans fichier ou au fichier illisible : file', () => {
+      setAgents(agent);
+      expect(todoSourceOf(agent, loadConfig())).toBe('file');
+      setting(dir, '{"commands":[]}');
+      expect(todoSourceOf(agent, loadConfig())).toBe('file');
+      setting(dir, 'pas du json');
+      expect(todoSourceOf(agent, loadConfig())).toBe('file');
+    });
+
+    it('"todo": "github" : github', () => {
+      setAgents(agent);
+      github();
+      expect(todoSourceOf(agent, loadConfig())).toBe('github');
+    });
+
+    it('un worktree prend le réglage de sa tête, pas celui de son propre dossier', () => {
+      const child = mk('c', path.join(fake.userData, 'enfant'), 'a1');
+      setAgents(agent, child);
+      github();
+      setting(child.dir, '{}');
+      expect(todoSourceOf(child, loadConfig())).toBe('github');
+      setting(dir, '{}');
+      setting(child.dir, '{"todo":"github"}');
+      expect(todoSourceOf(child, loadConfig())).toBe('file');
+    });
+
+    it('un enfant dont la tête est partie : file', () => {
+      const child = mk('c', path.join(fake.userData, 'enfant'), 'a1');
+      setAgents(child);
+      github();
+      setting(child.dir, '{"todo":"github"}');
+      expect(todoSourceOf(child, loadConfig())).toBe('file');
+    });
+  });
+
+  describe('todoView', () => {
+    it('un projet sans clé todo : a-faire.md comme avant, sans source, gh jamais demandé', () => {
+      setAgents(agent);
+      put(LIST);
+      const v = todoView(agent, null);
+      expect(v.items.map((i) => i.title)).toEqual(['Un', 'Deux']);
+      expect('source' in v).toBe(false);
+      expect(fake.keys).toEqual([]);
+      expect(fake.runs).toEqual([]);
+    });
+
+    it('projet sur GitHub : les issues en éléments, source github ; a-faire.md ni lu ni écrit', async () => {
+      setAgents(agent);
+      github();
+      put(LIST);
+      fake.answers = [ISSUES];
+      todoView(agent, null);
+      await arrive();
+      const v = todoView(agent, null);
+      expect(v.source).toBe('github');
+      expect(v.items.map((i) => [i.issue, i.title, i.context])).toEqual([[7, 'Sept', 'Texte sept.'], [9, 'Neuf', 'Texte neuf.']]);
+      expect(read()).toBe(LIST);
+      expect(fs.readdirSync(root)).toEqual(['a-faire.md']);
+    });
+
+    it('gh : un seul issue list par tête, clé `issues <dossier de la tête>`, derrière le préfixe de la tête', async () => {
+      const child = mk('c', path.join(fake.userData, 'enfant'), 'a1');
+      setAgents(agent, child);
+      github();
+      fs.writeFileSync(path.join(dir, '.vibecoder', 'project.json'), '{"todo":"github","commands":[],"prefix":"distrobox enter dev --"}');
+      fake.answers = [ISSUES];
+      todoView(agent, null);
+      todoView(child, null);
+      todoView(agent, null);
+      await arrive();
+      expect(fake.calls).toBe(1);
+      expect(new Set(fake.keys)).toEqual(new Set([`issues ${dir}`]));
+      expect(fake.runs.every((r) => r.dir === dir && r.prefix.join(' ') === 'distrobox enter dev --')).toBe(true);
+      expect(fake.runs).not.toEqual([]);
+      expect(titles(child)).toEqual(['Sept', 'Neuf']);
+    });
+
+    it('pas encore de réponse : aucun élément, le relevé n’attend pas', () => {
+      setAgents(agent);
+      github();
+      const v = todoView(agent, null);
+      expect(v).toMatchObject({ items: [], source: 'github', onBase: null });
+      expect(fake.calls).toBe(1);
+    });
+
+    it('gh en échec : la dernière liste reste ; en échec dès la première : aucune', async () => {
+      setAgents(agent);
+      github();
+      fake.answers = [null];
+      todoView(agent, null);
+      await arrive();
+      expect(titles()).toEqual([]);
+      expire();
+      fake.answers = [ISSUES];
+      todoView(agent, null);
+      await arrive();
+      expect(titles()).toEqual(['Sept', 'Neuf']);
+      expire();
+      fake.answers = [null];
+      todoView(agent, null);
+      await arrive();
+      expect(titles()).toEqual(['Sept', 'Neuf']);
+    });
+
+    it('une liste vide arrivée remplace la précédente', async () => {
+      setAgents(agent);
+      github();
+      fake.answers = [ISSUES];
+      todoView(agent, null);
+      await arrive();
+      expire();
+      fake.answers = [[]];
+      todoView(agent, null);
+      await arrive();
+      expect(titles()).toEqual([]);
+    });
+
+    it('une issue lancée : sa branche, son état (launched, doing, testing, done)', async () => {
+      setAgents(agent);
+      github();
+      fs.mkdirSync(root, { recursive: true });
+      fs.writeFileSync(issuesFile(), '#7 → feat/sept\n#9 → feat/neuf\n');
+      fake.answers = [[...ISSUES, { number: 11, title: 'Onze', body: '' }]];
+      todoView(agent, null);
+      await arrive();
+      fake.heads[dir] = ['feat/sept'];
+      const v = todoView(agent, here('feat/neuf', true), ['feat/sept', 'feat/neuf']);
+      expect(v.items.map((i) => [i.issue, i.branch, i.state])).toEqual([[7, 'feat/sept', 'testing'], [9, 'feat/neuf', 'done'], [11, null, undefined]]);
+      fake.heads[dir] = [];
+      expect(todoView(agent, here('main'), ['feat/sept']).items.map((i) => i.state)).toEqual(['doing', 'launched', undefined]);
+    });
+
+    it('une liste arrivée : la ligne d’une issue fermée retirée, les autres et leurs retouches gardées', async () => {
+      setAgents(agent);
+      github();
+      fs.mkdirSync(root, { recursive: true });
+      fs.writeFileSync(issuesFile(), '#7 → feat/sept\n#8 → feat/huit\n#9 → feat/neuf\n');
+      fake.answers = [ISSUES];
+      todoView(agent, null);
+      await arrive();
+      expect(fs.readFileSync(issuesFile(), 'utf8')).toBe('#7 → feat/sept\n#9 → feat/neuf\n');
+    });
+
+    it('une liste qui échoue (null) : le fichier des issues lancées intact', async () => {
+      setAgents(agent);
+      github();
+      fs.mkdirSync(root, { recursive: true });
+      fs.writeFileSync(issuesFile(), '#8 → feat/huit\n');
+      fake.answers = [null];
+      todoView(agent, null);
+      await arrive();
+      expect(fs.readFileSync(issuesFile(), 'utf8')).toBe('#8 → feat/huit\n');
+    });
+
+    it('le fichier des issues lancées un lien ou absent : lu comme vide, rien de créé ni d’écrit', async () => {
+      setAgents(agent);
+      github();
+      fs.mkdirSync(root, { recursive: true });
+      const target = path.join(fake.userData, 'dehors.md');
+      fs.writeFileSync(target, '#7 → feat/sept\n#8 → feat/huit\n');
+      fs.symlinkSync(target, issuesFile());
+      fake.answers = [ISSUES];
+      todoView(agent, null);
+      await arrive();
+      expect(todoView(agent, null).items.map((i) => i.branch)).toEqual([null, null]);
+      expect(fs.readFileSync(target, 'utf8')).toBe('#7 → feat/sept\n#8 → feat/huit\n');
+      fs.rmSync(issuesFile());
+      fs.rmSync(target);
+      expect(todoView(agent, null).items).toHaveLength(2);
+      expect(fs.existsSync(issuesFile())).toBe(false);
+    });
+
+    it('la liste arrivée sans dossier du projet : rien de créé', async () => {
+      setAgents(agent);
+      github();
+      fake.answers = [ISSUES];
+      todoView(agent, null);
+      await arrive();
+      expect(fs.existsSync(root)).toBe(false);
+    });
+  });
+
+  describe('markIssues', () => {
+    it('une ligne par numéro, le fichier et le dossier créés s’ils manquent', () => {
+      markIssues(dir, [7, 9], 'feat/x');
+      expect(fs.readFileSync(issuesFile(), 'utf8')).toBe('#7 → feat/x\n#9 → feat/x\n');
+    });
+
+    it('le fichier relu à cet instant : la retouche d’un autre gardée, un numéro déjà lancé pas répété', () => {
+      markIssues(dir, [7], 'feat/x');
+      fs.appendFileSync(issuesFile(), '#8 → feat/h\n');
+      markIssues(dir, [7, 9], 'feat/y');
+      expect(fs.readFileSync(issuesFile(), 'utf8')).toBe('#7 → feat/x\n#8 → feat/h\n#9 → feat/y\n');
+    });
+
+    it('une branche vide ou sur plusieurs lignes, aucun numéro : rien d’écrit', () => {
+      markIssues(dir, [7], ' ');
+      markIssues(dir, [7], 'a\nb');
+      markIssues(dir, [], 'feat/x');
+      expect(fs.existsSync(root)).toBe(false);
+    });
+
+    it('le fichier un lien : rien d’écrit, la cible intacte', () => {
+      fs.mkdirSync(root, { recursive: true });
+      const target = path.join(fake.userData, 'dehors.md');
+      fs.writeFileSync(target, '');
+      fs.symlinkSync(target, issuesFile());
+      markIssues(dir, [7], 'feat/x');
+      expect(fs.readFileSync(target, 'utf8')).toBe('');
+    });
+
+    it('la racine un lien : rien d’écrit dans la cible', () => {
+      const outside = path.join(fake.userData, 'dehors');
+      fs.mkdirSync(outside);
+      fs.mkdirSync(path.dirname(root), { recursive: true });
+      fs.symlinkSync(outside, root);
+      markIssues(dir, [7], 'feat/x');
+      expect(fs.readdirSync(outside)).toEqual([]);
+    });
+
+    it('une écriture qui échoue (fichier en lecture seule) : avalée, sans lever', () => {
+      markIssues(dir, [7], 'feat/x');
+      fs.chmodSync(issuesFile(), 0o444);
+      expect(() => markIssues(dir, [9], 'feat/y')).not.toThrow();
+      expect(fs.readFileSync(issuesFile(), 'utf8')).toBe('#7 → feat/x\n');
+    });
+
+    it('a-faire.md n’est ni lu ni écrit', () => {
+      put(LIST);
+      markIssues(dir, [7], 'feat/x');
+      expect(read()).toBe(LIST);
+    });
   });
 });

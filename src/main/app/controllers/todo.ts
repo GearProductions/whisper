@@ -43,14 +43,22 @@ import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { agentList, type Config } from 'core/config';
 import { agentParent, familyGroups } from 'core/family';
-import { TODO_FILE, onBase, parseTodo, todoStates, withBranch, withoutBranch } from 'core/vibecoder';
+import { todoSource } from 'core/runner';
+import {
+  ISSUES_FILE, TODO_FILE, issueTodo, onBase, parseLaunched, parseTodo, todoStates, withBranch, withLaunched, withoutBranch, withoutClosed,
+} from 'core/vibecoder';
+import { ghRun, githubReader, type GhIssue } from 'technicals/github';
 import { projectArtifactsPath } from './artifacts';
 import { prHeads } from './my-prs';
-import { lastView } from './vibecoder';
+import { agentPrefix, homeOf, projectFile, readFile } from './processes';
+import { fromGh, lastView } from './vibecoder';
 
 const lstat = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
 
 export const todoFile = (dir: string): string => path.join(projectArtifactsPath(dir), TODO_FILE);
+const issuesFile = (dir: string): string => path.join(projectArtifactsPath(dir), ISSUES_FILE);
+
+const lists = new Map<string, GhIssue[]>();   // par dossier de tête : la dernière liste arrivée (un échec de gh ne l'efface pas)
 
 // Le texte du fichier ; null s'il manque, est illisible, ou si la racine ou lui est un lien (I-37, I-29).
 function readTodo(file: string): string | null {
@@ -86,7 +94,23 @@ export function todoView(
   const found = views.find((v) => !!v.repo && onBase(v.repo.branch, v.repo.base));
   const root = group && !agentParent(group.agent) ? group.agent.id : null;   // la tête, si c'est la copie principale
   const merged = views.map((v) => v.merged).filter((b): b is string => !!b);
-  const facts = { branches: branches ?? [], open: prHeads((group?.agent ?? agent).dir), merged };
+  const head = group?.agent ?? agent;
+  const facts = { branches: branches ?? [], open: prHeads(head.dir), merged };
+  if (todoSourceOf(agent, cfg) === 'github') {
+    const gh = githubReader(ghRun(head.dir, agentPrefix(head, cfg)));
+    fromGh(`issues ${head.dir}`, async () => {
+      const list = await gh.openIssues();
+      if (list) {
+        lists.set(head.dir, list);
+        const file = issuesFile(head.dir), text = readTodo(file);
+        const next = text === null ? null : withoutClosed(text, list.map((i) => i.number));
+        if (next !== null) try { fs.writeFileSync(file, next); } catch { /* la ligne partira au prochain relevé */ }
+      }
+      return list;
+    });
+    const launched = parseLaunched(readTodo(path.join(artifactsDir, ISSUES_FILE)) ?? '');
+    return { items: todoStates(issueTodo(lists.get(head.dir) ?? [], launched), facts), onBase: found?.id ?? null, root, source: 'github' };
+  }
   return { items: todoStates(parseTodo(readTodo(path.join(artifactsDir, TODO_FILE)) ?? ''), facts), onBase: found?.id ?? null, root };
 }
 
@@ -94,12 +118,22 @@ export const markTodo = (dir: string, title: string, branch: string, group?: str
 
 export const dropTodo = (dir: string, branch: string): void => edit(dir, (text) => withoutBranch(text, branch));
 
-export function todoSourceOf(_agent: AgentConfig, _cfg: Config): 'file' | 'github' {
-  throw new Error('not implemented');
+export function todoSourceOf(agent: AgentConfig, cfg: Config): 'file' | 'github' {
+  const home = homeOf(agent, cfg);
+  return todoSource(home ? readFile(projectFile(home)) : null);
 }
 
-export function markIssues(_dir: string, _numbers: number[], _branch: string): void {
-  throw new Error('not implemented');
+// Relit le fichier à cet instant, créé s'il manque ; ni le dossier du projet ni lui un lien (I-37) ; un échec avalé (I-29).
+export function markIssues(dir: string, numbers: number[], branch: string): void {
+  const file = issuesFile(dir), root = path.dirname(file);
+  try {
+    const dirStat = lstat(root), fileStat = lstat(file);
+    if ((dirStat && !dirStat.isDirectory()) || (fileStat && !fileStat.isFile())) return;
+    const next = withLaunched(fileStat ? fs.readFileSync(file, 'utf8') : '', numbers, branch);
+    if (next === null) return;
+    fs.mkdirSync(root, { recursive: true });
+    fs.writeFileSync(file, next);
+  } catch { /* la liste attendra */ }
 }
 
 export function openTodo(agent: AgentConfig, open: (file: string) => void): void {

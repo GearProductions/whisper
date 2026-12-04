@@ -227,6 +227,57 @@ describe('todoPick : un groupe, une sous-tâche', () => {
   });
 });
 
+// Issues GitHub (note 0.16.0-a-faire-issues-github) : les éléments portent leur numéro.
+describe('todoText : une issue', () => {
+  const issue = (n: number, title: string, over: Partial<VibeTodo> = {}): VibeTodo =>
+    item({ title, context: `Phrase de ${title}.`, issue: n, ...over });
+  const isub = (n: number, title: string, over: Partial<VibeTodo> = {}): VibeTodo =>
+    issue(n, title, { kind: 'sub', ...over });
+  const igroup = (over: Partial<VibeTodo> = {}): VibeTodo => issue(12, 'Groupe', { kind: 'group', ...over });
+  const WHOLE = '#12 Groupe\nPhrase de Groupe.\n- #13 A : Phrase de A.\n- #14 B : Phrase de B.';
+
+  it('une issue : « #42 Titre » puis sa phrase', () => {
+    expect(todoText(issue(42, 'Corriger'))).toBe('#42 Corriger\nPhrase de Corriger.');
+    expect(todoText(issue(42, 'Corriger', { context: '' }))).toBe('#42 Corriger');
+  });
+  it('un groupe entier : son numéro, puis « - #13 … » par sous-issue libre', () => {
+    expect(todoText(igroup(), [isub(13, 'A'), isub(14, 'B')], true)).toBe(WHOLE);
+    expect(todoText(igroup(), [isub(13, 'A', { context: '' })], true)).toBe('#12 Groupe\nPhrase de Groupe.\n- #13 A');
+  });
+  it('un groupe dont une sous-issue attend : sans son numéro', () => {
+    expect(todoText(igroup(), [isub(13, 'A')], false))
+      .toBe('Groupe\nPhrase de Groupe.\n- #13 A : Phrase de A.');
+    expect(todoText(igroup(), [isub(13, 'A')])).toBe('Groupe\nPhrase de Groupe.\n- #13 A : Phrase de A.');
+  });
+  it('une sous-issue seule : son numéro', () => {
+    expect(todoText(isub(13, 'A'))).toBe('#13 A\nPhrase de A.');
+  });
+  it('todoPick : un groupe d’issues, whole d’après ses sous-issues', () => {
+    const items = [igroup(), isub(13, 'A'), isub(14, 'B')];
+    const at = (list: VibeTodo[], rank = 0) => todoPick({ items: list, onBase: 'a1', root: null }, rank, 'a1')?.text;
+    expect(at(items)).toBe(WHOLE);
+    // une sous-issue lancée ou en attente : le groupe sans son numéro
+    expect(at([igroup(), isub(13, 'A'), isub(14, 'B', { branch: 'feat/b' })]))
+      .toBe('Groupe\nPhrase de Groupe.\n- #13 A : Phrase de A.');
+    expect(at([igroup(), isub(13, 'A'), isub(14, 'B', { waits: 'Autre' })]))
+      .toBe('Groupe\nPhrase de Groupe.\n- #13 A : Phrase de A.');
+    // les sous-issues d'un autre groupe plus loin ne comptent pas
+    expect(at([igroup(), isub(13, 'A'), issue(20, 'Simple'), isub(21, 'Z', { branch: 'x' })])).toBe(
+      '#12 Groupe\nPhrase de Groupe.\n- #13 A : Phrase de A.');
+    expect(at(items, 1)).toBe('#13 A\nPhrase de A.');
+  });
+  it('todoHeld : suit le numéro du groupe', () => {
+    const items = [igroup(), isub(13, 'A'), isub(14, 'B')];
+    const view = { items, onBase: 'a1', root: null };
+    expect(todoHeld(view, { rank: 0, text: WHOLE })).toBe(true);
+    expect(todoHeld({ ...view, items: [items[0], items[1], { ...items[2], waits: 'Autre' }] }, { rank: 0, text: WHOLE })).toBe(false);
+  });
+  it('un élément du fichier : comme avant', () => {
+    expect(todoText(item(), undefined, true)).toBe('Corriger le bip\nIl claque au démarrage.');
+    expect(todoText(group(), [sub('A')], true)).toBe('Groupe\nLe groupe.\n- A : Phrase de A.');
+  });
+});
+
 describe('todoHeld : un groupe', () => {
   const hold = { rank: 0, text: GROUP_TEXT };
   it('les mêmes sous-tâches libres : oui', () => {
