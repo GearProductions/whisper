@@ -378,6 +378,9 @@ export type VibeTodo = {
   // du waits de son groupe. state : où en est un élément lancé (branch), relu à chaque relevé ; absent : pas lancé.
   kind?: 'group' | 'sub';
   state?: VibeTodoState;
+  // Note 0.16.0-a-faire-issues-github : le numéro de l'issue d'un projet tenu dans les issues GitHub (title : son titre,
+  // context : son texte sans ses lignes Dépend de ni « - [ ] #n ») ; absent : un élément du fichier a-faire.md.
+  issue?: number;
 };
 // lancé (sa branche n'existe pas en local) ; en cours (elle existe) ; à tester (sa PR ouverte, Mes PR) ; fait (sa PR
 // fusionnée, d'après le relevé de l'agent sur cette branche) : le plus avancé que disent les sources.
@@ -557,7 +560,9 @@ export type VibeView = {
   // 0.16.0-a-faire-worktree-dependances, toujours rempli par le relevé) : l'agent racine de la famille, sur la copie
   // principale, d'où part le worktree d'un élément quand onBase est null ; null : aucun (la racine retirée), les
   // éléments grisés.
-  todo?: { items: VibeTodo[]; onBase: string | null; root: string | null };
+  // source (note 0.16.0-a-faire-issues-github) : 'github', la liste lue dans les issues ouvertes du dépôt (le lien de
+  // la vue ouvre leur page) ; absent : le fichier a-faire.md.
+  todo?: { items: VibeTodo[]; onBase: string | null; root: string | null; source?: 'github' };
   // Les fichiers que change la branche (ids b<i>, triés ; toujours rempli par le relevé) ; deleted : supprimé
   // par la branche (absent = false) ; git : pas commité, nouveau ou modifié (absent : commité) ; locked : pourquoi
   // il ne s'édite pas (codeLock), null : éditable.

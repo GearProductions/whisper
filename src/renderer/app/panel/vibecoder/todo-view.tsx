@@ -13,6 +13,9 @@
  *  Créer tenue par la page). Un seul autre geste : ouvrir le
  *  fichier dans l'éditeur (onOpen) ; aucun bouton pour ajouter, retirer ou réordonner. Aucun élément : une phrase.
  *  Le texte d'un élément est rendu en texte, jamais comme du HTML.
+ *  Issues GitHub (note 0.16.0-a-faire-issues-github) : todo.source 'github', le titre d'une issue précédé de son
+ *  numéro (« #42 »), le lien « Ouvrir les issues » (openIssues) au lieu de « Ouvrir le fichier », le même onOpen (le
+ *  principal ouvre leur page dans le navigateur) ; aucun élément : emptyIssues.
  *  Ne connaît pas : le pont (des rappels), le fichier, gh, git.
  *  Utilisé par : panel-app (passée à vibe-coder). */
 import type { ReactElement } from 'react';

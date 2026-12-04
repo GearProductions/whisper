@@ -61,7 +61,8 @@
  *  élément, les sources, lancé, aucun agent sur la base, ouvrir le fichier, pick) ; note 0.16.0-a-faire-worktree-dependances :
  *  waits(titre), « attend : <titre> », et noBase devenu « Aucun agent du projet sur la copie principale » ; note
  *  0.16.0-a-faire-groupes-etat : state(état, branche), « en cours · <branche> », « à tester · <branche> »,
- *  « fait · <branche> » (lancé seul : « Lancé : <branche> », comme avant ; launched retiré).
+ *  « fait · <branche> » (lancé seul : « Lancé : <branche> », comme avant ; launched retiré) ; note
+ *  0.16.0-a-faire-issues-github : openIssues, « Ouvrir les issues », et emptyIssues, aucune issue ouverte.
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodoState,

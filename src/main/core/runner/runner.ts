@@ -13,8 +13,12 @@
  *  seule exception à I-27, limitée à ces commandes et à la recette). La fin d'un journal,
  *  sans couleurs. Le préfixe vu de l'agent (agentSidePrefix) : le même, sans
  *  la box où il tourne déjà.
+ *  todoSource(text): 'file' | 'github' (note 0.16.0-a-faire-issues-github) — où le projet tient sa liste À faire : la
+ *  clé `todo` du fichier du projet, lue seule (sans exiger `commands`) ; `"todo": "github"` : les issues du dépôt ;
+ *  absente, une autre valeur, un fichier absent ou illisible : 'file' (a-faire.md, comme avant).
  *  Ne connaît pas : le disque, les processus, Electron.
- *  Utilisé par : app/controllers (processes, recipe), core/runner/recipe (et vibecoder : le préfixe de gh, celui vu de l'agent). */
+ *  Utilisé par : app/controllers (processes, recipe, todo : todoSource), core/runner/recipe (et vibecoder : le préfixe
+ *  de gh, celui vu de l'agent). */
 import { splitCommand } from 'helpers';
 
 export type ProjectCommand = { name: string; run: string; cwd?: string };
@@ -88,6 +92,11 @@ export function mergeProject(current: string, proposal: string): string | null {
   raw.commands.push(...added);
   for (const k of keys) raw[k] = p![k];
   return `${JSON.stringify(raw, null, 2)}\n`;
+}
+
+// Le fichier du projet → où il tient sa liste À faire : 'github' pour `"todo": "github"`, sinon 'file'.
+export function todoSource(_text: string | null | undefined): 'file' | 'github' {
+  throw new Error('not implemented');
 }
 
 // `distrobox enter <box> … --` en tête de la commande de l'agent : ce préfixe ; sinon [].

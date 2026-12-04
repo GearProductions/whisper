@@ -19,7 +19,9 @@
  *  sous-tâches et tâches ; un Dépend de sous le titre d'un groupe (avant ses `###`) : waits sur le groupe et sur
  *  chacune de ses sous-tâches (la leur d'abord). Un groupe reste dans la liste tant qu'il a une sous-tâche.
  *  TodoTarget : ce que marque un lancement : group, le titre du groupe des sous-tâches (null : une tâche simple) ;
- *  titles, les titres à marquer (une tâche, une sous-tâche, ou les sous-tâches libres d'un groupe).
+ *  titles, les titres à marquer (une tâche, une sous-tâche, ou les sous-tâches libres d'un groupe) ; issues (note
+ *  0.16.0-a-faire-issues-github), les mêmes éléments par leur numéro d'issue quand ils en portent un (VibeTodo.issue :
+ *  une issue, une sous-issue, ou les sous-issues libres d'un groupe ; jamais le numéro du groupe) ; absent : le fichier.
  *  todoTarget(items, rank): TodoTarget | null — la cible de l'élément de ce rang (le dernier relevé) : une tâche ou une
  *  sous-tâche ni lancée ni en attente (waits) ; un groupe : ses sous-tâches libres (ni lancées ni en attente), s'il
  *  en a et n'attend pas ; sinon, ou un rang inconnu : null (la demande part sans lien, new-worktree refuse).
@@ -34,10 +36,14 @@
  *  todoStates(items, facts): VibeTodo[] — les éléments, chaque lancé avec son state, le plus avancé : done (merged),
  *  testing (open), doing (branches), sinon launched ; rien n'est retenu d'un relevé à l'autre ; un groupe, une tâche
  *  pas lancée : sans state.
- *  todoRule(file): string — la ligne « VibeCoder: » de la consigne d'un agent : où est le fichier, sa forme, quand
- *  l'alimenter (une demande qu'on ne fait pas tout de suite, un défaut relevé en route), la ligne `Dépend de : <titre>`
- *  (un titre de la liste du projet seulement), les groupes (`##` puis ses `###`, deux niveaux) ; ses outils ordinaires.
- *  Ne connaît pas : le disque, Electron, git, la page, le dossier des artefacts (le chemin est passé).
+ *  todoRule(file, source?): string — la ligne « VibeCoder: » de la consigne d'un agent. source 'file' (par défaut) :
+ *  où est le fichier, sa forme, quand l'alimenter (une demande qu'on ne fait pas tout de suite, un défaut relevé en
+ *  route), la ligne `Dépend de : <titre>` (un titre de la liste du projet seulement), les groupes (`##` puis ses `###`,
+ *  deux niveaux) ; ses outils ordinaires. source 'github' (note 0.16.0-a-faire-issues-github) : la liste est les issues
+ *  ouvertes du dépôt ; quand l'alimenter, comme pour le fichier ; l'agent crée l'issue lui-même (`gh issue create`, ses
+ *  propres autorisations) ; une ligne `Dépend de : #<n>` dans son texte ; un groupe, une issue qui liste ses
+ *  sous-issues en lignes `- [ ] #<n>` ; jamais modifier, fermer ni commenter une issue ; le fichier n'est pas nommé.
+ *  Ne connaît pas : le disque, Electron, git, gh, la page, le dossier des artefacts (le chemin est passé).
  *  Utilisé par : core/vibecoder (artifacts : TODO_FILE), app/controllers (todo, vibecoder, agents : todoRule). */
 import type { VibeTodo } from 'shared/bridge';
 
@@ -96,7 +102,7 @@ export function parseTodo(text: string): VibeTodo[] {
   });
 }
 
-export type TodoTarget = { group: string | null; titles: string[] };
+export type TodoTarget = { group: string | null; titles: string[]; issues?: number[] };
 
 export function todoTarget(items: VibeTodo[], rank: unknown): TodoTarget | null {
   if (typeof rank !== 'number' || !Number.isInteger(rank) || rank < 0) return null;
@@ -141,7 +147,7 @@ export function withoutBranch(text: string, branch: string): string | null {
   return lines.filter((_, n) => !drop.some((i) => n >= i.start && n < i.end)).join(eol);
 }
 
-export function todoRule(file: string): string {
+export function todoRule(file: string, _source: 'file' | 'github' = 'file'): string {
   return `VibeCoder: the project's to-do list is the Markdown file ${file} (outside the repository, shared by its worktrees; `
     + 'the Artifacts panel does not list it), kept with your ordinary tools (Read, Edit, Write) and read by VibeCoder\'s "To do" view. '
     + 'One item per `## <short title>` heading, then one sentence of context, then a line `Source : demande | défaut | revue` '

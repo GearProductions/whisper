@@ -21,10 +21,22 @@
  *  (withoutBranch) ; aucun : rien.
  *  openTodo(agent, open): void — ouvrir le fichier dans l'éditeur (open : findEditor, passé) ; absent : créé vide
  *  d'abord (le dossier du projet avec lui) ; un lien : rien.
+ *  Les issues GitHub (note 0.16.0-a-faire-issues-github) : todoSourceOf(agent, cfg): 'file' | 'github' — où le projet
+ *  de l'agent tient sa liste : la clé `todo` du fichier du projet de sa famille (controllers/processes homeOf,
+ *  projectFile ; core/runner todoSource) ; sans parent présent : 'file'. todoView, pour un projet sur GitHub : les
+ *  issues ouvertes de la tête de famille par fromGh (controllers/vibecoder, clé `issues <dossier de la tête>` : au plus
+ *  un `gh issue list` toutes les 60 s, en fond, jamais attendu ; gh derrière processes.agentPrefix de la tête ; pas
+ *  encore de réponse ou gh en échec : la dernière liste, sinon aucune), les éléments par issueTodo avec les lignes du
+ *  fichier des issues lancées (ISSUES_FILE, à côté de TODO_FILE, lu comme lui), puis todoStates avec les mêmes faits ;
+ *  source 'github' ; une liste arrivée retire du fichier les lignes des issues qui l'ont quittée (withoutClosed) ;
+ *  a-faire.md n'est ni lu ni écrit. markIssues(dir, numbers, branch): void — à Créer, une ligne « #<n> → <branche> »
+ *  par numéro (withLaunched), le fichier relu à cet instant, créé s'il manque (le dossier du projet existe ou est
+ *  créé ; ni lui ni le fichier un lien) ; rien n'est écrit sur GitHub.
  *  Une écriture qui échoue ne bloque rien (I-29). Rien d'autre n'est lu ni écrit.
- *  Ne connaît pas : la page (ses canaux), git, gh, la forme du fichier (core/vibecoder todo).
- *  Utilisé par : controllers/vibecoder (survey : todoView ; startAction, runDirect : markTodo, dropTodo ;
- *  openVibeItem : openTodo), controllers/agents (todoFile, pour la consigne). */
+ *  Ne connaît pas : la page (ses canaux), git, la forme du fichier (core/vibecoder todo, todo-issues), la forme des
+ *  issues (gh : technicals/github openIssues, rien d'autre).
+ *  Utilisé par : controllers/vibecoder (survey : todoView ; startAction, runDirect : markTodo, markIssues, dropTodo ;
+ *  openVibeItem : openTodo), controllers/agents (todoFile, todoSourceOf, pour la consigne). */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { VibeView } from 'shared/bridge';
@@ -81,6 +93,14 @@ export function todoView(
 export const markTodo = (dir: string, title: string, branch: string, group?: string | null): void => edit(dir, (text) => withBranch(text, title, branch, group));
 
 export const dropTodo = (dir: string, branch: string): void => edit(dir, (text) => withoutBranch(text, branch));
+
+export function todoSourceOf(_agent: AgentConfig, _cfg: Config): 'file' | 'github' {
+  throw new Error('not implemented');
+}
+
+export function markIssues(_dir: string, _numbers: number[], _branch: string): void {
+  throw new Error('not implemented');
+}
 
 export function openTodo(agent: AgentConfig, open: (file: string) => void): void {
   const file = todoFile(agent.dir);

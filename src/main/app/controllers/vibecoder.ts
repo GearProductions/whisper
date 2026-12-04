@@ -167,6 +167,11 @@
  *  les sous-tâches libres d'un groupe, relues sur le dernier relevé), à l'envoi de new-request comme à new-worktree ;
  *  la cible retenue avec la demande ; à Créer, markTodo pour chacun de ses titres (avec son groupe). Le relevé passe à
  *  todoView ses branches locales et si sa PR est fusionnée (l'état de chaque élément lancé) : aucun appel à gh de plus.
+ *  Issues GitHub (note 0.16.0-a-faire-issues-github) : une cible qui porte des numéros (TodoTarget.issues) est marquée
+ *  à Créer par markIssues (« #<n> → <branche> »), sinon par markTodo comme avant ; un relevé dont la liste vient des
+ *  issues (VibeView.todo.source 'github') : base et remove-worktree ne touchent pas a-faire.md (dropTodo pas appelé),
+ *  openVibeItem('todo') ouvre la page des issues du dépôt dans le navigateur (githubPage + /issues, I-32 ; sans
+ *  origine GitHub, rien) au lieu du fichier.
  *  Vérifier, puis valider la note (0.15.0, note skills-humain-ia ; 0.16.0 : deux gestes). Vérifier : l'action design-check
  *  par son canal (conv:vibeRun, runVibeAction ; proposée au relevé dès que la note est rédigée, relançable à volonté ;
  *  retenue par une course ou une action directe, busy ou changing : en file, queueStart de controllers/runs) ; au départ

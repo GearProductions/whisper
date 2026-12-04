@@ -2,7 +2,7 @@
  *  modèle : `gh` lancé sans shell (execFile, I-27), derrière le préfixe donné
  *  (la box où gh est installé : core/runner, commandPrefix), au dossier du
  *  dépôt, 15 s au plus, null s'il manque ou échoue (I-29). Une liste fermée de
- *  sous-commandes en lecture (GH_READ : `pr view`, `pr list`), plus une
+ *  sous-commandes en lecture (GH_READ : `pr view`, `pr list`, `issue list`), plus une
  *  commande exacte (GH_LOGIN : `api user --jq .login`) ; les autres
  *  arguments sont fixes, sauf une branche lue par git (okRef, après `--`) et
  *  un numéro de PR (un entier positif). La PR d'une branche (prForBranch) et
@@ -16,12 +16,16 @@
  *  (number,title,headRefName,isDraft,mergeable,reviewDecision,latestReviews,statusCheckRollup), chaque PR avec
  *  ses checks (ciOf), sa revue (reviewsOf sur reviewDecision et latestReviews), son conflit (mergeable : MERGEABLE,
  *  CONFLICTING, sinon UNKNOWN) et son brouillon (isDraft) ; aucun check : noCi ; une entrée sans numéro écartée ; gh en échec : null.
+ *  Les issues (note 0.16.0-a-faire-issues-github) : openIssues(): Promise<GhIssue[] | null> — un seul
+ *  `gh issue list --limit 100 --json number,title,body` (les ouvertes, dans l'ordre de GitHub) ; une entrée sans
+ *  numéro écartée ; titre et texte en chaînes ; gh en échec : null. Rien n'est jamais écrit sur GitHub (I-39).
  *  ciOf(rollup: unknown): VibeCi — statusCheckRollup → 'ko' si un check est en
  *  échec (ses noms dans failed), sinon 'pending' si un est en cours ou s'il n'y
  *  en a aucun (juste après un push, un dépôt sans CI), sinon 'ok' ; illisible :
  *  'pending' (jamais vert).
  *  Ne connaît pas : VibeCoder, Electron, la configuration, ci.md.
- *  Utilisé par : app/controllers/vibecoder, app/controllers/my-prs (myPrs), core/switcher (GhMyPr). */
+ *  Utilisé par : app/controllers/vibecoder, app/controllers/my-prs (myPrs), app/controllers/todo (openIssues),
+ *  core/switcher (GhMyPr). */
 import { execFile } from 'node:child_process';
 import type { VibeCi, VibeReview, VibeReviews } from 'shared/bridge';
 import { okRef } from 'technicals/git';
@@ -44,6 +48,9 @@ export type GhMyPr = {
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'; ci: VibeCi; reviews: VibeReviews;
   noCi?: true;   // aucun check sur la PR (un dépôt sans CI, ou des checks expirés) : ci reste 'pending', jamais vert
 };
+
+// Une issue ouverte de `gh issue list` (openIssues) : son numéro, son titre, son texte (Markdown, tel quel).
+export type GhIssue = { number: number; title: string; body: string };
 
 // statusCheckRollup (gh pr view) → l'état des checks : 'ko' un en échec, 'pending' un en cours ou aucun, sinon 'ok'.
 // CheckRun : status COMPLETED + conclusion (vide tant qu'il tourne) ; StatusContext : state. Seules ces valeurs
@@ -160,6 +167,10 @@ export function githubReader(run: GhRun) {
         ci: ciOf(p.statusCheckRollup), reviews: reviewsOf({ reviewDecision: p.reviewDecision, reviews: p.latestReviews }),
         ...(Array.isArray(p.statusCheckRollup) && p.statusCheckRollup.length ? {} : { noCi: true as const }),
       }));
+    },
+    // Les issues ouvertes du dépôt, 100 au plus, dans l'ordre de GitHub (gh issue list) ; null : gh en échec.
+    async openIssues(): Promise<GhIssue[] | null> {
+      throw new Error('not implemented');
     },
     // L'identifiant GitHub de l'utilisateur (gh api user), ou null.
     async login(): Promise<string | null> {

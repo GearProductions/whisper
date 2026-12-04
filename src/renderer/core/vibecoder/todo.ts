@@ -2,6 +2,10 @@
  *  0.16.0-a-faire-groupes-etat).
  *  todoText(item, subs?): string — le texte qui remplit le champ de la nouvelle demande : le titre, puis sa phrase de
  *  contexte ; subs (un groupe : ses sous-tâches libres, todoFree) : une ligne par sous-tâche, son titre et sa phrase.
+ *  Issues GitHub (note 0.16.0-a-faire-issues-github) : un élément qui porte un numéro (VibeTodo.issue) commence par
+ *  « #<n> » (« #42 Titre », « - #13 Titre : phrase ») ; whole, un groupe dont subs sont toutes ses sous-issues encore
+ *  ouvertes : son numéro aussi ; sinon le titre du groupe sans numéro (son issue ne se ferme pas avec cette PR).
+ *  textAt (interne, todoPick et todoHeld) passe whole.
  *  todoFree(items, rank): VibeTodo[] — les sous-tâches libres (ni lancées, ni en attente) du groupe de ce rang, dans
  *  l'ordre ; pas un groupe, ou un rang inconnu : aucune.
  *  todoBlocked(item, onBase, root, free?): 'launched' | 'waits' | 'noFree' | 'noBase' | null — pourquoi un élément est
@@ -21,7 +25,7 @@
  *  Utilisé par : app/panel (panel-app), app/panel/vibecoder (todo-view). */
 import type { VibeTodo, VibeView } from 'technicals/bridge';
 
-export function todoText(item: VibeTodo, subs?: VibeTodo[]): string {
+export function todoText(item: VibeTodo, subs?: VibeTodo[], _whole?: boolean): string {
   const context = item.context.trim();
   const head = context ? `${item.title}\n${context}` : item.title;
   const lines = (subs ?? []).map((s) => (s.context.trim() ? `- ${s.title} : ${s.context.trim()}` : `- ${s.title}`));
