@@ -364,6 +364,7 @@ export function startRun(
     sessionId: def.id === 'answers' ? runs.get(key)?.sessionId ?? null : null, guard: guardOf(def.id, agent.dir),
   };
   if (def.id === 'commit') run.head = { dir: agent.dir, before: gitRun(agent.dir)(['rev-parse', 'HEAD']) };
+  if (def.id === 'commit-modules') fs.rmSync(path.join(vibeOutDir(agent.id), 'commit-message.txt'), { force: true });   // le message de ce passage, écrit à neuf
   runs.set(key, run);   // tout de suite : un second clic la voit (blockedBy)
   signalFollow(agent.id);   // le robot clignote dès le départ
   const entry: AgentConfig = {
