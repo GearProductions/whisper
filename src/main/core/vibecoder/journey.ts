@@ -652,7 +652,7 @@ export function vibeView(input: JourneyInput): VibeView {
     const firstCommit = commitMd ? 'commit' : dirty.length ? 'commit-prepare' : null;
     next = {
       note: !note?.filled ? 'note' : questions.length ? 'answers' : null,
-      forme: !modules.length ? 'forme' : reopens && noteDone && formeDone ? (commitMd ? 'commit' : 'commit-prepare') : null,
+      forme: !modules.length ? 'forme' : reopens && noteDone && formeDone ? firstCommit : null,
       // Aucun ✓ à attendre : Écrire les invariants vérifie l'alignement, puis Lire en pseudo-code (avant le premier commit),
       // et la pause après eux dit où l'on en est.
       invariants: !invariants.length ? 'invariants' : unread && !first ? 'read-invariants' : pause === 'invariants' ? 'vibe' : firstCommit,

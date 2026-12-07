@@ -2441,7 +2441,7 @@ créateur ; le relecteur, F-101) :
 **Le contrôle en trois points** (0.16.0, note `0.16.0-controle-en-trois-points` ;
 créateur). L'utilisateur intervient à peu d'endroits : la note qu'il valide
 (ses lignes « → invariant » comprises, F-102), deux pauses où il regarde puis
-reprend (la première seulement si le ticket écrit un test d'invariant), et une question `[toi]` (F-95) ; le reste est fait et contrôlé par le
+reprend (la première seulement si le ticket écrit ou change un test d'invariant, supprimé ou vidé compris), et une question `[toi]` (F-95) ; le reste est fait et contrôlé par le
 système (F-103). Le parcours dit où il se tient (`pause`, au relevé) :
 - **`note`** : un commit porte la note (ou, ignorée par git, la branche a un
   commit) et elle n'a plus son ✓ ;
@@ -4669,8 +4669,8 @@ relire, une PR d'essai sur GitHub)
 - **S-78** Le contrôle en trois points (0.16.0) : une note vérifiée sans rien de
   bloquant, puis validée (*Vérifier*, puis *Valider la note*, deux gestes) → le moteur
   part seul, le bouton à côté de la ligne d'état dit *Arrêter* (plus de bouton *Vibe*) ; au
-  rythme par défaut, il s'arrête après les invariants quand le ticket a écrit un
-  test d'invariant (*Reprendre*, la ligne dit quoi regarder ; sans test, le
+  rythme par défaut, il s'arrête après les invariants quand le ticket a écrit ou changé un
+  test d'invariant (supprimé ou vidé compris ; *Reprendre*, la ligne dit quoi regarder ; sans test, le
   premier commit part tout de suite), puis après les modules, avant la revue ; *Express* allumé à une
   pause → il repart sans autre clic et ne s'arrête plus jusqu'à la PR ; l'appli
   relancée → le rythme par défaut, rien d'écrit dans les réglages, le moteur arrêté
