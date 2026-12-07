@@ -42,6 +42,6 @@ Run the project's invariant command (else its test command on your files), as `A
 
 Read `${CLAUDE_SKILL_DIR}/../aligner/SKILL.md` and follow it once with `<lang> <out> WORKTREE`: it checks the invariants only, fixes the tests itself, loops (3 rounds at most) and writes `<out>/align.md`. No more rounds here, no fix of your own after it. The modules come at a later step: a Forme module not written yet is not a gap.
 
-Never touch « Ce que ça fait », « Ce que ça ne doit pas faire », « Où ça casse » or a label of the note. What remains in `align.md` is only what the aligner raises: a change of contract, or a note that makes a test impossible to write — the developer decides.
+Never touch « Ce que ça fait », « Ce que ça ne doit pas faire », « Où ça casse », « Ce que ça touche », « Pistes pour plus tard » or a label of the note. What remains in `align.md` is only what the aligner raises: a change of contract, or a note that makes a test impossible to write — the developer decides.
 
 Answer in English, 1 to 3 lines: the files, the number of cases, red confirmed (or what passes and why), the alignment — « Aligned. » or what `align.md` raises — and what did not run, if anything (rule « Nothing in the background »).
