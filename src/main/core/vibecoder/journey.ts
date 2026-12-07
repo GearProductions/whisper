@@ -105,8 +105,8 @@
  *    contenu d'aujourd'hui de l'étape, stepContents) — le contenu changé, ou l'étape revalidée à la main (le retrait
  *    oublié) : plus cette pause ; 'withdrawn:invariants' aussi tant qu'un test d'invariant de la branche est noté
  *    « À revoir » par l'utilisateur (sa marque 'ko', pour son contenu d'aujourd'hui : le test corrigé ou revalidé, plus
- *    cette pause) ; sinon 'invariants', avant le premier commit, seulement si la branche a un test d'invariant (sans :
- *    ✓ Rien à écrire, la course finie sans test, ou sans ligne « → invariant », rien de neuf à regarder : pas de pause,
+ *    cette pause) ; sinon 'invariants', avant le premier commit, seulement si la branche a un test d'invariant, ou en
+ *    change un (changed : supprimé ou vidé de ses cas compris) (sans : ✓ Rien à écrire, la course finie sans test, ou sans ligne « → invariant », rien de neuf à regarder : pas de pause,
  *    le premier commit tout de suite ; note 0.16.0-pause-sans-nouveau-test) : la note et la Forme faites, les tests
  *    d'invariants prêts (alignés ou chaque cas validé à la main) et lus, rien de commité ni de commit préparé (commit.md : le moteur a été repris, le premier commit est en route), aucun
  *    module commencé — l'utilisateur regarde ses règles avant que quoi que ce soit soit commité, et le premier commit
@@ -646,20 +646,20 @@ export function vibeView(input: JourneyInput): VibeView {
     pause = !note ? null
       : first && note.mark !== 'ok' ? 'note'
         : refused ? `withdrawn:${refused}`
-          : ready && !unread && ((!first && !begun && !commitMd && invariants.length > 0) || relook) ? 'invariants'
+          : ready && !unread && ((!first && !begun && !commitMd && (invariants.length > 0 || changed.some(isInvariantTest))) || relook) ? 'invariants'
             : done.modules && !checks && !ponytail && !pr ? 'modules'
               : null;
+    const firstCommit = commitMd ? 'commit' : dirty.length ? 'commit-prepare' : null;
     next = {
       note: !note?.filled ? 'note' : questions.length ? 'answers' : null,
       forme: !modules.length ? 'forme' : reopens && noteDone && formeDone ? (commitMd ? 'commit' : 'commit-prepare') : null,
       // Aucun ✓ à attendre : Écrire les invariants vérifie l'alignement, puis Lire en pseudo-code (avant le premier commit),
       // et la pause après eux dit où l'on en est.
-      invariants: !invariants.length ? 'invariants' : unread && !first ? 'read-invariants' : pause === 'invariants' ? 'vibe'
-        : commitMd ? 'commit' : dirty.length ? 'commit-prepare' : null,
+      invariants: !invariants.length ? 'invariants' : unread && !first ? 'read-invariants' : pause === 'invariants' ? 'vibe' : firstCommit,
       // À la pause après les invariants : Vibe. Le premier commit pas fait (sans test de la branche : pas de pause) : Préparer le commit,
       // puis Commiter. Sinon Générer les modules tant qu'il en reste un pas commencé (un à un sur sa
       // ligne, au choix), puis Prouver les invariants (avant Commiter les modules), puis Commiter les modules.
-      modules: pause === 'invariants' ? 'vibe' : commitMd ? 'commit' : !first && !begun && !unread && dirty.length ? 'commit-prepare' : unstarted ? 'modules' : !proved ? 'prove'
+      modules: pause === 'invariants' ? 'vibe' : !first && !begun && firstCommit ? firstCommit : commitMd ? 'commit' : unstarted ? 'modules' : !proved ? 'prove'
         : modules.some((m) => m.uncommitted) ? 'commit-modules' : pending ? 'commit-prepare' : null,
       // Lancer les vérifications demande aussi la ponytail review (F-115) : elle n'a plus son bouton. À la pause après les modules : Vibe.
       revue: pause === 'modules' ? 'vibe' : !checksOk || !ponytail ? 'checks' : fixups ? 'fixups' : null,

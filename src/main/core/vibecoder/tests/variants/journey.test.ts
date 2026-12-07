@@ -2278,6 +2278,17 @@ describe('le contrôle en trois points (0.16.0)', () => {
         expect([v.pause, primary(v)]).toEqual(['invariants', 'vibe']);
         expect(noInv({ tests: [test], repo: PREMIER }).pause).toBe('invariants');
       });
+
+      // Pour la page, un test supprimé ou vidé de ses cas n'est pas un test de la branche (le contrôleur l'écarte : `tests` vide) ; il reste dans les fichiers changés.
+      it('un test d\'invariant supprimé par la branche, aucun autre : la pause tient', () => {
+        const v = nothing({ repo: repo([NOTE_PATH, HELLO_PATH, TEST_PATH]) });
+        expect([v.pause, primary(v)]).toEqual(['invariants', 'vibe']);
+      });
+
+      it('un test d\'invariant vidé de ses cas, aucun autre : la pause tient', () => {
+        const v = nothing({ tests: [], repo: repo([NOTE_PATH, TEST_PATH]) });
+        expect([v.pause, primary(v)]).toEqual(['invariants', 'vibe']);
+      });
     });
 
     it('les modules faits, ni vérifications ni ponytail review : la pause après les modules', () => {

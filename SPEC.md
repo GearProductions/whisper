@@ -2464,7 +2464,8 @@ système (F-103). Le parcours dit où il se tient (`pause`, au relevé) :
   le premier commit part une fois le moteur repris (c'est alors la prochaine
   action de l'étape Invariants, encore en cours). **Seulement si la branche a
   écrit ou changé un test d'invariant** (au moins un fichier de test d'invariant
-  parmi ses tests) : sans (✓ *Rien à écrire*, la course *Écrire les invariants*
+  parmi ses tests, ou un fichier de test d'invariant qu'elle supprime ou vide de
+  ses cas) : sans (✓ *Rien à écrire*, la course *Écrire les invariants*
   finie sans test, aucune ligne « → invariant »), il n'y a rien de neuf à
   regarder, pas de pause, et le premier commit part tout de suite : la prochaine
   action de l'étape Modules est *Préparer le commit*, puis *Commiter*, jamais
