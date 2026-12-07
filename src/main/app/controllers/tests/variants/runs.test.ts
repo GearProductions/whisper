@@ -297,6 +297,64 @@ describe('Commit : commit.md effacé par l’appli', () => {
   });
 });
 
+// commit-message.txt : effacé par l'appli au départ de Commiter les modules (note 0.16.0-commit-message-du-ticket), une fois
+// que rien ne la retient ; jamais le message d'un ticket ou d'un passage d'avant, aucune autre sortie touchée.
+describe('Commiter les modules : commit-message.txt effacé au départ', () => {
+  const msg = () => path.join(out, 'commit-message.txt');
+  async function go(id: string, first?: string, left = true) {
+    const { startRun } = await open();
+    const { loadConfig, vibeActions } = await import('app/settings');
+    const { agentList, vibeLang } = await import('core/config');
+    const cfg = loadConfig();
+    const defs = vibeActions(vibeLang(cfg));
+    const agent = agentList(cfg)[0];
+    const start = (what: string) => startRun(agent, defs.find((d) => d.id === what)!, { text: `/vibecoder:${what === 'commit-modules' ? 'commiter-modules' : what} fr out`, images: [] }, cfg);
+    if (first) expect(start(first)).toEqual({ ok: true });
+    if (left) write(msg(), 'feat: un ticket d’avant\n');
+    return start(id);
+  }
+
+  it('effacé avant que son message parte : déjà absent au retour de startRun, le faux SDK ne le voit plus', async () => {
+    expect(await go('commit-modules')).toEqual({ ok: true });
+    expect(fs.existsSync(msg())).toBe(false);   // synchrone : le message, lui, part après (agents.send, asynchrone)
+    await settle();
+    expect(turn('/vibecoder:commiter-modules')).toBeDefined();
+    expect(fs.existsSync(msg())).toBe(false);
+  });
+
+  it('aucun fichier laissé : la course part, sans erreur', async () => {
+    expect(await go('commit-modules', undefined, false)).toEqual({ ok: true });
+    await settle();
+    expect(turn('/vibecoder:commiter-modules')).toBeDefined();
+  });
+
+  it('les autres sorties (commit.md, questions.md) : intactes', async () => {
+    write(path.join(out, 'commit.md'), 'feat: x\n');
+    write(path.join(out, 'questions.md'), '1. q ?\n');
+    expect(await go('commit-modules')).toEqual({ ok: true });
+    await settle();
+    expect(fs.readFileSync(path.join(out, 'commit.md'), 'utf8')).toBe('feat: x\n');
+    expect(fs.readFileSync(path.join(out, 'questions.md'), 'utf8')).toBe('1. q ?\n');
+  });
+
+  it('une autre course qui part (commit, forme) : commit-message.txt reste', async () => {
+    expect(await go('forme')).toEqual({ ok: true });
+    await settle();
+    expect(fs.existsSync(msg())).toBe(true);
+    turn('/vibecoder:forme')!.finish('ok');
+    await settle();
+    await go('commit');
+    await settle();
+    expect(fs.existsSync(msg())).toBe(true);
+  });
+
+  it('commit-modules retenue par une course vivante : le fichier reste', async () => {
+    const res = await go('commit-modules', 'forme');
+    expect(res).toMatchObject({ ok: false, reason: 'busy', by: 'forme' });
+    expect(fs.readFileSync(msg(), 'utf8')).toBe('feat: un ticket d’avant\n');
+  });
+});
+
 // Une course refusée par une autre rend la clé de son refus (note 0.15.0) : reason (lockCode) et by, à côté de son texte.
 describe('startRun retenue : reason et by', () => {
   const refused = async (first: string, second: string) => {

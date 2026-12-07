@@ -1505,6 +1505,10 @@ conversation ; note `0.9.0-actions-independantes.md`).
   les commandes du projet derrière le préfixe de l'agent (`{{prefix}}`, comme
   `verifier` et `commiter-modules`). *Commit* ne supprime plus `commit.md` : à
   la fin de la course, si `HEAD` a bougé depuis son départ, l'appli l'efface.
+  *Commiter les modules* (`commit-modules`) : au départ de la course (pas si
+  elle est retenue), l'appli efface `commit-message.txt` de ses sorties, avant
+  que l'agent ne parte ; le skill l'écrit à neuf avant chaque commit, jamais le
+  message d'un ticket ou d'un passage d'avant. Aucune autre sortie n'est touchée.
 - **Son dossier temporaire** (0.15.0, I-58 ; `controllers/run-tmp`,
   `runEnv` et `tmpLine` de `core/vibecoder/run-tmp`) : chaque course a le sien,
   `<sorties de l'agent>/tmp/<clé de la course>`, que Claude Code reçoit par
@@ -2045,7 +2049,8 @@ créateur ; le relecteur, F-101) :
    qu'il ne connaît pas, qui l'utilise, sa ligne « variants : » et ses cas ; la
    mise en page que lit l'écran ne change pas (le chemin en début de ligne, les
    suites indentées, une ligne vide entre deux entrées) ; une retouche, à n'importe quelle étape,
-   modifie la note et les squelettes ensemble, sans les régénérer ; un écart
+   modifie la rubrique « Forme » de la note et les squelettes ensemble, sans les
+   régénérer ; les autres rubriques de la note ne changent pas, son ✓ reste ; un écart
    d'alignement de la forme se corrige sans être remonté. Puis la Forme est
    validée par le système (squelettes posés), le badge de l'étape porte son ✓
    (F-93, F-102) ; plus de bouton *Valider la forme* à l'écran : le geste à la
