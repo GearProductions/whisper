@@ -15,7 +15,7 @@
  *  Le texte d'un élément est rendu en texte, jamais comme du HTML.
  *  Issues GitHub (note 0.16.0-a-faire-issues-github) : todo.source 'github', le titre d'une issue précédé de son
  *  numéro (« #42 »), le lien « Ouvrir les issues » (openIssues) au lieu de « Ouvrir le fichier », le même onOpen (le
- *  principal ouvre leur page dans le navigateur) ; aucun élément : emptyIssues.
+ *  principal ouvre leur page dans le navigateur) ; aucun élément : emptyIssues, ou issuesUnavailable si gh a échoué sans liste gardée (unavailable).
  *  Ne connaît pas : le pont (des rappels), le fichier, gh, git.
  *  Utilisé par : panel-app (passée à vibe-coder). */
 import type { ReactElement } from 'react';
@@ -49,7 +49,7 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
             );
           })}
         </ul>
-      ) : <div className="vc-todo-empty">{github ? s.emptyIssues : s.empty}</div>}
+      ) : <div className="vc-todo-empty">{todo.unavailable ? s.issuesUnavailable : github ? s.emptyIssues : s.empty}</div>}
       <button type="button" className="vc-todo-open" onClick={onOpen}>{github ? s.openIssues : s.openFile}</button>
     </div>
   );

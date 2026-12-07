@@ -564,7 +564,7 @@ export type VibeView = {
   // éléments grisés.
   // source (note 0.16.0-a-faire-issues-github) : 'github', la liste lue dans les issues ouvertes du dépôt (le lien de
   // la vue ouvre leur page) ; absent : le fichier a-faire.md.
-  todo?: { items: VibeTodo[]; onBase: string | null; root: string | null; source?: 'github' };
+  todo?: { items: VibeTodo[]; onBase: string | null; root: string | null; source?: 'github'; unavailable?: true };   // unavailable : gh issue list en échec, aucune liste gardée
   // Les fichiers que change la branche (ids b<i>, triés ; toujours rempli par le relevé) ; deleted : supprimé
   // par la branche (absent = false) ; git : pas commité, nouveau ou modifié (absent : commité) ; locked : pourquoi
   // il ne s'édite pas (codeLock), null : éditable.

@@ -563,26 +563,29 @@ describe('les issues GitHub', () => {
       github();
       const v = todoView(agent, null);
       expect(v).toMatchObject({ items: [], source: 'github', onBase: null });
+      expect('unavailable' in v).toBe(false);
       expect(fake.calls).toBe(1);
     });
 
-    it('gh en échec : la dernière liste reste ; en échec dès la première : aucune', async () => {
+    it('gh en échec : la dernière liste reste, sans unavailable ; en échec dès la première : aucune, unavailable', async () => {
       setAgents(agent);
       github();
       fake.answers = [null];
       todoView(agent, null);
       await arrive();
-      expect(titles()).toEqual([]);
+      expect(todoView(agent, null)).toMatchObject({ items: [], unavailable: true });
       expire();
       fake.answers = [ISSUES];
       todoView(agent, null);
       await arrive();
       expect(titles()).toEqual(['Sept', 'Neuf']);
+      expect('unavailable' in todoView(agent, null)).toBe(false);
       expire();
       fake.answers = [null];
       todoView(agent, null);
       await arrive();
       expect(titles()).toEqual(['Sept', 'Neuf']);
+      expect('unavailable' in todoView(agent, null)).toBe(false);
     });
 
     it('une liste vide arrivée remplace la précédente', async () => {

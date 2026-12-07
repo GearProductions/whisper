@@ -26,7 +26,7 @@
  *  projectFile ; core/runner todoSource) ; sans parent présent : 'file'. todoView, pour un projet sur GitHub : les
  *  issues ouvertes de la tête de famille par fromGh (controllers/vibecoder, clé `issues <dossier de la tête>` : au plus
  *  un `gh issue list` toutes les 60 s, en fond, jamais attendu ; gh derrière processes.agentPrefix de la tête ; pas
- *  encore de réponse ou gh en échec : la dernière liste, sinon aucune), les éléments par issueTodo avec les lignes du
+ *  encore de réponse ou gh en échec : la dernière liste, sinon aucune ; en échec sans liste gardée : unavailable), les éléments par issueTodo avec les lignes du
  *  fichier des issues lancées (ISSUES_FILE, à côté de TODO_FILE, lu comme lui), puis todoStates avec les mêmes faits ;
  *  source 'github' ; une liste arrivée de moins de GH_ISSUES_LIMIT issues retire du fichier les lignes des issues
  *  qui l'ont quittée (withoutClosed) — pleine, elle est peut-être tronquée : rien n'est retiré ;
@@ -55,6 +55,8 @@ import { agentPrefix, homeOf, projectFile, readFile } from './processes';
 import { fromGh, lastView } from './vibecoder';
 
 const lstat = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
+
+const failed = new Set<string>();   // les clés dont le dernier gh issue list a échoué (note : GitHub ne répond pas)
 
 export const todoFile = (dir: string): string => path.join(projectArtifactsPath(dir), TODO_FILE);
 const issuesFile = (dir: string): string => path.join(projectArtifactsPath(dir), ISSUES_FILE);
@@ -97,8 +99,10 @@ export function todoView(
   const facts = { branches: branches ?? [], open: prHeads(head.dir), merged };
   if (todoSourceOf(agent, cfg) === 'github') {
     const gh = githubReader(ghRun(head.dir, agentPrefix(head, cfg)));
-    const list: GhIssue[] | null = fromGh(`issues ${head.dir}`, async () => {
+    const key = `issues ${head.dir}`;
+    const list: GhIssue[] | null = fromGh(key, async () => {
       const fresh = await gh.openIssues();
+      if (fresh) failed.delete(key); else failed.add(key);
       // une liste pleine est peut-être tronquée : une issue absente n'y est pas forcément fermée
       if (fresh && fresh.length < GH_ISSUES_LIMIT) {
         const file = issuesFile(head.dir), text = readTodo(file);
@@ -108,7 +112,8 @@ export function todoView(
       return fresh ?? list;   // un échec de gh garde la dernière liste
     });
     const launched = parseLaunched(readTodo(path.join(artifactsDir, ISSUES_FILE)) ?? '');
-    return { items: todoStates(issueTodo(list ?? [], launched), facts), onBase: found?.id ?? null, root, source: 'github' };
+    const unavailable = list === null && failed.has(key);   // en échec sans liste gardée ; pas encore de réponse : rien
+    return { items: todoStates(issueTodo(list ?? [], launched), facts), onBase: found?.id ?? null, root, source: 'github', ...(unavailable && { unavailable: true as const }) };
   }
   return { items: todoStates(parseTodo(readTodo(path.join(artifactsDir, TODO_FILE)) ?? ''), facts), onBase: found?.id ?? null, root };
 }

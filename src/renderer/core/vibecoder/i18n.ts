@@ -62,7 +62,7 @@
  *  waits(titre), « attend : <titre> », et noBase devenu « Aucun agent du projet sur la copie principale » ; note
  *  0.16.0-a-faire-groupes-etat : state(état, branche), « en cours · <branche> », « à tester · <branche> »,
  *  « fait · <branche> » (lancé seul : « Lancé : <branche> », comme avant ; launched retiré) ; note
- *  0.16.0-a-faire-issues-github : openIssues, « Ouvrir les issues », et emptyIssues, aucune issue ouverte.
+ *  0.16.0-a-faire-issues-github : openIssues, « Ouvrir les issues », et emptyIssues, aucune issue ouverte ; issuesUnavailable, gh en échec sans liste gardée.
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodoState,
@@ -335,6 +335,7 @@ const fr = {
     openFile: 'Ouvrir le fichier',
     openIssues: 'Ouvrir les issues',
     emptyIssues: 'Aucune issue ouverte pour ce projet.',
+    issuesUnavailable: 'Liste des issues indisponible (GitHub ne répond pas).',
     pick: (title: string) => `Lancer « ${title} »`,
   },
 };
@@ -587,6 +588,7 @@ const en: Strings = {
     openFile: 'Open the file',
     openIssues: 'Open the issues',
     emptyIssues: 'No open issue for this project.',
+    issuesUnavailable: 'Issue list unavailable (GitHub does not answer).',
     pick: (title) => `Start “${title}”`,
   },
 };
