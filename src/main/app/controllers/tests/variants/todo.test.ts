@@ -18,7 +18,7 @@ import type { AgentConfig } from 'core/agents';
 const fake = vi.hoisted(() => ({
   userData: '', views: {} as Record<string, unknown>,
   heads: {} as Record<string, string[]>, asked: [] as string[],   // les têtes de PR ouvertes gardées, par dossier de la tête de famille
-  cache: new Map<string, { value: unknown }>(), keys: [] as string[], asks: [] as Promise<unknown>[],   // fromGh
+  cache: new Map<string, { value: unknown; stale?: boolean }>(), keys: [] as string[], asks: [] as Promise<unknown>[],   // fromGh
   answers: [] as unknown[], calls: 0, runs: [] as { dir: string; prefix: string[] }[],                    // gh
 }));
 vi.mock('electron', () => ({ app: { getPath: () => fake.userData }, dialog: {} }));
@@ -29,14 +29,13 @@ vi.mock('app/controllers/vibecoder', () => ({
   // une seule demande par clé tant que `expire` n'est pas passé ; jamais attendue (la valeur gardée, sinon null)
   fromGh: (key: string, ask: () => Promise<unknown>) => {
     fake.keys.push(key);
-    let hit = fake.cache.get(key);
-    if (!hit) {
-      const entry = { value: null as unknown };
+    const hit = fake.cache.get(key);
+    if (!hit || hit.stale) {   // comme le vrai : la valeur gardée reste rendue pendant la nouvelle demande
+      const entry = { value: hit?.value ?? null as unknown, stale: false };
       fake.cache.set(key, entry);
-      hit = entry;
       fake.asks.push(ask().then((v) => { entry.value = v; }));
     }
-    return hit.value;
+    return hit?.value ?? null;
   },
 }));
 vi.mock('technicals/github', async (importOriginal) => ({
@@ -478,7 +477,7 @@ describe('les issues GitHub', () => {
   };
   const github = (home = dir) => setting(home, '{"todo":"github"}');
   const arrive = () => Promise.all(fake.asks);
-  const expire = () => { fake.cache.clear(); };   // les 60 s passées : fromGh redemande
+  const expire = () => { for (const e of fake.cache.values()) e.stale = true; };   // les 60 s passées : fromGh redemande
   const titles = (a: AgentConfig = agent) => todoView(a, null).items.map((i) => i.title);
 
   describe('todoSourceOf', () => {

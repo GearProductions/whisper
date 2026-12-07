@@ -1,6 +1,6 @@
 /** todo-issues — la liste À faire d'un projet tenue dans les issues GitHub (note 0.16.0-a-faire-issues-github), sans
  *  le disque ni gh : les issues ouvertes (lues ailleurs) et le petit fichier des issues lancées.
- *  TodoIssue : une issue ouverte, son numéro, son titre, son texte (Markdown, tel quel).
+ *  Les issues ouvertes sont des GhIssue (technicals/github) : numéro, titre, texte (Markdown, tel quel).
  *  ISSUES_FILE : le nom du fichier des issues lancées ('a-faire-issues.md'), à côté de TODO_FILE dans le dossier des
  *  artefacts du projet, que le panneau des artefacts ne liste pas (artifactList) ; une ligne par issue lancée,
  *  « #<numéro> → <branche> ».
@@ -11,7 +11,8 @@
  *  elle-même un groupe : une sous-issue, ses propres lignes ne comptent plus ; une ligne vers elle-même : ignorée). Chaque élément : issue, son
  *  numéro ; title, son titre ; context, son texte sans ces lignes ni les « Dépend de : #n », en une ligne bornée comme
  *  parseTodo ; waits, « #<n> <titre> » de la première « Dépend de : #n » encore ouverte (celles de son groupe aussi,
- *  pour une sous-issue) ; branch, celle de launched (parseLaunched), sinon null. Rien n'est inséré comme du HTML.
+ *  pour une sous-issue) ; partial, sur un groupe dont une sous-issue ouverte
+ *  est montrée sous un autre groupe ; branch, celle de launched (parseLaunched), sinon null. Rien n'est inséré comme du HTML.
  *  parseLaunched(text): Map<number, string> — les lignes « #<numéro> → <branche> » du fichier ; une ligne mal formée
  *  ignorée ; un numéro deux fois : la première.
  *  withLaunched(text, numbers, branch): string | null — le texte avec une ligne « #<n> → <branch> » par numéro pas
@@ -21,9 +22,8 @@
  *  Ne connaît pas : le disque, gh, Electron, la page, le fichier a-faire.md.
  *  Utilisé par : core/vibecoder (artifacts : ISSUES_FILE), app/controllers/todo. */
 import type { VibeTodo } from 'shared/bridge';
+import type { GhIssue } from 'technicals/github';
 import { CONTEXT_MAX, TITLE_MAX, TODO_MAX } from './todo';
-
-export type TodoIssue = { number: number; title: string; body: string };
 
 export const ISSUES_FILE = 'a-faire-issues.md';
 
@@ -39,7 +39,7 @@ const launchedLine = (line: string): [number, string] | null => {
 };
 
 // Le texte d'une issue : ses sous-issues (lignes de groupe, sans elle-même ni doublon), ses dépendances, son contexte.
-function read({ number, body }: TodoIssue) {
+function read({ number, body }: GhIssue) {
   const subs: number[] = [], deps: number[] = [], context: string[] = [];
   for (const line of body.split(/\r?\n/)) {
     const sub = GROUP_LINE.exec(line)?.[1];
@@ -51,7 +51,7 @@ function read({ number, body }: TodoIssue) {
   return { subs, deps, context: context.join(' ').slice(0, CONTEXT_MAX) };
 }
 
-export function issueTodo(issues: TodoIssue[], launched: Map<number, string>): VibeTodo[] {
+export function issueTodo(issues: GhIssue[], launched: Map<number, string>): VibeTodo[] {
   const open = new Map(issues.map((i) => [i.number, { title: bound(i.title), ...read(i) }]));
   // sous-issue -> son groupe : le premier qui la liste ; une issue déjà sous-issue ne porte pas de sous-issues
   // (deux niveaux : celles qu'elle avait prises sont rendues à leur place)
@@ -76,7 +76,8 @@ export function issueTodo(issues: TodoIssue[], launched: Map<number, string>): V
   for (const { number } of issues) {
     if (owner.has(number)) continue;
     const { subs } = open.get(number)!;
-    items.push(item(number, subs.length ? 'group' : undefined));
+    const lost = subs.some((s) => open.has(s) && owner.get(s) !== number);   // montrée sous un autre groupe
+    items.push({ ...item(number, subs.length ? 'group' : undefined), ...(lost && { partial: true as const }) });
     for (const s of subs) if (owner.get(s) === number) items.push(item(s, 'sub', number));
   }
   return items.slice(0, TODO_MAX);

@@ -381,6 +381,8 @@ export type VibeTodo = {
   // Note 0.16.0-a-faire-issues-github : le numéro de l'issue d'un projet tenu dans les issues GitHub (title : son titre,
   // context : son texte sans ses lignes Dépend de ni « - [ ] #n ») ; absent : un élément du fichier a-faire.md.
   issue?: number;
+  // un groupe d'issues dont une sous-issue ouverte est montrée sous un autre groupe : la PR ne ferme pas son issue.
+  partial?: true;
 };
 // lancé (sa branche n'existe pas en local) ; en cours (elle existe) ; à tester (sa PR ouverte, Mes PR) ; fait (sa PR
 // fusionnée, d'après le relevé de l'agent sur cette branche) : le plus avancé que disent les sources.

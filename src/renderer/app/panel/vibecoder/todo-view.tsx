@@ -20,7 +20,7 @@
  *  Utilisé par : panel-app (passée à vibe-coder). */
 import type { ReactElement } from 'react';
 import type { Strings } from 'core/vibecoder';
-import { todoBlocked, todoFree } from 'core/vibecoder';
+import { named, todoBlocked, todoFree } from 'core/vibecoder';
 import type { VibeView } from 'technicals/bridge';
 import './todo-view.css';
 
@@ -41,7 +41,7 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
             return (
               <li key={rank} className={item.kind === 'sub' ? 'vc-todo-sub' : undefined}>
                 <button type="button" className="vc-todo-item" disabled={blocked !== null} title={s.pick(item.title)} onClick={() => onPick(rank)}>
-                  <span className="vc-todo-title">{item.issue ? `#${item.issue} ${item.title}` : item.title}</span>
+                  <span className="vc-todo-title">{named(item)}</span>
                   {item.context ? <span className="vc-todo-context">{item.context}</span> : null}
                   {reason ? <span className="vc-todo-reason">{reason}</span> : null}
                 </button>

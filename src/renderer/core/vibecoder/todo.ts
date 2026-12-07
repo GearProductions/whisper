@@ -5,7 +5,9 @@
  *  Issues GitHub (note 0.16.0-a-faire-issues-github) : un élément qui porte un numéro (VibeTodo.issue) commence par
  *  « #<n> » (« #42 Titre », « - #13 Titre : phrase ») ; whole, un groupe dont subs sont toutes ses sous-issues encore
  *  ouvertes : son numéro aussi ; sinon le titre du groupe sans numéro (son issue ne se ferme pas avec cette PR).
- *  textAt (interne, todoPick et todoHeld) calcule whole : toutes les sous-tâches qui suivent le groupe sont libres.
+ *  textAt (interne, todoPick et todoHeld) calcule whole : toutes les sous-tâches qui suivent le groupe sont libres,
+ *  et le groupe n'est pas partial (VibeTodo.partial : une sous-issue ouverte est montrée sous un autre groupe).
+ *  named(item, numbered?): string — « #<n> Titre » d'un élément qui porte un numéro (et numbered), sinon son titre.
  *  todoFree(items, rank): VibeTodo[] — les sous-tâches libres (ni lancées, ni en attente) du groupe de ce rang, dans
  *  l'ordre ; pas un groupe, ou un rang inconnu : aucune.
  *  todoBlocked(item, onBase, root, free?): 'launched' | 'waits' | 'noFree' | 'noBase' | null — pourquoi un élément est
@@ -26,7 +28,7 @@
 import type { VibeTodo, VibeView } from 'technicals/bridge';
 
 // « #n » devant un titre d'issue ; un élément du fichier (sans issue) : le titre seul.
-const named = (s: VibeTodo, numbered = true): string => (numbered && s.issue ? `#${s.issue} ${s.title}` : s.title);
+export const named = (s: VibeTodo, numbered = true): string => (numbered && s.issue ? `#${s.issue} ${s.title}` : s.title);
 
 export function todoText(item: VibeTodo, subs?: VibeTodo[], whole?: boolean): string {
   const context = item.context.trim();
@@ -58,7 +60,7 @@ const textAt = (items: VibeTodo[], rank: number, item: VibeTodo): string => {
   const free = todoFree(items, rank);
   let subs = 0;   // whole : toutes les sous-tâches du groupe sont libres (les fermées ne sont plus dans la liste)
   while (items[rank + 1 + subs]?.kind === 'sub') subs++;
-  return todoText(item, free, free.length === subs);
+  return todoText(item, free, free.length === subs && !item.partial);   // partial : une sous-issue ouverte est ailleurs
 };
 
 // La carte tenue (rang, texte pris au clic) vaut encore : l'élément de ce rang a le même texte au relevé.

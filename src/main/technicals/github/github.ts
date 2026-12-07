@@ -51,6 +51,8 @@ export type GhMyPr = {
 
 // Une issue ouverte de `gh issue list` (openIssues) : son numéro, son titre, son texte (Markdown, tel quel).
 export type GhIssue = { number: number; title: string; body: string };
+// Le plus que openIssues lit : une liste de cette longueur est peut-être tronquée.
+export const GH_ISSUES_LIMIT = 100;
 
 // statusCheckRollup (gh pr view) → l'état des checks : 'ko' un en échec, 'pending' un en cours ou aucun, sinon 'ok'.
 // CheckRun : status COMPLETED + conclusion (vide tant qu'il tourne) ; StatusContext : state. Seules ces valeurs
@@ -170,7 +172,7 @@ export function githubReader(run: GhRun) {
     },
     // Les issues ouvertes du dépôt, 100 au plus, dans l'ordre de GitHub (gh issue list) ; null : gh en échec.
     async openIssues(): Promise<GhIssue[] | null> {
-      const l = parse(await run(['issue', 'list', '--limit', '100', '--json', 'number,title,body']));
+      const l = parse(await run(['issue', 'list', '--limit', String(GH_ISSUES_LIMIT), '--json', 'number,title,body']));
       if (!Array.isArray(l)) return null;
       return l.filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && okNumber((p as Record<string, unknown>).number))
         .map((p) => ({ number: p.number as number, title: typeof p.title === 'string' ? p.title : '', body: typeof p.body === 'string' ? p.body : '' }));

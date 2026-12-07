@@ -28,7 +28,8 @@
  *  un `gh issue list` toutes les 60 s, en fond, jamais attendu ; gh derrière processes.agentPrefix de la tête ; pas
  *  encore de réponse ou gh en échec : la dernière liste, sinon aucune), les éléments par issueTodo avec les lignes du
  *  fichier des issues lancées (ISSUES_FILE, à côté de TODO_FILE, lu comme lui), puis todoStates avec les mêmes faits ;
- *  source 'github' ; une liste arrivée retire du fichier les lignes des issues qui l'ont quittée (withoutClosed) ;
+ *  source 'github' ; une liste arrivée de moins de GH_ISSUES_LIMIT issues retire du fichier les lignes des issues
+ *  qui l'ont quittée (withoutClosed) — pleine, elle est peut-être tronquée : rien n'est retiré ;
  *  a-faire.md n'est ni lu ni écrit. markIssues(dir, numbers, branch): void — à Créer, une ligne « #<n> → <branche> »
  *  par numéro (withLaunched), le fichier relu à cet instant, créé s'il manque (le dossier du projet existe ou est
  *  créé ; ni lui ni le fichier un lien) ; rien n'est écrit sur GitHub.
@@ -47,7 +48,7 @@ import { todoSource } from 'core/runner';
 import {
   ISSUES_FILE, TODO_FILE, issueTodo, onBase, parseLaunched, parseTodo, todoStates, withBranch, withLaunched, withoutBranch, withoutClosed,
 } from 'core/vibecoder';
-import { ghRun, githubReader, type GhIssue } from 'technicals/github';
+import { GH_ISSUES_LIMIT, ghRun, githubReader, type GhIssue } from 'technicals/github';
 import { projectArtifactsPath } from './artifacts';
 import { prHeads } from './my-prs';
 import { agentPrefix, homeOf, projectFile, readFile } from './processes';
@@ -57,8 +58,6 @@ const lstat = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
 
 export const todoFile = (dir: string): string => path.join(projectArtifactsPath(dir), TODO_FILE);
 const issuesFile = (dir: string): string => path.join(projectArtifactsPath(dir), ISSUES_FILE);
-
-const lists = new Map<string, GhIssue[]>();   // par dossier de tête : la dernière liste arrivée (un échec de gh ne l'efface pas)
 
 // Le texte du fichier ; null s'il manque, est illisible, ou si la racine ou lui est un lien (I-37, I-29).
 function readTodo(file: string): string | null {
@@ -98,18 +97,18 @@ export function todoView(
   const facts = { branches: branches ?? [], open: prHeads(head.dir), merged };
   if (todoSourceOf(agent, cfg) === 'github') {
     const gh = githubReader(ghRun(head.dir, agentPrefix(head, cfg)));
-    fromGh(`issues ${head.dir}`, async () => {
-      const list = await gh.openIssues();
-      if (list) {
-        lists.set(head.dir, list);
+    const list: GhIssue[] | null = fromGh(`issues ${head.dir}`, async () => {
+      const fresh = await gh.openIssues();
+      // une liste pleine est peut-être tronquée : une issue absente n'y est pas forcément fermée
+      if (fresh && fresh.length < GH_ISSUES_LIMIT) {
         const file = issuesFile(head.dir), text = readTodo(file);
-        const next = text === null ? null : withoutClosed(text, list.map((i) => i.number));
+        const next = text === null ? null : withoutClosed(text, fresh.map((i) => i.number));
         if (next !== null) try { fs.writeFileSync(file, next); } catch { /* la ligne partira au prochain relevé */ }
       }
-      return list;
+      return fresh ?? list;   // un échec de gh garde la dernière liste
     });
     const launched = parseLaunched(readTodo(path.join(artifactsDir, ISSUES_FILE)) ?? '');
-    return { items: todoStates(issueTodo(lists.get(head.dir) ?? [], launched), facts), onBase: found?.id ?? null, root, source: 'github' };
+    return { items: todoStates(issueTodo(list ?? [], launched), facts), onBase: found?.id ?? null, root, source: 'github' };
   }
   return { items: todoStates(parseTodo(readTodo(path.join(artifactsDir, TODO_FILE)) ?? ''), facts), onBase: found?.id ?? null, root };
 }
