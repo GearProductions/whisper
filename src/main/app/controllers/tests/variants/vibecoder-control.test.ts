@@ -142,11 +142,14 @@ function commitModule() {
   git(dir, 'commit', '-q', '-m', 'modules');
 }
 
-// Le même dépôt, la note pas encore commitée : le parcours se tient à la pause après les invariants, qui précède le
-// premier commit (sans ligne « → invariant », la Forme posée suffit) ; commitNote : le premier commit, une fois repris.
+// Le même dépôt, la note pas encore commitée, un test d'invariant écrit par la branche : le parcours se tient à la pause après
+// les invariants, qui précède le premier commit (sans test d'invariant de la branche, pas de pause : note 0.16.0-pause-sans-nouveau-test) ;
+// commitNote : le premier commit, une fois repris.
+const WRITTEN = 'src/core/ecrit/tests/invariants/ecrit.test.ts';   // hors du module de la Forme : il n'est pas un module commencé
 function setupAtPause() {
   setup();
   git(dir, 'reset', '-q', 'HEAD~1');
+  write(path.join(dir, WRITTEN), INV_TEXT);
 }
 function commitNote() {
   git(dir, 'add', '.');
@@ -387,6 +390,18 @@ describe('les deux rythmes', () => {
     const res = await ask('run.start', { action: 'ponytail' });
     expect(res).toMatchObject({ ok: false, error: { code: 'halted' } });
     expect(claude.turns.map((t) => t.skill)).not.toContain('/vibecoder:ponytail');
+  });
+
+  it('le rythme par défaut, aucun test d’invariant de la branche, rien de commité : pas de pause, le moteur n’est pas arrêté, la demande passe', async () => {
+    setup();
+    git(dir, 'reset', '-q', 'HEAD~1');
+    await openPanel('a1');
+    await validateNote();
+    await survey();
+
+    expect(view().pause ?? null).toBeNull();
+    expect(await halted()).toBe(false);
+    expect(await ask('run.start', { action: 'ponytail' })).toMatchObject({ ok: true });
   });
 
   it('Reprendre à cette pause : le moteur repart, la demande passe ; à la pause suivante il est arrêté de nouveau', async () => {

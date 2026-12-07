@@ -103,7 +103,7 @@ const fr = {
   shortcut: (n: number) => `Ctrl+${n}`,
   // Le contrôle en trois points : le rythme, le bouton du moteur à une pause, la ligne de chaque pause.
   express: 'Express',
-  expressTitle: 'Express : aucune pause, le système enchaîne jusqu\'à la PR ouverte. Un clic l\'allume ou l\'éteint ; éteint, le parcours s\'arrête après les invariants et après les modules.',
+  expressTitle: 'Express : aucune pause, le système enchaîne jusqu\'à la PR ouverte. Un clic l\'allume ou l\'éteint ; éteint, le parcours s\'arrête après les invariants (s\'il y a un test d\'invariant de la branche) et après les modules.',
   // Le journal sous la ligne d'état : étapes faites et décisions prises seul, par source.
   journal: {
     title: 'Journal',
@@ -364,7 +364,7 @@ const en: Strings = {
   conversation: 'Conversation',
   shortcut: (n) => `Ctrl+${n}`,
   express: 'Express',
-  expressTitle: 'Express: no pause, the system carries on until the PR is open. A click turns it on or off; off, the journey stops after the invariants and after the modules.',
+  expressTitle: 'Express: no pause, the system carries on until the PR is open. A click turns it on or off; off, the journey stops after the invariants (if the branch has an invariant test) and after the modules.',
   journal: {
     title: 'Log',
     decisions: 'Decisions made on its own',
