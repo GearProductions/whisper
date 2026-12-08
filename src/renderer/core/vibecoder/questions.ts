@@ -1,8 +1,15 @@
 /** questions — la réponse à une question ouverte de l'agent, telle qu'elle
  *  part avec « Envoyer les réponses » : une réponse proposée choisie,
  *  « Conseille-moi » ou « Je te laisse trancher », puis la précision libre ; une réponse proposée de la
- *  vérification de conception coupée en ses trois parties (optionParts).
- *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder (questions-view, vibe-coder). */
+ *  vérification de conception coupée en ses trois parties (optionParts). Express+ (note 0.16.0-express-plus) : une
+ *  réponse « Accepter » marquée recommandée (`**Accepter** (recommandé: <raison>) — *<où>* : « … »`, skill conception)
+ *  se coupe encore en trois, la marque rendue avec le choix (choice : « Accepter (recommandé: <raison>) »).
+ *  plusAnswers(questions, answers, lang, markLang?): string[] | null — l'envoi de la page au passage en Express+ (décision du 8 déc.) :
+ *  la réponse de l'utilisateur telle quelle, et pour chaque question qu'il a laissée vide et qui a une réponse
+ *  recommandée (VibeQuestion.recommended), cette réponse suivie de « — décidé seul par l'agent (Express+) » (selfAnswers
+ *  de shared, la marque dans la langue des agents : markLang, qui finit dans la note ; défaut lang) ; les autres vides. Aucune question vide à remplir ainsi : null, rien ne part.
+ *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder (questions-view, vibe-coder : plusAnswers). */
+import { selfAnswers } from 'shared/self-answers';
 import type { VibeLang, VibeQuestion } from 'technicals/bridge';
 
 // choice : le rang d'une réponse proposée, 'advise' (Conseille-moi), 'decide' (Je te laisse trancher), ou rien.
@@ -30,8 +37,17 @@ export const answersOf = (questions: VibeQuestion[], answers: Answers, lang: Vib
 // Une réponse proposée écrite en trois parties (skill conception) : `**<choix>**`, puis `*<où>*`, puis le texte
 // cité (le reste, « … » compris), séparés par des blancs et au plus un « — », « : » ou « · » ; chaque partie
 // rendue telle quelle (du Markdown en ligne, sans ses ** ni ses *). Écrite autrement : null (affichée comme avant).
-const PARTS = /^\*\*([^*]*[^*\s][^*]*)\*\*\s*(?:[—:·]\s*)?\*([^*]*[^*\s][^*]*)\*\s*(?:[—:·]\s*)?(?![—:·])(\S.*)$/;
+// Une marque « (recommandé…) » ou « (recommended…) » juste après le choix en gras : rendue avec le choix.
+// (La marque tolère un niveau de parenthèses dedans.)
+const PARTS = /^\*\*([^*]*[^*\s][^*]*)\*\*\s*(\(recomm[ae]nd(?:[^()]|\([^()]*\))*\))?\s*(?:[—:·]\s*)?\*([^*]*[^*\s][^*]*)\*\s*(?:[—:·]\s*)?(?![—:·])(\S.*)$/;
 export function optionParts(option: string): { choice: string; where: string; quote: string } | null {
   const m = PARTS.exec(option.trim());
-  return m && { choice: m[1].trim(), where: m[2].trim(), quote: m[3] };
+  return m && { choice: m[2] ? `${m[1].trim()} ${m[2]}` : m[1].trim(), where: m[3].trim(), quote: m[4] };
+}
+
+export function plusAnswers(questions: VibeQuestion[], answers: Answers, lang: VibeLang, markLang: VibeLang = lang): string[] | null {
+  const given = answersOf(questions, answers, lang);
+  const self = selfAnswers(questions, markLang);
+  const texts = given.map((g, i) => g || self?.[i] || '');
+  return texts.some((t, i) => t !== given[i]) ? texts : null;
 }

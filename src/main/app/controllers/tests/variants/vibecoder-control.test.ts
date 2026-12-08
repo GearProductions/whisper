@@ -546,6 +546,25 @@ describe('les deux rythmes', () => {
     expect(await halted()).toBe(false);
   });
 
+  it('passé en Express+ à une pause : le moteur repart sans autre clic, comme en express', async () => {
+    setupAtPause();
+    await openPanel('a1');
+    await validateNote();
+    await survey();
+    await endEngine();
+    expect(vibeTurns()).toHaveLength(1);
+
+    const { setVibe } = await import('app/controllers');
+    setVibe({ express: 'plus' });
+    await settle();
+    await survey();
+    await survey();
+
+    expect(view().expressPlus).toBe(true);
+    expect(vibeTurns()).toHaveLength(2);
+    expect(await halted()).toBe(false);
+  });
+
   it('passé en express avant de valider la note : rien ne part avant sa validation', async () => {
     setup();   // la note commitée, sans son ✓ : la pause de la note
     await openPanel('a1');
@@ -1376,5 +1395,301 @@ describe('Prouver les invariants : le dossier de travail et l’index relevés',
     expect(reads).toEqual([]);
     expect(run()?.state).toBe('failed');
     expect(run()?.reply).toContain('lien');
+  });
+});
+
+/* ---- Express+ : les réponses recommandées envoyées seules (note 0.16.0-express-plus) ---- */
+
+describe('Express+ : les réponses recommandées partent seules', () => {
+  const NOTE = '/vibecoder:note';
+  const ANSWERS = 'Réponses';
+  const CHECK = '/vibecoder:conception';
+  const HELD = [NOTE, ANSWERS, CHECK, '/vibecoder:ponytail'];
+  const MARK = 'décidé seul par l\'agent (Express+)';
+  const RECOMMENDED = ['## 1. [important] Où ranger le fichier ?', 'Le fichier doit vivre quelque part.',
+    '- Dans le projet', '- Dans les données de l’appli (recommandé: rien n’est écrit dans le projet)'].join('\n');
+  const OPEN = ['## 2. [important] Quelle couleur pour le bouton ?', 'Les deux se valent.', '- Le bouton bleu', '- Le bouton rouge'].join('\n');
+  beforeEach(() => { LONG.push(...HELD); });
+  afterEach(() => { LONG.splice(LONG.length - HELD.length, HELD.length); });
+  const turnsOf = (skill: string) => claude.turns.filter((t) => t.skill === skill);
+  const answers = () => turnsOf(ANSWERS);
+
+  async function plus() {
+    const { setVibe } = await import('app/controllers');
+    setVibe({ express: 'plus' });
+    await settle();
+    await survey();
+  }
+  async function startNote() {
+    const { runVibeAction } = await import('app/controllers');
+    expect(await runVibeAction('note', { text: 'un bouton' })).toEqual({ ok: true });
+    await settle();
+  }
+  // Le tour de ce skill finit (après avoir écrit questions.md), puis deux relevés.
+  async function ends(skill: string, questions: string, ok = true) {
+    write(path.join(out, 'questions.md'), questions);
+    turnsOf(skill).at(-1)!.end(ok);
+    await settle();
+    await survey();
+    await survey();
+  }
+  async function express(on: boolean | 'plus') {
+    const { setVibe } = await import('app/controllers');
+    setVibe({ express: on });
+    await settle();
+  }
+  // Express+ réglé, Rédiger la note partie : prête à finir.
+  async function noting() {
+    setup();
+    await openPanel('a1');
+    await plus();
+    await startNote();
+  }
+
+  it('note finie, une question recommandée : answers part seule, la réponse marquée, l’autre vide', async () => {
+    await noting();
+    await ends(NOTE, `${RECOMMENDED}\n\n${OPEN}\n`);
+
+    expect(answers()).toHaveLength(1);
+    expect(answers()[0].text).toContain(`Dans les données de l’appli (recommandé: rien n’est écrit dans le projet) — ${MARK}`);
+    expect(answers()[0].text).toContain('2. (pas de réponse)');
+    expect(view().expressPlus).toBe(true);
+  });
+
+  it('que des questions sans recommandée : rien ne part', async () => {
+    await noting();
+    await ends(NOTE, `${OPEN}\n`);
+
+    expect(turnsOf(NOTE).at(-1)!.done).toBe(true);   // témoin : la note est finie
+    expect(answers()).toHaveLength(0);
+  });
+
+  it('design-check finie avec une recommandée : answers part', async () => {
+    setup();
+    await openPanel('a1');
+    await plus();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);   // après Express+ : le passage n'y répond pas
+    const { runVibeAction } = await import('app/controllers');
+    expect(await runVibeAction('design-check', {})).toEqual({ ok: true });
+    await settle();
+    turnsOf(CHECK).at(-1)!.end(true);
+    await settle();
+    await survey();
+    await survey();
+
+    expect(conceptions()).toBe(1);
+    expect(answers()).toHaveLength(1);
+    expect(answers()[0].text).toContain(MARK);
+  });
+
+  for (const [name, on] of [['express seul', true], ['le rythme par défaut', false]] as const) {
+    it(`${name} : rien ne part, comme avant`, async () => {
+      setup();
+      await openPanel('a1');
+      await express(on);
+      await startNote();
+      await ends(NOTE, `${RECOMMENDED}\n`);
+
+      expect(turnsOf(NOTE).at(-1)!.done).toBe(true);
+      expect(answers()).toHaveLength(0);
+      expect(view().expressPlus).toBeFalsy();
+    });
+  }
+
+  it('la note validée : rien ne part', async () => {
+    setup();
+    await openPanel('a1');
+    await plus();
+    await validateNote();
+    await startNote();
+    await ends(NOTE, `${RECOMMENDED}\n`);
+
+    expect(checkOf('note')?.state).toBe('ok');
+    expect(turnsOf(NOTE).at(-1)!.done).toBe(true);
+    expect(answers()).toHaveLength(0);
+  });
+
+  it('course finie en échec ou arrêtée : rien ne part', async () => {
+    await noting();
+    await ends(NOTE, `${RECOMMENDED}\n`, false);
+    expect(turnsOf(NOTE).at(-1)!.done).toBe(true);
+    expect(answers()).toHaveLength(0);
+
+    await startNote();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
+    const { vibeRunOp } = await import('app/controllers');
+    await vibeRunOp('note', 'stop');
+    await settle();
+    await survey();
+    await survey();
+    expect(answers()).toHaveLength(0);
+  });
+
+  it('retenue par une course : en file, partie quand elle finit', async () => {
+    setup();
+    await openPanel('a1');
+    await plus();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);   // après Express+ : le passage n'y répond pas
+    const { runVibeAction, queuedOf } = await import('app/controllers');
+    expect(await runVibeAction('design-check', {})).toEqual({ ok: true });
+    await settle();
+    // une autre lecture tient le dossier quand la vérification finit : l'envoi, qui écrit, attend
+    const { turn: reader } = await startCourse('ponytail', 'ponytail');
+    expect(reader).toBeDefined();
+    turnsOf(CHECK).at(-1)!.end(true);
+    await settle(1000);
+    await survey();
+    await survey();
+
+    expect(answers()).toHaveLength(0);
+    expect(queuedOf('a1').map((q) => q.action)).toEqual(['answers']);
+
+    reader!.end(true);
+    await settle(1000);
+    await survey();
+    await survey();
+
+    expect(answers()).toHaveLength(1);
+    expect(answers()[0].text).toContain(MARK);
+    expect(queuedOf('a1')).toEqual([]);
+  });
+
+  it('repassé en express entre la fin de la course et le relevé : rien ne part, ni du principal après un retour en Express+ (la page envoie)', async () => {
+    await noting();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
+    turnsOf(NOTE).at(-1)!.end(true);
+    await express(true);   // avant que le relevé voie la fin
+    await survey();
+    await survey();
+    await express('plus');   // le passage pendant qu'un questionnaire attend : l'envoi est celui de la page (décision du 8 déc.)
+    await survey();
+    await survey();
+
+    expect(answers()).toHaveLength(0);
+  });
+
+  it('passé en Express+ pendant que la note s’écrit : rien avant sa fin, puis un seul envoi sur ses questions', async () => {
+    setup();
+    write(path.join(out, 'questions.md'), `${OPEN}\n`);   // un questionnaire d'avant, bientôt remplacé
+    await openPanel('a1');
+    await startNote();
+    await plus();
+    expect(answers()).toHaveLength(0);
+
+    await ends(NOTE, `${RECOMMENDED}\n`);
+    expect(answers()).toHaveLength(1);
+    expect(answers()[0].text).toContain(MARK);
+  });
+
+  it('passé en Express+ pendant qu’un questionnaire attend : le principal n’envoie rien (la page envoie, comme un clic)', async () => {
+    setup();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
+    await openPanel('a1');
+    await plus();
+    await survey();
+
+    const { queuedOf } = await import('app/controllers');
+    expect(view().expressPlus).toBe(true);
+    expect(answers()).toHaveLength(0);
+    expect(queuedOf('a1')).toEqual([]);
+  });
+
+  it('quitter Express+ avant le départ de l’envoi en file : il ne part pas ; l’envoi de l’utilisateur en file, si', async () => {
+    setup();
+    await openPanel('a1');
+    await plus();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
+    const { commandFromSocket, queuedOf, runVibeAction } = await import('app/controllers');
+    // la vérification finit pendant qu'une lecture tient le dossier : l'envoi seul se met en file
+    async function heldCheck() {
+      expect(await runVibeAction('design-check', {})).toEqual({ ok: true });
+      await settle();
+      await startCourse('ponytail', 'ponytail');
+      const reader = turnsOf('/vibecoder:ponytail').at(-1)!;   // la dernière lecture (startCourse rend la première)
+      turnsOf(CHECK).at(-1)!.end(true);
+      await settle(1000);
+      await survey();
+      await survey();
+      return reader;
+    }
+    const reader = await heldCheck();
+    expect(queuedOf('a1').map((q) => q.action)).toEqual(['answers']);
+
+    await express(true);
+    expect(queuedOf('a1')).toEqual([]);
+    reader.end(true);
+    await settle(1000);
+    await survey();
+    await survey();
+    expect(answers()).toHaveLength(0);
+
+    // l'utilisateur envoie lui-même (par la CLI) pendant que l'envoi seul attend : le sien prend la place, et quitter Express+ ne l'en retire pas
+    await express('plus');
+    const other = await heldCheck();
+    expect(queuedOf('a1').map((q) => q.action)).toEqual(['answers']);
+    await commandFromSocket({ cmd: 'run.start', args: { action: 'answers', answers: ['Dans le projet'] }, token: '', target: '' }, 'a1');
+    await settle();
+    await express(true);
+    expect(queuedOf('a1').map((q) => q.action)).toEqual(['answers']);
+    other.end(true);
+    await settle(1000);
+    await survey();
+    await survey();
+    expect(answers()).toHaveLength(1);
+    expect(answers()[0].text).not.toContain(MARK);   // les réponses de l'utilisateur, à la place de l'envoi seul
+  });
+
+  it('deux relevés de suite sur la même fin : une seule fois', async () => {
+    await noting();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
+    turnsOf(NOTE).at(-1)!.end(true);
+    await settle();
+    await Promise.all([survey(), survey()]);
+    await survey();
+
+    expect(answers()).toHaveLength(1);
+  });
+
+  it('plus aucune question : la vérification en chaîne part comme avant, aucune réponse', async () => {
+    await noting();
+    await ends(NOTE, '');
+
+    expect(conceptions()).toBe(1);
+    expect(answers()).toHaveLength(0);
+  });
+
+  it('les réponses envoyées seules : la note jamais validée, le moteur ne part pas, un relevé de plus n’envoie rien de plus', async () => {
+    await noting();
+    await ends(NOTE, `${RECOMMENDED}\n`);
+    expect(answers()).toHaveLength(1);
+    // l'agent écrit sa décision dans la note, comme le ferait le skill
+    write(path.join(dir, NOTE_FILE), NOTE_TEXT.replace('- un essai\n', '- un essai\n- le fichier vit dans les données de l’appli\n'));
+    await survey();
+    await survey();
+
+    expect(checkOf('note')?.state).not.toBe('ok');
+    expect(vibeTurns()).toHaveLength(0);
+    expect(answers()).toHaveLength(1);
+  });
+
+  it('les réponses finies sans retirer la question tranchée : pas de second envoi des mêmes réponses, le questionnaire attend', async () => {
+    await noting();
+    await ends(NOTE, `${RECOMMENDED}\n`);
+    expect(answers()).toHaveLength(1);
+    await ends(ANSWERS, `${RECOMMENDED}\n`);   // la course n'a rien retiré
+
+    expect(answers()).toHaveLength(1);
+    expect(view().questions).toHaveLength(1);
+  });
+
+  it('les réponses finies sur une question sans recommandée : rien de plus ; sur une recommandée de nouveau : un envoi de plus', async () => {
+    await noting();
+    await ends(NOTE, `${RECOMMENDED}\n`);
+    await ends(ANSWERS, `${OPEN}\n`);
+    expect(answers()).toHaveLength(1);
+
+    await startNote();
+    await ends(NOTE, `${RECOMMENDED}\n`);
+    expect(answers()).toHaveLength(2);
   });
 });

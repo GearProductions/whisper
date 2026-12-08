@@ -175,6 +175,8 @@
  *    ailleurs que sur la base (notOnBase : une branche de ticket), avec des modifications (dirty), le moteur en route
  *    (engineOn) ; jamais masqué (la CLI dit pourquoi elle refuse) ; ni note ni parcours ne lui sont demandés ;
  *  - les faits des étapes (facts) ne changent pas : le journal de la page les lit, l'infobulle du fil ne les dit plus.
+ *  Express+ (note 0.16.0-express-plus) : expressPlus, recopié de l'entrée dans la vue (VibeView.expressPlus), n'y
+ *  change rien d'autre (l'entrée porte aussi express vrai : pauses, revalidations et actions sont celles de l'express).
  *  Ne connaît pas : Electron, le disque, git, gh, si la pause est tenue (holdsPause de vibe-mode : journey dit où le
  *  parcours se tient, le contrôleur décide) (tout est passé ; `exists` dit si
  *  un chemin du dossier de l'agent existe ; les textes des tests, à la tête et à la base, sont lus par
@@ -202,11 +204,13 @@ import { diffFiles, type FileBlobs, type StepFiles } from './validated';
 export type JourneyInput = {
   agentId: string;
   lang: VibeLang;
+  agentLang?: VibeLang;         // la langue qu'écrivent les agents (VibeView.agentLang) ; absente : lang
   flow: VibeFlow;
   pr: number | null;            // la PR suivie (vibeSet({ pr }), load-pr), les deux rôles
   autonomy?: 'guide' | 'vibe';  // d'avant la 0.12.0, ignorée (plus rendue) : vibe la remplace
   vibe?: boolean;               // le mode Vibe en cours (F-103) ; absent : non
   express?: boolean;            // le rythme express (aucune pause) ; absent : le rythme par défaut
+  expressPlus?: boolean;        // Express+ (express vrai aussi), recopié dans la vue ; absent : non
   agent: { model: string; effort: string; mode: string };
   busy: boolean;                                    // la conversation de l'agent travaille
   // Les courses qui retiennent (runs : LOCKING), par id d'action, avec le module qu'elles génèrent (Run.module).
@@ -802,7 +806,8 @@ export function vibeView(input: JourneyInput): VibeView {
     });
 
   return {
-    agentId: input.agentId, lang, flow, vibe: input.vibe, express: input.express, agent: input.agent,
+    agentId: input.agentId, lang, agentLang: input.agentLang, flow, vibe: input.vibe, express: input.express,
+    ...(input.expressPlus && { expressPlus: true }), agent: input.agent,
     repo: repo && { branch: repo.branch, base: repo.base, changed: changed.length },
     error: input.error,
     steps: ORDER.map((id) => ({

@@ -16,8 +16,12 @@
  *  rubrique ; 'blocked' si une rubrique est [toi] ou pas prouvée ; 'ok' si chaque ligne de la note est prouvée.
  *  Elle ne lit que preuve.md et les lignes de la note, ni le code ni les tests : une preuve passée le reste quand le
  *  code change ensuite (une correction après l'essai à l'écran) ; seule une nouvelle course la remplace.
+ *  Express+ (note 0.16.0-express-plus) : parseQuestions(md: string): VibeQuestion[] lit aussi la réponse recommandée
+ *  d'une question (recommended) : la seule de ses réponses proposées marquée « (recommandé » ou « (recommended »
+ *  hors du texte cité « … » (`- <réponse> (recommandé: <raison>)`, skill note ; `- **Accepter** (recommandé: <raison>)
+ *  — *<où>* : « … »`, skill conception) ; aucune ou plusieurs : pas de recommended ; la réponse garde son texte.
  *  Ne connaît pas : le disque (textes passés), git, les skills.
- *  Utilisé par : core/vibecoder (journey), app/controllers (vibecoder,
+ *  Utilisé par : core/vibecoder (journey, self-answers), app/controllers (vibecoder,
  *  worktrees, agents). */
 import path from 'node:path';
 import { okRef } from 'helpers';
@@ -106,6 +110,7 @@ function add(c: ReadingCase, field: 'edges' | 'guarantees' | 'warning', text: st
 // questions.md : `## <n>. <question>` puis ses réponses proposées en liste ; vide : plus de question.
 // Le niveau en tête du titre, après le numéro (`## 1. [important] …`, `## 1. [secondaire] …`) : dans level
 // ('important', 'secondary'), retiré de text ; un autre crochet, ou aucun : pas de level, le titre tel quel.
+// La réponse recommandée (note 0.16.0-express-plus) : recommended, voir l'en-tête.
 export function parseQuestions(md: string): VibeQuestion[] {
   const out: VibeQuestion[] = [];
   for (const line of md.split(/\r?\n/)) {
@@ -116,6 +121,11 @@ export function parseQuestions(md: string): VibeQuestion[] {
       out.push({ n: h[1] ? Number(h[1]) : out.length + 1, text: level ? h[2].slice(level[0].length) : h[2], options: [], ...(level && { level: level[1] === 'important' ? 'important' : 'secondary' }) });
     } else if (q && BULLET.test(line)) q.options.push(line.replace(BULLET, '').trim());
     else if (q && line.trim() && !q.options.length) q.text = `${q.text} ${line.trim()}`.trim();
+  }
+  for (const q of out) {
+    // La marque hors du texte cité « … » (un « fermé ou non : le reste de la ligne est cité) ; une seule, sinon aucune.
+    const marked = q.options.flatMap((o, i) => /\((?:recommandé|recommended)/i.test(o.replace(/«[^»]*(?:»|$)/g, '')) ? [i] : []);
+    if (marked.length === 1) q.recommended = marked[0];
   }
   return out;
 }

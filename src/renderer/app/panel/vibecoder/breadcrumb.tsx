@@ -15,7 +15,7 @@
  *  d'un parcours fini (over de statusLine : la PR verte et chaque étape faite, fusionnée, fermée). Ni libellé ni infobulle ne
  *  disent « Vibe » ; les noms internes (vibe, onVibe, onStopVibe) restent. Un relevé en erreur : pas de ligne, mais Arrêter
  *  reste tant que le moteur tourne.
- *  L'interrupteur Express (view.express ; onExpress(true | false)), toujours là, note validée ou non, le moteur en
+ *  L'interrupteur Express (view.express ; onExpress(true | false), et 'plus' : voir Express+), toujours là, note validée ou non, le moteur en
  *  route ou non (à côté de la ligne : voir plus bas) ; absent, pas d'interrupteur. Plus de « N commits » ni de liste
  *  pour le créateur.
  *  Le relecteur (flow 'review' ; note 0.16.0-revue-essentielle) : son fil a les quatre arrêts du relevé, sous leur nom
@@ -31,6 +31,9 @@
  *  dès qu'une étape est faite ; sa bulle appelle onCite (absent : pas de journal) ; l'interrupteur Express quitte le
  *  bout du fil pour un repère bien visible à côté de la ligne, qui reste l'interrupteur (onExpress) : allumé, il se
  *  voit d'un coup d'œil. Le relecteur : inchangé, ni journal ni Express.
+ *  Express+ (note 0.16.0-express-plus) : le même repère, à trois positions, sans bouton de plus ; un clic passe au
+ *  suivant, par défaut → Express (onExpress(true)) → Express+ (onExpress('plus'), view.expressPlus) → par défaut
+ *  (onExpress(false)) ; il dit « Express » ou « Express+ » (t.express, t.expressPlus), allumé dans les deux.
  *  Ne connaît pas : le pont (rappels passés), les lectures que le bouton lance (vibe-coder). Utilisé par : vibe-coder. */
 import { crumbCheck, journal, runningRuns, statusLine, stepName, waitingFor, type Strings } from 'core/vibecoder';
 import type { VibeAction, VibeStepId, VibeView } from 'technicals/bridge';
@@ -41,7 +44,7 @@ type Props = {
   view: VibeView; t: Strings; selected: VibeStepId | null;
   vibe: { a: VibeAction; on: boolean } | null;
   onPick(id: VibeStepId): void; onVibe(): void; onStopVibe(): void;
-  onExpress?(on: boolean): void;   // l'interrupteur Express ; absent : pas d'interrupteur
+  onExpress?(on: boolean | 'plus'): void;   // l'interrupteur Express : true, 'plus' (Express+), false ; absent : pas d'interrupteur
   onPrepare?(): void;              // relecteur : « Préparer la revue » ; absent : pas de bouton
   onCite?(quote: string): void;    // créateur : la bulle d'une décision du journal ; absent : pas de journal
 };
@@ -69,7 +72,8 @@ export function Breadcrumb({ view, t, selected, vibe, onPick, onVibe, onStopVibe
   ) : null;
   // Express : un repère à côté de la ligne, qui reste l'interrupteur ; jamais au relecteur.
   const mark = !review && onExpress ? (
-    <button type="button" className="vc-express" aria-pressed={!!view.express} title={t.expressTitle} onClick={() => onExpress(!view.express)}>{t.express}</button>
+    <button type="button" className="vc-express" aria-pressed={!!view.express} title={t.expressTitle}
+      onClick={() => onExpress(!view.express ? true : view.expressPlus ? false : 'plus')}>{view.express && view.expressPlus ? t.expressPlus : t.express}</button>
   ) : null;
   // Le journal : en créateur, dès qu'une étape est faite, et si la page sait citer (onCite).
   const log = onCite ? journal(view) : null;   // null au relecteur

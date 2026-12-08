@@ -70,7 +70,10 @@
  *  (runsSeen : true, les courses de l'agent vues) ; quitté, ou l'écran fermé
  *  (dont un changement d'agent) : runsSeen false.
  *  Les deux rythmes (note 0.16.0-controle-en-trois-points) : le fil d'Ariane reçoit onExpress, soit
- *  act.set({ express }) ; Reprendre, à une pause comme à l'arrêt, est l'action vibe.
+ *  act.set({ express }) ; Reprendre, à une pause comme à l'arrêt, est l'action vibe. Express+ (note 0.16.0-express-plus,
+ *  décision du 8 déc.) : passé en Express+ pendant qu'un questionnaire attend, en créateur, la note pas validée, Envoyer
+ *  les réponses libre et aucune course : la page l'envoie, comme un clic (act.run, avec les pièces du questionnaire), les
+ *  réponses de plusAnswers ; sinon rien, l'envoi de fin d'action du principal prend le relais.
  *  La revue essentielle (note 0.16.0-revue-essentielle), en relecteur : le fil d'Ariane reçoit onPrepare — « Préparer la
  *  revue » demande chaque lecture de view.prepare, dans l'ordre, une demande par lecture (act.run(id), sans argument),
  *  rien d'autre ; view.prepare vide : aucune demande. Jamais de lui-même : ni à l'affichage, ni au changement d'arrêt,
@@ -84,7 +87,7 @@
  *  Utilisé par : panel-app. */
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { isBusy, piecesArg, revoke, titleOf, withAttached, withPieces, type Piece } from 'core/conversation';
-import { artifactResult, convWidth, isLive, proposedVerdict, scoped, t as strings, takesConversation, type Answers, type Kept, type Strings } from 'core/vibecoder';
+import { artifactResult, convWidth, isLive, plusAnswers, proposedVerdict, scoped, t as strings, takesConversation, type Answers, type Kept, type Strings } from 'core/vibecoder';
 import type { Thread, VibeCode, VibeStepId, VibeView } from 'technicals/bridge';
 import type { Drafts } from './file-draft';
 import { ArtifactsView } from './artifacts-view';
@@ -206,6 +209,16 @@ function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGau
     },
     prefill: (id, quote, block) => { show(); given.prefill(id, quote, block); },
   };
+  // Passé en Express+ pendant qu'un questionnaire attend (décision du 8 déc.) : Envoyer les réponses, comme un clic, avec ce que
+  // l'utilisateur a déjà répondu et ses pièces ; les questions vides à réponse recommandée remplies (plusAnswers). Seulement
+  // en créateur, la note pas validée, le bouton libre (aucune course) : sinon rien, l'envoi de fin d'action prend le relais.
+  const answerAlone = () => {
+    const send = view.actions.find((a) => a.id === 'answers');
+    const noteOk = view.steps.find((x) => x.id === 'note')?.check?.state === 'ok';
+    if (view.flow !== 'create' || noteOk || !send || send.disabled || live) return;
+    const texts = plusAnswers(view.questions, answers, view.lang, view.agentLang);
+    if (texts) void act.run('answers', { answers: texts });
+  };
   // L'étape change, la vue des branches ou les Artefacts s'ouvrent ou se ferment, ou l'écran se ferme
   // (il est recréé à chaque changement d'agent) : plus aucun fichier suivi. Les Artefacts suivent le leur (onChoose).
   const center = prs ? ':prs' : todo ? ':todo' : arts ? ':artifacts' : branches ? ':branches' : step && step.id;
@@ -261,7 +274,7 @@ function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGau
         <section className="vc-center">
           <Breadcrumb view={view} t={t} selected={branches || prs || todo ? null : step && step.id} onPick={pick}
             vibe={vibeAction ? { a: vibeAction, on: !!view.vibe } : null} onVibe={() => act.run('vibe')} onStopVibe={() => act.set({ vibe: false })}
-            onExpress={view.flow === 'review' ? undefined : (express) => act.set({ express })}
+            onExpress={view.flow === 'review' ? undefined : (express) => { act.set({ express }); if (express === 'plus') answerAlone(); }}
             onPrepare={async () => { for (const id of view.prepare ?? []) await act.run(id); }}
             onCite={view.flow !== 'review' && view.actions.some((a) => a.id === 'comment') ? (q) => act.prefill('comment', q) : undefined} />
           {view.error ? <div className="vc-error" role="status"><b>{view.error}</b> {t.errorHint}</div> : null}

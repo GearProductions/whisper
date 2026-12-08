@@ -1796,3 +1796,88 @@ describe('le correctif express', () => {
     expect(runsOf({ id: 'a1' }).find((r) => r.id === 'forme')?.progress).toBeUndefined();
   });
 });
+
+// Express+ (note 0.16.0-express-plus) : un troisième rythme, en mémoire, oublié avec l'agent ; la course de note, design-check et
+// answers part sur le modèle et l'effort de decidingModel, les autres courses inchangées.
+describe('Express+', () => {
+  const agent = { id: 'a1' };
+  // Une course de l'action `id` ; `model` : celui de l'agent (opus, effort high, dans config.json, sinon).
+  async function run(id: string, text: string, rhythm: boolean | 'plus', model?: string) {
+    const { startRun, setExpress } = await open();
+    const { loadConfig, vibeActions } = await import('app/settings');
+    const { agentList, vibeLang } = await import('core/config');
+    const cfg = loadConfig();
+    const def = vibeActions(vibeLang(cfg)).find((d) => d.id === id)!;
+    setExpress(agent, rhythm);
+    expect(startRun({ ...agentList(cfg)[0], ...(model && { model }) }, def, { text, images: [] }, cfg)).toEqual({ ok: true });
+    await settle();
+    return turn(text.split(' ')[0])!.options;
+  }
+
+  it('setExpress « plus » : expressPlusOn et expressOn vrais', async () => {
+    const { expressOn, expressPlusOn, setExpress } = await open();
+    expect(expressPlusOn('a1')).toBe(false);
+    setExpress(agent, 'plus');
+    expect(expressPlusOn('a1')).toBe(true);
+    expect(expressOn('a1')).toBe(true);
+    expect(expressPlusOn('a2')).toBe(false);   // par agent
+  });
+
+  it('puis true : expressOn vrai, expressPlusOn faux', async () => {
+    const { expressOn, expressPlusOn, setExpress } = await open();
+    setExpress(agent, 'plus');
+    setExpress(agent, true);
+    expect(expressOn('a1')).toBe(true);
+    expect(expressPlusOn('a1')).toBe(false);
+  });
+
+  it('puis false : les deux faux', async () => {
+    const { expressOn, expressPlusOn, setExpress } = await open();
+    setExpress(agent, 'plus');
+    setExpress(agent, false);
+    expect(expressOn('a1')).toBe(false);
+    expect(expressPlusOn('a1')).toBe(false);
+  });
+
+  it('true seul : jamais Express+', async () => {
+    const { expressPlusOn, setExpress } = await open();
+    setExpress(agent, true);
+    expect(expressPlusOn('a1')).toBe(false);
+  });
+
+  it('closeRuns : Express+ oublié', async () => {
+    const { closeRuns, expressOn, expressPlusOn, setExpress } = await open();
+    setExpress(agent, 'plus');
+    closeRuns(agent);
+    expect(expressPlusOn('a1')).toBe(false);
+    expect(expressOn('a1')).toBe(false);
+  });
+
+  it('Express+ : la course design-check part sur opus, max', async () => {
+    expect(await run('design-check', '/vibecoder:conception fr out', 'plus', 'sonnet')).toMatchObject({ model: 'opus', effort: 'max' });
+  });
+
+  it('express seul : la course design-check garde son modèle', async () => {
+    expect(await run('design-check', '/vibecoder:conception fr out', true, 'sonnet')).toMatchObject({ model: 'sonnet', effort: 'high' });
+  });
+
+  it('rythme par défaut : la course design-check garde son modèle', async () => {
+    expect(await run('design-check', '/vibecoder:conception fr out', false, 'sonnet')).toMatchObject({ model: 'sonnet', effort: 'high' });
+  });
+
+  it('Express+ : note et answers partent sur opus, max', async () => {
+    expect(await run('note', '/vibecoder:note fr out une note', 'plus', 'sonnet')).toMatchObject({ model: 'opus', effort: 'max' });
+  });
+
+  it('Express+, l’agent sur Fable : note garde Fable (max), design-check reste sur opus', async () => {
+    expect(await run('note', '/vibecoder:note fr out une note', 'plus', 'fable')).toMatchObject({ model: 'fable', effort: 'max' });
+  });
+
+  it('Express+, l’agent sur Fable : design-check sur opus, jamais Fable de lui-même', async () => {
+    expect(await run('design-check', '/vibecoder:conception fr out', 'plus', 'fable')).toMatchObject({ model: 'opus', effort: 'max' });
+  });
+
+  it('Express+ : une autre course (forme) inchangée', async () => {
+    expect(await run('forme', '/vibecoder:forme fr out', 'plus', 'sonnet')).toMatchObject({ model: 'sonnet', effort: 'high' });
+  });
+});

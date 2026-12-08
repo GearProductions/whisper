@@ -269,10 +269,10 @@ export type VibeStep = {
 export type VibeStepCheck = { state: 'ok' | 'changed' | 'cascade' | null; cause?: VibeStepId; now: string | null; by?: 'system'; withdrawn?: true };
 
 // La pause où se tient le parcours du créateur (note 0.16.0-controle-en-trois-points) : 'note', la note validée a perdu
-// son ✓ (tenue dans les deux rythmes) ; 'invariants', le premier commit fait, aucun module commencé ; 'modules', l'étape
+// son ✓ (tenue dans les trois rythmes) ; 'invariants', le premier commit fait, aucun module commencé ; 'modules', l'étape
 // Modules faite, la Revue pas commencée (ces deux-là : le rythme par défaut seul) ; 'withdrawn:<étape>', l'utilisateur a
 // retiré à la main le ✓ de cette étape (la Forme, les invariants, les modules) et ce retrait tient pour son contenu
-// d'aujourd'hui (tenue dans les deux rythmes, comme 'note' ; le contenu changé ou l'étape revalidée à la main : plus de pause).
+// d'aujourd'hui (tenue dans les trois rythmes, comme 'note' ; le contenu changé ou l'étape revalidée à la main : plus de pause).
 export type VibePause = 'note' | 'invariants' | 'modules' | 'withdrawn:forme' | 'withdrawn:invariants' | 'withdrawn:modules';
 
 // preuve.md (note 0.16.0-controle-en-trois-points) : une ligne « → invariant » de la note — line, son texte ; proved,
@@ -421,7 +421,9 @@ export type VibeTestFile = VibeFile & {
 };
 
 // level : son importance, lue en tête du titre (`[important]`, `[secondaire]`) et retirée de text ; absent : sans niveau.
-export type VibeQuestion = { n: number; text: string; options: string[]; level?: 'important' | 'secondary' };
+// recommended (note 0.16.0-express-plus) : le rang de la seule réponse proposée marquée « (recommandé…) » ; absent :
+// aucune, ou plus d'une (dans le doute, aucune) ; la réponse garde son texte, marque comprise.
+export type VibeQuestion = { n: number; text: string; options: string[]; level?: 'important' | 'secondary'; recommended?: number };
 // done null : à vérifier à la main ; manual : une case du § A.3 que l'on coche à la main (`a3:<rang>`, F-102).
 export type VibeCheck = { text: string; done: boolean | null; manual?: boolean };
 // mark : le verdict du relecteur sur ce commit (« commit:<hash> », T-23) ; absent = null.
@@ -508,10 +510,12 @@ export type VibeWorktree = { state: 'creating' | 'open' | 'robot'; temp: boolean
 export type VibeView = {
   agentId: string;
   lang: VibeLang;
+  agentLang?: VibeLang;                  // la langue qu'écrivent les agents (celle de la marque d'Express+ dans la note) ; absente : lang
   flow: VibeFlow;
   autonomy?: 'guide' | 'vibe';            // d'avant la 0.12.0, ignorée
   vibe?: boolean;                        // le mode Vibe en cours (F-103) ; absent : non
   express?: boolean;                     // le rythme : express (aucune pause), sinon par défaut (deux pauses) ; absent : par défaut
+  expressPlus?: boolean;                 // Express+ (express vrai aussi) : l'appli répond seule aux questions de la note qui ont une réponse recommandée ; absent : non
   pause?: VibePause | null;              // créateur : la pause où se tient le parcours ; absent ou null : aucune
   proof?: VibeProof;                     // créateur : la preuve des invariants par mutation (preuve.md) ; absent : pas lue
   prepare?: string[];                    // relecteur : les lectures que « Préparer la revue » lancerait (ids d'actions, dans l'ordre) ; vide : rien à lancer ; absent : créateur
@@ -599,7 +603,7 @@ export type VibeArgs = {
 
 export type VibePatch = {
   vibe?: false;                // Arrêter, le bouton du moteur : arrêter le mode Vibe (la course en cours finit)
-  express?: boolean;           // le rythme : passer en express (true), revenir au rythme par défaut (false)
+  express?: boolean | 'plus';  // le rythme : passer en express (true), en Express+ ('plus'), revenir au rythme par défaut (false)
   pr?: number | null;          // la PR suivie
   seen?: boolean;              // « Vu » : la note de référence devient l'actuelle
   modulesView?: 'ide' | 'list'; // d'avant la 0.16.0-ecran-essentiel : le créateur ne l'envoie plus, le relecteur si

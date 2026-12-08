@@ -252,6 +252,18 @@
  *    ou la tête pas retenue — l'appli relancée — : rien), puis oubliée ; conv:vibeMark ne pose jamais cette cible ;
  *  - rien ne lance une lecture ici : ni le relevé, ni le chargement d'une PR, ni la fin d'une autre lecture ; « Préparer
  *    la revue » est la page qui demande chaque lecture de view.prepare par conv:vibeRun, une demande par lecture.
+ *  Express+ (note 0.16.0-express-plus), en créateur : setVibe({ express: 'plus' }) règle le rythme (setExpress de
+ *  controllers/runs ; passé en Express+ à une pause 'invariants' ou 'modules', le moteur relancé comme en express) ; le
+ *  relevé porte expressPlus (expressPlusOn). En Express+, une course note, answers ou design-check finie sans erreur, la
+ *  note pas validée : au relevé qui suit, si une question ouverte a une réponse recommandée, l'appli envoie elle-même
+ *  Envoyer les réponses (startAction de l'action answers, ses réponses par selfAnswers de core/vibecoder : la
+ *  recommandée de chacune, marquée « décidé seul par l'agent (Express+) », les autres laissées vides), comme un clic ;
+ *  retenue : en file ; refusée « grisée » : retentée au relevé suivant ; aucune question recommandée : rien, le
+ *  questionnaire attend l'utilisateur. Ces réponses n'entrent jamais dans les « Accepter » gardés (accepts) : une
+ *  décision prise seule ne garde pas le ✓ de la note. La vérification en chaîne (chain) part, comme aujourd'hui, une fois
+ *  plus aucune question ; jamais une validation de la note (I-67), jamais le moteur. Passé en Express+ pendant qu'un
+ *  questionnaire attend (décision du 8 déc.) : rien ici, la page envoie elle-même, comme un clic. Repassé hors d'Express+ :
+ *  l'envoi pas encore parti est oublié, en file compris (setExpress).
  *  Ne connaît pas : la page (seulement ses canaux), la fenêtre, le jeton du socket.
  *  Utilisé par : app/ipc (runVibeAction, vibeRunOp, draftVibe, dropOnArtifacts), app/menus, controllers/conversation,
  *  controllers/runs, controllers/agents et controllers/module-code
@@ -269,7 +281,7 @@ import { agentParent } from 'core/family';
 import { githubPage } from 'core/repo';
 import { START, type CommandError } from 'core/commands';
 import {
-  acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTarget, hasComment, keepNote, noteDesign, parseQuestions, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
+  acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTarget, hasComment, keepNote, noteDesign, parseQuestions, selfAnswers, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
   CHECKED, filesText, parseFiles, stepChecks, stepContents, validateStep, versionName, withdraw, withdrawn, type CheckedStep, type FileBlobs, type Marks, type StepContent, type StepFiles,
   blockedBy, BRANCH_CHANGES, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
 } from 'core/vibecoder';
@@ -292,7 +304,7 @@ import { surveyMyPrs } from './my-prs';
 import { dropTodo, markIssues, markTodo, openTodo, todoSourceOf, todoView } from './todo';
 import { createWorktree } from './recipe';
 import { SOCKET_DOWN, screenSend, socketDown } from './socket';
-import { expressOn, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
+import { expressOn, expressPlusOn, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
 import { openChild, prWorktreeReady, removeWorktreeChild, showWorktree, syncWorktrees, wantWorktree, worktreeParent, worktreeState } from './worktrees';
 
 const VIBE_MS = 4000;          // le relevé régulier, panneau visible
@@ -369,6 +381,8 @@ const noteSeen = new Map<string, number>();    // par agent : le départ de la d
 const chained = new Set<string>();             // la vérification de conception à lancer : la note rédigée ou répondue, plus aucune question (chain)
 const readHeads = new Map<string, { pr: number; head: string }>();   // par agent et lecture de la revue (« agent\0action ») : la PR et le commit de tête du relevé d'où elle est partie
 const readSeen = new Map<string, number>();    // … et le départ de la dernière course dont la fin est rangée (readEnd)
+const deciding = new Set<string>();            // Express+ : l'envoi seul des réponses recommandées à faire (note, answers ou design-check finie sans erreur ; decide)
+const selfSent = new Map<string, string>();    // par agent : les dernières réponses envoyées seules (decide) ; les mêmes une seconde fois : rien, le questionnaire attend l'utilisateur ; oubliées à la note réécrite et hors d'Express+
 const engine = new Set<string>();              // le moteur (vibe) à lancer : la note validée pour la première fois (ou revalidée, lui arrêté par sa pause), ou passé en express à une pause
 const accepts = new Map<string, string[]>();   // par agent : les textes « Accepter » choisis depuis la dernière validation de la note (answers)
 // Par agent : la course forme suivie (son départ), les empreintes de ses fichiers de module au départ (null : pas vues),
@@ -851,6 +865,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
     store.marks[agent.id] = designEnd(marks, { path: notePath, state: check.state as 'done' | 'failed' | 'stopped', questions, clicked: clicked.get(agent.id) ?? null });
     clicked.delete(agent.id);
     saveVibeStore(store);
+    if (check.state === 'done' && expressPlusOn(agent.id)) deciding.add(agent.id);
   }
   // Rédiger la note ou Envoyer les réponses finie (créateur, la même course : runKey) : sa fin rangée une fois ; finie sans erreur, la
   // vérification de conception est à lancer (chain, au relevé qui suit : plus aucune question, la note pas validée). Vérifier en
@@ -863,7 +878,8 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
     if (!noteSeen.has(agent.id)) noteSeen.set(agent.id, ended ? run!.since : -1);
     else if (ended && noteSeen.get(agent.id) !== run!.since) {
       noteSeen.set(agent.id, run!.since);
-      if (run!.state === 'done') chained.add(agent.id);
+      if (run!.state === 'done') { chained.add(agent.id); if (expressPlusOn(agent.id)) deciding.add(agent.id); }
+      if (run!.state === 'done' && run!.id === 'note') selfSent.delete(agent.id);   // la note réécrite : un questionnaire neuf
     }
   }
   // Une lecture de la revue finie (l'écran, la CLI ou la file) : sa fin rangée une fois (readEnd), à chaque relevé, panneau visible
@@ -913,7 +929,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   const listed = Object.values(validated).flatMap((files) => Object.keys(files ?? {}));
   const blobs = role === 'review' || !facts ? [] : await fileBlobs(agent.dir, git, facts.head, [...(repo?.changed ?? []), ...listed], diskOf);
   const journey = vibeView({
-    agentId: agent.id, lang, modulesView: vibeModulesView(cfg), flow: role, pr, people, login, vibe: vibeOn(agent.id), express: expressOn(agent.id),
+    agentId: agent.id, lang, agentLang: agentLang(cfg), modulesView: vibeModulesView(cfg), flow: role, pr, people, login, vibe: vibeOn(agent.id), express: expressOn(agent.id), expressPlus: expressPlusOn(agent.id),
     agent: { model: agent.model || '', effort: agent.effort || '', mode: agent.mode || 'default' },
     busy,
     running,
@@ -986,9 +1002,13 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
     pauseVibe(agent, view);   // la pause tenue arrête le moteur, comme le bouton Arrêter
     drive(agent, view, cfg);
     chain(agent, view, cfg);
+    decide(agent, view, cfg);
   }
   return view;
 }
+
+// La note validée (son ✓), dans le relevé.
+const isNoteOk = (view: VibeView) => view.steps.find((s) => s.id === 'note')?.check?.state === 'ok';
 
 // La vérification de conception partie seule après Rédiger la note ou Envoyer les réponses (chained) : seulement s'il ne reste
 // aucune question (une laissée sans réponse : rien) et que la note, rédigée, n'est pas validée ; lancée comme un clic, retenue par
@@ -996,12 +1016,36 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
 function chain(agent: AgentConfig, view: VibeView, cfg: Config) {
   if (!chained.has(agent.id)) return;
   const def = vibeActions(vibeLang(cfg)).find((a) => a.id === 'design-check');
-  const noteOk = view.steps.find((s) => s.id === 'note')?.check?.state === 'ok';
+  const noteOk = isNoteOk(view);
   if (!def || !view.note?.filled || view.questions.length || noteOk) { chained.delete(agent.id); return; }
-  const sent = startAction(agent, def, {}, view, cfg);
+  autoStart(agent, def, {}, view, cfg, chained);
+}
+
+// Le départ commun des trois lancements seuls (chain, decide, drive) : l'action lancée comme un clic, retenue par une course : en
+// file (self : l'envoi seul d'Express+) ; la demande `pending` est effacée si elle est partie, retenue ou refusée autrement que « grisée ».
+function autoStart(agent: AgentConfig, def: ActionDef, args: VibeArgs, view: VibeView, cfg: Config, pending: Set<string>, self?: true) {
+  const sent = startAction(agent, def, args, view, cfg);
   const held = (sent.reason === 'busy' || sent.reason === 'changing') && sent.by;
-  if (held) queueStart(agent, def.id, {}, held);
-  if (sent.ok || held || sent.reason !== 'disabled') chained.delete(agent.id);
+  if (held) queueStart(agent, def.id, args, held, self);
+  if (sent.ok || held || sent.reason !== 'disabled') pending.delete(agent.id);
+  return { sent, held };
+}
+
+// Express+ : la note, les réponses ou la vérification finie sans erreur (deciding), la note pas validée, une question ouverte dont
+// une réponse est recommandée : Envoyer les réponses part seule (selfAnswers), comme un clic ; retenue par une course : en file ;
+// refusée « grisée » : retentée au relevé suivant. Hors d'Express+ (repassé avant l'envoi) ou sans question recommandée : oubliée.
+// Jamais une validation de la note (I-67), jamais le moteur ; ces réponses n'entrent pas dans accepts (aucune n'est un « Accepter » entier).
+function decide(agent: AgentConfig, view: VibeView, cfg: Config) {
+  if (!deciding.has(agent.id)) return;
+  const def = vibeActions(vibeLang(cfg)).find((a) => a.id === 'answers');
+  const noteOk = isNoteOk(view);
+  const answers = expressPlusOn(agent.id) && !noteOk ? selfAnswers(view.questions, agentLang(cfg)) : null;
+  // Les mêmes réponses qu'à l'envoi seul précédent : la course n'a rien retiré du questionnaire, le renvoi bouclerait ; il attend l'utilisateur.
+  const key = answers?.join('\n');
+  if (!def || !answers || selfSent.get(agent.id) === key) { deciding.delete(agent.id); return; }
+  const { sent, held } = autoStart(agent, def, { answers }, view, cfg, deciding, true);
+  if (sent.ok || held) selfSent.set(agent.id, key!);
+  if (sent.ok) refreshVibe({ now: true });
 }
 
 // Le moteur parti seul : l'action vibe lancée comme un clic, à chaque relevé tant qu'elle n'est pas partie (engine : la note
@@ -1010,15 +1054,11 @@ function chain(agent: AgentConfig, view: VibeView, cfg: Config) {
 function drive(agent: AgentConfig, view: VibeView, cfg: Config) {
   if (!engine.has(agent.id)) return;
   const def = vibeActions(vibeLang(cfg)).find((a) => a.id === 'vibe');
-  const noteOk = view.steps.find((s) => s.id === 'note')?.check?.state === 'ok';
+  const noteOk = isNoteOk(view);
   // À la pause d'un ✓ retiré à la main, l'action vibe est masquée (journey) : la demande est oubliée, pas retentée une fois la pause levée.
   if (!def || !noteOk || vibeOn(agent.id) || view.pause?.startsWith('withdrawn:')) { engine.delete(agent.id); return; }
-  const sent = startAction(agent, def, {}, view, cfg);
-  const held = (sent.reason === 'busy' || sent.reason === 'changing') && sent.by;
-  if (held) queueStart(agent, def.id, {}, held);
-  if (sent.ok) vibeStart(agent);
-  if (sent.ok || held || sent.reason !== 'disabled') engine.delete(agent.id);
-  if (sent.ok) refreshVibe({ now: true });
+  const { sent } = autoStart(agent, def, {}, view, cfg, engine);
+  if (sent.ok) { vibeStart(agent); refreshVibe({ now: true }); }
 }
 
 /* ---- Ce que demande l'écran ------------------------------------------------ */
@@ -1532,8 +1572,11 @@ export function setVibe(patch: unknown) {
   const vibe = agentVibe(agent);
   if (p.vibe === false) vibeStop(agent);
   // Le rythme (en mémoire, jamais dans les réglages) ; passé en express à une pause du dernier relevé : le moteur repart au relevé suivant.
-  if (typeof p.express === 'boolean') {
+  if (typeof p.express === 'boolean' || p.express === 'plus') {
+    // Passé en Express+ pendant qu'un questionnaire attend (décision du 8 déc.) : c'est la page qui envoie, comme un clic, avec
+    // ce que l'utilisateur a déjà répondu ; rien ici.
     setExpress(agent, p.express);
+    if (p.express !== 'plus') { deciding.delete(agent.id); selfSent.delete(agent.id); }   // hors d'Express+ : l'envoi pas encore parti est oublié (en file : setExpress)
     const pause = last.get(agent.id)?.pause;
     if (p.express && (pause === 'invariants' || pause === 'modules')) engine.add(agent.id); else if (!p.express) engine.delete(agent.id);
   }

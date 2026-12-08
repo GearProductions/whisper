@@ -2334,8 +2334,25 @@ describe('le contrôle en trois points (0.16.0)', () => {
       expect(at({ repo: ALL, outputs: proof(PROVED) }, true).pause).toBe('modules');
     });
 
+    it('Express+ : expressPlus vrai en entrée, vrai dans la vue ; absent, absent', () => {
+      const at = (over: Partial<JourneyInput>) => vibeView(ready({ marks: MARKED, vibe: true, express: true, ...over }));
+      expect(at({ expressPlus: true }).expressPlus).toBe(true);
+      expect(at({}).expressPlus).toBeUndefined();
+      expect('expressPlus' in at({})).toBe(false);
+    });
+
+    it('Express+ : pause et actions identiques à l\'express', () => {
+      const at = (over: Partial<JourneyInput>, expressPlus?: boolean) =>
+        vibeView(ready({ marks: MARKED, vibe: true, express: true, ...over, ...(expressPlus ? { expressPlus } : {}) }));
+      for (const over of [{}, { repo: repo([NOTE_PATH, TEST_PATH]) }, { repo: ALL, outputs: proof(PROVED) }, { marks: { ...CASES_OK } }]) {
+        const { expressPlus, ...plus } = at(over, true);
+        expect(expressPlus).toBe(true);
+        expect(plus).toEqual(at(over));
+      }
+    });
+
     it('le relecteur : jamais de pause ni de preuve', () => {
-      const CARD = JSON.stringify({ number: 12, head: 'feat/G2-1', author: 'kb' });
+      const CARD =JSON.stringify({ number: 12, head: 'feat/G2-1', author: 'kb' });
       const v = vibeView(input({
         flow: 'review', pr: 12, note, tests: [test], repo: repo([], [FIRST]), checkout: { branch: 'feat/G2-1', dirty: false },
         outputs: { 'pr-12.json': out(CARD) }, marks: MARKED, express: false,

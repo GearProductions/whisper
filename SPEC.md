@@ -2862,7 +2862,7 @@ marques de l'agent (`vibecoder-state.json`, sous une cible à lui, sans fichier 
 mémoire de plus) : il survit à un redémarrage de l'appli et suit l'agent comme ses
 validations. Le contenu de l'étape changé, ou l'étape revalidée à la main : le
 retrait est oublié. Tant qu'il tient, le parcours se tient à une pause sur cette
-étape (`withdrawn:<étape>`, F-100), tenue dans les deux rythmes comme celle de la
+étape (`withdrawn:<étape>`, F-100), tenue dans les trois rythmes comme celle de la
 note sans son ✓, relancée ou pas : le moteur est arrêté et ne construit rien sur
 une étape refusée (F-103).
 
@@ -2971,7 +2971,7 @@ id est `r<i>`, I-37). Aucun fichier ne diffère : « Rien de modifié depuis …
 place de l'arborescence. Un fichier identique à sa
 référence n'est jamais listé, un fichier qui en diffère l'est toujours.
 
-**F-103 Le mode Vibe, un seul moteur et deux rythmes** (créateur seulement ; par
+**F-103 Le mode Vibe, un seul moteur et trois rythmes** (créateur seulement ; par
 agent, **en mémoire** : l'appli relancée repart sans lui, au rythme par
 défaut, et il ne repart jamais tout seul : on le reprend), sur la même mécanique, les courses
 (F-115). Depuis la 0.16.0 il n'y a plus de parcours entièrement manuel : le
@@ -2986,8 +2986,8 @@ reprend. À l'écran, plus de bouton *Vibe* : **un seul bouton**, à côté de l
 d'état sous le fil d'Ariane (F-92), *Arrêter* pendant que le système enchaîne, *Reprendre* quand il est
 arrêté (une pause, un arrêt à la main, un redémarrage de l'appli). Arrêté à la main
 par *Arrêter*, l'orchestrateur ne lance ni n'arrête rien qu'on ne lui demande, et
-l'on peut lancer chaque action d'un clic. Deux **rythmes**, qui ne diffèrent
-que par leurs pauses :
+l'on peut lancer chaque action d'un clic. Trois **rythmes** : les deux premiers ne
+diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
 - **Le rythme par défaut, deux pauses** : après les invariants, avant le
   premier commit, **seulement si le ticket a écrit ou changé un test d'invariant**
   (l'utilisateur vérifie ce qui a été posé, la forme et les invariants, rien
@@ -3014,7 +3014,7 @@ que par leurs pauses :
   seul l'utilisateur valide (choisi avant, l'express part de sa validation : rien
   ne part avant), et enchaîne jusqu'à la PR ouverte et sa CI. Passé en express à
   une pause, le moteur repart sans autre clic ; l'express quitté en route, la
-  pause suivante est tenue. Le plus utile des deux rythmes à suivre : le journal
+  pause suivante est tenue. Le plus utile des rythmes à suivre : le journal
   du moteur (F-92) montre ce que le système a fait et décidé seul, sans lire la
   conversation de l'agent. Le **correctif express** (`express-fix`, F-58) n'est
   pas ce rythme : une action à part, sans note ni Forme, que l'agent lance à la
@@ -3024,7 +3024,45 @@ que par leurs pauses :
   avancement (*Test*, *Code*, *Vérifications*, *PR*, dits par `TodoWrite`) est
   son étape dans l'onglet *Actions* et la ligne d'état ; les tests d'invariants du
   départ de la branche lui sont gelés comme à `align`.
-- **Dans les deux rythmes** : la note qui perd son ✓ (une pause `note`) est
+- **Express+, le troisième rythme** (0.16.0 ; la troisième position du même
+  repère, sans bouton de plus : par défaut → *Express* → *Express+* → par défaut, à
+  chaque clic ; il dit « Express » ou « Express+ », allumé dans les deux ; par
+  agent, **en mémoire** comme l'express : l'appli relancée, il revient au rythme par
+  défaut, au pire une question de trop, jamais une décision de trop) : **l'express,
+  plus un envoi**. Pauses, validations et actions ne changent pas. Quand *Rédiger
+  la note*, *Envoyer les réponses* ou *Vérifier* finit sans erreur, la note pas
+  validée, en laissant au moins une question qui a une option recommandée
+  (« Accepter » d'une suggestion de la vérification, quand elle le marque), l'appli
+  envoie elle-même *Envoyer les réponses* : l'option recommandée de chacune,
+  mot pour mot, suivie de « — décidé seul par l'agent (Express+) » ; les questions
+  sans option recommandée restent à l'utilisateur, et s'il ne reste que
+  celles-là, rien n'est envoyé : le questionnaire attend. **Passer en Express+
+  pendant qu'un questionnaire attend** (la note pas validée) : c'est la page qui
+  appuie sur *Envoyer les réponses*, comme un clic, avec ce que l'utilisateur a déjà
+  coché ou écrit et les pièces du questionnaire, l'option recommandée (marquée de
+  même) ne remplissant que les questions laissées vides ; rien si aucune question
+  vide n'a d'option recommandée, ni si le bouton est retenu (une course en cours) :
+  l'envoi de fin d'action prend alors le relais. Quitter Express+ avant que l'envoi
+  de fin d'action parte, même en file derrière une autre action, l'annule ; une
+  demande de l'utilisateur en file n'est jamais retirée, et prend la place de
+  l'envoi de l'appli. Le skill `note` recopie la
+  marque dans la note, avant que l'utilisateur la valide : c'est ce qui dit ce que
+  l'agent a décidé seul, le journal du moteur (F-92) ne change pas. La vérification de
+  conception repart d'elle-même, comme aujourd'hui, une fois toutes les questions
+  tranchées, jusqu'à ce qu'elle ne trouve plus rien. **La note reste validée par
+  l'utilisateur seul** (I-67) : cet envoi n'est ni une validation ni un lancement
+  du moteur. **Une recommandation se mérite** : `note` et `conception` ne marquent
+  « (recommandé) » que l'option qu'ils justifient par le code, la note ou la demande,
+  jamais une autorisation (F-73), un test protégé, des droits élargis, une dépense,
+  l'irréversible, ni (`conception`) un changement de direction : ces questions, et
+  celles sans option recommandée, reviennent à l'utilisateur ; l'invariant non
+  prouvé aussi (I-66). Après la validation de la note, c'est l'express : une ligne
+  `[toi]` reste à l'utilisateur. **Le modèle des décisions** : en Express+, `note`,
+  `design-check` et `answers` tournent avec Opus à l'effort le plus haut, quel que
+  soit le choix de l'étape ; l'agent sur Fable, `note` et `answers` gardent Fable
+  (le modèle de l'agent), `design-check` reste sur Opus ; jamais Fable de lui-même
+  (I-36).
+- **Dans les trois rythmes** : la note qui perd son ✓ (une pause `note`) est
   toujours tenue, en express aussi (I-67) ; de même la pause d'un ✓ d'étape
   retiré à la main (`withdrawn:<étape>`, F-102), relancée ou pas : l'appli arrête
   le moteur comme à toute pause tenue, l'action du moteur est masquée (pas de
@@ -3041,7 +3079,8 @@ Un seul écran (F-92) :
 1. **La note et ses questions**, sans orchestrateur : *Rédiger la note*
    (l'action `note`, sa course) ; ses questions vont **toutes** à
    l'utilisateur (*Envoyer les réponses*) : personne ne les tranche à sa
-   place ; puis *Vérifier* (la vérification de conception, à volonté, qui ne valide
+   place, sauf l'appli en Express+, pour les seules options recommandées, et
+   en le disant dans la note ; puis *Vérifier* (la vérification de conception, à volonté, qui ne valide
    rien) et *Valider la note* (F-100) : l'utilisateur a relu la note avant de donner
    la main, et son geste lance le moteur.
 2. **Le moteur** (l'action `vibe`, son bouton à côté de la ligne d'état,
@@ -3090,7 +3129,8 @@ Un seul écran (F-92) :
 
 Une question qui bloque (`questions.md`) arrête l'orchestrateur, pas
 le moteur (*Arrêter* reste) : les réponses envoyées, l'avis de fin d'*Envoyer les réponses* le
-réveille, et il reprend seul. Il ne tranche aucune question de la note, ne
+réveille, et il reprend seul. Il ne tranche aucune question de la note (l'envoi
+d'Express+ est celui de l'appli, pas le sien), ne
 lance ni `note` ni `answers`, ne tranche jamais *Garder* / *Annuler* (c'est
 à l'utilisateur). Jamais : `git push --force`, fusionner la PR, publier une
 version officielle, supprimer une version, un tag ou une branche.

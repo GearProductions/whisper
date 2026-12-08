@@ -60,6 +60,13 @@
  *  arrêté, et le parcours s'y tient encore (oublié dès que le relevé en sort, ou que le moteur repart) : Valider la note le
  *  relance alors (controllers/vibecoder) ; arrêté avant, non. Le rythme n'est jamais
  *  écrit dans les réglages : l'appli relancée, chaque agent est au rythme par défaut.
+ *  Express+ (note 0.16.0-express-plus) : un troisième rythme, en mémoire comme les deux autres (oublié avec l'agent,
+ *  closeRuns ; l'appli relancée : par défaut) ; setExpress(agent, on: boolean | 'plus') : 'plus' l'y met (expressOn
+ *  vrai aussi : pour les pauses, Express+ est l'express), true l'express seul, false le rythme par défaut ;
+ *  expressPlusOn(agentId): boolean — l'agent est en Express+. Quitter Express+ retire de la file l'envoi seul de ses
+ *  réponses qui n'est pas encore parti (queueStart(…, self) : celui de decide, controllers/vibecoder), jamais un envoi de l'utilisateur. startRun en Express+ : le modèle et l'effort de la course
+ *  de note, design-check et answers passent par decidingModel de core/vibecoder (Opus à l'effort le plus haut, Fable
+ *  gardé pour note et answers si l'agent l'a), après ceux du skill ou de l'agent ; les autres courses inchangées.
  *  Les deux contrôles de la preuve (même note), tenus par l'appli et non par la consigne d'un skill :
  *  - la course Vérifier l'alignement (align) part avec, dans le contrôle de ses fichiers (bounds.frozen), les
  *    fichiers de tests d'invariants qui existaient au départ de la branche (isInvariantTest sur les fichiers du
@@ -105,7 +112,7 @@ import { EMPTY_LOG, runProgress, unreadAgents, type AgentConfig, type RunRights 
 import { agentList, vibeLang, type Config } from 'core/config';
 import type { PreparedImage } from 'core/conversation';
 import {
-  cutCommands, cutLine, denialLine, endNotice, fileDecision, GRACE_MS, headField, holdsPause, isInvariantTest, listSkill, LOCKING,
+  cutCommands, cutLine, decidingModel, denialLine, endNotice, fileDecision, GRACE_MS, headField, holdsPause, isInvariantTest, listSkill, LOCKING,
   lockCode, lockText, nextVibeMode, ownRun, parseQuestions, roleDefs, runEnv, runKey, runRules, skillModel, tmpLine, touched, touchedLine, unreadLine,
   noticedOnShow, remainingModules, runPhase, runSignal, runTasks, workState, type ActionDef, type Run, type RunState, type VibeMode, type WorkState,
 } from 'core/vibecoder';
@@ -199,13 +206,13 @@ const UNREADABLE = {
 };
 
 const all = new Map<string, Map<string, Live>>();                       // par agent, par clé : la dernière course
-const waits = new Map<string, { id: string; args: VibeArgs; by: string }[]>();   // par agent : la file d'attente, dans l'ordre (queueStart)
+const waits = new Map<string, { id: string; args: VibeArgs; by: string; self?: true }[]>();   // par agent : la file d'attente, dans l'ordre (queueStart ; self : l'envoi seul d'Express+)
 const ends = new Map<string, { action: string; resolve: (end: RunEnd | null) => void }[]>();   // par agent : ceux qui attendent une fin (runEnd)
 const notices = new Map<string, string[]>();                            // par agent : les avis pas encore envoyés
 const wasBusy = new Set<string>();                                      // les conversations au travail au dernier changement
 const signals = new Map<string, RunSignal>();                           // par agent : le signal montré au dernier changement
 const modes = new Map<string, VibeMode>();                              // par agent : le mode Vibe (absent : off)
-const express = new Set<string>();                                      // les agents au rythme express (absent : par défaut)
+const express = new Map<string, true | 'plus'>();                       // les agents au rythme express (absent : par défaut) ; 'plus' : Express+
 const noteStops = new Set<string>();                                    // les agents dont le moteur enchaînait quand la pause de la note l'a arrêté (pauseVibe)
 const relaunched = new Map<string, VibePause>();                        // par agent : la pause d'où l'utilisateur a relancé (pas tenue)
 const sending = new Set<string>();                                      // un avis parti, le tour pas encore commencé (await du SDK)
@@ -275,9 +282,13 @@ export function runEnd(agentId: string, action: string): Promise<RunEnd | null> 
 }
 
 // Une demande qui doit attendre : en file derrière `by` (l'action qui retient) ; elle part seule (retryWaits).
-export function queueStart(agent: Pick<AgentConfig, 'id'>, id: string, args: VibeArgs, by: string) {
-  if (waits.get(agent.id)?.some((w) => w.id === id)) return;   // déjà en file : une seule fois
-  waits.set(agent.id, [...(waits.get(agent.id) ?? []), { id, args, by }]);
+// self : l'envoi seul des réponses d'Express+ (decide), retiré de la file si l'on quitte Express+ avant qu'il parte (setExpress).
+export function queueStart(agent: Pick<AgentConfig, 'id'>, id: string, args: VibeArgs, by: string, self?: true) {
+  const queue = waits.get(agent.id) ?? [];
+  const at = queue.findIndex((w) => w.id === id);
+  // Déjà en file : une seule fois ; la demande de l'utilisateur prend la place de l'envoi seul d'Express+ (ses réponses gagnent).
+  if (at >= 0) { if (queue[at].self && !self) queue[at] = { id, args, by }; return; }
+  waits.set(agent.id, [...queue, { id, args, by, ...(self && { self }) }]);
 }
 
 // La file de l'agent, pour runs.
@@ -369,7 +380,10 @@ export function startRun(
   signalFollow(agent.id);   // le robot clignote dès le départ
   const entry: AgentConfig = {
     ...agent, id: entryId(agent.id, key), name: `${agent.name} ~ ${def.id}`, sessionId: run.sessionId,
-    model: skillModel(md) ?? agent.model, effort: headField(md, 'effort') || agent.effort,
+    ...decidingModel({
+      actionId: def.id, expressPlus: expressPlusOn(agent.id), agentModel: agent.model,
+      model: skillModel(md) ?? agent.model, effort: headField(md, 'effort') || agent.effort,
+    }),
   };
   // Un processus neuf par course : rewind ramène au premier message de CELLE-CI.
   // Ses tâches de fond oubliées : celles d'une course précédente, tuée en route, la tiendraient en cours.
@@ -532,9 +546,17 @@ export const releasedPause = (agentId: string): VibePause | null => relaunched.g
 // Le rythme express de l'agent (aucune pause) ; non : le rythme par défaut.
 export const expressOn = (agentId: string) => express.has(agentId);
 
-// L'interrupteur Express du fil d'Ariane : passer en express (true) ou revenir au rythme par défaut (false).
-export function setExpress(agent: Pick<AgentConfig, 'id'>, on: boolean) {
-  if (on) express.add(agent.id); else express.delete(agent.id);
+// L'agent en Express+ (expressOn vrai aussi) ; non : l'express seul ou le rythme par défaut.
+export const expressPlusOn = (agentId: string): boolean => express.get(agentId) === 'plus';
+
+// L'interrupteur Express du fil d'Ariane : passer en express (true), en Express+ ('plus'), ou revenir au rythme par défaut (false).
+export function setExpress(agent: Pick<AgentConfig, 'id'>, on: boolean | 'plus') {
+  if (on) express.set(agent.id, on === 'plus' ? 'plus' : true); else express.delete(agent.id);
+  if (on === 'plus') return;
+  // Hors d'Express+ : son envoi seul encore en file ne part pas (note 0.16.0-express-plus, décision du 8 déc.).
+  const queue = waits.get(agent.id) ?? [];
+  for (const w of queue.filter((x) => x.self)) settle(agent.id, w.id, null);
+  waits.set(agent.id, queue.filter((x) => !x.self));
 }
 
 // À chaque relevé de l'agent : le mode en cours et la pause du relevé tenue (holdsPause) → arrêté comme par le bouton Arrêter du moteur (vibeStop).

@@ -4,14 +4,21 @@
  *  aussitôt le repos : off s'il l'est déjà) ; au repos (conversation libre,
  *  aucune course vivante ni demande retenue) : halted → off, on → off sans
  *  question ouverte (une question qui bloque le garde on) ; sinon inchangé.
- *  Les deux rythmes du créateur (note 0.16.0-controle-en-trois-points) : un seul moteur, ce mode ; le rythme par
- *  défaut tient deux pauses, l'express aucune.
+ *  Les trois rythmes du créateur (notes 0.16.0-controle-en-trois-points, 0.16.0-express-plus) : un seul moteur, ce mode ;
+ *  le rythme par défaut tient deux pauses, l'express et Express+ aucune.
  *  holdsPause(o: { at: VibePause | null; express: boolean; released: VibePause | null }): boolean — la pause où se
  *  tient le parcours (at, calculée par journey) est-elle tenue : 'note' (la note a perdu son ✓) toujours, express
  *  compris ; 'withdrawn:<étape>' (un ✓ d'étape retiré à la main, qui tient) de même, toujours, express compris,
  *  relancée ou pas ; 'invariants' et 'modules' au rythme par défaut seulement, et pas celle d'où l'utilisateur vient de
  *  relancer (released) ; null : non. Tenue, le contrôleur arrête le moteur comme la bannière (stop : la file jetée,
  *  la porte agent refuse halted), il ne repart qu'au geste de l'utilisateur.
+ *  Express+ (note 0.16.0-express-plus) : pour les pauses, Express+ est l'express (express vrai) ; holdsPause inchangée.
+ *  decidingModel(o: { actionId: string; expressPlus: boolean; agentModel: string; model: string; effort: string }):
+ *  { model: string; effort: string } — le modèle et l'effort de la course d'une action qui écrit les recommandations
+ *  ('note', 'design-check', 'answers') en Express+ : Opus à l'effort le plus haut ('max'), quel que soit le choix de
+ *  l'étape (model, effort : ceux que la course aurait eus) ; l'agent sur Fable (agentModel) : 'note' et 'answers'
+ *  gardent Fable, à l'effort le plus haut ('max', comme Opus), 'design-check' reste sur Opus ; jamais Fable de lui-même (I-36). Hors Express+, ou une autre action :
+ *  model et effort inchangés.
  *  Ne connaît pas : Electron, le disque, les courses (leur compte est passé), le parcours (la pause est passée).
  *  Utilisé par : app/controllers (runs). */
 import type { VibePause } from 'shared/bridge';
@@ -30,4 +37,12 @@ export function nextVibeMode(mode: VibeMode, e: 'stop' | VibeRest): VibeMode {
 export function holdsPause(o: { at: VibePause | null; express: boolean; released: VibePause | null }): boolean {
   if (!o.at) return false;
   return o.at === 'note' || o.at.startsWith('withdrawn:') || (!o.express && o.at !== o.released);
+}
+
+const DECIDING = ['note', 'design-check', 'answers'];
+
+export function decidingModel(o: { actionId: string; expressPlus: boolean; agentModel: string; model: string; effort: string }): { model: string; effort: string } {
+  if (!o.expressPlus || !DECIDING.includes(o.actionId)) return { model: o.model, effort: o.effort };
+  const keepsFable = o.actionId !== 'design-check' && /fable/i.test(o.agentModel);
+  return { model: keepsFable ? o.agentModel : 'opus', effort: 'max' };
 }

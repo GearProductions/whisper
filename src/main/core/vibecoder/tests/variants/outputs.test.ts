@@ -119,6 +119,57 @@ describe('parseQuestions : questions.md', () => {
   it('le niveau seul, sans question : text vide, level posé ; la ligne suivante complète le texte', () => {
     expect(parseQuestions('## 1. [important]\nQuoi ?\n')[0]).toEqual({ n: 1, text: 'Quoi ?', options: [], level: 'important' });
   });
+
+  // La réponse recommandée (Express+, note 0.16.0-express-plus).
+  it('une réponse « (recommandé: raison) » : son rang, son texte intact', () => {
+    const [q] = parseQuestions('## 1. Où ?\n- Dans le projet\n- Dans les données (recommandé: rien dans le projet)\n');
+    expect(q.recommended).toBe(1);
+    expect(q.options[1]).toBe('Dans les données (recommandé: rien dans le projet)');
+  });
+
+  it('« (recommended: reason) » en anglais : son rang', () => {
+    expect(parseQuestions('## 1. Where?\n- Here (recommended: simpler)\n- There\n')[0].recommended).toBe(0);
+  });
+
+  it('aucune réponse marquée : pas de recommended', () => {
+    expect('recommended' in parseQuestions('## 1. Où ?\n- a\n- b\n')[0]).toBe(false);
+  });
+
+  it('deux réponses marquées : pas de recommended', () => {
+    expect('recommended' in parseQuestions('## 1. Où ?\n- a (recommandé: x)\n- b (recommended: y)\n')[0]).toBe(false);
+  });
+
+  it('un « Accepter » marqué avant l\'endroit : son rang', () => {
+    const md = '## 1. Dire où ?\n- **Accepter** (recommandé: la doc le dit) — *Ce que ça fait, puce 2* : « - il vit ici »\n- **Refuser**\n';
+    expect(parseQuestions(md)[0].recommended).toBe(0);
+  });
+
+  it('« (recommandé » seulement dans le texte cité « … » : pas de recommended', () => {
+    const md = '## 1. Dire où ?\n- **Accepter** — *Ce que ça fait, puce 2* : « - il vit ici (recommandé: la doc) »\n- **Refuser**\n';
+    expect('recommended' in parseQuestions(md)[0]).toBe(false);
+  });
+
+  it('la marque dans le texte cité ne compte pas, celle d\'une autre réponse oui', () => {
+    expect(parseQuestions('## 1. Q ?\n- a : « (recommended » x\n- b (recommandé: y)\n')[0].recommended).toBe(1);
+  });
+
+  it('un guillemet « jamais fermé : le reste de la ligne est cité', () => {
+    expect('recommended' in parseQuestions('## 1. Q ?\n- a : « (recommandé: y)\n')[0]).toBe(false);
+  });
+
+  it('la marque est lue sans égard à la casse', () => {
+    expect(parseQuestions('## 1. Q ?\n- a\n- b (Recommandé : y)\n')[0].recommended).toBe(1);
+  });
+
+  it('chaque question a son propre rang', () => {
+    const qs = parseQuestions('## 1. A ?\n- x\n- y (recommandé: r)\n## 2. B ?\n- p (recommandé: r)\n- q\n');
+    expect(qs.map((q) => q.recommended)).toEqual([1, 0]);
+  });
+
+  it('les niveaux [important] et [secondaire] lus comme avant, avec une réponse recommandée', () => {
+    const qs = parseQuestions('## 1. [important] A ?\n- x (recommandé: r)\n## 2. [secondaire] B ?\n- p\n');
+    expect(qs.map((q) => [q.n, q.text, q.level, q.recommended])).toEqual([[1, 'A ?', 'important', 0], [2, 'B ?', 'secondary', undefined]]);
+  });
 });
 
 describe('parseChecklist : les cases d\'une liste', () => {

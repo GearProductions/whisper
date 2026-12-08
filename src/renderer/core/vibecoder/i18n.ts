@@ -63,6 +63,9 @@
  *  0.16.0-a-faire-groupes-etat : state(état, branche), « en cours · <branche> », « à tester · <branche> »,
  *  « fait · <branche> » (lancé seul : « Lancé : <branche> », comme avant ; launched retiré) ; note
  *  0.16.0-a-faire-issues-github : openIssues, « Ouvrir les issues », et emptyIssues, aucune issue ouverte ; issuesUnavailable, gh en échec sans liste gardée.
+ *  Express+ (note 0.16.0-express-plus) : expressPlus, le libellé du repère en Express+ (« Express+ ») ; expressTitle
+ *  dit les trois positions et l'ordre du clic (par défaut → Express → Express+ → par défaut), et qu'en Express+ l'agent
+ *  tranche seul les questions de la note qui ont une réponse recommandée, marquées dans la note, avant qu'on la valide.
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodoState,
@@ -104,7 +107,8 @@ const fr = {
   shortcut: (n: number) => `Ctrl+${n}`,
   // Le contrôle en trois points : le rythme, le bouton du moteur à une pause, la ligne de chaque pause.
   express: 'Express',
-  expressTitle: 'Express : aucune pause, le système enchaîne jusqu\'à la PR ouverte. Un clic l\'allume ou l\'éteint ; éteint, le parcours s\'arrête après les invariants (s\'il y a un test d\'invariant de la branche) et après les modules.',
+  expressPlus: 'Express+',
+  expressTitle: 'Trois rythmes, un clic passe au suivant : par défaut (le parcours s\'arrête après les invariants, s\'il y a un test d\'invariant de la branche, et après les modules) → Express (aucune pause, le système enchaîne jusqu\'à la PR ouverte) → Express+ (Express, et l\'agent tranche seul les questions de la note qui ont une réponse recommandée, marquées dans la note, avant qu\'on la valide) → par défaut.',
   // Le journal sous la ligne d'état : étapes faites et décisions prises seul, par source.
   journal: {
     title: 'Journal',
@@ -368,7 +372,8 @@ const en: Strings = {
   conversation: 'Conversation',
   shortcut: (n) => `Ctrl+${n}`,
   express: 'Express',
-  expressTitle: 'Express: no pause, the system carries on until the PR is open. A click turns it on or off; off, the journey stops after the invariants (if the branch has an invariant test) and after the modules.',
+  expressPlus: 'Express+',
+  expressTitle: 'Three paces, a click moves to the next: default (the journey stops after the invariants, if the branch has an invariant test, and after the modules) → Express (no pause, the system carries on until the PR is open) → Express+ (Express, and the agent settles on its own the note\'s questions that have a recommended answer, marked in the note, before you validate it) → default.',
   journal: {
     title: 'Log',
     decisions: 'Decisions made on its own',

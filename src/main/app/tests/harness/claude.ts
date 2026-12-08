@@ -6,9 +6,9 @@
 // Utilisé par : le barrel (harness).
 import { current } from './profile';
 
-// Un tour reçu : le skill appelé (le premier mot du message), s'il est fini, les options du processus qui l'a reçu
-// (ses droits : crochets, règles de refus) et end(ok), qui le finit (succès ou échec) quand il dure.
-export type Turn = { skill: string; done: boolean; options: Record<string, unknown>; end: (ok: boolean) => void };
+// Un tour reçu : le skill appelé (le premier mot du message), le message entier (text), s'il est fini, les options du
+// processus qui l'a reçu (ses droits : crochets, règles de refus) et end(ok), qui le finit (succès ou échec) quand il dure.
+export type Turn = { skill: string; text: string; done: boolean; options: Record<string, unknown>; end: (ok: boolean) => void };
 export type ClaudeFake = {
   module: Record<string, unknown>;
   turns: Turn[];
@@ -28,7 +28,8 @@ export function fakeClaude({ finish = false }: { finish?: boolean | ((skill: str
         let first = '';   // le skill du premier message de ce processus
         return Object.assign((async function* run() {
           for await (const m of prompt) {
-            const turn: Turn = { skill: String(m.message.content).split(' ')[0], done: false, options, end: () => {} };
+            const text = String(m.message.content);
+            const turn: Turn = { skill: text.split(' ')[0], text, done: false, options, end: () => {} };
             first ||= turn.skill;
             turns.push(turn);
             const now = typeof finish === 'function' ? finish(turn.skill) : finish;

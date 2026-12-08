@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answersOf, answerText, optionParts } from 'core/vibecoder';
+import { answersOf, answerText, optionParts, plusAnswers } from 'core/vibecoder';
 
 const q = { n: 1, text: 'Quelle taille par défaut ?', options: ['1280 × 820', '1440 × 900'] };
 
@@ -80,9 +80,55 @@ describe('optionParts', () => {
     expect(optionParts('**A** — *<b>R</b>* : <i>x</i>')).toEqual({ choice: 'A', where: '<b>R</b>', quote: '<i>x</i>' });
   });
 
+  it('Express+ : la marque « (recommandé…) » après le choix est rendue avec le choix', () => {
+    expect(optionParts('**Accepter** (recommandé: r) — *où* : « t »')).toEqual({ choice: 'Accepter (recommandé: r)', where: 'où', quote: '« t »' });
+    expect(optionParts('**Accept** (recommended: r) — *where* : « t »')).toEqual({ choice: 'Accept (recommended: r)', where: 'where', quote: '« t »' });
+  });
+
+  it('marque sans raison, sans séparateur, ou avec une parenthèse dedans', () => {
+    expect(optionParts('**Accepter** (recommandé) · *où* · « t »')).toEqual({ choice: 'Accepter (recommandé)', where: 'où', quote: '« t »' });
+    expect(optionParts('**Accepter**(recommandé: r) *où* « t »')?.choice).toBe('Accepter (recommandé: r)');
+    expect(optionParts('**Accepter** (recommandé: voir (a) et (b)) — *où* : « t »')?.choice).toBe('Accepter (recommandé: voir (a) et (b))');
+  });
+
+  it('sans marque : comme avant ; une autre parenthèse ou une marque dans la citation : pas une marque', () => {
+    expect(optionParts('**Accepter** — *où* : « t »')?.choice).toBe('Accepter');
+    expect(optionParts('**Accepter** (voir plus bas) — *où* : « t »')).toBeNull();
+    expect(optionParts('**Accepter** — *où* : « (recommandé: r) »')).toEqual({ choice: 'Accepter', where: 'où', quote: '« (recommandé: r) »' });
+    expect(optionParts('**Accepter** — *où* : (recommandé: r) « t »')?.quote).toBe('(recommandé: r) « t »');
+  });
+
+  it('une marque non fermée ou sans les autres parties : null', () => {
+    expect(optionParts('**Accepter** (recommandé: r — *où* : « t »')).toBeNull();
+    expect(optionParts('**Accepter** (recommandé: r) — *où*')).toBeNull();
+    expect(optionParts('**Accepter** (recommandé: r) « t »')).toBeNull();
+  });
+
   it('answerText d\'une réponse en trois parties : la ligne telle qu\'écrite', () => {
     const q3 = { n: 1, text: 'Cette puce ?', options: [line] };
     expect(answerText(q3, { choice: 0, free: '' }, 'fr')).toBe(line);
     expect(answerText(q3, { choice: 0, free: 'mais plus court' }, 'fr')).toBe(`${line} — mais plus court`);
+  });
+});
+
+describe('plusAnswers (Express+, le passage pendant qu’un questionnaire attend)', () => {
+  const rec = { n: 1, text: 'Où ?', options: ['Ici', 'Là (recommandé: r)'], recommended: 1 };
+  const open = { n: 2, text: 'Couleur ?', options: ['Bleu', 'Rouge'] };
+  it('la recommandée remplit la question vide, marquée ; la question sans recommandée reste vide', () => {
+    expect(plusAnswers([rec, open], {}, 'fr')).toEqual(["Là (recommandé: r) — décidé seul par l'agent (Express+)", '']);
+    expect(plusAnswers([rec], {}, 'en')).toEqual(['Là (recommandé: r) — decided by the agent alone (Express+)']);
+  });
+  it('les réponses de l’utilisateur gagnent, telles quelles', () => {
+    expect(plusAnswers([rec, open], { 'Couleur ?': { choice: 1, free: 'foncé' } }, 'fr'))
+      .toEqual(["Là (recommandé: r) — décidé seul par l'agent (Express+)", 'Rouge — foncé']);
+  });
+  it('la marque dans la langue des agents (markLang), les réponses de l’utilisateur dans celle de l’écran', () => {
+    expect(plusAnswers([rec, open], { 'Couleur ?': { choice: 'decide', free: '' } }, 'fr', 'en'))
+      .toEqual(['Là (recommandé: r) — decided by the agent alone (Express+)', 'Je te laisse trancher.']);
+  });
+  it('rien à remplir seul : null', () => {
+    expect(plusAnswers([open], {}, 'fr')).toBeNull();
+    expect(plusAnswers([rec], { 'Où ?': { choice: 0, free: '' } }, 'fr')).toBeNull();
+    expect(plusAnswers([], {}, 'fr')).toBeNull();
   });
 });
