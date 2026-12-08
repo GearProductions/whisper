@@ -15,8 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
-
-const VARS = ['TMPDIR', 'TMP', 'TEMP'];
+import { TMP_VARS as VARS } from './tmp-dir';
 
 // Crée le dossier du fichier sous os.tmpdir() et y fait mener os.tmpdir() ; rend la fonction qui remet TMPDIR, TMP
 // et TEMP comme avant et efface le dossier, sans jamais lever.

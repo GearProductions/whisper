@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { TMP_VARS as VARS } from './tmp-dir';
 import { openFileTmp } from './tmp-per-file';
 
-const VARS = ['TMPDIR', 'TMP', 'TEMP'];
 const saved = VARS.map((k) => process.env[k]);
 afterEach(() => VARS.forEach((k, i) => { if (saved[i] === undefined) delete process.env[k]; else process.env[k] = saved[i]; }));
 
@@ -35,7 +35,6 @@ describe('openFileTmp', () => {
 
   it('la fermeture remet TMPDIR, TMP et TEMP ; une variable absente le reste', () => {
     const parent = os.tmpdir();
-    process.env.TMPDIR = parent;
     process.env.TMP = '/avant/tmp';
     delete process.env.TEMP;
     const close = openFileTmp();
