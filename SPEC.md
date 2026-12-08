@@ -3054,8 +3054,12 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   du moteur. **Une recommandation se mérite** : `note` et `conception` ne marquent
   « (recommandé) » que l'option qu'ils justifient par le code, la note ou la demande,
   jamais une autorisation (F-73), un test protégé, des droits élargis, une dépense,
-  l'irréversible, ni (`conception`) un changement de direction : ces questions, et
-  celles sans option recommandée, reviennent à l'utilisateur ; l'invariant non
+  l'irréversible, un ajout que la demande ne fait pas (le plus petit périmètre
+  gagne), ni (`conception`) un changement de direction, sauf pour défaire un ajout
+  « décidé seul par l'agent » et revenir à la demande : ces questions, et celles
+  sans option recommandée, reviennent à l'utilisateur ; une raison technique qui se
+  vérifie (une contradiction, ce qui casserait ou ne servirait à rien) justifie la
+  marque ; l'invariant non
   prouvé aussi (I-66). Après la validation de la note, c'est l'express : une ligne
   `[toi]` reste à l'utilisateur. **Le modèle des décisions** : en Express+, `note`,
   `design-check` et `answers` tournent avec Opus à l'effort le plus haut, quel que
