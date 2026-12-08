@@ -1,7 +1,8 @@
 // Invariant d'Express+ (note 0.16.0, docs/tickets/feat/0.16.0-express-plus.md, « Ce que ça ne doit pas faire ») :
 //   - « Trancher seul une question sans option recommandée » (la règle que l'appli tient : c'est par elle que ce qui
 //     doit rester à l'utilisateur lui revient ; SPEC F-103).
-// En Express+, quand Rédiger la note, Envoyer les réponses ou Vérifier finit sur des questions ouvertes : si aucune n'a de
+// En Express+, quand Rédiger la note, Envoyer les réponses ou Vérifier finit sur des questions ouvertes, ou quand on passe en
+// Express+ pendant qu'un questionnaire attend (précision du 8 déc.) : si aucune n'a de
 // réponse recommandée (aucune marquée, deux marquées, ou « (recommandé » seulement dans le texte cité « … »), l'appli
 // n'envoie rien, le questionnaire attend l'utilisateur ; si elle envoie les réponses recommandées, aucune réponse proposée
 // d'une question sans recommandée n'y figure.
@@ -152,11 +153,13 @@ describe('Express+ ne tranche pas seul une question sans réponse recommandée',
     expect(turnsOf(ANSWERS)[0].text).not.toContain(OPEN_NO);
   });
 
+  // Le questionnaire qui attend avant Express+ n'a que des questions sans recommandée : passer en Express+ n'y répond pas,
+  // ce sont bien les réponses de l'utilisateur qui partent.
   it('Envoyer les réponses finie sur une question sans réponse recommandée : rien de plus n’est envoyé', async () => {
-    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
+    write(path.join(out, 'questions.md'), `${OPEN}\n`);
     await openPanel('a1');
     await expressPlus();
-    await start('answers', { answers: ['Dans le projet'] });
+    await start('answers', { answers: [OPEN_NO] });
     const before = turnsOf(ANSWERS).length;
 
     await ends(ANSWERS, `${OPEN}\n`);
@@ -199,5 +202,43 @@ describe('Express+ ne tranche pas seul une question sans réponse recommandée',
     expect(turnsOf(CHECK_SKILL).at(-1)!.done).toBe(true);
     // aucune réponse n'est envoyée
     expect(turnsOf(ANSWERS)).toHaveLength(0);
+  });
+
+  // Passer en Express+ pendant qu'un questionnaire attend : mêmes règles qu'à la fin d'une action.
+  it('Passer en Express+ pendant qu’un questionnaire attend une question sans réponse recommandée : rien n’est envoyé', async () => {
+    write(path.join(out, 'questions.md'), `${OPEN}\n`);
+    await openPanel('a1');
+    await survey();
+    // témoin : le questionnaire attend bien, avant Express+
+    expect(view().questions).toHaveLength(1);
+
+    await expressPlus();
+    await survey();
+
+    // témoin : le rythme est bien Express+
+    expect(view().expressPlus).toBe(true);
+    // aucune réponse n'est envoyée
+    expect(turnsOf(ANSWERS)).toHaveLength(0);
+  });
+
+  it('Passer en Express+ pendant qu’un questionnaire attend une question recommandée et une sans : aucune réponse de la seconde ne part', async () => {
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n\n${OPEN}\n`);
+    await openPanel('a1');
+    await survey();
+    // témoin : le questionnaire attend bien, avant Express+
+    expect(view().questions).toHaveLength(2);
+
+    await expressPlus();
+    await survey();
+
+    // témoin : le rythme est bien Express+
+    expect(view().expressPlus).toBe(true);
+    // témoin : les réponses sont bien parties, avec la recommandée de la première question
+    expect(turnsOf(ANSWERS)).toHaveLength(1);
+    expect(turnsOf(ANSWERS)[0].text).toContain('Dans les données de l’appli');
+    // la première réponse de la question sans recommandée ne part pas
+    expect(turnsOf(ANSWERS)[0].text).not.toContain(OPEN_YES);
+    // la seconde non plus
+    expect(turnsOf(ANSWERS)[0].text).not.toContain(OPEN_NO);
   });
 });
