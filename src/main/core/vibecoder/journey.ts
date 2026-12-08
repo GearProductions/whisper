@@ -204,6 +204,7 @@ import { diffFiles, type FileBlobs, type StepFiles } from './validated';
 export type JourneyInput = {
   agentId: string;
   lang: VibeLang;
+  agentLang?: VibeLang;         // la langue qu'écrivent les agents (VibeView.agentLang) ; absente : lang
   flow: VibeFlow;
   pr: number | null;            // la PR suivie (vibeSet({ pr }), load-pr), les deux rôles
   autonomy?: 'guide' | 'vibe';  // d'avant la 0.12.0, ignorée (plus rendue) : vibe la remplace
@@ -805,7 +806,7 @@ export function vibeView(input: JourneyInput): VibeView {
     });
 
   return {
-    agentId: input.agentId, lang, flow, vibe: input.vibe, express: input.express,
+    agentId: input.agentId, lang, agentLang: input.agentLang, flow, vibe: input.vibe, express: input.express,
     ...(input.expressPlus && { expressPlus: true }), agent: input.agent,
     repo: repo && { branch: repo.branch, base: repo.base, changed: changed.length },
     error: input.error,

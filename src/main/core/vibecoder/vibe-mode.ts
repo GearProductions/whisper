@@ -4,8 +4,8 @@
  *  aussitôt le repos : off s'il l'est déjà) ; au repos (conversation libre,
  *  aucune course vivante ni demande retenue) : halted → off, on → off sans
  *  question ouverte (une question qui bloque le garde on) ; sinon inchangé.
- *  Les deux rythmes du créateur (note 0.16.0-controle-en-trois-points) : un seul moteur, ce mode ; le rythme par
- *  défaut tient deux pauses, l'express aucune.
+ *  Les trois rythmes du créateur (notes 0.16.0-controle-en-trois-points, 0.16.0-express-plus) : un seul moteur, ce mode ;
+ *  le rythme par défaut tient deux pauses, l'express et Express+ aucune.
  *  holdsPause(o: { at: VibePause | null; express: boolean; released: VibePause | null }): boolean — la pause où se
  *  tient le parcours (at, calculée par journey) est-elle tenue : 'note' (la note a perdu son ✓) toujours, express
  *  compris ; 'withdrawn:<étape>' (un ✓ d'étape retiré à la main, qui tient) de même, toujours, express compris,

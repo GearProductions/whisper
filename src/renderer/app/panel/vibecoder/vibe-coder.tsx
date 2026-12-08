@@ -216,7 +216,7 @@ function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGau
     const send = view.actions.find((a) => a.id === 'answers');
     const noteOk = view.steps.find((x) => x.id === 'note')?.check?.state === 'ok';
     if (view.flow !== 'create' || noteOk || !send || send.disabled || live) return;
-    const texts = plusAnswers(view.questions, answers, view.lang);
+    const texts = plusAnswers(view.questions, answers, view.lang, view.agentLang);
     if (texts) void act.run('answers', { answers: texts });
   };
   // L'étape change, la vue des branches ou les Artefacts s'ouvrent ou se ferment, ou l'écran se ferme

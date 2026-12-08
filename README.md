@@ -1168,7 +1168,7 @@ invariants ou des modules (un clic sur le badge de l'étape), c'est dire « pas 
 ne change pas, le système ne la remet pas, ni celles des étapes suivantes ; le contenu
 changé, ou l'étape revalidée (un clic sur le badge) : le retrait est oublié. Ce
 retrait est enregistré avec les validations de l'agent : il survit à un redémarrage de
-l'appli. Tant qu'il tient, le moteur s'arrête sur cette étape, dans les deux rythmes :
+l'appli. Tant qu'il tient, le moteur s'arrête sur cette étape, dans les trois rythmes :
 pas de *Reprendre*, la ligne d'état nomme l'étape (« modifiez-la ou
 revalidez-la pour reprendre ») ; une fois l'étape modifiée ou revalidée, *Reprendre*
 revient, et le moteur ne repart qu'à votre clic.

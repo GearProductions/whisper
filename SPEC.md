@@ -2862,7 +2862,7 @@ marques de l'agent (`vibecoder-state.json`, sous une cible à lui, sans fichier 
 mémoire de plus) : il survit à un redémarrage de l'appli et suit l'agent comme ses
 validations. Le contenu de l'étape changé, ou l'étape revalidée à la main : le
 retrait est oublié. Tant qu'il tient, le parcours se tient à une pause sur cette
-étape (`withdrawn:<étape>`, F-100), tenue dans les deux rythmes comme celle de la
+étape (`withdrawn:<étape>`, F-100), tenue dans les trois rythmes comme celle de la
 note sans son ✓, relancée ou pas : le moteur est arrêté et ne construit rien sur
 une étape refusée (F-103).
 

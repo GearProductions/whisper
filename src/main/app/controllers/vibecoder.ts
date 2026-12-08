@@ -929,7 +929,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   const listed = Object.values(validated).flatMap((files) => Object.keys(files ?? {}));
   const blobs = role === 'review' || !facts ? [] : await fileBlobs(agent.dir, git, facts.head, [...(repo?.changed ?? []), ...listed], diskOf);
   const journey = vibeView({
-    agentId: agent.id, lang, modulesView: vibeModulesView(cfg), flow: role, pr, people, login, vibe: vibeOn(agent.id), express: expressOn(agent.id), expressPlus: expressPlusOn(agent.id),
+    agentId: agent.id, lang, agentLang: agentLang(cfg), modulesView: vibeModulesView(cfg), flow: role, pr, people, login, vibe: vibeOn(agent.id), express: expressOn(agent.id), expressPlus: expressPlusOn(agent.id),
     agent: { model: agent.model || '', effort: agent.effort || '', mode: agent.mode || 'default' },
     busy,
     running,
@@ -1007,13 +1007,16 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   return view;
 }
 
+// La note validée (son ✓), dans le relevé.
+const isNoteOk = (view: VibeView) => view.steps.find((s) => s.id === 'note')?.check?.state === 'ok';
+
 // La vérification de conception partie seule après Rédiger la note ou Envoyer les réponses (chained) : seulement s'il ne reste
 // aucune question (une laissée sans réponse : rien) et que la note, rédigée, n'est pas validée ; lancée comme un clic, retenue par
 // une course : en file ; refusée « grisée » : retentée au relevé suivant.
 function chain(agent: AgentConfig, view: VibeView, cfg: Config) {
   if (!chained.has(agent.id)) return;
   const def = vibeActions(vibeLang(cfg)).find((a) => a.id === 'design-check');
-  const noteOk = view.steps.find((s) => s.id === 'note')?.check?.state === 'ok';
+  const noteOk = isNoteOk(view);
   if (!def || !view.note?.filled || view.questions.length || noteOk) { chained.delete(agent.id); return; }
   autoStart(agent, def, {}, view, cfg, chained);
 }
@@ -1035,7 +1038,7 @@ function autoStart(agent: AgentConfig, def: ActionDef, args: VibeArgs, view: Vib
 function decide(agent: AgentConfig, view: VibeView, cfg: Config) {
   if (!deciding.has(agent.id)) return;
   const def = vibeActions(vibeLang(cfg)).find((a) => a.id === 'answers');
-  const noteOk = view.steps.find((s) => s.id === 'note')?.check?.state === 'ok';
+  const noteOk = isNoteOk(view);
   const answers = expressPlusOn(agent.id) && !noteOk ? selfAnswers(view.questions, agentLang(cfg)) : null;
   // Les mêmes réponses qu'à l'envoi seul précédent : la course n'a rien retiré du questionnaire, le renvoi bouclerait ; il attend l'utilisateur.
   const key = answers?.join('\n');
@@ -1051,7 +1054,7 @@ function decide(agent: AgentConfig, view: VibeView, cfg: Config) {
 function drive(agent: AgentConfig, view: VibeView, cfg: Config) {
   if (!engine.has(agent.id)) return;
   const def = vibeActions(vibeLang(cfg)).find((a) => a.id === 'vibe');
-  const noteOk = view.steps.find((s) => s.id === 'note')?.check?.state === 'ok';
+  const noteOk = isNoteOk(view);
   // À la pause d'un ✓ retiré à la main, l'action vibe est masquée (journey) : la demande est oubliée, pas retentée une fois la pause levée.
   if (!def || !noteOk || vibeOn(agent.id) || view.pause?.startsWith('withdrawn:')) { engine.delete(agent.id); return; }
   const { sent } = autoStart(agent, def, {}, view, cfg, engine);

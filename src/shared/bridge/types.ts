@@ -269,10 +269,10 @@ export type VibeStep = {
 export type VibeStepCheck = { state: 'ok' | 'changed' | 'cascade' | null; cause?: VibeStepId; now: string | null; by?: 'system'; withdrawn?: true };
 
 // La pause où se tient le parcours du créateur (note 0.16.0-controle-en-trois-points) : 'note', la note validée a perdu
-// son ✓ (tenue dans les deux rythmes) ; 'invariants', le premier commit fait, aucun module commencé ; 'modules', l'étape
+// son ✓ (tenue dans les trois rythmes) ; 'invariants', le premier commit fait, aucun module commencé ; 'modules', l'étape
 // Modules faite, la Revue pas commencée (ces deux-là : le rythme par défaut seul) ; 'withdrawn:<étape>', l'utilisateur a
 // retiré à la main le ✓ de cette étape (la Forme, les invariants, les modules) et ce retrait tient pour son contenu
-// d'aujourd'hui (tenue dans les deux rythmes, comme 'note' ; le contenu changé ou l'étape revalidée à la main : plus de pause).
+// d'aujourd'hui (tenue dans les trois rythmes, comme 'note' ; le contenu changé ou l'étape revalidée à la main : plus de pause).
 export type VibePause = 'note' | 'invariants' | 'modules' | 'withdrawn:forme' | 'withdrawn:invariants' | 'withdrawn:modules';
 
 // preuve.md (note 0.16.0-controle-en-trois-points) : une ligne « → invariant » de la note — line, son texte ; proved,
@@ -510,6 +510,7 @@ export type VibeWorktree = { state: 'creating' | 'open' | 'robot'; temp: boolean
 export type VibeView = {
   agentId: string;
   lang: VibeLang;
+  agentLang?: VibeLang;                  // la langue qu'écrivent les agents (celle de la marque d'Express+ dans la note) ; absente : lang
   flow: VibeFlow;
   autonomy?: 'guide' | 'vibe';            // d'avant la 0.12.0, ignorée
   vibe?: boolean;                        // le mode Vibe en cours (F-103) ; absent : non
