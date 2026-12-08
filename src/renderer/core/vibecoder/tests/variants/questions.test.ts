@@ -122,6 +122,10 @@ describe('plusAnswers (Express+, le passage pendant qu’un questionnaire attend
     expect(plusAnswers([rec, open], { 'Couleur ?': { choice: 1, free: 'foncé' } }, 'fr'))
       .toEqual(["Là (recommandé: r) — décidé seul par l'agent (Express+)", 'Rouge — foncé']);
   });
+  it('la marque dans la langue des agents (markLang), les réponses de l’utilisateur dans celle de l’écran', () => {
+    expect(plusAnswers([rec, open], { 'Couleur ?': { choice: 'decide', free: '' } }, 'fr', 'en'))
+      .toEqual(['Là (recommandé: r) — decided by the agent alone (Express+)', 'Je te laisse trancher.']);
+  });
   it('rien à remplir seul : null', () => {
     expect(plusAnswers([open], {}, 'fr')).toBeNull();
     expect(plusAnswers([rec], { 'Où ?': { choice: 0, free: '' } }, 'fr')).toBeNull();
