@@ -248,7 +248,8 @@ it('goToNote : le défilement gardé de l\'étape Note n\'est pas rendu (en haut
 });
 
 // 0.16.0 : l'interrupteur Express envoie le réglage du rythme (docs/tickets/feat/0.16.0-controle-en-trois-points.md).
-it('Express : un clic envoie set({ express }) avec l\'autre état ; allumé, il se décoche en envoyant false ; relecteur : aucun interrupteur', async () => {
+// Express+ (note 0.16.0-express-plus) : par défaut → Express → Express+ → par défaut.
+it('Express : un clic envoie set({ express }) avec le rythme suivant ; en Express+, il se décoche en envoyant false ; relecteur : aucun interrupteur', async () => {
   const set = vi.fn();
   const a = { follow: noop, refresh: noop, run: vi.fn(async () => true), set };
   await draw({ view: noteView(), acts: a });
@@ -259,8 +260,12 @@ it('Express : un clic envoie set({ express }) avec l\'autre état ; allumé, il 
   await draw({ view: noteView({ express: true }), acts: a });
   expect(box().getAttribute('aria-pressed')).toBe('true');
   await act(() => { box().click(); });
+  expect(set).toHaveBeenLastCalledWith({ express: 'plus' });
+  await draw({ view: noteView({ express: true, expressPlus: true }), acts: a });
+  expect(box().getAttribute('aria-pressed')).toBe('true');
+  await act(() => { box().click(); });
   expect(set).toHaveBeenLastCalledWith({ express: false });
-  expect(set).toHaveBeenCalledTimes(2);
+  expect(set).toHaveBeenCalledTimes(3);
   await draw({ view: noteView({ flow: 'review' }), acts: a });
   expect(page.querySelector('.vc-express')).toBeNull();
 });

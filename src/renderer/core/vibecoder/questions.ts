@@ -33,8 +33,9 @@ export const answersOf = (questions: VibeQuestion[], answers: Answers, lang: Vib
 // cité (le reste, « … » compris), séparés par des blancs et au plus un « — », « : » ou « · » ; chaque partie
 // rendue telle quelle (du Markdown en ligne, sans ses ** ni ses *). Écrite autrement : null (affichée comme avant).
 // Une marque « (recommandé…) » ou « (recommended…) » juste après le choix en gras : rendue avec le choix.
-const PARTS = /^\*\*([^*]*[^*\s][^*]*)\*\*\s*(?:[—:·]\s*)?\*([^*]*[^*\s][^*]*)\*\s*(?:[—:·]\s*)?(?![—:·])(\S.*)$/;
+// (La marque tolère un niveau de parenthèses dedans.)
+const PARTS = /^\*\*([^*]*[^*\s][^*]*)\*\*\s*(\(recomm[ae]nd(?:[^()]|\([^()]*\))*\))?\s*(?:[—:·]\s*)?\*([^*]*[^*\s][^*]*)\*\s*(?:[—:·]\s*)?(?![—:·])(\S.*)$/;
 export function optionParts(option: string): { choice: string; where: string; quote: string } | null {
   const m = PARTS.exec(option.trim());
-  return m && { choice: m[1].trim(), where: m[2].trim(), quote: m[3] };
+  return m && { choice: m[2] ? `${m[1].trim()} ${m[2]}` : m[1].trim(), where: m[3].trim(), quote: m[4] };
 }

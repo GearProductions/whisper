@@ -67,7 +67,11 @@ Read it first: it holds the questions still open. Rewrite it whole with that con
 
 The level comes first in the title, `[important]` or `[secondaire]` (these two words, whatever `lang`). Important: a design decision, a write to disk, a gap that makes the feature useless. Secondary: a detail the developer accepts or rejects at a glance.
 
-Each answer is one list line in three parts: the choice in bold, `**Accepter**` or `**Refuser**` (`en`: `**Accept**`, `**Reject**`); where, in italics: the note's heading and the bullet (`*Ce que ça fait, puce 3*`); the exact text to add or replace, quoted « … » (for a Forme or other line to rewrite, the whole new line). Separators: ` — ` before the place, ` : ` before the quote. A suggestion accepted is written into the note by the app's *Envoyer les réponses*, as any answer: so the quote is what enters the note, as is. One suggestion per case, the most serious first.
+Each answer is one list line in three parts: the choice in bold, `**Accepter**` or `**Refuser**` (`en`: `**Accept**`, `**Reject**`); where, in italics: the note's heading and the bullet (`*Ce que ça fait, puce 3*`); the exact text to add or replace, quoted « … » (for a Forme or other line to rewrite, the whole new line). Separators: ` — ` before the place, ` : ` before the quote.
+
+**A recommendation is earned.** Mark an **Accepter** `(recommandé: <reason>)` (`en`: `(recommended: <reason>)`) only if the code, the note or the request justifies it; the mark goes right after the bold choice, before the place — `- **Accepter** (recommandé: <reason>) — *<rubrique, puce>* : « <text> »` — never inside the quote, which enters the note as is. In doubt, no mark: the question goes back to the user. Never mark one that touches a permission, a protected test, wider rights, a spending, something irreversible, or that changes the direction of the request (« Step back first » remarks, always unmarked). The app may take a marked **Accepter** for the user without asking, so a mark is a decision.
+
+A suggestion accepted is written into the note by the app's *Envoyer les réponses*, as any answer: so the quote is what enters the note, as is. One suggestion per case, the most serious first.
 
 Nothing found → leave `questions.md` as it is (do not create it). Never edit the note; write no other file than `questions.md` and `<out>/conception/<name>`.
 

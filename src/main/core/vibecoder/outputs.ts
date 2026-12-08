@@ -122,6 +122,11 @@ export function parseQuestions(md: string): VibeQuestion[] {
     } else if (q && BULLET.test(line)) q.options.push(line.replace(BULLET, '').trim());
     else if (q && line.trim() && !q.options.length) q.text = `${q.text} ${line.trim()}`.trim();
   }
+  for (const q of out) {
+    // La marque hors du texte cité « … » (un « fermé ou non : le reste de la ligne est cité) ; une seule, sinon aucune.
+    const marked = q.options.flatMap((o, i) => /\((?:recommandé|recommended)/i.test(o.replace(/«[^»]*(?:»|$)/g, '')) ? [i] : []);
+    if (marked.length === 1) q.recommended = marked[0];
+  }
   return out;
 }
 

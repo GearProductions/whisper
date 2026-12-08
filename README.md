@@ -1372,14 +1372,15 @@ clavier (une question y/N échoue, et l'écran montre sa dernière ligne) ;
 le journal : `recipe.log` des sorties de l'agent. Un worktree n'est jamais
 retiré s'il a des modifications.
 
-**Vibe, un seul moteur, deux rythmes** (0.16.0). Il n'y a plus de parcours
+**Vibe, un seul moteur, trois rythmes** (0.16.0). Il n'y a plus de parcours
 entièrement manuel : le système enchaîne toujours, vous ne validez que la note et
 quelques pauses vous laissent regarder (créateur seulement). Même
 écran, sans bannière, et plus de bouton *Vibe* : **un seul bouton** pour le moteur, à côté
 de la ligne d'état sous le fil d'Ariane, *Arrêter* pendant que le système enchaîne, *Reprendre* quand il est arrêté (une
 pause, un arrêt à la main, un redémarrage de l'appli : le moteur ne repart jamais
 tout seul) ; plus rien n'attend vos validations autres que celle de la note. Les deux
-rythmes ne diffèrent que par leurs pauses :
+premiers rythmes ne diffèrent que par leurs pauses, le troisième est l'express plus
+un envoi :
 
 - **Le rythme par défaut, deux pauses.** La première après les invariants, avant
   le premier commit, seulement si le ticket a écrit ou changé un test d'invariant :
@@ -1401,6 +1402,20 @@ rythmes ne diffèrent que par leurs pauses :
   est tenue en trop, jamais une sautée) ; rien n'en est écrit dans les réglages.
   C'est le rythme pour s'éloigner ; le journal sous la ligne d'état dit ce qui
   a été fait et décidé pendant ce temps.
+- **Express+, la troisième position du même repère** (un clic de plus : par défaut,
+  *Express*, *Express+*, puis par défaut ; en mémoire, comme l'express) : l'express,
+  plus un envoi. Quand la note, vos réponses ou la vérification laissent des
+  questions qui ont une option recommandée, l'appli envoie elle-même les réponses
+  avec cette option, chacune marquée « décidé seul par l'agent (Express+) » ; la
+  marque est dans la note que vous relisez, avant de la valider, et la note reste
+  validée par vous seul. Une question sans option recommandée reste pour vous, de
+  même que ce qui touche une autorisation, un test protégé, des droits, une dépense
+  ou l'irréversible : une option n'est recommandée que si le code, la note ou la
+  demande la justifie, dans le doute aucune. Après la validation, c'est l'express :
+  une ligne `[toi]` reste pour vous. Pour décider, `note`, `design-check` et
+  `answers` tournent avec Opus à l'effort le plus haut (jamais Fable de lui-même).
+  Le rythme pour une PR technique ou un non-développeur qu'on ne veut pas assaillir
+  de questions de conception.
 
 **Un petit changement sans note : le correctif express.** Demandez-le à l'agent
 (il peut le proposer, jamais le lancer seul) : l'action `express-fix`, sans
@@ -1411,13 +1426,13 @@ le code, les vérifications du projet, puis la PR ; son avancement (*Test*,
 Les tests d'invariants d'avant la branche lui sont fermés ; jamais de fusion ni de
 push en force.
 
-Dans les deux, une question `[toi]` arrête la chaîne, et *Arrêter* reste
+Dans les trois, une question `[toi]` arrête la chaîne, et *Arrêter* reste
 possible à tout moment. En deux temps :
 
 1. la demande dans le champ de la conversation, puis la note demandée à l'agent (*Rédiger la note*) ; l'agent vous pose
    **toutes** les questions de la note (*Envoyer les réponses*, ou vos
    réponses dans la conversation : le questionnaire suit) — il n'en
-   tranche aucune ; puis *Vérifier* autant de fois que vous voulez, vous relisez la note
+   tranche aucune (sauf l'appli en Express+, pour les options recommandées) ; puis *Vérifier* autant de fois que vous voulez, vous relisez la note
    et vous la validez (*Valider la note*) : le moteur part seul quand vous validez, et
    pas avant. C'est la première validation qui le lance : une note que vous validez
    de nouveau plus tard (elle a changé pendant votre essai, une décision y a été

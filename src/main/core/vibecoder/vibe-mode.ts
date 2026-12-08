@@ -39,6 +39,10 @@ export function holdsPause(o: { at: VibePause | null; express: boolean; released
   return o.at === 'note' || o.at.startsWith('withdrawn:') || (!o.express && o.at !== o.released);
 }
 
-export function decidingModel(_o: { actionId: string; expressPlus: boolean; agentModel: string; model: string; effort: string }): { model: string; effort: string } {
-  throw new Error('not implemented');
+const DECIDING = ['note', 'design-check', 'answers'];
+
+export function decidingModel(o: { actionId: string; expressPlus: boolean; agentModel: string; model: string; effort: string }): { model: string; effort: string } {
+  if (!o.expressPlus || !DECIDING.includes(o.actionId)) return { model: o.model, effort: o.effort };
+  const keepsFable = o.actionId !== 'design-check' && /fable/i.test(o.agentModel);
+  return { model: keepsFable ? o.agentModel : 'opus', effort: 'max' };
 }

@@ -111,7 +111,7 @@ import { EMPTY_LOG, runProgress, unreadAgents, type AgentConfig, type RunRights 
 import { agentList, vibeLang, type Config } from 'core/config';
 import type { PreparedImage } from 'core/conversation';
 import {
-  cutCommands, cutLine, denialLine, endNotice, fileDecision, GRACE_MS, headField, holdsPause, isInvariantTest, listSkill, LOCKING,
+  cutCommands, cutLine, decidingModel, denialLine, endNotice, fileDecision, GRACE_MS, headField, holdsPause, isInvariantTest, listSkill, LOCKING,
   lockCode, lockText, nextVibeMode, ownRun, parseQuestions, roleDefs, runEnv, runKey, runRules, skillModel, tmpLine, touched, touchedLine, unreadLine,
   noticedOnShow, remainingModules, runPhase, runSignal, runTasks, workState, type ActionDef, type Run, type RunState, type VibeMode, type WorkState,
 } from 'core/vibecoder';
@@ -211,7 +211,8 @@ const notices = new Map<string, string[]>();                            // par a
 const wasBusy = new Set<string>();                                      // les conversations au travail au dernier changement
 const signals = new Map<string, RunSignal>();                           // par agent : le signal montré au dernier changement
 const modes = new Map<string, VibeMode>();                              // par agent : le mode Vibe (absent : off)
-const express = new Set<string>();                                      // les agents au rythme express (absent : par défaut)
+const express = new Set<string>();                                      // les agents au rythme express (absent : par défaut), Express+ compris
+const expressPlus = new Set<string>();                                  // les agents en Express+ (aussi dans express)
 const noteStops = new Set<string>();                                    // les agents dont le moteur enchaînait quand la pause de la note l'a arrêté (pauseVibe)
 const relaunched = new Map<string, VibePause>();                        // par agent : la pause d'où l'utilisateur a relancé (pas tenue)
 const sending = new Set<string>();                                      // un avis parti, le tour pas encore commencé (await du SDK)
@@ -375,7 +376,10 @@ export function startRun(
   signalFollow(agent.id);   // le robot clignote dès le départ
   const entry: AgentConfig = {
     ...agent, id: entryId(agent.id, key), name: `${agent.name} ~ ${def.id}`, sessionId: run.sessionId,
-    model: skillModel(md) ?? agent.model, effort: headField(md, 'effort') || agent.effort,
+    ...decidingModel({
+      actionId: def.id, expressPlus: expressPlus.has(agent.id), agentModel: agent.model,
+      model: skillModel(md) ?? agent.model, effort: headField(md, 'effort') || agent.effort,
+    }),
   };
   // Un processus neuf par course : rewind ramène au premier message de CELLE-CI.
   // Ses tâches de fond oubliées : celles d'une course précédente, tuée en route, la tiendraient en cours.
@@ -539,13 +543,12 @@ export const releasedPause = (agentId: string): VibePause | null => relaunched.g
 export const expressOn = (agentId: string) => express.has(agentId);
 
 // L'agent en Express+ (expressOn vrai aussi) ; non : l'express seul ou le rythme par défaut.
-export function expressPlusOn(_agentId: string): boolean {
-  throw new Error('not implemented');
-}
+export const expressPlusOn = (agentId: string): boolean => expressPlus.has(agentId);
 
 // L'interrupteur Express du fil d'Ariane : passer en express (true), en Express+ ('plus'), ou revenir au rythme par défaut (false).
 export function setExpress(agent: Pick<AgentConfig, 'id'>, on: boolean | 'plus') {
   if (on) express.add(agent.id); else express.delete(agent.id);
+  if (on === 'plus') expressPlus.add(agent.id); else expressPlus.delete(agent.id);
 }
 
 // À chaque relevé de l'agent : le mode en cours et la pause du relevé tenue (holdsPause) → arrêté comme par le bouton Arrêter du moteur (vibeStop).
@@ -667,6 +670,7 @@ export function closeRuns(agent: Pick<AgentConfig, 'id'>) {
   for (const w of ends.get(agent.id) ?? []) w.resolve(null);
   for (const m of [all, waits, ends, notices, signals, modes, relaunched]) m.delete(agent.id);
   express.delete(agent.id);
+  expressPlus.delete(agent.id);
   noteStops.delete(agent.id);
   wasBusy.delete(agent.id);
   sending.delete(agent.id);

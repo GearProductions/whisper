@@ -11,6 +11,15 @@
  *  Utilisé par : app/controllers (vibecoder : l'envoi seul des réponses en Express+). */
 import type { VibeLang, VibeQuestion } from 'shared/bridge';
 
-export function selfAnswers(_questions: VibeQuestion[], _lang: VibeLang): string[] | null {
-  throw new Error('not implemented');
+const MARK: Record<VibeLang, string> = {
+  fr: " — décidé seul par l'agent (Express+)",
+  en: ' — decided by the agent alone (Express+)',
+};
+
+export function selfAnswers(questions: VibeQuestion[], lang: VibeLang): string[] | null {
+  const answers = questions.map((q) => {
+    const option = q.recommended === undefined ? undefined : q.options[q.recommended];
+    return option === undefined ? '' : option + MARK[lang];
+  });
+  return answers.some(Boolean) ? answers : null;
 }

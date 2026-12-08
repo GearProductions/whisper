@@ -72,7 +72,8 @@ export function Breadcrumb({ view, t, selected, vibe, onPick, onVibe, onStopVibe
   ) : null;
   // Express : un repère à côté de la ligne, qui reste l'interrupteur ; jamais au relecteur.
   const mark = !review && onExpress ? (
-    <button type="button" className="vc-express" aria-pressed={!!view.express} title={t.expressTitle} onClick={() => onExpress(!view.express)}>{t.express}</button>
+    <button type="button" className="vc-express" aria-pressed={!!view.express} title={t.expressTitle}
+      onClick={() => onExpress(!view.express ? true : view.expressPlus ? false : 'plus')}>{view.express && view.expressPlus ? t.expressPlus : t.express}</button>
   ) : null;
   // Le journal : en créateur, dès qu'une étape est faite, et si la page sait citer (onCite).
   const log = onCite ? journal(view) : null;   // null au relecteur

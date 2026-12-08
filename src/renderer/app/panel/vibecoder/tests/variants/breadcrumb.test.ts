@@ -19,7 +19,7 @@ const cite = (_q: string) => {};
 
 type Vibe = { a: VibeAction; on: boolean } | null;
 const calls: string[] = [];
-async function mount(view: VibeView, picked: string[] = [], _opened: string[] = [], vibe: Vibe = null, onExpress?: (on: boolean) => void, more: { selected?: VibeStepId; onPrepare?: () => void; onCite?: (q: string) => void } = {}) {
+async function mount(view: VibeView, picked: string[] = [], _opened: string[] = [], vibe: Vibe = null, onExpress?: (on: boolean | 'plus') => void, more: { selected?: VibeStepId; onPrepare?: () => void; onCite?: (q: string) => void } = {}) {
   const page = document.createElement('div');
   document.body.append(page);
   const root = createRoot(page);
@@ -41,7 +41,7 @@ const runs = (page: HTMLElement) => [...page.querySelectorAll<HTMLButtonElement>
 const lines = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('.vc-line [role="status"]')];
 const express = (page: HTMLElement) => page.querySelector<HTMLButtonElement>('.vc-express');
 const journalOf = (page: HTMLElement) => page.querySelector<HTMLDetailsElement>('.vc-crumbs details.journal');
-const spy = (v: boolean) => { calls.push(`express:${v}`); };
+const spy = (v: boolean | 'plus') => { calls.push(`express:${v}`); };
 
 // --- Les étapes ---
 
@@ -253,10 +253,24 @@ it('Express éteint : le repère le dit (aria-pressed false) ; un clic → onExp
   await m.unmount();
 });
 
-it('Express allumé : le repère le montre (aria-pressed true) ; un clic → onExpress(false)', async () => {
+it('Express allumé : le repère le dit « Express » (aria-pressed true) ; un clic → onExpress(\'plus\')', async () => {
   calls.length = 0;
   const m = await mount(creator({ express: true }), [], [], { a: act1(), on: false }, spy);
   expect(express(m.page)!.getAttribute('aria-pressed')).toBe('true');
+  expect(express(m.page)!.textContent).toBe('Express');
+  await act(() => express(m.page)!.click());
+  expect(calls).toEqual(['express:plus']);
+  await m.unmount();
+});
+
+it('Express+ : le repère dit « Express+ », allumé, le même bouton ; un clic → onExpress(false) ; le titre dit les trois positions', async () => {
+  calls.length = 0;
+  const m = await mount(creator({ express: true, expressPlus: true }), [], [], { a: act1(), on: false }, spy);
+  expect(m.page.querySelectorAll('.vc-express')).toHaveLength(1);
+  expect([express(m.page)!.textContent, express(m.page)!.getAttribute('aria-pressed')]).toEqual(['Express+', 'true']);
+  expect(s.expressPlus).toBe('Express+');
+  expect(express(m.page)!.title).toBe(s.expressTitle);
+  expect(s.expressTitle).toMatch(/Express\+/);
   await act(() => express(m.page)!.click());
   expect(calls).toEqual(['express:false']);
   await m.unmount();
@@ -409,6 +423,13 @@ it('pas de PR chargée, ou pas de rappel : pas de bouton', async () => {
   await m.unmount();
   m = await mount(reviewer());
   expect(prepareBtn(m.page)).toHaveLength(0);
+  await m.unmount();
+});
+
+it('relecteur : toujours ni repère ni Express+, même dans une vue en Express+', async () => {
+  const m = await mount(reviewer({ express: true, expressPlus: true } as never), [], [], null, () => {});
+  expect(express(m.page)).toBeNull();
+  expect(m.page.textContent).not.toMatch(/Express/);
   await m.unmount();
 });
 

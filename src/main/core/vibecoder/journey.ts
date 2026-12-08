@@ -805,7 +805,8 @@ export function vibeView(input: JourneyInput): VibeView {
     });
 
   return {
-    agentId: input.agentId, lang, flow, vibe: input.vibe, express: input.express, agent: input.agent,
+    agentId: input.agentId, lang, flow, vibe: input.vibe, express: input.express,
+    ...(input.expressPlus && { expressPlus: true }), agent: input.agent,
     repo: repo && { branch: repo.branch, base: repo.base, changed: changed.length },
     error: input.error,
     steps: ORDER.map((id) => ({
