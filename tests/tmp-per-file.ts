@@ -11,8 +11,25 @@
 // Ne connaît pas : les tests eux-mêmes, le dossier du lancement (il part de os.tmpdir(), quel qu'il soit).
 // Utilisé par : vitest.config.mts (setupFiles des projets pages et principal).
 
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll } from 'vitest';
+
+const VARS = ['TMPDIR', 'TMP', 'TEMP'];
+
 // Crée le dossier du fichier sous os.tmpdir() et y fait mener os.tmpdir() ; rend la fonction qui remet TMPDIR, TMP
 // et TEMP comme avant et efface le dossier, sans jamais lever.
 export function openFileTmp(): () => void {
-  throw new Error('not implemented');
+  const before = VARS.map((k) => process.env[k]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'file-'));
+  for (const k of VARS) process.env[k] = dir;
+  return () => {
+    VARS.forEach((k, i) => { if (before[i] === undefined) delete process.env[k]; else process.env[k] = before[i]; });
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* le dossier du lancement reste le filet */ }
+  };
 }
+
+// Chargé comme setupFile : un dossier par fichier de tests. afterAll tourne en pile (sequence.hooks 'stack') : celui-ci,
+// posé le premier, part le dernier, après les afterAll du fichier.
+afterAll(openFileTmp());

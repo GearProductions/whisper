@@ -9,6 +9,10 @@
 // rejoue des commits, git rebase, avec la config de l'utilisateur, absente
 // sur un runner) et pas de conversion des fins de ligne (core.autocrlf du
 // runner Windows : un --autostash repris en \r\n).
+// Les dossiers temporaires : un par lancement (globalSetup, tests/tmp-dir.ts) et,
+// dedans, un par fichier de tests (setupFiles, tests/tmp-per-file.ts : os.tmpdir()
+// y mène, effacé à la fin du fichier). Trois suites en même temps n'épuisent plus
+// les inodes de /tmp.
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
@@ -25,11 +29,11 @@ const gitEnv = {
 
 export default defineConfig({
   test: {
-    // Les dossiers temporaires des tests : un par lancement, effacé à la fin.
+    // Le dossier temporaire du lancement, parent de ceux des fichiers, effacé à la fin.
     globalSetup: ['tests/tmp-dir.ts'],
     projects: [
-      { resolve: { alias: aliases('renderer') }, test: { name: 'pages', include: ['src/renderer/**/tests/**/*.test.ts'], environment: 'node', ...ci } },
-      { resolve: { alias: aliases('main') }, test: { name: 'principal', include: ['src/main/**/tests/**/*.test.ts', 'tests/**/*.test.ts'], environment: 'node', env: gitEnv, setupFiles: ['tests/track-children.ts'], ...ci } },
+      { resolve: { alias: aliases('renderer') }, test: { name: 'pages', include: ['src/renderer/**/tests/**/*.test.ts'], environment: 'node', setupFiles: ['tests/tmp-per-file.ts'], ...ci } },
+      { resolve: { alias: aliases('main') }, test: { name: 'principal', include: ['src/main/**/tests/**/*.test.ts', 'tests/**/*.test.ts'], environment: 'node', env: gitEnv, setupFiles: ['tests/tmp-per-file.ts', 'tests/track-children.ts'], ...ci } },
     ],
   },
 });

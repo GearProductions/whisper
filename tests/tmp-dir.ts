@@ -4,6 +4,8 @@
 // épuisé les inodes (tmpfs), et plus rien ne pouvait y écrire, Whisper et
 // Claude Code compris. Ici, os.tmpdir() mène dans ce dossier pour tous les
 // tests (TMPDIR, et TMP/TEMP sous Windows), hérité par les processus de vitest.
+// Chaque fichier de tests y ouvre à son tour son dossier (tests/tmp-per-file.ts) :
+// os.tmpdir() y mène, sous celui-ci, qui reste le parent et le filet.
 // Une suite interrompue (tuée, la machine éteinte) n'efface pas le sien : son
 // nom porte le pid du lancement (whisper-tests-<pid>-XXXXXX), et le lancement
 // suivant balaie ceux dont le processus est mort (sweep ; T-49 : 468 000
