@@ -218,9 +218,9 @@ const write = (file: string, content: string) => { fs.mkdirSync(path.dirname(fil
 // (THROTTLE_MS) tomberait dans la nouvelle instance et lirait ses fichiers, comme closeAll du décor. Les minuteries
 // factices restent (le relevé des 4 s ne tourne toujours pas). Entre deux cas, l'afterEach arrête le relevé de même.
 async function relaunch(): Promise<void> {
-  throw new Error('not implemented');
+  await (await import('app/controllers')).stopVibeSurvey();
+  vi.resetModules();
 }
-void relaunch;   // squelette : appelé par le décor et les cas une fois écrit
 let dir = '';
 let out = '';
 
@@ -277,7 +277,8 @@ beforeEach(() => {
     agents: [{ id: 'a1', dir, name: 'essai', model: '', effort: '', mode: 'default', sessionId: null }],
   }));
 });
-afterEach(() => { vi.useRealTimers(); });
+// Le relevé retardé d'un cas ne doit pas lire les fichiers du suivant : retiré (stopVibeSurvey) avant les vraies minuteries.
+afterEach(async () => { await (await import('app/controllers')).stopVibeSurvey(); vi.useRealTimers(); });
 
 // Le panneau ouvert sur l'agent, la page prête : ses relevés reçus.
 async function open() {
@@ -292,6 +293,54 @@ async function open() {
   const listed = () => panel.sent.filter(([ch]) => ch === 'agents:state').length;   // les envois de la liste des agents
   return { vibes, view: () => vibes().at(-1), listed };
 }
+
+// Le décor du fichier (0.16.0-test-blobs-intermittent) : le relevé retardé d'une instance ne tombe pas dans la suivante.
+describe('relaunch : le relevé de l’instance arrêtée', () => {
+  const clock: Parameters<typeof vi.useFakeTimers>[0] = { toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] };
+  // Un relevé retardé armé (THROTTLE_MS) dans l'instance courante : un relevé à l'instant, puis un autre aussitôt, que le débit
+  // retarde. L'horloge simulée (setTimeout et Date) pour l'avancer sans attendre ; l'horloge de quiet est la vraie.
+  async function armed() {
+    await open();
+    vi.useFakeTimers(clock);
+    const { refreshVibe } = await import('app/controllers');
+    await refreshVibe({ now: true });
+    await refreshVibe();
+  }
+  // Une seconde de plus, puis l'horloge de chaque cas rendue ; l'appli se tait avant qu'on regarde ce qu'elle a lu.
+  async function lapse() {
+    await vi.advanceTimersByTimeAsync(1100);
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    await settle();
+  }
+
+  it('relevé retardé armé, relaunch, minuterie avancée : plus aucun relevé', async () => {
+    await armed();
+    const surveys = fake.factsCalls;
+    await relaunch();
+    await lapse();
+    expect(fake.factsCalls).toBe(surveys);
+  });
+
+  it('témoin, vi.resetModules seul : l’ancienne instance relit git (HEAD)', async () => {
+    await armed();
+    fake.reads = [];
+    fake.facts = { ...fake.facts as object, head: 'h2' };   // un autre commit : le cache de l'ancienne instance ne le connaît pas
+    const { stopVibeSurvey } = await import('app/controllers');   // l'ancienne instance, que l'afterEach n'atteint plus
+    vi.resetModules();
+    await lapse();
+    await stopVibeSurvey();
+    expect(fake.reads.filter((r) => r[1] === 'HEAD')).not.toEqual([]);
+  });
+
+  it('après relaunch, un relevé demandé repart dans la nouvelle instance', async () => {
+    await armed();
+    await relaunch();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const surveys = fake.factsCalls;
+    expect((await open()).view()).toMatchObject({ agentId: 'a1' });
+    expect(fake.factsCalls).toBeGreaterThan(surveys);
+  });
+});
 
 describe('le relevé', () => {
   it('lit la note du ticket, les tests de la branche et leur lecture, les sorties sous leurs noms connus', async () => {
@@ -349,7 +398,7 @@ describe('le relevé', () => {
       const done = async () => ((await open()).view() as unknown as VibeView).checklist[0];
       expect(await done()).toMatchObject({ text: 'La note est à jour', done: false });
       fake.facts = { ...fake.facts as object, commits: [{ hash: 'a'.repeat(40), subject: 'Squelettes', files: [INV] }] };
-      vi.resetModules();
+      await relaunch();
       expect((await done()).done).toBe(true);
     });
 
@@ -421,12 +470,12 @@ describe('le relevé', () => {
     fake.fork = 'f0';
     fake.shown = null;   // absent à la base
     expect((await open()).view()!.tests[0].base).toBeNull();
-    vi.resetModules();
+    await relaunch();
     fake.fork = null;    // pas de base
     fake.reads = [];
     expect((await open()).view()!.tests[0].base).toBeUndefined();
     expect(fake.reads.filter(([c, ref]) => c === 'show' && ref !== 'HEAD')).toEqual([]);
-    vi.resetModules();
+    await relaunch();
     fake.facts = { ...fake.facts as object, changed: ['docs/tickets/feat/0.8.0-essai.md'] };
     fake.reads = [];
     expect((await open()).view()!.tests).toEqual([]);
@@ -882,7 +931,7 @@ describe('0.12.0 : Créer et Relire sur le même dossier, chaque choix une actio
     let v = (await open()).view()!;
     expect([v.child, v.recipe, v.checkout, v.request]).toEqual([false, null, { branch: 'main', dirty: true }, null]);
     expect(v).not.toHaveProperty('place');
-    vi.resetModules();
+    await relaunch();
     write(path.join(fake.userData, 'config.json'), JSON.stringify({ agents: [{ id: 'a1', dir, name: 'essai', model: '', effort: '', mode: 'default', sessionId: null }] }));
     v = (await open()).view()!;
     expect(v.checkout).toEqual({ branch: 'main', dirty: true });
@@ -911,7 +960,7 @@ describe('0.12.0 : Créer et Relire sur le même dossier, chaque choix une actio
   it('pr-here, unload-pr, new-here : des modifications au clic, ou git status sans réponse → refusé, pas de git switch', async () => {
     for (const id of ['pr-here', 'unload-pr', 'new-here']) {
       for (const status of [' M a.txt\n', null]) {
-        vi.resetModules();
+        await relaunch();
         fake.calls = [];
         fake.messages = [];
         review();
@@ -3241,7 +3290,7 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
 
   it('todo d’un élément lancé, ou d’un rang inconnu : la demande part, Créer n’écrit rien', async () => {
     for (const todo of [1, 7]) {
-      vi.resetModules();
+      await relaunch();
       fake.messages = [];
       await put(LIST);
       await open();
@@ -3258,7 +3307,7 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
     gitWith(' M a.txt\n');
     await create('new-here');
     expect(await read()).toBe(LIST);
-    vi.resetModules();   // l'appli relancée : la demande retenue en mémoire est perdue
+    await relaunch();   // l'appli relancée : la demande retenue en mémoire est perdue
     gitWith('');
     await open();
     const { runVibeAction } = await import('app/controllers');
