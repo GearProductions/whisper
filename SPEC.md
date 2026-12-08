@@ -3036,7 +3036,13 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   envoie elle-même *Envoyer les réponses* : l'option recommandée de chacune,
   mot pour mot, suivie de « — décidé seul par l'agent (Express+) » ; les questions
   sans option recommandée restent à l'utilisateur, et s'il ne reste que
-  celles-là, rien n'est envoyé : le questionnaire attend. Le skill `note` recopie la
+  celles-là, rien n'est envoyé : le questionnaire attend. **Passer en Express+
+  pendant qu'un questionnaire attend** (la note pas validée) fait le même envoi, aux
+  mêmes règles, au relevé qui suit ; si *Rédiger la note*, *Envoyer les réponses* ou
+  *Vérifier* travaille encore, c'est sa fin qui le fait. Quitter Express+ avant que
+  l'envoi parte, même en file derrière une autre action, l'annule ; une demande de
+  l'utilisateur en file n'est jamais retirée, et prend la place de l'envoi de
+  l'appli. Le skill `note` recopie la
   marque dans la note, avant que l'utilisateur la valide : c'est ce qui dit ce que
   l'agent a décidé seul, le journal du moteur (F-92) ne change pas. La vérification de
   conception repart d'elle-même, comme aujourd'hui, une fois toutes les questions

@@ -1466,9 +1466,9 @@ describe('Express+ : les réponses recommandées partent seules', () => {
 
   it('design-check finie avec une recommandée : answers part', async () => {
     setup();
-    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
     await openPanel('a1');
     await plus();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);   // après Express+ : le passage n'y répond pas
     const { runVibeAction } = await import('app/controllers');
     expect(await runVibeAction('design-check', {})).toEqual({ ok: true });
     await settle();
@@ -1527,9 +1527,9 @@ describe('Express+ : les réponses recommandées partent seules', () => {
 
   it('retenue par une course : en file, partie quand elle finit', async () => {
     setup();
-    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
     await openPanel('a1');
     await plus();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);   // après Express+ : le passage n'y répond pas
     const { runVibeAction, queuedOf } = await import('app/controllers');
     expect(await runVibeAction('design-check', {})).toEqual({ ok: true });
     await settle();
@@ -1554,18 +1554,94 @@ describe('Express+ : les réponses recommandées partent seules', () => {
     expect(queuedOf('a1')).toEqual([]);
   });
 
-  it('repassé en express entre la fin de la course et le relevé : rien ne part, ni après un retour en Express+', async () => {
+  it('repassé en express entre la fin de la course et le relevé : rien ne part ; un retour en Express+ envoie, le questionnaire attendant', async () => {
     await noting();
     write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
     turnsOf(NOTE).at(-1)!.end(true);
     await express(true);   // avant que le relevé voie la fin
     await survey();
     await survey();
-    await express('plus');
+    expect(answers()).toHaveLength(0);
+
+    await express('plus');   // décision du 8 déc. : passer en Express+ répond au questionnaire qui attend
     await survey();
+    await survey();
+    expect(answers()).toHaveLength(1);
+    expect(answers()[0].text).toContain(MARK);
+  });
+
+  it('passé en Express+ pendant que la note s’écrit : rien avant sa fin, puis un seul envoi sur ses questions', async () => {
+    setup();
+    write(path.join(out, 'questions.md'), `${OPEN}\n`);   // un questionnaire d'avant, bientôt remplacé
+    await openPanel('a1');
+    await startNote();
+    await plus();
+    expect(answers()).toHaveLength(0);
+
+    await ends(NOTE, `${RECOMMENDED}\n`);
+    expect(answers()).toHaveLength(1);
+    expect(answers()[0].text).toContain(MARK);
+  });
+
+  it('déjà en Express+ : le régler de nouveau n’envoie rien de plus', async () => {
+    setup();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
+    await openPanel('a1');
+    await plus();
+    expect(answers()).toHaveLength(1);
+    await plus();   // l'envoi travaille encore : rien de plus, ni en file
     await survey();
 
+    const { queuedOf } = await import('app/controllers');
+    expect(answers()).toHaveLength(1);
+    expect(queuedOf('a1')).toEqual([]);
+  });
+
+  it('passé en Express+, la note validée : rien ne part', async () => {
+    setup();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
+    await openPanel('a1');
+    await validateNote();
+    await plus();
+    await survey();
+
+    expect(checkOf('note')?.state).toBe('ok');
     expect(answers()).toHaveLength(0);
+  });
+
+  it('quitter Express+ avant le départ de l’envoi en file : il ne part pas ; l’envoi de l’utilisateur en file, si', async () => {
+    setup();
+    write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);
+    await openPanel('a1');
+    const { queuedOf } = await import('app/controllers');
+    const { turn: reader } = await startCourse('ponytail', 'ponytail');   // une lecture tient le dossier
+    await plus();
+    expect(queuedOf('a1').map((q) => q.action)).toEqual(['answers']);
+
+    await express(true);
+    expect(queuedOf('a1')).toEqual([]);
+    reader!.end(true);
+    await settle(1000);
+    await survey();
+    await survey();
+    expect(answers()).toHaveLength(0);
+
+    // l'utilisateur envoie lui-même (par la CLI), en file derrière une autre lecture : quitter Express+ ne l'en retire pas
+    await startCourse('ponytail', 'ponytail');
+    const other = turnsOf('/vibecoder:ponytail').at(-1);   // la seconde lecture (startCourse rend la première)
+    await express('plus');   // l'envoi seul se met en file derrière la lecture
+    const { commandFromSocket } = await import('app/controllers');
+    await commandFromSocket({ cmd: 'run.start', args: { action: 'answers', answers: ['Dans le projet'] }, token: '', target: '' }, 'a1');
+    await settle();
+    expect(queuedOf('a1').map((q) => q.action)).toEqual(['answers']);
+    await express(true);
+    expect(queuedOf('a1').map((q) => q.action)).toEqual(['answers']);
+    other!.end(true);
+    await settle(1000);
+    await survey();
+    await survey();
+    expect(answers()).toHaveLength(1);
+    expect(answers()[0].text).not.toContain(MARK);   // les réponses de l'utilisateur, à la place de l'envoi seul
   });
 
   it('deux relevés de suite sur la même fin : une seule fois', async () => {

@@ -261,8 +261,10 @@
  *  retenue : en file ; refusée « grisée » : retentée au relevé suivant ; aucune question recommandée : rien, le
  *  questionnaire attend l'utilisateur. Ces réponses n'entrent jamais dans les « Accepter » gardés (accepts) : une
  *  décision prise seule ne garde pas le ✓ de la note. La vérification en chaîne (chain) part, comme aujourd'hui, une fois
- *  plus aucune question ; jamais une validation de la note (I-67), jamais le moteur. Repassé hors d'Express+ : l'envoi
- *  pas encore parti est oublié.
+ *  plus aucune question ; jamais une validation de la note (I-67), jamais le moteur. Passé en Express+ pendant qu'un
+ *  questionnaire attend (décision du 8 déc.) : le même envoi au relevé qui suit, la note pas validée, sauf si note, answers ou
+ *  design-check travaillent encore (leur fin le demande). Repassé hors d'Express+ : l'envoi pas encore parti est oublié,
+ *  en file compris (setExpress).
  *  Ne connaît pas : la page (seulement ses canaux), la fenêtre, le jeton du socket.
  *  Utilisé par : app/ipc (runVibeAction, vibeRunOp, draftVibe, dropOnArtifacts), app/menus, controllers/conversation,
  *  controllers/runs, controllers/agents et controllers/module-code
@@ -1030,7 +1032,7 @@ function decide(agent: AgentConfig, view: VibeView, cfg: Config) {
   if (!def || !answers) { deciding.delete(agent.id); return; }
   const sent = startAction(agent, def, { answers }, view, cfg);
   const held = (sent.reason === 'busy' || sent.reason === 'changing') && sent.by;
-  if (held) queueStart(agent, def.id, { answers }, held);
+  if (held) queueStart(agent, def.id, { answers }, held, true);
   if (sent.ok || held || sent.reason !== 'disabled') deciding.delete(agent.id);
   if (sent.ok) refreshVibe({ now: true });
 }
@@ -1564,8 +1566,12 @@ export function setVibe(patch: unknown) {
   if (p.vibe === false) vibeStop(agent);
   // Le rythme (en mémoire, jamais dans les réglages) ; passé en express à une pause du dernier relevé : le moteur repart au relevé suivant.
   if (typeof p.express === 'boolean' || p.express === 'plus') {
+    // Passé en Express+ pendant qu'un questionnaire attend (décision du 8 déc.) : l'envoi seul au relevé qui suit (decide), sauf
+    // si la note, les réponses ou la vérification travaillent encore : leur fin le demandera, sur les questions à jour.
+    const busy = runsOf(agent).some((r) => ['note', 'answers', 'design-check'].includes(r.id) && (r.state === 'running' || r.state === 'asking'));
+    if (p.express === 'plus' && !expressPlusOn(agent.id) && !busy) deciding.add(agent.id);
     setExpress(agent, p.express);
-    if (p.express !== 'plus') deciding.delete(agent.id);   // hors d'Express+ : l'envoi pas encore parti est oublié
+    if (p.express !== 'plus') deciding.delete(agent.id);   // hors d'Express+ : l'envoi pas encore parti est oublié (en file : setExpress)
     const pause = last.get(agent.id)?.pause;
     if (p.express && (pause === 'invariants' || pause === 'modules')) engine.add(agent.id); else if (!p.express) engine.delete(agent.id);
   }

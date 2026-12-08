@@ -1406,7 +1406,9 @@ un envoi :
   *Express*, *Express+*, puis par défaut ; en mémoire, comme l'express) : l'express,
   plus un envoi. Quand la note, vos réponses ou la vérification laissent des
   questions qui ont une option recommandée, l'appli envoie elle-même les réponses
-  avec cette option, chacune marquée « décidé seul par l'agent (Express+) » ; la
+  avec cette option, chacune marquée « décidé seul par l'agent (Express+) » (passer
+  en Express+ pendant qu'un questionnaire attend fait de même ; le quitter avant
+  l'envoi l'annule) ; la
   marque est dans la note que vous relisez, avant de la valider, et la note reste
   validée par vous seul. Une question sans option recommandée reste pour vous, de
   même que ce qui touche une autorisation, un test protégé, des droits, une dépense
