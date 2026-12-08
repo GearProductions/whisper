@@ -12,6 +12,13 @@
  *  relancée ou pas ; 'invariants' et 'modules' au rythme par défaut seulement, et pas celle d'où l'utilisateur vient de
  *  relancer (released) ; null : non. Tenue, le contrôleur arrête le moteur comme la bannière (stop : la file jetée,
  *  la porte agent refuse halted), il ne repart qu'au geste de l'utilisateur.
+ *  Express+ (note 0.16.0-express-plus) : pour les pauses, Express+ est l'express (express vrai) ; holdsPause inchangée.
+ *  decidingModel(o: { actionId: string; expressPlus: boolean; agentModel: string; model: string; effort: string }):
+ *  { model: string; effort: string } — le modèle et l'effort de la course d'une action qui écrit les recommandations
+ *  ('note', 'design-check', 'answers') en Express+ : Opus à l'effort le plus haut ('max'), quel que soit le choix de
+ *  l'étape (model, effort : ceux que la course aurait eus) ; l'agent sur Fable (agentModel) : 'note' et 'answers'
+ *  gardent Fable, à l'effort le plus haut ('max', comme Opus), 'design-check' reste sur Opus ; jamais Fable de lui-même (I-36). Hors Express+, ou une autre action :
+ *  model et effort inchangés.
  *  Ne connaît pas : Electron, le disque, les courses (leur compte est passé), le parcours (la pause est passée).
  *  Utilisé par : app/controllers (runs). */
 import type { VibePause } from 'shared/bridge';
@@ -30,4 +37,8 @@ export function nextVibeMode(mode: VibeMode, e: 'stop' | VibeRest): VibeMode {
 export function holdsPause(o: { at: VibePause | null; express: boolean; released: VibePause | null }): boolean {
   if (!o.at) return false;
   return o.at === 'note' || o.at.startsWith('withdrawn:') || (!o.express && o.at !== o.released);
+}
+
+export function decidingModel(_o: { actionId: string; expressPlus: boolean; agentModel: string; model: string; effort: string }): { model: string; effort: string } {
+  throw new Error('not implemented');
 }

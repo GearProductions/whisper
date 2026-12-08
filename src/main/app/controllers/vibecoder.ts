@@ -252,6 +252,17 @@
  *    ou la tête pas retenue — l'appli relancée — : rien), puis oubliée ; conv:vibeMark ne pose jamais cette cible ;
  *  - rien ne lance une lecture ici : ni le relevé, ni le chargement d'une PR, ni la fin d'une autre lecture ; « Préparer
  *    la revue » est la page qui demande chaque lecture de view.prepare par conv:vibeRun, une demande par lecture.
+ *  Express+ (note 0.16.0-express-plus), en créateur : setVibe({ express: 'plus' }) règle le rythme (setExpress de
+ *  controllers/runs ; passé en Express+ à une pause 'invariants' ou 'modules', le moteur relancé comme en express) ; le
+ *  relevé porte expressPlus (expressPlusOn). En Express+, une course note, answers ou design-check finie sans erreur, la
+ *  note pas validée : au relevé qui suit, si une question ouverte a une réponse recommandée, l'appli envoie elle-même
+ *  Envoyer les réponses (startAction de l'action answers, ses réponses par selfAnswers de core/vibecoder : la
+ *  recommandée de chacune, marquée « décidé seul par l'agent (Express+) », les autres laissées vides), comme un clic ;
+ *  retenue : en file ; refusée « grisée » : retentée au relevé suivant ; aucune question recommandée : rien, le
+ *  questionnaire attend l'utilisateur. Ces réponses n'entrent jamais dans les « Accepter » gardés (accepts) : une
+ *  décision prise seule ne garde pas le ✓ de la note. La vérification en chaîne (chain) part, comme aujourd'hui, une fois
+ *  plus aucune question ; jamais une validation de la note (I-67), jamais le moteur. Repassé hors d'Express+ : l'envoi
+ *  pas encore parti est oublié.
  *  Ne connaît pas : la page (seulement ses canaux), la fenêtre, le jeton du socket.
  *  Utilisé par : app/ipc (runVibeAction, vibeRunOp, draftVibe, dropOnArtifacts), app/menus, controllers/conversation,
  *  controllers/runs, controllers/agents et controllers/module-code

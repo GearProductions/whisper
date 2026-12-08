@@ -63,6 +63,9 @@
  *  0.16.0-a-faire-groupes-etat : state(état, branche), « en cours · <branche> », « à tester · <branche> »,
  *  « fait · <branche> » (lancé seul : « Lancé : <branche> », comme avant ; launched retiré) ; note
  *  0.16.0-a-faire-issues-github : openIssues, « Ouvrir les issues », et emptyIssues, aucune issue ouverte ; issuesUnavailable, gh en échec sans liste gardée.
+ *  Express+ (note 0.16.0-express-plus) : expressPlus, le libellé du repère en Express+ (« Express+ ») ; expressTitle
+ *  dit les trois positions et l'ordre du clic (par défaut → Express → Express+ → par défaut), et qu'en Express+ l'agent
+ *  tranche seul les questions de la note qui ont une réponse recommandée, marquées dans la note, avant qu'on la valide.
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodoState,

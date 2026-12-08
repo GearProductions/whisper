@@ -60,6 +60,12 @@
  *  arrêté, et le parcours s'y tient encore (oublié dès que le relevé en sort, ou que le moteur repart) : Valider la note le
  *  relance alors (controllers/vibecoder) ; arrêté avant, non. Le rythme n'est jamais
  *  écrit dans les réglages : l'appli relancée, chaque agent est au rythme par défaut.
+ *  Express+ (note 0.16.0-express-plus) : un troisième rythme, en mémoire comme les deux autres (oublié avec l'agent,
+ *  closeRuns ; l'appli relancée : par défaut) ; setExpress(agent, on: boolean | 'plus') : 'plus' l'y met (expressOn
+ *  vrai aussi : pour les pauses, Express+ est l'express), true l'express seul, false le rythme par défaut ;
+ *  expressPlusOn(agentId): boolean — l'agent est en Express+. startRun en Express+ : le modèle et l'effort de la course
+ *  de note, design-check et answers passent par decidingModel de core/vibecoder (Opus à l'effort le plus haut, Fable
+ *  gardé pour note et answers si l'agent l'a), après ceux du skill ou de l'agent ; les autres courses inchangées.
  *  Les deux contrôles de la preuve (même note), tenus par l'appli et non par la consigne d'un skill :
  *  - la course Vérifier l'alignement (align) part avec, dans le contrôle de ses fichiers (bounds.frozen), les
  *    fichiers de tests d'invariants qui existaient au départ de la branche (isInvariantTest sur les fichiers du
@@ -532,8 +538,13 @@ export const releasedPause = (agentId: string): VibePause | null => relaunched.g
 // Le rythme express de l'agent (aucune pause) ; non : le rythme par défaut.
 export const expressOn = (agentId: string) => express.has(agentId);
 
-// L'interrupteur Express du fil d'Ariane : passer en express (true) ou revenir au rythme par défaut (false).
-export function setExpress(agent: Pick<AgentConfig, 'id'>, on: boolean) {
+// L'agent en Express+ (expressOn vrai aussi) ; non : l'express seul ou le rythme par défaut.
+export function expressPlusOn(_agentId: string): boolean {
+  throw new Error('not implemented');
+}
+
+// L'interrupteur Express du fil d'Ariane : passer en express (true), en Express+ ('plus'), ou revenir au rythme par défaut (false).
+export function setExpress(agent: Pick<AgentConfig, 'id'>, on: boolean | 'plus') {
   if (on) express.add(agent.id); else express.delete(agent.id);
 }
 

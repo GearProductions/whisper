@@ -1,7 +1,9 @@
 /** questions — la réponse à une question ouverte de l'agent, telle qu'elle
  *  part avec « Envoyer les réponses » : une réponse proposée choisie,
  *  « Conseille-moi » ou « Je te laisse trancher », puis la précision libre ; une réponse proposée de la
- *  vérification de conception coupée en ses trois parties (optionParts).
+ *  vérification de conception coupée en ses trois parties (optionParts). Express+ (note 0.16.0-express-plus) : une
+ *  réponse « Accepter » marquée recommandée (`**Accepter** (recommandé: <raison>) — *<où>* : « … »`, skill conception)
+ *  se coupe encore en trois, la marque rendue avec le choix (choice : « Accepter (recommandé: <raison>) »).
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder (questions-view, vibe-coder). */
 import type { VibeLang, VibeQuestion } from 'technicals/bridge';
 
@@ -30,6 +32,7 @@ export const answersOf = (questions: VibeQuestion[], answers: Answers, lang: Vib
 // Une réponse proposée écrite en trois parties (skill conception) : `**<choix>**`, puis `*<où>*`, puis le texte
 // cité (le reste, « … » compris), séparés par des blancs et au plus un « — », « : » ou « · » ; chaque partie
 // rendue telle quelle (du Markdown en ligne, sans ses ** ni ses *). Écrite autrement : null (affichée comme avant).
+// Une marque « (recommandé…) » ou « (recommended…) » juste après le choix en gras : rendue avec le choix.
 const PARTS = /^\*\*([^*]*[^*\s][^*]*)\*\*\s*(?:[—:·]\s*)?\*([^*]*[^*\s][^*]*)\*\s*(?:[—:·]\s*)?(?![—:·])(\S.*)$/;
 export function optionParts(option: string): { choice: string; where: string; quote: string } | null {
   const m = PARTS.exec(option.trim());
