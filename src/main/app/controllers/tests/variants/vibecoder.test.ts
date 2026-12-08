@@ -5,6 +5,8 @@
 // envoie), le SDK de Claude Code (relève les messages), git (ses faits, réglés
 // par le cas), gh (les PR ouvertes, réglées par le cas), les fichiers livrés (ceux du dépôt) et le parcours (vibeView
 // rend ce qu'il reçoit, pour le regarder).
+// Après chaque cas et à chaque relance de l'appli au milieu d'un cas (relaunch), le relevé de l'instance est arrêté
+// (stopVibeSurvey) : aucun relevé retardé d'un cas ne lit les fichiers du suivant (0.16.0-test-blobs-intermittent).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -211,6 +213,14 @@ const TEST = 'it(\'un cas\', () => {});\n';
 // Attendre que l'appli se taise (quiet : plus de processus enfant ni de relevé en cours), pas un délai fixe (T-38, T-45).
 const settle = () => quiet();
 const write = (file: string, content: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); };
+// L'appli relancée au milieu d'un cas : le relevé de l'instance courante arrêté (stopVibeSurvey : ses minuteries retirées,
+// le relevé en cours attendu), puis les modules rechargés (vi.resetModules) ; sans cet arrêt, son relevé retardé
+// (THROTTLE_MS) tomberait dans la nouvelle instance et lirait ses fichiers, comme closeAll du décor. Les minuteries
+// factices restent (le relevé des 4 s ne tourne toujours pas). Entre deux cas, l'afterEach arrête le relevé de même.
+async function relaunch(): Promise<void> {
+  throw new Error('not implemented');
+}
+void relaunch;   // squelette : appelé par le décor et les cas une fois écrit
 let dir = '';
 let out = '';
 
