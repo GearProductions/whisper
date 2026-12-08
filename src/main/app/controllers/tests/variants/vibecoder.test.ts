@@ -296,12 +296,11 @@ async function open() {
 
 // Le décor du fichier (0.16.0-test-blobs-intermittent) : le relevé retardé d'une instance ne tombe pas dans la suivante.
 describe('relaunch : le relevé de l’instance arrêtée', () => {
-  const clock: Parameters<typeof vi.useFakeTimers>[0] = { toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] };
   // Un relevé retardé armé (THROTTLE_MS) dans l'instance courante : un relevé à l'instant, puis un autre aussitôt, que le débit
   // retarde. L'horloge simulée (setTimeout et Date) pour l'avancer sans attendre ; l'horloge de quiet est la vraie.
   async function armed() {
     await open();
-    vi.useFakeTimers(clock);
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] });
     const { refreshVibe } = await import('app/controllers');
     await refreshVibe({ now: true });
     await refreshVibe();
@@ -332,12 +331,12 @@ describe('relaunch : le relevé de l’instance arrêtée', () => {
     expect(fake.reads.filter((r) => r[1] === 'HEAD')).not.toEqual([]);
   });
 
-  it('après relaunch, un relevé demandé repart dans la nouvelle instance', async () => {
+  it('après l’arrêt (stopVibeSurvey), un relevé redemandé repart dans la même instance', async () => {
     await armed();
-    await relaunch();
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { stopVibeSurvey, refreshVibe } = await import('app/controllers');   // la même instance : aucun vi.resetModules
+    await stopVibeSurvey();
     const surveys = fake.factsCalls;
-    expect((await open()).view()).toMatchObject({ agentId: 'a1' });
+    await refreshVibe({ now: true });
     expect(fake.factsCalls).toBeGreaterThan(surveys);
   });
 });
