@@ -15,7 +15,7 @@
  *  Express+ (note 0.16.0-express-plus) : pour les pauses, Express+ est l'express (express vrai) ; holdsPause inchangée.
  *  decidingModel(o: { actionId: string; expressPlus: boolean; agentModel: string; model: string; effort: string }):
  *  { model: string; effort: string } — le modèle et l'effort de la course d'une action qui écrit les recommandations
- *  (DECIDING : 'note', 'design-check', 'answers', exportée) en Express+ : Opus à l'effort le plus haut ('max'), quel que soit le choix de
+ *  ('note', 'design-check', 'answers') en Express+ : Opus à l'effort le plus haut ('max'), quel que soit le choix de
  *  l'étape (model, effort : ceux que la course aurait eus) ; l'agent sur Fable (agentModel) : 'note' et 'answers'
  *  gardent Fable, à l'effort le plus haut ('max', comme Opus), 'design-check' reste sur Opus ; jamais Fable de lui-même (I-36). Hors Express+, ou une autre action :
  *  model et effort inchangés.
@@ -39,7 +39,7 @@ export function holdsPause(o: { at: VibePause | null; express: boolean; released
   return o.at === 'note' || o.at.startsWith('withdrawn:') || (!o.express && o.at !== o.released);
 }
 
-export const DECIDING = ['note', 'design-check', 'answers'];
+const DECIDING = ['note', 'design-check', 'answers'];
 
 export function decidingModel(o: { actionId: string; expressPlus: boolean; agentModel: string; model: string; effort: string }): { model: string; effort: string } {
   if (!o.expressPlus || !DECIDING.includes(o.actionId)) return { model: o.model, effort: o.effort };

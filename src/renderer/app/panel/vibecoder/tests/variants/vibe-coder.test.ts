@@ -6,7 +6,7 @@
 // avec lui, parties avec Envoyer les réponses seule, libérées ensuite ; goToNote (un cas d'Invariants mène à l'étape Note, noteFocus tenu ici).
 import { act, createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createKept, t } from 'core/vibecoder';
 import type { Thread, VibeView } from 'technicals/bridge';
 import { VibeCoder, type Side } from '../../vibe-coder';
@@ -268,6 +268,61 @@ it('Express : un clic envoie set({ express }) avec le rythme suivant ; en Expres
   expect(set).toHaveBeenCalledTimes(3);
   await draw({ view: noteView({ flow: 'review' }), acts: a });
   expect(page.querySelector('.vc-express')).toBeNull();
+});
+
+// Express+ (décision du 8 déc.) : passer en Express+ pendant qu'un questionnaire attend, la page envoie elle-même, comme un clic.
+describe('passer en Express+ pendant qu’un questionnaire attend', () => {
+  const REC = { n: 1, text: 'Où ranger ?', options: ['Dans le projet', 'Dans les données (recommandé: rien dans le projet)'], recommended: 1 };
+  const OPEN = { n: 2, text: 'Quelle couleur ?', options: ['Bleu', 'Rouge'] };
+  const MARK = " — décidé seul par l'agent (Express+)";
+  const waiting = (agentId: string, over: object = {}) => noteView({
+    agentId, express: true, questions: [REC, OPEN],
+    actions: [...noteView().actions, act1({ id: 'answers', step: 'note', label: 'Envoyer les réponses' })], ...over,
+  });
+  async function toPlus(v: VibeView) {
+    sent.length = 0;
+    const a = { follow: noop, set: vi.fn(), refresh: noop, run: async (...args: unknown[]) => { sent.push(args); return true; } };
+    await draw({ view: v, acts: a });
+    return { a, click: () => act(async () => { page.querySelector<HTMLButtonElement>('button.vc-express')!.click(); }) };
+  }
+
+  it('les réponses déjà choisies partent telles quelles ; la question vide à réponse recommandée est remplie, marquée', async () => {
+    const { a, click } = await toPlus(waiting('plus-1'));
+    await act(() => { page.querySelectorAll<HTMLButtonElement>('.vc-q')[1].querySelector<HTMLButtonElement>('.vc-q-opt')!.click(); });
+    await click();
+    expect(a.set).toHaveBeenLastCalledWith({ express: 'plus' });
+    expect(sent).toEqual([['answers', { answers: [`Dans les données (recommandé: rien dans le projet)${MARK}`, 'Bleu'] }]]);
+  });
+
+  it('la question recommandée déjà répondue par l’utilisateur : sa réponse, rien à remplir, rien ne part', async () => {
+    const { click } = await toPlus(waiting('plus-2', { questions: [REC] }));
+    await act(() => { page.querySelector<HTMLButtonElement>('.vc-q .vc-q-opt')!.click(); });
+    await click();
+    expect(sent).toEqual([]);
+  });
+
+  for (const [name, over] of [
+    ['une course en cours', { runs: [{ id: 'design-check', label: 'Vérifier', state: 'running', since: 1 }] }],
+    ['Envoyer les réponses grisée', { actions: [...noteView().actions, act1({ id: 'answers', step: 'note', label: 'Envoyer les réponses', disabled: 'occupé' })] }],
+    ['la note validée', { steps: [{ id: 'note', status: 'current', check: { state: 'ok' } }] }],
+  ] as const) {
+    it(`${name} : rien ne part (l'envoi de fin d'action prend le relais)`, async () => {
+      const { a, click } = await toPlus(waiting(`plus-${name}`, over));
+      await click();
+      expect(a.set).toHaveBeenLastCalledWith({ express: 'plus' });
+      expect(sent).toEqual([]);
+    });
+  }
+
+  it('vers Express ou le rythme par défaut : rien ne part', async () => {
+    const { a, click } = await toPlus(waiting('plus-3', { express: false }));
+    await click();
+    expect(a.set).toHaveBeenLastCalledWith({ express: true });
+    await draw({ view: waiting('plus-3', { express: true, expressPlus: true }), acts: a });
+    await click();
+    expect(a.set).toHaveBeenLastCalledWith({ express: false });
+    expect(sent).toEqual([]);
+  });
 });
 
 // 0.16.0 : l'express visible (docs/tickets/feat/0.16.0-express-visible.md) : la bulle d'une décision du journal cite dans le champ.

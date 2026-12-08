@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answersOf, answerText, optionParts } from 'core/vibecoder';
+import { answersOf, answerText, optionParts, plusAnswers } from 'core/vibecoder';
 
 const q = { n: 1, text: 'Quelle taille par défaut ?', options: ['1280 × 820', '1440 × 900'] };
 
@@ -108,5 +108,23 @@ describe('optionParts', () => {
     const q3 = { n: 1, text: 'Cette puce ?', options: [line] };
     expect(answerText(q3, { choice: 0, free: '' }, 'fr')).toBe(line);
     expect(answerText(q3, { choice: 0, free: 'mais plus court' }, 'fr')).toBe(`${line} — mais plus court`);
+  });
+});
+
+describe('plusAnswers (Express+, le passage pendant qu’un questionnaire attend)', () => {
+  const rec = { n: 1, text: 'Où ?', options: ['Ici', 'Là (recommandé: r)'], recommended: 1 };
+  const open = { n: 2, text: 'Couleur ?', options: ['Bleu', 'Rouge'] };
+  it('la recommandée remplit la question vide, marquée ; la question sans recommandée reste vide', () => {
+    expect(plusAnswers([rec, open], {}, 'fr')).toEqual(["Là (recommandé: r) — décidé seul par l'agent (Express+)", '']);
+    expect(plusAnswers([rec], {}, 'en')).toEqual(['Là (recommandé: r) — decided by the agent alone (Express+)']);
+  });
+  it('les réponses de l’utilisateur gagnent, telles quelles', () => {
+    expect(plusAnswers([rec, open], { 'Couleur ?': { choice: 1, free: 'foncé' } }, 'fr'))
+      .toEqual(["Là (recommandé: r) — décidé seul par l'agent (Express+)", 'Rouge — foncé']);
+  });
+  it('rien à remplir seul : null', () => {
+    expect(plusAnswers([open], {}, 'fr')).toBeNull();
+    expect(plusAnswers([rec], { 'Où ?': { choice: 0, free: '' } }, 'fr')).toBeNull();
+    expect(plusAnswers([], {}, 'fr')).toBeNull();
   });
 });

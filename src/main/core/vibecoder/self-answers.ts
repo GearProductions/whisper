@@ -11,6 +11,7 @@
  *  Utilisé par : app/controllers (vibecoder : l'envoi seul des réponses en Express+). */
 import type { VibeLang, VibeQuestion } from 'shared/bridge';
 
+// La même marque que celle de la page (renderer core/vibecoder questions : plusAnswers).
 const MARK: Record<VibeLang, string> = {
   fr: " — décidé seul par l'agent (Express+)",
   en: ' — decided by the agent alone (Express+)',

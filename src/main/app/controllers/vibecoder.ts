@@ -262,9 +262,8 @@
  *  questionnaire attend l'utilisateur. Ces réponses n'entrent jamais dans les « Accepter » gardés (accepts) : une
  *  décision prise seule ne garde pas le ✓ de la note. La vérification en chaîne (chain) part, comme aujourd'hui, une fois
  *  plus aucune question ; jamais une validation de la note (I-67), jamais le moteur. Passé en Express+ pendant qu'un
- *  questionnaire attend (décision du 8 déc.) : le même envoi au relevé qui suit, la note pas validée, sauf si note, answers ou
- *  design-check travaillent encore (leur fin le demande). Repassé hors d'Express+ : l'envoi pas encore parti est oublié,
- *  en file compris (setExpress).
+ *  questionnaire attend (décision du 8 déc.) : rien ici, la page envoie elle-même, comme un clic. Repassé hors d'Express+ :
+ *  l'envoi pas encore parti est oublié, en file compris (setExpress).
  *  Ne connaît pas : la page (seulement ses canaux), la fenêtre, le jeton du socket.
  *  Utilisé par : app/ipc (runVibeAction, vibeRunOp, draftVibe, dropOnArtifacts), app/menus, controllers/conversation,
  *  controllers/runs, controllers/agents et controllers/module-code
@@ -284,7 +283,7 @@ import { START, type CommandError } from 'core/commands';
 import {
   acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTarget, hasComment, keepNote, noteDesign, parseQuestions, selfAnswers, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
   CHECKED, filesText, parseFiles, stepChecks, stepContents, validateStep, versionName, withdraw, withdrawn, type CheckedStep, type FileBlobs, type Marks, type StepContent, type StepFiles,
-  blockedBy, BRANCH_CHANGES, DECIDING, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
+  blockedBy, BRANCH_CHANGES, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
 } from 'core/vibecoder';
 import { draftText, isVerdict } from 'shared/review';
 import { findEditor } from 'technicals/editor';
@@ -1571,10 +1570,8 @@ export function setVibe(patch: unknown) {
   if (p.vibe === false) vibeStop(agent);
   // Le rythme (en mémoire, jamais dans les réglages) ; passé en express à une pause du dernier relevé : le moteur repart au relevé suivant.
   if (typeof p.express === 'boolean' || p.express === 'plus') {
-    // Passé en Express+ pendant qu'un questionnaire attend (décision du 8 déc.) : l'envoi seul au relevé qui suit (decide), sauf
-    // si la note, les réponses ou la vérification travaillent encore : leur fin le demandera, sur les questions à jour.
-    const busy = runsOf(agent).some((r) => DECIDING.includes(r.id) && (r.state === 'running' || r.state === 'asking'));
-    if (p.express === 'plus' && !expressPlusOn(agent.id) && !busy) deciding.add(agent.id);
+    // Passé en Express+ pendant qu'un questionnaire attend (décision du 8 déc.) : c'est la page qui envoie, comme un clic, avec
+    // ce que l'utilisateur a déjà répondu ; rien ici.
     setExpress(agent, p.express);
     if (p.express !== 'plus') { deciding.delete(agent.id); selfSent.delete(agent.id); }   // hors d'Express+ : l'envoi pas encore parti est oublié (en file : setExpress)
     const pause = last.get(agent.id)?.pause;
