@@ -10,7 +10,7 @@ import type { AgentConfig } from 'core/agents';
 // Le dossier du profil courant, et ce que chaque faux remet à zéro quand un nouveau profil commence.
 export const current = { dir: '', resets: [] as (() => void)[] };
 
-// Le dossier du profil, temporaire (os.tmpdir() : effacé à la fin des tests par tests/tmp-dir.ts). À appeler
+// Le dossier du profil, temporaire (os.tmpdir() : effacé à la fin de son fichier de tests par tests/tmp-per-file.ts). À appeler
 // à chaque cas (beforeEach) : il remet aussi à zéro les faux (fenêtres, tours, boîtes de dialogue).
 export function profile(prefix: string): string {
   for (const reset of current.resets) reset();

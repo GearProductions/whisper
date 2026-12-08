@@ -4,6 +4,8 @@
 // épuisé les inodes (tmpfs), et plus rien ne pouvait y écrire, Whisper et
 // Claude Code compris. Ici, os.tmpdir() mène dans ce dossier pour tous les
 // tests (TMPDIR, et TMP/TEMP sous Windows), hérité par les processus de vitest.
+// Chaque fichier de tests y ouvre à son tour son dossier (tests/tmp-per-file.ts) :
+// os.tmpdir() y mène, sous celui-ci, qui reste le parent et le filet.
 // Une suite interrompue (tuée, la machine éteinte) n'efface pas le sien : son
 // nom porte le pid du lancement (whisper-tests-<pid>-XXXXXX), et le lancement
 // suivant balaie ceux dont le processus est mort (sweep ; T-49 : 468 000
@@ -17,6 +19,8 @@ import path from 'node:path';
 
 const PREFIX = 'whisper-tests-';
 const OLD_MS = 6 * 3_600_000;
+// Les variables que lit os.tmpdir() (partagées avec tests/tmp-per-file.ts).
+export const TMP_VARS = ['TMPDIR', 'TMP', 'TEMP'];
 
 // Le processus vit-il ? (kill 0 ne tue rien : il dit seulement s'il existe ; EPERM : il existe, à un autre.)
 const alive = (pid: number): boolean => {
@@ -42,6 +46,6 @@ export function sweep(root: string, isAlive: (pid: number) => boolean = alive): 
 export default function setup() {
   sweep(os.tmpdir());
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `${PREFIX}${process.pid}-`));
-  for (const k of ['TMPDIR', 'TMP', 'TEMP']) process.env[k] = dir;
+  for (const k of TMP_VARS) process.env[k] = dir;
   return () => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
 }
