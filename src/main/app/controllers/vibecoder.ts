@@ -224,7 +224,8 @@
  *    étape), les « Accepter » d'avant oubliés ; à
  *    l'envoi des réponses (answers), les textes « Accepter » choisis sont gardés en mémoire (acceptedTexts, d'après les
  *    questions du dernier relevé) ; au relevé, la note changée garde son ✓ par keepNote seulement (sa conception retenue,
- *    ces textes), sinon il tombe ; aucun autre chemin ne valide la note à la place de l'utilisateur ;
+ *    ces textes), sinon il tombe ; aucun autre chemin ne valide la note à la place de l'utilisateur, hors d'Express+
+ *    (en Express+ : la validation seule, plus bas) ;
  *  - les validations du système : vibeMarks à chaque relevé du créateur (plus seulement pendant Vibe), jamais le verdict
  *    d'un test (les notes de l'utilisateur) ; des tests changés après leur validation : pas revalidés au rythme par défaut,
  *    la pause 'invariants' revient (journey) et Reprendre à cette pause les valide (releasedPause de controllers/runs) ; step.validate
@@ -264,6 +265,18 @@
  *  plus aucune question ; jamais une validation de la note (I-67), jamais le moteur. Passé en Express+ pendant qu'un
  *  questionnaire attend (décision du 8 déc.) : rien ici, la page envoie elle-même, comme un clic. Repassé hors d'Express+ :
  *  l'envoi pas encore parti est oublié, en file compris (setExpress).
+ *  Express+ valide la note seul (note 0.16.0-express-plus-validation-auto ; I-67 changée en Express+ seulement), en
+ *  créateur : une vérification finie sans erreur en Express+ (sa fin rangée par designEnd) ou le passage en Express+
+ *  (setVibe 'plus') demandent la validation seule ; au relevé qui suit, si selfValidates de core/vibecoder (Express+,
+ *  la note rédigée sans son ✓, sa vérification 'clean' pour la conception telle qu'elle est, plus aucune question) :
+ *  la note validée comme par Valider la note (markStep, by: 'system' ; sa conception retenue, les « Accepter » oubliés),
+ *  le moteur à lancer (engine) à sa première validation ou s'il enchaînait quand la pause de la note l'a arrêté
+ *  (stoppedByNote), sinon Reprendre ; la référence du surlignage ne bouge pas (personne ne l'a relue) ; sinon la
+ *  demande oubliée. Quitter Express+ l'oublie aussi (setVibe). La note qui perd son ✓ en Express+ sans qu'une course
+ *  note ou answers l'ait changée : au relevé où selfChecks (plus aucune question, la conversation libre, aucune course
+ *  note, answers ou design-check en cours ou en file, ni chain à lancer, pas déjà lancée seule pour cette conception)
+ *  la vérification part seule comme un clic (autoStart ; l'empreinte de la conception retenue) ; sa fin la revalide de
+ *  même. step.validate (validateVibe) refuse toujours la note ; rien n'écrit la note sur le disque.
  *  Ne connaît pas : la page (seulement ses canaux), la fenêtre, le jeton du socket.
  *  Utilisé par : app/ipc (runVibeAction, vibeRunOp, draftVibe, dropOnArtifacts), app/menus, controllers/conversation,
  *  controllers/runs, controllers/agents et controllers/module-code

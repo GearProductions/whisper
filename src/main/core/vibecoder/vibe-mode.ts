@@ -19,9 +19,22 @@
  *  l'étape (model, effort : ceux que la course aurait eus) ; l'agent sur Fable (agentModel) : 'note' et 'answers'
  *  gardent Fable, à l'effort le plus haut ('max', comme Opus), 'design-check' reste sur Opus ; jamais Fable de lui-même (I-36). Hors Express+, ou une autre action :
  *  model et effort inchangés.
- *  Ne connaît pas : Electron, le disque, les courses (leur compte est passé), le parcours (la pause est passée).
- *  Utilisé par : app/controllers (runs). */
-import type { VibePause } from 'shared/bridge';
+ *  Express+ valide la note seul (note 0.16.0-express-plus-validation-auto) :
+ *  selfValidates(o: { expressPlus: boolean; filled: boolean; note: VibeStepCheck['state'] | undefined;
+ *  verified: VibeNoteCheck | null | undefined; questions: number }): boolean — l'appli valide-t-elle la note elle-même :
+ *  en Express+ seulement, la note rédigée (filled) et sans son ✓ (note : l'état de sa validation d'étape), sa dernière
+ *  vérification sans rien trouvé pour la conception telle qu'elle est (verified 'clean' ; 'edited', jamais vérifiée,
+ *  en échec ou arrêtée : non), plus aucune question ouverte (questions : leur nombre, sans recommandée comprises).
+ *  selfChecks(o: { expressPlus: boolean; note: VibeStepCheck['state'] | undefined; questions: number; busy: boolean;
+ *  writing: boolean; design: string; last: string | null }): boolean — la vérification à lancer seule, en Express+, pour
+ *  la note qui a perdu son ✓ (note 'changed') sans qu'une course Rédiger la note ou Envoyer les réponses l'ait changée :
+ *  plus aucune question ouverte, la conversation ne travaille plus (busy), aucune course note, answers ou design-check
+ *  en cours ou en file, ni la vérification en chaîne à lancer (writing), et pas déjà lancée seule pour cette conception
+ *  (design : son empreinte ; last : celle de la dernière lancée seule, null : aucune).
+ *  Ne connaît pas : Electron, le disque, les courses (leur compte est passé), le parcours (la pause est passée), les
+ *  marques (l'état de la note et sa vérification sont passés).
+ *  Utilisé par : app/controllers (runs ; vibecoder : selfValidates, selfChecks). */
+import type { VibeNoteCheck, VibePause, VibeStepCheck } from 'shared/bridge';
 
 export type VibeMode = 'on' | 'halted' | 'off';
 export type VibeRest = { busy: boolean; live: number; waiting: number; questions: number };
@@ -45,4 +58,16 @@ export function decidingModel(o: { actionId: string; expressPlus: boolean; agent
   if (!o.expressPlus || !DECIDING.includes(o.actionId)) return { model: o.model, effort: o.effort };
   const keepsFable = o.actionId !== 'design-check' && /fable/i.test(o.agentModel);
   return { model: keepsFable ? o.agentModel : 'opus', effort: 'max' };
+}
+
+export function selfValidates(_o: {
+  expressPlus: boolean; filled: boolean; note: VibeStepCheck['state'] | undefined; verified: VibeNoteCheck | null | undefined; questions: number;
+}): boolean {
+  throw new Error('not implemented');
+}
+
+export function selfChecks(_o: {
+  expressPlus: boolean; note: VibeStepCheck['state'] | undefined; questions: number; busy: boolean; writing: boolean; design: string; last: string | null;
+}): boolean {
+  throw new Error('not implemented');
 }

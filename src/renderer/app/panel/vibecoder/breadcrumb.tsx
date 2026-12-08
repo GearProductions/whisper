@@ -34,6 +34,9 @@
  *  Express+ (note 0.16.0-express-plus) : le même repère, à trois positions, sans bouton de plus ; un clic passe au
  *  suivant, par défaut → Express (onExpress(true)) → Express+ (onExpress('plus'), view.expressPlus) → par défaut
  *  (onExpress(false)) ; il dit « Express » ou « Express+ » (t.express, t.expressPlus), allumé dans les deux.
+ *  L'avertissement d'Express+ (note 0.16.0-express-plus-validation-auto), en créateur : tant que view.expressPlus,
+ *  une ligne de plus sous la ligne d'état (t.expressPlusRisk : la note sera validée sans relecture), sans bouton ;
+ *  au rythme par défaut, en Express ou au relecteur : pas de ligne.
  *  Ne connaît pas : le pont (rappels passés), les lectures que le bouton lance (vibe-coder). Utilisé par : vibe-coder. */
 import { crumbCheck, journal, runningRuns, statusLine, stepName, waitingFor, type Strings } from 'core/vibecoder';
 import type { VibeAction, VibeStepId, VibeView } from 'technicals/bridge';

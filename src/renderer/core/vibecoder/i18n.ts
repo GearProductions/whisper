@@ -66,6 +66,9 @@
  *  Express+ (note 0.16.0-express-plus) : expressPlus, le libellé du repère en Express+ (« Express+ ») ; expressTitle
  *  dit les trois positions et l'ordre du clic (par défaut → Express → Express+ → par défaut), et qu'en Express+ l'agent
  *  tranche seul les questions de la note qui ont une réponse recommandée, marquées dans la note, avant qu'on la valide.
+ *  Express+ valide la note seul (note 0.16.0-express-plus-validation-auto) : expressPlusRisk, l'avertissement sous la
+ *  ligne d'état (la note sera validée sans relecture) ; expressTitle dit qu'en Express+ l'appli valide aussi la note
+ *  elle-même, sa vérification sans rien trouvé et plus aucune question ouverte.
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodoState,

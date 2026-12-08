@@ -33,6 +33,8 @@
  *    validée puis changée : sa marque passe à la conception d'aujourd'hui (design) si celle-ci n'ajoute à la conception
  *    validée (validated : son texte retenu, null : pas retenu) que des textes de accepted (onlyAccepted) ; sinon,
  *    sans marque 'ok' sur la note, ou la marque déjà à jour : marks tel quel (le ✓ tombe : « modifiée depuis »).
+ *    La marque gardée garde son by (note 0.16.0-express-plus-validation-auto) : la note validée par l'appli en Express+
+ *    (by: 'system') reste « par le système » une fois complétée de réponses choisies ; validée à la main, sans by.
  *  - Un ✓ d'étape retiré à la main, enregistré : la cible 'withdrawn:<étape>' des marques porte l'empreinte du contenu
  *    dont la validation a été retirée (la Forme, les invariants, les modules).
  *    withdraw(marks: Marks, step: CheckedStep, hash: string | null): Marks — le retrait retenu pour ce contenu ; null :
