@@ -284,7 +284,7 @@ import { START, type CommandError } from 'core/commands';
 import {
   acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTarget, hasComment, keepNote, noteDesign, parseQuestions, selfAnswers, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
   CHECKED, filesText, parseFiles, stepChecks, stepContents, validateStep, versionName, withdraw, withdrawn, type CheckedStep, type FileBlobs, type Marks, type StepContent, type StepFiles,
-  blockedBy, BRANCH_CHANGES, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
+  blockedBy, BRANCH_CHANGES, DECIDING, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
 } from 'core/vibecoder';
 import { draftText, isVerdict } from 'shared/review';
 import { findEditor } from 'technicals/editor';
@@ -383,6 +383,7 @@ const chained = new Set<string>();             // la vérification de conception
 const readHeads = new Map<string, { pr: number; head: string }>();   // par agent et lecture de la revue (« agent\0action ») : la PR et le commit de tête du relevé d'où elle est partie
 const readSeen = new Map<string, number>();    // … et le départ de la dernière course dont la fin est rangée (readEnd)
 const deciding = new Set<string>();            // Express+ : l'envoi seul des réponses recommandées à faire (note, answers ou design-check finie sans erreur ; decide)
+const selfSent = new Map<string, string>();    // par agent : les dernières réponses envoyées seules (decide) ; les mêmes une seconde fois : rien, le questionnaire attend l'utilisateur
 const engine = new Set<string>();              // le moteur (vibe) à lancer : la note validée pour la première fois (ou revalidée, lui arrêté par sa pause), ou passé en express à une pause
 const accepts = new Map<string, string[]>();   // par agent : les textes « Accepter » choisis depuis la dernière validation de la note (answers)
 // Par agent : la course forme suivie (son départ), les empreintes de ses fichiers de module au départ (null : pas vues),
@@ -1014,10 +1015,17 @@ function chain(agent: AgentConfig, view: VibeView, cfg: Config) {
   const def = vibeActions(vibeLang(cfg)).find((a) => a.id === 'design-check');
   const noteOk = view.steps.find((s) => s.id === 'note')?.check?.state === 'ok';
   if (!def || !view.note?.filled || view.questions.length || noteOk) { chained.delete(agent.id); return; }
-  const sent = startAction(agent, def, {}, view, cfg);
+  autoStart(agent, def, {}, view, cfg, chained);
+}
+
+// Le départ commun des trois lancements seuls (chain, decide, drive) : l'action lancée comme un clic, retenue par une course : en
+// file (self : l'envoi seul d'Express+) ; la demande `pending` est effacée si elle est partie, retenue ou refusée autrement que « grisée ».
+function autoStart(agent: AgentConfig, def: ActionDef, args: VibeArgs, view: VibeView, cfg: Config, pending: Set<string>, self?: true) {
+  const sent = startAction(agent, def, args, view, cfg);
   const held = (sent.reason === 'busy' || sent.reason === 'changing') && sent.by;
-  if (held) queueStart(agent, def.id, {}, held);
-  if (sent.ok || held || sent.reason !== 'disabled') chained.delete(agent.id);
+  if (held) queueStart(agent, def.id, args, held, self);
+  if (sent.ok || held || sent.reason !== 'disabled') pending.delete(agent.id);
+  return { sent, held };
 }
 
 // Express+ : la note, les réponses ou la vérification finie sans erreur (deciding), la note pas validée, une question ouverte dont
@@ -1029,11 +1037,11 @@ function decide(agent: AgentConfig, view: VibeView, cfg: Config) {
   const def = vibeActions(vibeLang(cfg)).find((a) => a.id === 'answers');
   const noteOk = view.steps.find((s) => s.id === 'note')?.check?.state === 'ok';
   const answers = expressPlusOn(agent.id) && !noteOk ? selfAnswers(view.questions, agentLang(cfg)) : null;
-  if (!def || !answers) { deciding.delete(agent.id); return; }
-  const sent = startAction(agent, def, { answers }, view, cfg);
-  const held = (sent.reason === 'busy' || sent.reason === 'changing') && sent.by;
-  if (held) queueStart(agent, def.id, { answers }, held, true);
-  if (sent.ok || held || sent.reason !== 'disabled') deciding.delete(agent.id);
+  // Les mêmes réponses qu'à l'envoi seul précédent : la course n'a rien retiré du questionnaire, le renvoi bouclerait ; il attend l'utilisateur.
+  const key = answers?.join('\n');
+  if (!def || !answers || selfSent.get(agent.id) === key) { deciding.delete(agent.id); return; }
+  const { sent, held } = autoStart(agent, def, { answers }, view, cfg, deciding, true);
+  if (sent.ok || held) selfSent.set(agent.id, key!);
   if (sent.ok) refreshVibe({ now: true });
 }
 
@@ -1046,12 +1054,8 @@ function drive(agent: AgentConfig, view: VibeView, cfg: Config) {
   const noteOk = view.steps.find((s) => s.id === 'note')?.check?.state === 'ok';
   // À la pause d'un ✓ retiré à la main, l'action vibe est masquée (journey) : la demande est oubliée, pas retentée une fois la pause levée.
   if (!def || !noteOk || vibeOn(agent.id) || view.pause?.startsWith('withdrawn:')) { engine.delete(agent.id); return; }
-  const sent = startAction(agent, def, {}, view, cfg);
-  const held = (sent.reason === 'busy' || sent.reason === 'changing') && sent.by;
-  if (held) queueStart(agent, def.id, {}, held);
-  if (sent.ok) vibeStart(agent);
-  if (sent.ok || held || sent.reason !== 'disabled') engine.delete(agent.id);
-  if (sent.ok) refreshVibe({ now: true });
+  const { sent } = autoStart(agent, def, {}, view, cfg, engine);
+  if (sent.ok) { vibeStart(agent); refreshVibe({ now: true }); }
 }
 
 /* ---- Ce que demande l'écran ------------------------------------------------ */
@@ -1568,7 +1572,7 @@ export function setVibe(patch: unknown) {
   if (typeof p.express === 'boolean' || p.express === 'plus') {
     // Passé en Express+ pendant qu'un questionnaire attend (décision du 8 déc.) : l'envoi seul au relevé qui suit (decide), sauf
     // si la note, les réponses ou la vérification travaillent encore : leur fin le demandera, sur les questions à jour.
-    const busy = runsOf(agent).some((r) => ['note', 'answers', 'design-check'].includes(r.id) && (r.state === 'running' || r.state === 'asking'));
+    const busy = runsOf(agent).some((r) => DECIDING.includes(r.id) && (r.state === 'running' || r.state === 'asking'));
     if (p.express === 'plus' && !expressPlusOn(agent.id) && !busy) deciding.add(agent.id);
     setExpress(agent, p.express);
     if (p.express !== 'plus') deciding.delete(agent.id);   // hors d'Express+ : l'envoi pas encore parti est oublié (en file : setExpress)
