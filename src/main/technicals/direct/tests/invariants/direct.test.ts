@@ -24,6 +24,10 @@
 //   Même note : « S'ajouter en relecteur sans un clic, ou autrement que par
 //   une commande directe aux arguments fixes (DIRECT_GH, I-39) » : DIRECT_GH
 //   gagne pr edit, seulement gh pr edit <n> --add-reviewer <identifiant>.
+//   Note 0.16.0 docs/tickets/feat/0.16.0-a-faire-issues-github.md, « Ce que ça
+//   ne doit pas faire » : « Lancer gh hors de la liste fermée des lectures
+//   (GH_READ : pr view, pr list, issue list) » : GH_READ gagne issue list,
+//   seule (accord du 4 déc.).
 // Un Launch qui relève ce qu'on lancerait, sans rien lancer ; et un faux
 // préfixe (node et un script) pour ce que gh recevrait vraiment.
 import fs from 'node:fs';
@@ -358,8 +362,8 @@ describe('rien sans un clic', () => {
 });
 
 describe('les modules en lecture restent en lecture', () => {
-  it('GIT_READ n’a gagné que for-each-ref (les branches locales), GH_READ rien', () => {
+  it('GIT_READ n’a gagné que for-each-ref (les branches locales), GH_READ que issue list (lire les issues)', () => {
     expect([...GIT_READ]).toEqual(['rev-parse', 'status', 'diff', 'log', 'show', 'for-each-ref']);
-    expect(GH_READ.map((c) => c.join(' '))).toEqual(['pr view', 'pr list']);
+    expect(GH_READ.map((c) => c.join(' '))).toEqual(['pr view', 'pr list', 'issue list']);
   });
 });

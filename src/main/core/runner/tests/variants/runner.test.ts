@@ -1,7 +1,7 @@
 // Variants des commandes du projet (note 0.8.0, « Lancer le projet ») : le
 // fichier lu, la proposition adoptée ou fusionnée (0.11.0), la box de l'agent, la fin d'un journal.
 import { describe, expect, it } from 'vitest';
-import { agentSidePrefix, boxPrefix, commandAt, commandPrefix, DEFAULT_SHELL, logTail, mergeProject, parseProject, projectSlug, projectText } from 'core/runner';
+import { agentSidePrefix, boxPrefix, commandAt, commandPrefix, DEFAULT_SHELL, logTail, mergeProject, parseProject, projectSlug, projectText, todoSource } from 'core/runner';
 
 describe('le fichier du projet', () => {
   it('ses commandes valides, dans l’ordre ; le shell par défaut : bash -ic', () => {
@@ -122,6 +122,38 @@ describe('la fin d’un journal', () => {
 it('le nom du fichier du projet : le chemin du dossier, en lettres sûres', () => {
   expect(projectSlug('/var/home/u/dev/Gear/Projets/gt-plugins')).toBe('var-home-u-dev-Gear-Projets-gt-plugins');
   expect(projectSlug('C:\\Users\\u\\projet x')).toBe('C-Users-u-projet-x');
+});
+
+describe('où le projet tient sa liste À faire (0.16.0)', () => {
+  it('"todo": "github" : github, avec ou sans commands', () => {
+    expect(todoSource('{"todo":"github"}')).toBe('github');
+    expect(todoSource('{"commands":[],"todo":"github"}')).toBe('github');
+    expect(todoSource('{"commands":{},"todo":"github"}')).toBe('github');
+    expect(todoSource('{"commands":[{"name":"dev","run":"npm run dev"}],"todo":"github","prefix":""}')).toBe('github');
+  });
+
+  it('clé absente, autre valeur, JSON illisible, texte absent : file', () => {
+    expect(todoSource('{"commands":[]}')).toBe('file');
+    expect(todoSource('{"commands":[],"todo":"file"}')).toBe('file');
+    expect(todoSource('{"todo":"GitHub"}')).toBe('file');
+    expect(todoSource('{"todo":" github"}')).toBe('file');
+    expect(todoSource('{ pas du json')).toBe('file');
+    expect(todoSource('')).toBe('file');
+    expect(todoSource(null)).toBe('file');
+    expect(todoSource(undefined)).toBe('file');
+  });
+
+  it('un JSON qui n’est pas un objet, ou un todo qui n’est pas un texte : file', () => {
+    for (const t of ['null', '[]', '["github"]', '"github"', '42', 'true']) expect(todoSource(t)).toBe('file');
+    for (const v of ['true', '1', 'null', '["github"]', '{"github":true}']) expect(todoSource(`{"todo":${v}}`)).toBe('file');
+  });
+
+  it('mergeProject garde la clé todo du fichier, et la proposition n’en pose pas', () => {
+    const merged = mergeProject('{"commands":[],"todo":"github"}', '{"commands":[{"name":"t","run":"t"}],"todo":"file"}');
+    expect(JSON.parse(merged!)).toEqual({ commands: [{ name: 't', run: 't' }], todo: 'github' });
+    expect(JSON.parse(mergeProject('{"commands":[]}', '{"commands":[{"name":"t","run":"t"}],"todo":"github"}')!)).toEqual({ commands: [{ name: 't', run: 't' }] });
+    expect(projectText('{"commands":[{"name":"t","run":"t"}],"todo":"github"}')).not.toContain('todo');
+  });
 });
 
 describe('la recette du fichier du projet (0.12.0)', () => {

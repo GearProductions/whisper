@@ -72,6 +72,11 @@ describe('artifactList : la liste À faire', () => {
     expect(list.map((a) => [a.id, a.name])).toEqual([['a0', 'notes/a-faire.md']]);
   });
 
+  it('a-faire-issues.md à la racine : absent de la liste ; dans un sous-dossier ou au nom voisin : listé', () => {
+    const list = artifactList('ag', files('a-faire-issues.md', 'b.md', 'notes/a-faire-issues.md', 'a-faire-issues.md.bak'), 10);
+    expect(list.map((a) => a.name)).toEqual(['a-faire-issues.md.bak', 'b.md', 'notes/a-faire-issues.md']);
+  });
+
   it('seul le nom exact à la racine est écarté : A-FAIRE.md, a-faire.md.bak et le contenu d’un dossier a-faire.md restent listés', () => {
     const list = artifactList('ag', files('A-FAIRE.md', 'a-faire.md.bak', 'a-faire.md/x.md'), 10);
     expect(list.map((a) => a.name)).toEqual(['A-FAIRE.md', 'a-faire.md.bak', 'a-faire.md/x.md']);

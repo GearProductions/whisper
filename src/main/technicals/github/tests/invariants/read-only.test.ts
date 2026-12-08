@@ -11,6 +11,10 @@
 //   Même note : « l'identifiant lu en lecture seule » : une seule commande
 //   gh api, exacte (GH_LOGIN : gh api user --jq .login) ; aucune autre forme
 //   de gh api, même sur user (-X PATCH écrirait).
+//   Note 0.16.0 docs/tickets/feat/0.16.0-a-faire-issues-github.md, « Ce que ça
+//   ne doit pas faire » : « Lancer gh hors de la liste fermée des lectures
+//   (GH_READ : pr view, pr list, issue list) » : GH_READ gagne issue list,
+//   seule (accord du 4 déc.) ; le reste : issues-read-only.test.ts.
 // Un faux préfixe : node et un script qui relève ses arguments (ce que gh
 // aurait reçu) et répond une fiche de PR.
 import fs from 'node:fs';
@@ -43,8 +47,8 @@ function recorder() {
 }
 
 describe('seulement des sous-commandes en lecture', () => {
-  it('GH_READ : pr view et pr list, rien d’autre', () => {
-    expect(GH_READ.map((c) => c.join(' '))).toEqual(['pr view', 'pr list']);
+  it('GH_READ : pr view, pr list et issue list, rien d’autre', () => {
+    expect(GH_READ.map((c) => c.join(' '))).toEqual(['pr view', 'pr list', 'issue list']);
   });
 
   it('pr merge n’est pas lancé', async () => {

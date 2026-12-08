@@ -18,7 +18,8 @@ allowed-tools: "Read, Glob, Grep, Write, Edit"
    - only the sections that serve, titled exactly `## Ce que ça fait`, `## Ce que ça ne doit pas faire`, `## Où ça casse`, `## Ce que ça touche`, `## Forme`, `## Pistes pour plus tard` — whatever `lang`: the screen reads the note by these titles;
    - each « ne doit pas » line ends with its mark: `→ invariant` only if critical and invisible on screen (§3.2), else `→ variant suffit`, `→ vu en review` or `→ structure`;
    - every line comes from the request, the code, an existing note or an artifact the request points to (its path is in the request): never invent a requirement, a number or a module; a path you write exists, or says « à créer ».
-3. Write nothing else in the repository. Commit nothing.
+3. A `#n` heading the request or one of its lines (a GitHub issue launched from the to-do list: « #42 Titre », or one « - #13 Titre » line per sub-issue) stays in the note, whichever skill you follow: one line `Issues : #42, #13` right under its title, those numbers only (never a PR or issue merely cited); the PR skill reads that line.
+4. Write nothing else in the repository. Commit nothing.
 
 ## Questions — never in the note
 

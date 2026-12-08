@@ -691,6 +691,18 @@ describe('la consigne de la conversation', () => {
     expect(instructions).toContain(line);
     expect(file).toBe(todoFile(repo));
   });
+
+  // 0.16.0-a-faire-issues-github : un projet dont la liste est dans les issues reçoit la ligne des issues, pas celle du fichier.
+  it('launchOptions : un projet sur GitHub reçoit la ligne des issues, sans le fichier a-faire.md ; sur le fichier, comme avant', async () => {
+    write(path.join(repo, '.vibecoder', 'project.json'), JSON.stringify({ todo: 'github' }));
+    const { instructions, line, file } = await rule(0, 'create');
+    const { todoRule } = await import('core/vibecoder');
+    expect(instructions).not.toContain(line);
+    expect(instructions).toContain(todoRule(file, 'github'));
+    expect(instructions).not.toContain(file);
+    write(path.join(repo, '.vibecoder', 'project.json'), JSON.stringify({ todo: 'file' }));
+    expect((await rule(0, 'create')).instructions).toContain(line);
+  });
 });
 
 describe('la consigne dit le rôle (T-19)', () => {

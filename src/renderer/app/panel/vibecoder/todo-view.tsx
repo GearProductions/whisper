@@ -13,11 +13,14 @@
  *  Créer tenue par la page). Un seul autre geste : ouvrir le
  *  fichier dans l'éditeur (onOpen) ; aucun bouton pour ajouter, retirer ou réordonner. Aucun élément : une phrase.
  *  Le texte d'un élément est rendu en texte, jamais comme du HTML.
+ *  Issues GitHub (note 0.16.0-a-faire-issues-github) : todo.source 'github', le titre d'une issue précédé de son
+ *  numéro (« #42 »), le lien « Ouvrir les issues » (openIssues) au lieu de « Ouvrir le fichier », le même onOpen (le
+ *  principal ouvre leur page dans le navigateur) ; aucun élément : emptyIssues, ou issuesUnavailable si gh a échoué sans liste gardée (unavailable).
  *  Ne connaît pas : le pont (des rappels), le fichier, gh, git.
  *  Utilisé par : panel-app (passée à vibe-coder). */
 import type { ReactElement } from 'react';
 import type { Strings } from 'core/vibecoder';
-import { todoBlocked, todoFree } from 'core/vibecoder';
+import { named, todoBlocked, todoFree } from 'core/vibecoder';
 import type { VibeView } from 'technicals/bridge';
 import './todo-view.css';
 
@@ -25,6 +28,7 @@ type Props = { todo: NonNullable<VibeView['todo']>; t: Strings; onPick(rank: num
 
 export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
   const s = t.todo;
+  const github = todo.source === 'github';
   return (
     <div className="vc-todo">
       {todo.items.length && todo.onBase === null && !todo.root ? <p className="vc-todo-reason">{s.noBase}</p> : null}
@@ -37,7 +41,7 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
             return (
               <li key={rank} className={item.kind === 'sub' ? 'vc-todo-sub' : undefined}>
                 <button type="button" className="vc-todo-item" disabled={blocked !== null} title={s.pick(item.title)} onClick={() => onPick(rank)}>
-                  <span className="vc-todo-title">{item.title}</span>
+                  <span className="vc-todo-title">{named(item)}</span>
                   {item.context ? <span className="vc-todo-context">{item.context}</span> : null}
                   {reason ? <span className="vc-todo-reason">{reason}</span> : null}
                 </button>
@@ -45,8 +49,8 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
             );
           })}
         </ul>
-      ) : <div className="vc-todo-empty">{s.empty}</div>}
-      <button type="button" className="vc-todo-open" onClick={onOpen}>{s.openFile}</button>
+      ) : <div className="vc-todo-empty">{todo.unavailable ? s.issuesUnavailable : github ? s.emptyIssues : s.empty}</div>}
+      <button type="button" className="vc-todo-open" onClick={onOpen}>{github ? s.openIssues : s.openFile}</button>
     </div>
   );
 }

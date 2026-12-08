@@ -42,6 +42,7 @@ const fake = vi.hoisted(() => {
     branches: null as string[] | null, synced: [] as string[], prs: null as unknown, login: 'moi' as string | null,
     found: null as unknown, people: null as unknown, factsCalls: 0, onFacts: null as null | (() => Promise<void>),   // factsCalls : un relevé de git par relevé de l'agent ; onFacts : le fait attendre ou échouer
     asked: [] as string[],   // asked : les branches dont gh a été interrogé (prForBranch)
+    issues: null as { number: number; title: string; body: string }[] | null,   // les issues ouvertes que rend gh issue list (null : en échec)
     ignored: [] as string[] | null, ignoredDirs: [] as string[],   // git.ignored : les fichiers que git ignore (null : git en échec), les dossiers demandés
     real: false as boolean,   // le vrai parcours (vibeView), pour les cas qui lisent les validations ; sinon il rend ce qu'il reçoit
     dev: null as 'reload' | 'restart' | null, answer: 0, busy: false, release: (() => {}) as (v?: unknown) => void,
@@ -102,7 +103,7 @@ vi.mock('technicals/github', async (original) => ({
   ...await original<typeof import('technicals/github')>(),
   githubReader: () => ({
     prForBranch: async (branch: string) => { fake.asked.push(branch); return fake.found; }, prState: async () => null, prPeople: async () => fake.people,
-    openPrs: async () => fake.prs, login: async () => fake.login, myPrs: async () => [],
+    openPrs: async () => fake.prs, login: async () => fake.login, myPrs: async () => [], openIssues: async () => fake.issues,
   }),
 }));
 
@@ -240,6 +241,7 @@ beforeEach(() => {
   fake.login = 'moi';
   fake.found = null;
   fake.asked = [];
+  fake.issues = null;
   fake.people = null;
   fake.ignored = [];
   fake.ignoredDirs = [];
@@ -3529,5 +3531,161 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
     await openVibeItem('todo');
     expect(fake.edited).toEqual([[await listFile(), undefined]]);
     expect(await read()).toBe('');
+  });
+
+  it('openVibeItem(todo), projet sur le fichier avec une origine GitHub : l’éditeur, pas le navigateur', async () => {
+    write(path.join(dir, '.git', 'config'), '[remote "origin"]\n\turl = git@github.com:o/d.git\n');
+    await open();
+    const { openVibeItem } = await import('app/controllers');
+    await openVibeItem('todo');
+    expect(fake.edited).toEqual([[await listFile(), undefined]]);
+    expect(fake.opened).toEqual([]);
+  });
+
+  // 0.16.0-a-faire-issues-github : la liste du projet est les issues ouvertes ; Créer note « #n → branche » dans
+  // a-faire-issues.md, a-faire.md n'est jamais touché, gh n'est jamais appelé pour lancer.
+  describe('Issues GitHub (projet "todo": "github")', () => {
+    // rang 0 : #42 ; 1 : le groupe #57 ; 2 : #61 ; 3 : #62 (ses sous-issues) ; 4 : #70, qui attend #42
+    const ISSUES = [
+      { number: 42, title: 'Une', body: 'Texte une.' },
+      { number: 57, title: 'Groupe', body: 'Texte du groupe.\n- [ ] #61\n- [ ] #62' },
+      { number: 61, title: 'Sous un', body: 'Texte.' },
+      { number: 62, title: 'Sous deux', body: 'Texte.' },
+      { number: 70, title: 'Attend', body: 'Texte.\nDépend de : #42' },
+    ];
+    const FILE = DELIVERED;   // l'élément de la branche quittée, qu'une liste sur le fichier retirerait
+    const items = async () => (await import('app/controllers')).lastView('a1')?.todo?.items ?? [];
+    const launchedFile = async () => path.join((await import('app/controllers')).projectArtifactsPath(dir), 'a-faire-issues.md');
+    const launched = async () => { const f = await launchedFile(); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; };
+    const noTodoFile = async () => expect(fs.existsSync(await listFile())).toBe(false);
+    const github = () => write(path.join(dir, '.vibecoder', 'project.json'), JSON.stringify({ todo: 'github' }));
+    const onBranch = () => { fake.facts = { ...fake.facts as object, branch: 'feat/0.8.0-essai' }; };
+    // Le panneau ouvert, la liste des issues arrivée dans le relevé (lue en fond : on relève jusqu'à la voir).
+    async function openIssues() {
+      github();
+      fake.issues = ISSUES;
+      await open();
+      const { refreshVibe } = await import('app/controllers');
+      await until(async () => { await refreshVibe({ now: true }); return (await items()).length > 0; });
+    }
+    async function launch(args: Record<string, unknown>) {
+      const { runVibeAction, viewAgent } = await import('app/controllers');
+      const r = await runVibeAction('new-worktree', { direct: true, ...args });
+      if (r.ok) await until(async () => viewAgent()?.id === 'c1' || await doneDirect('new-worktree'));
+      await settle();
+      return r;
+    }
+
+    it('le relevé porte les issues (source github)', async () => {
+      await openIssues();
+      expect((await items()).map((i) => i.issue)).toEqual([42, 57, 61, 62, 70]);
+      expect((await import('app/controllers')).lastView('a1')?.todo?.source).toBe('github');
+    });
+
+    it('new-request avec le rang d’une issue, puis Créer : « #n → branche » écrit, a-faire.md inchangé, aucun appel à gh', async () => {
+      await openIssues();
+      await request({ todo: 0 });
+      await create('new-here');
+      expect(await launched()).toBe('#42 → feat/0.13.0-bouton\n');
+      await noTodoFile();
+      expect(fake.asked).toEqual([]);
+    });
+
+    it('new-request d’une issue sans Créer (dossier modifié) : rien d’écrit', async () => {
+      await openIssues();
+      await request({ todo: 0 });
+      gitWith(' M a.txt\n');
+      await create('new-here');
+      expect(await launched()).toBe('');
+    });
+
+    it('new-request sans todo, puis Créer : rien d’écrit', async () => {
+      await openIssues();
+      await request();
+      await create('new-here');
+      expect(await launched()).toBe('');
+    });
+
+    it('new-worktree avec le rang d’un groupe : une ligne par sous-issue libre, pas le numéro du groupe, rien envoyé', async () => {
+      onBranch();
+      await openIssues();
+      expect(await launch({ branch: 'feat/groupe', todo: 1 })).toEqual({ ok: true });
+      expect(await launched()).toBe('#61 → feat/groupe\n#62 → feat/groupe\n');
+      expect(fake.messages).toEqual([]);
+      await noTodoFile();
+    });
+
+    it('new-worktree d’une issue seule : sa ligne, après l’enfant ouvert seulement', async () => {
+      onBranch();
+      await openIssues();
+      fake.noChild = true;
+      try {
+        expect(await launch({ branch: 'feat/une', todo: 0 })).toEqual({ ok: true });
+        expect(await launched()).toBe('');
+      } finally { fake.noChild = false; }
+      expect(await launch({ branch: 'feat/une', todo: 0 })).toEqual({ ok: true });
+      expect(await launched()).toBe('#42 → feat/une\n');
+    });
+
+    it('une issue lancée ou en attente : new-worktree refusé, rien d’écrit', async () => {
+      onBranch();
+      await openIssues();
+      expect(await launch({ branch: 'feat/une', todo: 0 })).toEqual({ ok: true });
+      const { refreshVibe } = await import('app/controllers');
+      await refreshVibe({ now: true });
+      fake.calls = [];
+      expect(await launch({ branch: 'feat/autre', todo: 0 })).toMatchObject({ ok: false });   // #42, lancée
+      expect(await launch({ branch: 'feat/autre', todo: 4 })).toMatchObject({ ok: false });   // #70, attend #42 : encore ouverte
+      expect(fake.calls).toEqual([]);
+      expect(await launched()).toBe('#42 → feat/une\n');
+    });
+
+    it('base réussi après la fusion, projet sur GitHub : a-faire.md inchangé', async () => {
+      await openIssues();
+      await put(FILE);
+      onBranch();
+      const { refreshVibe, runVibeAction } = await import('app/controllers');
+      await refreshVibe({ now: true });
+      expect(await runVibeAction('base', { direct: true })).toEqual({ ok: true });
+      await until(() => doneDirect('base'));
+      expect(fake.calls).toEqual([['toBase', 'feat/0.8.0-essai', 'main']]);
+      expect(await read()).toBe(FILE);
+    });
+
+    it('remove-worktree de la PR fusionnée, projet sur GitHub : a-faire.md inchangé', async () => {
+      await openIssues();
+      await put(FILE);
+      onBranch();
+      const { refreshVibe, runDirect, lastView, viewAgent } = await import('app/controllers');
+      await refreshVibe({ now: true });
+      const { loadConfig, vibeActions } = await import('app/settings');
+      const child = { ...viewAgent()!, id: 'c9', parent: { id: 'a1' } };
+      const def = vibeActions('fr').find((a) => a.id === 'remove-worktree')!;
+      const view = { ...lastView('a1')!, pr: { number: 12, state: 'MERGED' } } as never;
+      expect(runDirect(child, def, { direct: true }, view, loadConfig())).toEqual({ ok: true });
+      await until(() => fake.calls.length > 0);
+      await settle();
+      expect(fake.calls).toContainEqual(['removeWorktreeChild', 'c9']);
+      expect(await read()).toBe(FILE);
+    });
+
+    it('openVibeItem(todo) : la page des issues du dépôt dans le navigateur, rien dans l’éditeur', async () => {
+      write(path.join(dir, '.git', 'config'), '[remote "origin"]\n\turl = git@github.com:o/d.git\n');
+      await openIssues();
+      const { openVibeItem } = await import('app/controllers');
+      await openVibeItem('todo');
+      expect(fake.opened).toEqual(['https://github.com/o/d/issues']);
+      expect(fake.edited).toEqual([]);
+      await noTodoFile();
+    });
+
+    it('openVibeItem(todo) sans origine GitHub : rien', async () => {
+      await openIssues();
+      const { openVibeItem } = await import('app/controllers');
+      await openVibeItem('todo');
+      expect(fake.opened).toEqual([]);
+      expect(fake.edited).toEqual([]);
+      await noTodoFile();
+    });
   });
 });

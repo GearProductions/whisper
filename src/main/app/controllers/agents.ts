@@ -16,7 +16,8 @@
  *  agent est portée par son robot, jamais deux fois) ; showMyPrs demandé (takeShowPrs) : AgentsState.showPrs, une fois.
  *  Chaque lancement de Claude Code (tour, sonde) reçoit
  *  le plugin de VibeCoder, la consigne (dont la ligne de la liste À faire, todoRule, les deux rôles : note
- *  0.16.0-a-faire), le dossier de sorties de l'agent, le dossier d'artefacts de son projet et son
+ *  0.16.0-a-faire ; celle des issues GitHub pour un projet dont la liste y est, todoSourceOf : note
+ *  0.16.0-a-faire-issues-github), le dossier de sorties de l'agent, le dossier d'artefacts de son projet et son
  *  environnement (le port du socket et le jeton du robot, en mémoire : jamais sur le disque ni vers la page ; socket fermé, aucun).
  *  Tant que le mode Vibe de l'agent est en cours, sa conversation accepte d'elle-même la CLI de VibeCoder (autoAllow : vibeCliCall). À chaque
  *  changement des agents, les courses suivent (controllers/runs : les avis de
@@ -49,7 +50,7 @@ import { conversationShown, inConversation, openConversation } from 'app/windows
 import { conversationProgress, refreshConversation } from './conversation';
 import { readFile, stopAgentProcesses } from './processes';
 import { projectArtifactsDir } from './artifacts';
-import { todoFile } from './todo';
+import { todoFile, todoSourceOf } from './todo';
 import { myPrsPush, notifyPrs, takeShowPrs } from './my-prs';
 import { robotEnv } from 'core/commands';
 import { closeRuns, runSignalOf, runsFollow, runsShown, runTasksOf, vibeOn } from './runs';
@@ -211,7 +212,7 @@ export function launchOptions(agent: AgentConfig, cfg: Config) {
   const flow = lastView(agent.id)?.flow ?? agentVibe(agent).flow;
   // Un créateur développe par le parcours de VibeCoder, d'office (flowRule) ; un relecteur ne modifie pas la branche.
   // Les deux rôles : la liste À faire du projet (todoRule), dont le fichier est celui du dépôt, même pour un worktree.
-  const rule = [questionsRule(vibeOutDir(agent.id)), roleRule(flow), ...(flow === 'create' ? [flowRule()] : []), todoRule(todoFile(agent.dir))].join('\n\n');
+  const rule = [questionsRule(vibeOutDir(agent.id)), roleRule(flow), ...(flow === 'create' ? [flowRule()] : []), todoRule(todoFile(agent.dir), todoSourceOf(agent, cfg))].join('\n\n');
   const access = robotAccess(agent.id);
   return {
     ...(access && { env: robotEnv(process.env, access.port, access.token) }),

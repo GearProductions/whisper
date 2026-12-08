@@ -1,7 +1,7 @@
 // Variants de gh (note 0.8.0, « Relire » et l'étape PR de « Créer ») : ce qui
 // est lu de ses réponses ; un échec, ou une réponse illisible : null.
 import { describe, expect, it } from 'vitest';
-import { ciOf, githubReader, reviewsOf, type GhRun } from 'technicals/github';
+import { ciOf, ghRun, githubReader, reviewsOf, type GhRun } from 'technicals/github';
 
 const answering = (text: string | null): GhRun => async () => text;
 
@@ -196,6 +196,50 @@ describe('mes PR d’après gh pr list --author @me', () => {
     expect(await githubReader(answering('pas du json')).myPrs()).toBeNull();
     expect(await githubReader(answering('{}')).myPrs()).toBeNull();
     expect(await githubReader(answering('null')).myPrs()).toBeNull();
+  });
+});
+
+// Les issues ouvertes (note 0.16.0-a-faire-issues-github) : un seul gh issue list, tout lu de sa réponse.
+describe('les issues ouvertes d’après gh issue list', () => {
+  const listing = (...l: unknown[]) => githubReader(answering(JSON.stringify(l)));
+
+  it('un seul appel : issue list --limit 100 --json number,title,body', async () => {
+    const calls: string[][] = [];
+    await githubReader(async (args) => { calls.push(args); return '[]'; }).openIssues();
+    expect(calls).toEqual([['issue', 'list', '--limit', '100', '--json', 'number,title,body']]);
+  });
+
+  it('numéro, titre et texte lus, dans l’ordre reçu', async () => {
+    expect(await listing({ number: 9, title: 'b', body: '- [ ] #3' }, { number: 3, title: 'a', body: '' }).openIssues())
+      .toEqual([{ number: 9, title: 'b', body: '- [ ] #3' }, { number: 3, title: 'a', body: '' }]);
+  });
+
+  it('une entrée sans numéro entier positif : écartée ; les autres gardées, dans l’ordre', async () => {
+    const i = (number: unknown) => ({ number, title: 't', body: 'b' });
+    const r = (await listing(i(3), i(undefined), null, 'x', i('4'), i(0), i(-1), i(1.5), i(5)).openIssues())!;
+    expect(r.map((x) => x.number)).toEqual([3, 5]);
+  });
+
+  it('titre ou texte absents ou pas des chaînes : chaîne vide ou chaîne ; un texte null (issue sans texte) : vide', async () => {
+    expect(await listing({ number: 1 }, { number: 2, title: 'x', body: null }).openIssues())
+      .toEqual([{ number: 1, title: '', body: '' }, { number: 2, title: 'x', body: '' }]);
+  });
+
+  it('[] : aucune ; gh en échec, une sortie illisible ou pas une liste : null', async () => {
+    expect(await githubReader(answering('[]')).openIssues()).toEqual([]);
+    expect(await githubReader(answering(null)).openIssues()).toBeNull();
+    expect(await githubReader(answering('pas du json')).openIssues()).toBeNull();
+    expect(await githubReader(answering('{}')).openIssues()).toBeNull();
+    expect(await githubReader(answering('null')).openIssues()).toBeNull();
+  });
+});
+
+describe('ghRun et les issues', () => {
+  it('issue list lancé ; issue view, issue create refusés', async () => {
+    const run = ghRun(process.cwd(), ['echo']);   // echo gh <args> : la sortie prouve le lancement
+    expect(await run(['issue', 'list', '--limit', '100'])).toBe('gh issue list --limit 100\n');
+    expect(await run(['issue', 'view', '12'])).toBeNull();
+    expect(await run(['issue', 'create', '--title', 't'])).toBeNull();
   });
 });
 
