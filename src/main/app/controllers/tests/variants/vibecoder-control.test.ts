@@ -1677,6 +1677,16 @@ describe('Express+ : les réponses recommandées partent seules', () => {
     expect(answers()).toHaveLength(1);
   });
 
+  it('les réponses finies sans retirer la question tranchée : pas de second envoi des mêmes réponses, le questionnaire attend', async () => {
+    await noting();
+    await ends(NOTE, `${RECOMMENDED}\n`);
+    expect(answers()).toHaveLength(1);
+    await ends(ANSWERS, `${RECOMMENDED}\n`);   // la course n'a rien retiré
+
+    expect(answers()).toHaveLength(1);
+    expect(view().questions).toHaveLength(1);
+  });
+
   it('les réponses finies sur une question sans recommandée : rien de plus ; sur une recommandée de nouveau : un envoi de plus', async () => {
     await noting();
     await ends(NOTE, `${RECOMMENDED}\n`);

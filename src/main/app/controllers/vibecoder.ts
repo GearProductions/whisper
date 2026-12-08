@@ -383,7 +383,7 @@ const chained = new Set<string>();             // la vérification de conception
 const readHeads = new Map<string, { pr: number; head: string }>();   // par agent et lecture de la revue (« agent\0action ») : la PR et le commit de tête du relevé d'où elle est partie
 const readSeen = new Map<string, number>();    // … et le départ de la dernière course dont la fin est rangée (readEnd)
 const deciding = new Set<string>();            // Express+ : l'envoi seul des réponses recommandées à faire (note, answers ou design-check finie sans erreur ; decide)
-const selfSent = new Map<string, string>();    // par agent : les dernières réponses envoyées seules (decide) ; les mêmes une seconde fois : rien, le questionnaire attend l'utilisateur
+const selfSent = new Map<string, string>();    // par agent : les dernières réponses envoyées seules (decide) ; les mêmes une seconde fois : rien, le questionnaire attend l'utilisateur ; oubliées à la note réécrite et hors d'Express+
 const engine = new Set<string>();              // le moteur (vibe) à lancer : la note validée pour la première fois (ou revalidée, lui arrêté par sa pause), ou passé en express à une pause
 const accepts = new Map<string, string[]>();   // par agent : les textes « Accepter » choisis depuis la dernière validation de la note (answers)
 // Par agent : la course forme suivie (son départ), les empreintes de ses fichiers de module au départ (null : pas vues),
@@ -880,6 +880,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
     else if (ended && noteSeen.get(agent.id) !== run!.since) {
       noteSeen.set(agent.id, run!.since);
       if (run!.state === 'done') { chained.add(agent.id); if (expressPlusOn(agent.id)) deciding.add(agent.id); }
+      if (run!.state === 'done' && run!.id === 'note') selfSent.delete(agent.id);   // la note réécrite : un questionnaire neuf
     }
   }
   // Une lecture de la revue finie (l'écran, la CLI ou la file) : sa fin rangée une fois (readEnd), à chaque relevé, panneau visible
@@ -1575,7 +1576,7 @@ export function setVibe(patch: unknown) {
     const busy = runsOf(agent).some((r) => DECIDING.includes(r.id) && (r.state === 'running' || r.state === 'asking'));
     if (p.express === 'plus' && !expressPlusOn(agent.id) && !busy) deciding.add(agent.id);
     setExpress(agent, p.express);
-    if (p.express !== 'plus') deciding.delete(agent.id);   // hors d'Express+ : l'envoi pas encore parti est oublié (en file : setExpress)
+    if (p.express !== 'plus') { deciding.delete(agent.id); selfSent.delete(agent.id); }   // hors d'Express+ : l'envoi pas encore parti est oublié (en file : setExpress)
     const pause = last.get(agent.id)?.pause;
     if (p.express && (pause === 'invariants' || pause === 'modules')) engine.add(agent.id); else if (!p.express) engine.delete(agent.id);
   }
