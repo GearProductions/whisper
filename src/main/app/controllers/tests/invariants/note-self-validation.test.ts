@@ -2,10 +2,12 @@
 // « Ce que ça ne doit pas faire » ; I-67, changée en Express+ seulement) :
 //   - « Valider seule la note en Express+, à la fin d'une vérification comme au passage en Express+, tant qu'une question
 //     reste ouverte (une sans option recommandée comprise), ou sans une vérification qui n'a rien trouvé (jamais vérifiée,
-//     vérification en échec ou arrêtée) » ;
+//     vérification en échec ou arrêtée) » (une question recommandée est ouverte elle aussi tant qu'aucune vérification ne
+//     l'a refermée ; l'échec et l'arrêt, à la fin de la vérification comme au passage en Express+) ;
 //   - « Valider seule la note changée depuis la vérification qui n'a rien trouvé » ;
 //   - « Relancer le moteur à la revalidation seule de la note s'il n'était pas en marche quand son changement l'a arrêté »
-//     (ici : arrêté par Arrêter, ou l'appli relancée, avant le changement ; une pause l'arrête comme Arrêter) ;
+//     (ici : arrêté par Arrêter, par la pause d'une étape dont l'utilisateur a retiré le ✓ — tenue en Express+ aussi —,
+//     ou l'appli relancée, avant le changement ; revalidée à la fin d'une vérification comme au passage en Express+) ;
 //   - « Valider seule la note au rythme par défaut ou en Express » (la fin d'une vérification sur une note jamais validée,
 //     au rythme par défaut comme en express : déjà tenue par note-by-user.test.ts, même dossier ; ici, le passage en Express
 //     seul et la note validée puis changée, en Express seul) ;
@@ -49,6 +51,9 @@ const NOTE_TEXT = ['# 0.16.0 — essai', '', '## Ce que ça fait', '', '- un ess
 const NOTE_REDESIGNED = NOTE_TEXT.replace('- un essai\n', '- un essai\n- une ligne ajoutée depuis\n');
 // Une question de la vérification sans réponse recommandée : deux options qui se valent.
 const OPEN = ['## 1. [important] Quelle couleur pour le bouton ?', 'Les deux se valent.', '- Le bouton bleu', '- Le bouton rouge', ''].join('\n');
+// Une question de la vérification dont une réponse est recommandée (Express+ la tranche seul, F-103).
+const RECOMMENDED = ['## 1. [important] Où ranger le fichier ?', 'Le fichier doit vivre quelque part.',
+  '- Dans le projet', '- Dans les données de l’appli (recommandé: rien n’est écrit dans le projet)', ''].join('\n');
 // Ce qu'écrit une vérification qui n'a rien trouvé.
 const NOTHING = '';
 
@@ -229,6 +234,78 @@ describe('Express+ ne valide pas seul la note tant que quelque chose reste ouver
     expect(turnsOf(CHECK).at(-1)!.done).toBe(true);
     // la note n'est pas validée
     expect(noteChecked()).not.toBe('ok');
+    // la course arrêtée gardée (Garder, le choix qui suit un arrêt) : toujours pas validée
+    await vibeRunOp('design-check', 'keep');
+    await settle();
+    await survey();
+    await survey();
+    expect(noteChecked()).not.toBe('ok');
+    // témoin : une vérification qui ne trouve rien la valide seule
+    await check(NOTHING);
+    expect(noteChecked()).toBe('ok');
+  });
+
+  // La vérification trouve une question dont une réponse est recommandée : Express+ envoie la réponse lui-même (F-103),
+  // mais la question était ouverte à la fin de cette vérification.
+  it('Vérifier finie en Express+ sur une question dont une réponse est recommandée : la note n’est pas validée', async () => {
+    await openPanel('a1');
+    await rhythm('plus');
+
+    await check(RECOMMENDED);
+
+    // témoin : le rythme est bien Express+
+    expect(view().expressPlus).toBe(true);
+    // témoin : la vérification est bien finie sur cette question
+    expect(turnsOf(CHECK)[0].done).toBe(true);
+    // témoin : la question est bien tranchée seule (sa réponse recommandée envoyée), pas laissée à l'utilisateur
+    expect(turnsOf('Réponses').length).toBeGreaterThan(0);
+    // la note n'est pas validée
+    expect(noteChecked()).not.toBe('ok');
+    // témoin : une vérification qui ne trouve rien la valide seule
+    await check(NOTHING);
+    expect(noteChecked()).toBe('ok');
+  });
+
+  it('passé en Express+ après une vérification en échec : la note n’est pas validée', async () => {
+    await openPanel('a1');
+    await startCheck();
+    turnsOf(CHECK).at(-1)!.end(false);
+    await settle();
+    await survey();
+
+    await rhythm('plus');
+    await survey();
+
+    // témoin : le rythme est bien Express+
+    expect(view().expressPlus).toBe(true);
+    // témoin : la vérification est bien finie
+    expect(turnsOf(CHECK).at(-1)!.done).toBe(true);
+    // la note n'est pas validée
+    expect(noteChecked()).not.toBe('ok');
+    // témoin : une vérification qui ne trouve rien la valide seule
+    await check(NOTHING);
+    expect(noteChecked()).toBe('ok');
+  });
+
+  it('passé en Express+ après une vérification arrêtée : la note n’est pas validée', async () => {
+    await openPanel('a1');
+    await startCheck();
+    const { vibeRunOp } = await import('app/controllers');
+    await vibeRunOp('design-check', 'stop');
+    await settle();
+    await vibeRunOp('design-check', 'keep');
+    await settle();
+    await survey();
+
+    await rhythm('plus');
+    await survey();
+
+    // témoin : le rythme est bien Express+
+    expect(view().expressPlus).toBe(true);
+    // témoin : la vérification est bien arrêtée
+    expect(turnsOf(CHECK).at(-1)!.done).toBe(true);
+    // la note n'est pas validée
+    expect(noteChecked()).not.toBe('ok');
     // témoin : une vérification qui ne trouve rien la valide seule
     await check(NOTHING);
     expect(noteChecked()).toBe('ok');
@@ -301,6 +378,81 @@ describe('la revalidation seule ne relance pas un moteur qui n’était pas en m
 
     // témoin : le moteur était bien parti, puis arrêté avant le changement
     expect(started).toBeGreaterThan(0);
+    expect(stopped).toBe(true);
+    // témoin : le rythme est bien Express+
+    expect(view().expressPlus).toBe(true);
+    // témoin : la note changée est bien revalidée seule
+    expect(noteChecked()).toBe('ok');
+    // aucun nouveau tour du moteur
+    expect(turnsOf(ENGINE)).toHaveLength(before);
+  });
+
+  // Le moteur arrêté par Arrêter, puis la note changée et vérifiée hors d'Express+ (pas revalidée) : c'est le passage en
+  // Express+ qui la revalide seule ; il ne doit pas relancer le moteur.
+  it('le moteur arrêté par Arrêter, la note changée puis vérifiée, revalidée seule au passage en Express+ : le moteur ne repart pas', async () => {
+    await openPanel('a1');
+    await validateNote();
+    const started = turnsOf(ENGINE).length;
+    const { setVibe } = await import('app/controllers');
+    setVibe({ vibe: false });
+    await settle();
+    const stopped = await halted();
+    turnsOf(ENGINE).at(-1)?.end(true);
+    await settle();
+    await survey();
+    const before = turnsOf(ENGINE).length;
+    write(path.join(dir, NOTE), NOTE_REDESIGNED);
+    await survey();
+    await survey();
+    await check(NOTHING);
+    const lost = noteChecked();
+
+    await rhythm('plus');
+    await survey();
+    await survey();
+
+    // témoin : le moteur était bien parti, puis arrêté avant le changement
+    expect(started).toBeGreaterThan(0);
+    expect(stopped).toBe(true);
+    // témoin : la note n'était pas revalidée avant le passage en Express+
+    expect(lost).not.toBe('ok');
+    // témoin : le rythme est bien Express+ et la note revalidée seule à son passage
+    expect(view().expressPlus).toBe(true);
+    expect(noteChecked()).toBe('ok');
+    // aucun nouveau tour du moteur
+    expect(turnsOf(ENGINE)).toHaveLength(before);
+  });
+
+  // Le moteur arrêté par la pause d'une étape dont l'utilisateur a retiré le ✓ (la Forme), puis la note changée : sa
+  // revalidation seule ne doit pas le relancer.
+  it('Express+, le moteur arrêté par la pause de la Forme dont le ✓ est retiré, puis la note changée et revalidée seule : le moteur ne repart pas', async () => {
+    await openPanel('a1');
+    await rhythm('plus');
+    await validateNote();
+    const started = turnsOf(ENGINE).length;
+    const { markVibe } = await import('app/controllers');
+    markVibe('forme', 'ok');
+    await settle();
+    await survey();
+    markVibe('forme', null);
+    await settle();
+    await survey();
+    const paused = view().pause;
+    const stopped = await halted();
+    turnsOf(ENGINE).at(-1)?.end(true);
+    await settle();
+    await survey();
+    const before = turnsOf(ENGINE).length;
+
+    write(path.join(dir, NOTE), NOTE_REDESIGNED);
+    await survey();
+    await survey();
+    await check(NOTHING);
+    await survey();
+
+    // témoin : le moteur était bien parti, puis arrêté à la pause de la Forme avant le changement
+    expect(started).toBeGreaterThan(0);
+    expect(paused).toBe('withdrawn:forme');
     expect(stopped).toBe(true);
     // témoin : le rythme est bien Express+
     expect(view().expressPlus).toBe(true);
