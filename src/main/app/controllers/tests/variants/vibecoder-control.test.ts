@@ -2037,6 +2037,11 @@ describe('Express+ : la note validée seule', () => {
     await survey();
 
     expect(conceptions()).toBe(before + 1);
+
+    await checkEnds('');   // la fin de la vérification en chaîne : revalidée, aucune seconde vérification
+
+    expect(checkOf('note')).toMatchObject({ state: 'ok', by: 'system' });
+    expect(conceptions()).toBe(before + 1);
   });
 
   it('la vérification lancée seule en échec : pas relancée, même conception', async () => {

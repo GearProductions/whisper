@@ -160,26 +160,29 @@ export function toiCount(md: string): number {
 // preuve.md : une rubrique par ligne « → invariant » de la note, prouvée ([prouvé], [proved]) ou pour l'utilisateur ([toi]).
 // Le détail : le texte de la rubrique, jusqu'au titre suivant.
 export function parseProof(md: string): VibeProofLine[] {
-  const out: VibeProofLine[] = [];
-  const detail: string[][] = [];
+  return rubrics(md).map((r) => ({ line: r.line, proved: r.label === 'prouvé' || r.label === 'proved', detail: r.detail }));
+}
+
+// Le seul lecteur des rubriques `## [étiquette] <ligne>` de preuve.md : l'étiquette (undefined sans crochets), la ligne, le détail.
+function rubrics(md: string): { label: string | undefined; line: string; detail: string }[] {
+  const out: { label: string | undefined; line: string; detail: string[] }[] = [];
   for (const row of md.split(/\r?\n/)) {
     const h = /^##\s+(?:\[([^\]]*)\]\s*)?(.*?)\s*$/.exec(row);
-    if (h) {
-      out.push({ line: h[2], proved: h[1] === 'prouvé' || h[1] === 'proved', detail: '' });
-      detail.push([]);
-    } else if (out.length) detail[detail.length - 1].push(row);
+    if (h) out.push({ label: h[1], line: h[2], detail: [] });
+    else if (out.length) out.at(-1)!.detail.push(row);
   }
-  return out.map((r, i) => ({ ...r, detail: detail[i].join('\n').trim() }));
+  return out.map((r) => ({ ...r, detail: r.detail.join('\n').trim() }));
 }
+
+const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
 
 // L'état de la preuve pour les lignes « → invariant » de la note (leur texte) ; md null : pas de preuve.md.
 // Une ligne se compare à l'espace près ; une ligne n'est prouvée que si toutes ses rubriques le sont.
 export function proofOf(md: string | null, lines: string[]): VibeProof {
   if (!lines.length) return { state: 'none', lines: [] };
-  const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
-  const rubrics = md === null ? [] : parseProof(md);
+  const proof = md === null ? [] : parseProof(md);
   const got = lines.map((line): VibeProofLine & { found: boolean } => {
-    const mine = rubrics.filter((r) => norm(r.line) === norm(line));
+    const mine = proof.filter((r) => norm(r.line) === norm(line));
     return { line, proved: mine.length > 0 && mine.every((r) => r.proved), detail: (mine.find((r) => !r.proved) ?? mine[0])?.detail ?? '', found: mine.length > 0 };
   });
   const state = got.some((l) => !l.found) ? 'missing' : got.every((l) => l.proved) ? 'ok' : 'blocked';
@@ -192,13 +195,9 @@ export function proofPasses(md: string | null, lines: string[], expressPlus: boo
   const state = proofOf(md, lines).state;
   if (state === 'ok' || state === 'none') return true;
   if (!expressPlus || md === null) return false;
-  const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
-  const heads = md.split(/\r?\n/).flatMap((row) => {
-    const h = /^##\s+(?:\[([^\]]*)\]\s*)?(.*?)\s*$/.exec(row);
-    return h ? [{ label: h[1], line: norm(h[2]) }] : [];
-  });
+  const all = rubrics(md);
   return lines.every((line) => {
-    const mine = heads.filter((h) => h.line === norm(line));
-    return mine.length > 0 && mine.every((h) => ['prouvé', 'proved', 'toi'].includes(h.label));
+    const mine = all.filter((r) => norm(r.line) === norm(line));
+    return mine.length > 0 && mine.every((r) => ['prouvé', 'proved', 'toi'].includes(r.label ?? ''));
   });
 }

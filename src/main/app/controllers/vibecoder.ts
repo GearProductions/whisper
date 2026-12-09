@@ -255,8 +255,9 @@
  *    la revue » est la page qui demande chaque lecture de view.prepare par conv:vibeRun, une demande par lecture.
  *  Express+ (note 0.16.0-express-plus), en créateur : setVibe({ express: 'plus' }) règle le rythme (setExpress de
  *  controllers/runs ; passé en Express+ à une pause 'invariants' ou 'modules', le moteur relancé comme en express) ; le
- *  relevé porte expressPlus (expressPlusOn). En Express+, une course note, answers ou design-check finie sans erreur, la
- *  note pas validée : au relevé qui suit, si une question ouverte a une réponse recommandée, l'appli envoie elle-même
+ *  relevé porte expressPlus (expressPlusOn). En Express+, une course note, answers ou design-check finie sans erreur
+ *  (note validée ou non : décider seul continue après la validation, plus bas) : au relevé qui suit, si une question ouverte a
+ *  une réponse recommandée, l'appli envoie elle-même
  *  Envoyer les réponses (startAction de l'action answers, ses réponses par selfAnswers de core/vibecoder : la
  *  recommandée de chacune, marquée « décidé seul par l'agent (Express+) », les autres laissées vides), comme un clic ;
  *  retenue : en file ; refusée « grisée » : retentée au relevé suivant ; aucune question recommandée : rien, le
@@ -882,8 +883,8 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   const store = vibeStore();
   // La vérification de conception finie (Vérifier, par l'écran, l'orchestrateur ou la file) : sa fin rangée une fois (designEnd),
   // à chaque relevé, panneau visible ou non (T-31) ; ses questions : celles de questions.md, lues avec les sorties après
-  // l'état de la course (check) : la course écrit ses questions avant de finir, finie elle a donc les siennes. Jamais une
-  // validation de la note, jamais le moteur.
+  // l'état de la course (check) : la course écrit ses questions avant de finir, finie elle a donc les siennes. Ici, jamais le
+  // moteur ; en Express+, la fin sans erreur demande la validation seule de la note (validating, selfValidate).
   if (check && notePath && check.since !== designSeen.get(agent.id)) {
     designSeen.set(agent.id, check.since);
     const marks = store.marks[agent.id] || {};
@@ -920,7 +921,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
     if (next !== marks) { store.marks[agent.id] = next; saveVibeStore(store); }
   }
   // La note validée puis changée : son ✓ suit la conception d'aujourd'hui si le changement n'y ajoute que des textes « Accepter »
-  // choisis (answers) ; sinon il tombe au relevé (keepNote). Aucun autre chemin ne valide la note à la place de l'utilisateur.
+  // choisis (answers) ; sinon il tombe au relevé (keepNote). Seule l'appli en Express+ (selfValidate) valide la note à la place de l'utilisateur.
   if (role === 'create' && noteText !== null) {
     const marks = store.marks[agent.id] || {};
     const mark = Object.hasOwn(marks, 'note') ? marks.note : undefined;
@@ -1029,14 +1030,14 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
     drive(agent, view, cfg);
     chain(agent, view, cfg);
     decide(agent, view, cfg);
-    selfValidate(agent, view);
-    selfCheck(agent, view, cfg);
+    if (!selfValidate(agent, view)) selfCheck(agent, view, cfg);
   }
   return view;
 }
 
-// La note validée (son ✓), dans le relevé.
-const isNoteOk = (view: VibeView) => view.steps.find((s) => s.id === 'note')?.check?.state === 'ok';
+// L'état de la note (son ✓), dans le relevé ; isNoteOk : validée.
+const noteState = (view: VibeView) => view.steps.find((s) => s.id === 'note')?.check?.state;
+const isNoteOk = (view: VibeView) => noteState(view) === 'ok';
 
 // La vérification de conception partie seule après Rédiger la note ou Envoyer les réponses (chained) : seulement s'il ne reste
 // aucune question (une laissée sans réponse : rien) et que la note, rédigée, n'est pas validée ; lancée comme un clic, retenue par
@@ -1072,7 +1073,7 @@ const writingNote = (id: string) => chained.has(id) || queuedOf(id).some((q) => 
 function decide(agent: AgentConfig, view: VibeView, cfg: Config) {
   const answers = expressPlusOn(agent.id) ? selfAnswers(view.questions, agentLang(cfg)) : null;
   if (!deciding.has(agent.id)) {
-    const note = view.steps.find((s) => s.id === 'note')?.check?.state;
+    const note = noteState(view);
     if (!selfDecides({ expressPlus: expressPlusOn(agent.id), note, recommended: !!answers, busy: isBusy(agent.id), writing: writingNote(agent.id) })) return;
     deciding.add(agent.id);
   }
@@ -1102,11 +1103,15 @@ function drive(agent: AgentConfig, view: VibeView, cfg: Config) {
 // demande (validating : une vérification finie sans erreur, ou le passage en Express+) est lue ici, une fois, au relevé qui suit. Seulement
 // si selfValidates (la note rédigée sans ✓, sa vérification 'clean', plus aucune question) ; sinon oubliée. Après drive : le moteur
 // (engine) part au relevé suivant, celui que demande le refresh. La référence du surlignage ne bouge pas : personne n'a relu la note.
-function selfValidate(agent: AgentConfig, view: VibeView) {
-  if (!validating.delete(agent.id)) return;
-  const note = view.steps.find((s) => s.id === 'note')?.check?.state;
-  if (!selfValidates({ expressPlus: expressPlusOn(agent.id), filled: !!view.note?.filled, note, verified: view.note?.verified, questions: view.questions.length })) return;
-  if (noteValidated(agent, view, 'system')) refreshVibe({ now: true });
+// Rend true quand elle a validé : le relevé est alors périmé, selfCheck n'en lit rien. La demande n'est pas consommée tant qu'une
+// course note, answers ou design-check travaille (writingNote) : la vérification en cours peut encore trouver une question.
+function selfValidate(agent: AgentConfig, view: VibeView): boolean {
+  if (writingNote(agent.id) || !validating.delete(agent.id)) return false;
+  const note = noteState(view);
+  if (!selfValidates({ expressPlus: expressPlusOn(agent.id), filled: !!view.note?.filled, note, verified: view.note?.verified, questions: view.questions.length })) return false;
+  const done = noteValidated(agent, view, 'system');
+  if (done) refreshVibe({ now: true });
+  return done;
 }
 
 // Express+ : la note qui a perdu son ✓ sans qu'une course note ou answers l'ait changée (dans la conversation, ou à la main) : la
@@ -1117,7 +1122,7 @@ function selfCheck(agent: AgentConfig, view: VibeView, cfg: Config) {
   if (!def || !view.note?.filled) return;
   const design = blobSha(noteDesign(view.note.text));
   const writing = writingNote(agent.id);
-  const state = view.steps.find((s) => s.id === 'note')?.check?.state;
+  const state = noteState(view);
   if (!selfChecks({ expressPlus: expressPlusOn(agent.id), note: state, questions: view.questions.length, busy: isBusy(agent.id), writing, design, last: selfChecked.get(agent.id) ?? null })) return;
   const { sent, held } = autoStart(agent, def, {}, view, cfg, new Set());
   if (sent.ok || held) selfChecked.set(agent.id, design);
