@@ -851,12 +851,13 @@ relire une PR (le relecteur, plus bas) :
    (*en cours*, ⏹, ou *en attente*). *Valider la note*, le bouton vert, n'apparaît que
    lorsque la vérification ne trouve plus rien (« rien de bloquant ») : vous relisez
    alors toute votre note, vous la nettoyez, et vous validez vous-même, à la fin ;
-   c'est ce geste, et lui seul, qui lance le moteur (valider ne lance pas de
+   c'est ce geste qui lance le moteur (valider ne lance pas de
    vérification, la vérification ne valide pas). Si vous modifiez la note après une
    vérification qui n'a rien trouvé, *Valider la note* reste affiché (c'est vous qui
    avez relu), *Vérifier* reste à côté pour un second passage, et l'écran dit que la
    note a changé depuis la vérification. **Seul vous
-   validez la note**, quel que soit le rythme (voir *Vibe*, plus bas). Une fois
+   validez la note**, sauf en *Express+*, où l'appli la valide elle-même quand la
+   vérification ne trouve rien et qu'aucune question ne reste ouverte (voir *Vibe*, plus bas). Une fois
    validée, aucune étape de l'IA ne change ce qu'elle fait, ce qu'elle ne doit pas
    faire, où ça casse, ni ses étiquettes (sauf pour écrire une de vos réponses),
    et elle ne garde son ✓ après un changement que si l'appli constate que ce
@@ -1410,12 +1411,28 @@ un envoi :
   en Express+ pendant qu'un questionnaire attend envoie aussitôt, comme votre clic,
   avec ce que vous avez déjà répondu, si aucune action ne tourne ; le quitter avant
   l'envoi de fin d'action l'annule) ; la
-  marque est dans la note que vous relisez, avant de la valider, et la note reste
-  validée par vous seul. Une question sans option recommandée reste pour vous, de
-  même que ce qui touche une autorisation, un test protégé, des droits, une dépense
-  ou l'irréversible : une option n'est recommandée que si le code, la note ou la
-  demande la justifie, dans le doute aucune. Après la validation, c'est l'express :
-  une ligne `[toi]` reste pour vous. Pour décider, `note`, `design-check` et
+  marque est dans la note, pour que vous la voyiez après coup. **En Express+,
+  l'appli valide aussi la note elle-même** : quand une vérification ne trouve rien
+  pour la note telle qu'elle est, sans aucune question ouverte (une sans option
+  recommandée reste pour vous), son ✓ porte la marque « par le système » et le
+  moteur part comme après votre clic ; à la place de votre relecture, une ligne sous
+  la ligne d'état dit que la note sera validée sans relecture. Passer en Express+
+  quand la note attend déjà d'être validée la valide aussitôt ; le quitter avant
+  annule cette validation. Une note changée après sa validation est revalidée de
+  même, après une vérification qui part d'elle-même quand la conversation ne
+  travaille plus ; le moteur ne repart que s'il enchaînait, sinon *Reprendre* est à
+  vous. Une question sans option recommandée reste pour vous : une option n'est
+  recommandée que si le code, la note ou la demande la justifie, dans le doute
+  aucune. **Après la validation aussi, Express+ décide seul** : une question que
+  l'orchestrateur ou une action pose en route et qui a une option recommandée est
+  tranchée par l'appli de la même façon (marquée « décidé seul par l'agent
+  (Express+) »), et les invariants aussi, y compris un invariant non prouvé ou un
+  test protégé resté vert : l'IA les tranche, sa décision écrite dans la note, et
+  les modules sont validés même avec une rubrique `[toi]` dans la preuve. Vous
+  n'êtes sollicité que pour les questions que l'IA ne peut pas trancher ; si elle a
+  mal compris, dites-le dans la conversation. La note, avec ce que l'IA a décidé
+  seule, reste à relire en review ; jamais de fusion, de publication ni de push en
+  force. Pour décider, `note`, `design-check` et
   `answers` tournent avec Opus à l'effort le plus haut (jamais Fable de lui-même).
   Le rythme pour une PR technique ou un non-développeur qu'on ne veut pas assaillir
   de questions de conception.

@@ -11,7 +11,7 @@ allowed-tools: "Read, Glob, Grep, Write"
 
 # Design check — the note, before its validation
 
-The user's *Check the design* starts this check, as many times as they want. It never validates the note, whatever it finds: with « nothing blocking », the app offers *Validate the note*, and the user rereads, cleans up, then validates themselves — their gesture alone starts the engine; otherwise the note keeps waiting, with your suggestions. You never edit the note nor validate it.
+The user's *Check the design* starts this check, as many times as they want. It never validates the note, whatever it finds: with « nothing blocking », the app offers *Validate the note*, and the user rereads, cleans up, then validates themselves, or the app validates the note itself in Express+ (nothing found, no question left) — the validation, theirs or the app's, alone starts the engine; otherwise the note keeps waiting, with your suggestions. You never edit the note nor validate it: the app does, never you.
 
 **The design only, never the Forme.** You check the note's design: « Ce que ça fait », « Ce que ça ne doit pas faire », « Où ça casse » (and « Ce que ça touche » as a pointer to the code). The « Forme » section is not yours: it is laid after the validation, and adapted to a changed design only once the user validates the note again — a gap between the design and the Forme while the note is being reworked is expected, never a suggestion, `[important]` or not. Do not read the Forme to judge the note, do not cite it, do not suggest changes to it.
 

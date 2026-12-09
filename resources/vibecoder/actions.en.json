@@ -27,7 +27,7 @@
     "needs": "none",
     "reads": true,
     "label": "Check the design",
-    "hint": "A gesture of its own: checks the note's design in a single pass: forgotten cases, contradictions, edge cases of numbered rules, unreachable behavior, a line that is rather an invariant or a variant; never validates the note (with nothing blocking, Validate the note is offered, and you are the one who validates) nor changes it: its suggestions go to the questionnaire.",
+    "hint": "A gesture of its own: checks the note's design in a single pass: forgotten cases, contradictions, edge cases of numbered rules, unreachable behavior, a line that is rather an invariant or a variant; never validates the note (with nothing blocking, Validate the note is offered, and you are the one who validates, or the app itself in Express+) nor changes it: its suggestions go to the questionnaire.",
     "text": "/vibecoder:conception {{lang}} {{out}} note={{note}}"
   },
   {

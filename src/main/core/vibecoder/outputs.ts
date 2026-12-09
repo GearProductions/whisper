@@ -16,12 +16,19 @@
  *  rubrique ; 'blocked' si une rubrique est [toi] ou pas prouvée ; 'ok' si chaque ligne de la note est prouvée.
  *  Elle ne lit que preuve.md et les lignes de la note, ni le code ni les tests : une preuve passée le reste quand le
  *  code change ensuite (une correction après l'essai à l'écran) ; seule une nouvelle course la remplace.
+ *  Express+ décide seul après la validation (note 0.16.0-express-plus-validation-auto, point 8 ; I-66 changée en
+ *  Express+ seulement) : proofPasses(md: string | null, lines: string[], expressPlus: boolean): boolean — la porte de
+ *  la preuve des modules : 'ok' ou 'none' de proofOf, à tous les rythmes ; en Express+ aussi quand chaque ligne de la
+ *  note a sa rubrique et que chacune est [prouvé] ou [toi] (l'étiquette [toi] telle que toiCount la lit) —
+ *  jamais une ligne sans rubrique, ni une rubrique sans étiquette ou sous une étiquette inconnue. proofOf ne change pas :
+ *  la ligne [toi] reste « non prouvée » dans le relevé. Elle ne lit pas la note : la décision de l'accepter non prouvée,
+ *  écrite sous sa ligne « → invariant », est l'affaire du skill vibe.
  *  Express+ (note 0.16.0-express-plus) : parseQuestions(md: string): VibeQuestion[] lit aussi la réponse recommandée
  *  d'une question (recommended) : la seule de ses réponses proposées marquée « (recommandé » ou « (recommended »
  *  hors du texte cité « … » (`- <réponse> (recommandé: <raison>)`, skill note ; `- **Accepter** (recommandé: <raison>)
  *  — *<où>* : « … »`, skill conception) ; aucune ou plusieurs : pas de recommended ; la réponse garde son texte.
  *  Ne connaît pas : le disque (textes passés), git, les skills.
- *  Utilisé par : core/vibecoder (journey, self-answers), app/controllers (vibecoder,
+ *  Utilisé par : core/vibecoder (journey : proofOf, proofPasses ; self-answers), app/controllers (vibecoder : proofPasses,
  *  worktrees, agents). */
 import path from 'node:path';
 import { okRef } from 'helpers';
@@ -177,4 +184,21 @@ export function proofOf(md: string | null, lines: string[]): VibeProof {
   });
   const state = got.some((l) => !l.found) ? 'missing' : got.every((l) => l.proved) ? 'ok' : 'blocked';
   return { state, lines: got };
+}
+
+// La porte de la preuve des modules (step.validate, l'étape Modules faite) : voir l'en-tête ; en Express+, une rubrique [toi] passe.
+// Hors 'ok' et 'none', en Express+ : chaque ligne de la note a au moins une rubrique, toutes sous une étiquette connue.
+export function proofPasses(md: string | null, lines: string[], expressPlus: boolean): boolean {
+  const state = proofOf(md, lines).state;
+  if (state === 'ok' || state === 'none') return true;
+  if (!expressPlus || md === null) return false;
+  const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
+  const heads = md.split(/\r?\n/).flatMap((row) => {
+    const h = /^##\s+(?:\[([^\]]*)\]\s*)?(.*?)\s*$/.exec(row);
+    return h ? [{ label: h[1], line: norm(h[2]) }] : [];
+  });
+  return lines.every((line) => {
+    const mine = heads.filter((h) => h.line === norm(line));
+    return mine.length > 0 && mine.every((h) => ['prouvé', 'proved', 'toi'].includes(h.label));
+  });
 }

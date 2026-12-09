@@ -1703,7 +1703,8 @@ TypeScript.
   aujourd'hui, et ses fichiers retenus ; la validation est marquée posée par le
   système. Refusée (`not-offered`) quand il n'y a rien
   à valider, que l'étape d'avant n'est pas cochée ou, pour `modules` (0.16.0), que
-  la preuve des invariants du dernier relevé ne passe pas (F-100, I-66) ; ce refus dit
+  la preuve des invariants du dernier relevé ne passe pas (F-100, I-66 ; en Express+, une
+  rubrique `[toi]` passe) ; ce refus dit
   pourquoi dans ses détails (`reason` : la preuve qui manque, l'étape d'avant pas
   validée — laquelle, et à qui elle revient —, rien à valider, ou le retrait à la main
   qui tient), et la CLI écrit les détails d'un refus, un par ligne, entre son message
@@ -1936,8 +1937,8 @@ créateur ; le relecteur, F-101) :
    note* (*Revalider* quand la note a perdu son ✓ ou est « modifiée depuis »), le
    bouton vert, n'est montré que lorsque la dernière vérification n'a rien trouvé
    (« rien de bloquant ») : l'utilisateur relit alors toute sa note, la nettoie, et
-   valide lui-même, à la fin ; ce geste, et lui seul, lance le moteur (F-103) :
-   la **première** validation de la note. Une note validée de nouveau en cours de
+   valide lui-même, à la fin (ou l'appli, en Express+ : F-103) ; ce geste lance le
+   moteur (F-103) : la **première** validation de la note. Une note validée de nouveau en cours de
    parcours (elle a changé : une décision écrite, une correction) retrouve son ✓
    et les choses reviennent comme avant son changement : le moteur ne repart seul
    que s'il enchaînait quand la note a changé (la pause de la note l'a arrêté) ;
@@ -1986,16 +1987,17 @@ créateur ; le relecteur, F-101) :
    seulement après une vérification sans rien de bloquant » est tenue par l'écran
    seul : le principal ne refuse pas une validation qui arriverait sans vérification
    (le clic vient de l'utilisateur, seule autorité sur la note ; aucun agent ne peut
-   la valider, I-67). Sa course s'affiche à côté de *Vérifier* : « en cours »
+   la valider, I-67 ; l'appli seule, en Express+ : F-103). Sa course s'affiche à côté de *Vérifier* : « en cours »
    avec ⏹ tant qu'elle tourne, « en attente » mise en file. Retenue par une
    course qui modifie la branche, la vérification attend en file (F-115) ; elle
    n'est pas dans la rangée d'actions : le bouton est celui de la vue de la note
    (F-99).
    Relecteur : *Valider* ou *À revoir* comme avant, aucune vérification. **La
-   note est la seule validation que l'utilisateur est seul à donner**, quel que
-   soit le rythme (F-103 ; I-67) : aucun relevé, aucune commande de
+   note est la seule validation que l'utilisateur est seul à donner**, hors
+   d'Express+ (F-103 ; I-67) : aucun relevé, aucune commande de
    l'orchestrateur, aucune fin de vérification ne la valide : seul le clic de
-   l'utilisateur sur *Valider la note* est son chemin. Une fois la
+   l'utilisateur sur *Valider la note* est son chemin ; en Express+, l'appli la
+   valide aussi, seule (F-103), jamais l'orchestrateur. Une fois la
    note validée, aucune étape de l'IA ne change « Ce que ça fait », « Ce que ça ne doit
    pas faire », « Où ça casse » ni une étiquette (`→ invariant`…), sauf pour écrire
    une décision de l'utilisateur ; sinon la validation tombe (« modifiée depuis »).
@@ -2337,7 +2339,8 @@ créateur ; le relecteur, F-101) :
    son résultat ne s'affiche qu'à l'étape Invariants, sous chaque ligne « → invariant »
    (*prouvée*, *non prouvée*), jamais à l'étape Modules (0.16.0). L'étape Modules n'est pas faite
    sans preuve qui passe : une preuve absente, en échec, ou avec une rubrique
-   `[toi]` la laisse pas faite, en express aussi (I-66) ; une preuve passée le
+   `[toi]` la laisse pas faite, en express aussi, et sauf en Express+ où une rubrique `[toi]`
+   passe, jamais une rubrique absente ni une étiquette inconnue (I-66) ; une preuve passée le
    reste quand le code change ensuite (une correction après l'essai à
    l'écran), seule une nouvelle course la remplace.
    - *Droits* : une action en lecture, le contrôle des fichiers de l'appli lui
@@ -2362,7 +2365,9 @@ créateur ; le relecteur, F-101) :
    - Ne remontent en `[toi]` que les invariants que le système n'arrive pas à
      prouver, et ce qui demande de changer la note. Aucun invariant non prouvé
      n'est accepté en silence (I-66) : l'orchestrateur ne valide les modules, par
-     `step.validate`, qu'une fois la preuve passée.
+     `step.validate`, qu'une fois la preuve passée, ou, en Express+ seulement, quand
+     chaque ligne a sa rubrique, `[prouvé]` ou `[toi]` avec la décision de l'accepter
+     écrite dans la note sous sa ligne (le relevé la dit toujours non prouvée).
 5. **Revue** — faite : vérifications toutes passées (`checks.json` ; des
    avertissements seulement passent ; un ancien ne compte pas, I-46),
    ponytail review faite (`ponytail.md`),
@@ -2808,10 +2813,11 @@ empreinte (`VibeNote.verified` : rien trouvé, ou rien trouvé et la note modifi
 depuis). La page ne montre *Valider la note* qu'après une vérification qui n'a
 rien trouvé ; le principal ne refuse pas un *Valider* sans vérification (le clic
 vient de l'utilisateur, F-100).
-**La note n'est validée que par l'utilisateur**, quel que soit le rythme (I-67) :
+**La note n'est validée que par l'utilisateur** hors d'Express+ (I-67) :
 ni les validations du système, ni la fin d'une vérification, ni l'orchestrateur
-(`step.validate` refuse `note`), le moteur en marche et express compris, ne la
-valident ; une note jamais validée, ou
+(`step.validate` refuse `note`, Express+ compris), le moteur en marche et express
+compris, ne la valident ; en Express+ seulement, l'appli la valide elle-même
+(F-103), marquée par le système ; une note jamais validée, ou
 refusée (*À revoir*), ne reçoit pas de ✓ par un autre chemin. Une note validée puis
 changée ne garde son ✓ que si le changement n'ajoute à la conception validée que le
 texte exact d'une réponse « Accepter » choisie (F-100) ; l'appli le constate
@@ -3029,7 +3035,7 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   chaque clic ; il dit « Express » ou « Express+ », allumé dans les deux ; par
   agent, **en mémoire** comme l'express : l'appli relancée, il revient au rythme par
   défaut, au pire une question de trop, jamais une décision de trop) : **l'express,
-  plus un envoi**. Pauses, validations et actions ne changent pas. Quand *Rédiger
+  plus un envoi, et la validation de la note**. Pauses et actions ne changent pas. Quand *Rédiger
   la note*, *Envoyer les réponses* ou *Vérifier* finit sans erreur, la note pas
   validée, en laissant au moins une question qui a une option recommandée
   (« Accepter » d'une suggestion de la vérification, quand elle le marque), l'appli
@@ -3046,12 +3052,35 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   de fin d'action parte, même en file derrière une autre action, l'annule ; une
   demande de l'utilisateur en file n'est jamais retirée, et prend la place de
   l'envoi de l'appli. Le skill `note` recopie la
-  marque dans la note, avant que l'utilisateur la valide : c'est ce qui dit ce que
+  marque dans la note, pour qu'on la voie après coup : c'est ce qui dit ce que
   l'agent a décidé seul, le journal du moteur (F-92) ne change pas. La vérification de
   conception repart d'elle-même, comme aujourd'hui, une fois toutes les questions
-  tranchées, jusqu'à ce qu'elle ne trouve plus rien. **La note reste validée par
-  l'utilisateur seul** (I-67) : cet envoi n'est ni une validation ni un lancement
-  du moteur. **Une recommandation se mérite** : `note` et `conception` ne marquent
+  tranchées, jusqu'à ce qu'elle ne trouve plus rien. **Express+ valide la note
+  seul** (0.16.0, I-67 changée en Express+ seulement) : quand une vérification
+  finit sans erreur sans rien trouver, la conception telle qu'elle est, plus
+  aucune question ouverte (une sans option recommandée comprise : elle reste à
+  l'utilisateur), l'appli valide la note elle-même, comme par *Valider la note*
+  mais marquée posée **par le système** (`by: 'system'`, comme la forme et les
+  invariants : on voit après coup que personne ne l'a relue ; le ✓ gardé quand
+  la note validée est complétée de réponses « Accepter » choisies garde sa marque) ;
+  le moteur part comme après un clic, à la première validation ; la référence du
+  surlignage ne bouge pas. La note changée depuis la vérification qui n'a rien
+  trouvé (« modifiée depuis ») n'est pas validée : il faut une vérification de la
+  note telle qu'elle est. **Passer en Express+** quand la note attend déjà *Valider
+  la note* : validée aussitôt, aux mêmes conditions. **Quitter Express+** avant
+  que l'appli valide annule cette validation : l'utilisateur valide lui-même. La
+  note validée puis changée (une pause `note`, le moteur arrêté comme avant) est
+  revalidée de même, à la fin d'une vérification comme au passage en Express+ ;
+  le moteur repart seulement s'il enchaînait quand le changement de la note l'a
+  arrêté, sinon *Reprendre* reste à l'utilisateur ; la note qui perd son ✓ sans
+  qu'une course *Rédiger la note* ou *Envoyer les réponses* l'ait changée
+  (la conversation, la main) lance d'elle-même la vérification, une fois par
+  conception, au premier relevé où la conversation ne travaille plus, aucune
+  course note, answers ou *Vérifier* ne court ni n'attend, et plus aucune question ;
+  sa fin la revalide. L'orchestrateur ne valide jamais la note : `step.validate`
+  la refuse, Express+ compris ; rien n'écrit la note sur le disque. **L'avertissement** :
+  tant qu'Express+ est actif, une ligne sous la ligne d'état dit que la note sera
+  validée sans relecture, sans bouton de plus. **Une recommandation se mérite** : `note` et `conception` ne marquent
   « (recommandé) » que l'option qu'ils justifient par le code, la note ou la demande,
   jamais une autorisation (F-73), un test protégé, des droits élargis, une dépense,
   l'irréversible, un ajout que la demande ne fait pas (le plus petit périmètre
@@ -3059,15 +3088,33 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   « décidé seul par l'agent » et revenir à la demande : ces questions, et celles
   sans option recommandée, reviennent à l'utilisateur ; une raison technique qui se
   vérifie (une contradiction, ce qui casserait ou ne servirait à rien) justifie la
-  marque ; l'invariant non
-  prouvé aussi (I-66). Après la validation de la note, c'est l'express : une ligne
-  `[toi]` reste à l'utilisateur. **Le modèle des décisions** : en Express+, `note`,
+  marque. **Après la validation aussi, Express+ décide seul** (décision du 9 déc.) :
+  l'utilisateur d'Express+ veut que l'IA lui propose une feature de bout en bout et
+  prenne ses décisions ; il n'est sollicité que pour les questions de conception
+  bloquantes qu'elle ne peut pas trancher (les questions sans option recommandée).
+  Une question posée après la validation de la note, par l'orchestrateur ou une
+  action (la note contredite par le code, un cas que la note ne dit pas), qui a une
+  option recommandée est tranchée par l'appli comme avant la validation : au relevé
+  où la conversation ne travaille plus et qu'aucune course note, answers ou
+  *Vérifier* ne court ni n'attend, *Envoyer les réponses* part seul, la réponse
+  marquée « décidé seul par l'agent (Express+) » (les mêmes réponses une seconde
+  fois : rien, le questionnaire attend l'utilisateur) ; l'orchestrateur et les
+  actions ne connaissent pas le rythme, ils posent leurs questions comme avant. La
+  note que ces réponses changent perd son ✓, est revérifiée et revalidée seule
+  (plus haut). **Même les invariants** : un invariant non prouvé, un test protégé
+  d'avant la branche resté vert, l'IA les tranche elle-même, sa décision écrite dans
+  la note sous la ligne « → invariant » (jamais dans son texte : sa rubrique de
+  preuve ne la retrouverait plus) et marquée « décidé seul par l'agent (Express+) » ;
+  la validation des modules admet alors une rubrique `[toi]` (I-66 changée en
+  Express+). La note, avec ce que l'IA a décidé seule, reste à relire par les
+  développeurs en review ; les règles fixes de l'appli ne changent pas (jamais
+  fusionner, publier, ni pousser en force). **Le modèle des décisions** : en Express+, `note`,
   `design-check` et `answers` tournent avec Opus à l'effort le plus haut, quel que
   soit le choix de l'étape ; l'agent sur Fable, `note` et `answers` gardent Fable
   (le modèle de l'agent), `design-check` reste sur Opus ; jamais Fable de lui-même
   (I-36).
 - **Dans les trois rythmes** : la note qui perd son ✓ (une pause `note`) est
-  toujours tenue, en express aussi (I-67) ; de même la pause d'un ✓ d'étape
+  toujours tenue, en express aussi (I-67 ; en Express+, l'appli la revalide ensuite) ; de même la pause d'un ✓ d'étape
   retiré à la main (`withdrawn:<étape>`, F-102), relancée ou pas : l'appli arrête
   le moteur comme à toute pause tenue, l'action du moteur est masquée (pas de
   *Reprendre*, une ligne nomme l'étape : « modifiez-la ou revalidez-la pour
@@ -3075,7 +3122,7 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   *Valider la note* (la demande est oubliée, pas retentée) ; le retrait oublié
   (le contenu changé, l'étape revalidée à la main), la pause est levée et
   *Reprendre* revient : le moteur ne repart qu'à ce clic ; une question `[toi]` arrête la chaîne ;
-  une preuve qui ne passe pas laisse l'étape Modules pas faite (I-66). Les rôles
+  une preuve qui ne passe pas laisse l'étape Modules pas faite (I-66 ; en Express+, une rubrique `[toi]` passe). Les rôles
   restent séparés : les invariants s'écrivent depuis la note, ni depuis le code ni
   par l'agent qui écrira les modules.
 
@@ -3109,7 +3156,8 @@ Un seul écran (F-92) :
    doit attendre part de soi-même. Le moteur ne valide pas la note ; rien
    n'est développé avant sa validation, par l'utilisateur. Il ne valide ni la
    Forme ni les invariants (l'appli le fait, F-102) ; il valide les modules par
-   `step.validate` une fois la preuve passée (refusé sinon : I-66). Hors des
+   `step.validate` une fois la preuve passée (refusé sinon : I-66 ; en Express+, une
+   rubrique `[toi]` dont la note écrit la décision de l'accepter ne le retient plus). Hors des
    pauses de son rythme, l'orchestrateur **ne s'arrête que sur une ligne
    `[toi]`** d'un fichier de retour (F-95) ou une question de la note : une ligne
    `[agent]` n'est jamais une raison de s'arrêter (*Appliquer la revue* applique
@@ -4299,14 +4347,23 @@ sont retirés en 0.14.0.)*
   `preuve.md` ; une rubrique `[toi]`, une étiquette inconnue, une rubrique absente
   ou pas de `preuve.md` laissent l'étape Modules pas faite, et `step.validate` refuse
   les modules, en express et pendant *Vibe* aussi : l'invariant remonte à
-  l'utilisateur.
-- **I-67** (0.16.0) La note n'est **validée que par l'utilisateur**, et sa conception
-  n'est jamais changée par le système, quel que soit le rythme : ni le relevé, ni
-  les validations du système, ni la fin d'une vérification, ni l'orchestrateur ne la
-  valident, le moteur en marche et express compris ; une note validée puis changée ne garde son ✓ que si le
-  changement n'ajoute que le texte exact d'une réponse « Accepter » choisie,
-  tout autre changement le fait tomber ; rien de l'appli n'écrit la note sur le
-  disque.
+  l'utilisateur. **Changée en Express+ seulement** (décision du 9 déc.) : l'IA y
+  tranche elle-même l'invariant non prouvé, sa décision écrite dans la note, et la
+  validation des modules admet une rubrique `[toi]` (la ligne reste non prouvée dans
+  le relevé), jamais une rubrique absente, une étiquette inconnue ni l'absence de
+  `preuve.md` ; au rythme par défaut et en express, rien ne change.
+- **I-67** (0.16.0) La note n'est **validée que par l'utilisateur** hors d'Express+,
+  et sa conception n'est jamais changée par le système, quel que soit le rythme :
+  ni le relevé, ni les validations du système, ni la fin d'une vérification, ni
+  l'orchestrateur ne la valident, le moteur en marche et express compris ; une note
+  validée puis changée ne garde son ✓ que si le changement n'ajoute que le texte
+  exact d'une réponse « Accepter » choisie, tout autre changement le fait tomber ;
+  rien de l'appli n'écrit la note sur le disque. **En Express+ seulement** (note
+  0.16.0-express-plus-validation-auto), l'appli la valide elle-même (marque `by:
+  'system'`) : une vérification qui n'a rien trouvé pour la note telle qu'elle est,
+  plus aucune question ouverte, le rythme encore Express+ ; jamais l'orchestrateur
+  (`step.validate` refuse `note`), jamais sans vérification, jamais une note changée
+  depuis, et le moteur ne repart que s'il enchaînait quand la note a changé.
 
 ### Système et code
 

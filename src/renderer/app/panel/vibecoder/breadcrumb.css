@@ -52,6 +52,7 @@
 .vc-crumbs .vc-line { display: flex; align-items: center; gap: 10px; padding: 4px 16px 6px; }
 .vc-crumbs .vc-line p { margin: 0; color: var(--vc-soft); font: 12px/1.5 var(--vc-sans); }
 .vc-crumbs .vc-line p[data-yours="true"] { color: var(--vc-text); font-weight: 600; }
+.vc-crumbs .vc-risk { margin: 0; padding: 0 16px 6px; color: var(--vc-soft); font: 12px/1.5 var(--vc-sans); }
 .vc-crumbs .vc-express { flex: none; margin-left: auto; padding: 1px 10px; border: 1px solid var(--vc-edge); border-radius: 999px; background: transparent; color: var(--vc-soft); font: 12px/1.5 var(--vc-sans); cursor: pointer; }
 .vc-crumbs .vc-express:hover { color: var(--vc-text); background: var(--vc-hover); }
 .vc-crumbs .vc-express[aria-pressed="true"] { border-color: var(--vc-active-edge); background: var(--vc-active-bg); color: var(--vc-text); font-weight: 600; }

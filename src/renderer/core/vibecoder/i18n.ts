@@ -111,7 +111,8 @@ const fr = {
   // Le contrôle en trois points : le rythme, le bouton du moteur à une pause, la ligne de chaque pause.
   express: 'Express',
   expressPlus: 'Express+',
-  expressTitle: 'Trois rythmes, un clic passe au suivant : par défaut (le parcours s\'arrête après les invariants, s\'il y a un test d\'invariant de la branche, et après les modules) → Express (aucune pause, le système enchaîne jusqu\'à la PR ouverte) → Express+ (Express, et l\'agent tranche seul les questions de la note qui ont une réponse recommandée, marquées dans la note, avant qu\'on la valide) → par défaut.',
+  expressTitle: 'Trois rythmes, un clic passe au suivant : par défaut (le parcours s\'arrête après les invariants, s\'il y a un test d\'invariant de la branche, et après les modules) → Express (aucune pause, le système enchaîne jusqu\'à la PR ouverte) → Express+ (Express, l\'agent tranche seul les questions de la note qui ont une réponse recommandée, marquées dans la note, et l\'appli valide aussi la note elle-même, sa vérification sans rien trouver et plus aucune question ouverte) → par défaut.',
+  expressPlusRisk: 'Express+ : la note sera validée sans relecture.',
   // Le journal sous la ligne d'état : étapes faites et décisions prises seul, par source.
   journal: {
     title: 'Journal',
@@ -376,7 +377,8 @@ const en: Strings = {
   shortcut: (n) => `Ctrl+${n}`,
   express: 'Express',
   expressPlus: 'Express+',
-  expressTitle: 'Three paces, a click moves to the next: default (the journey stops after the invariants, if the branch has an invariant test, and after the modules) → Express (no pause, the system carries on until the PR is open) → Express+ (Express, and the agent settles on its own the note\'s questions that have a recommended answer, marked in the note, before you validate it) → default.',
+  expressTitle: 'Three paces, a click moves to the next: default (the journey stops after the invariants, if the branch has an invariant test, and after the modules) → Express (no pause, the system carries on until the PR is open) → Express+ (Express, the agent settles on its own the note\'s questions that have a recommended answer, marked in the note, and the app validates the note itself too, once its check finds nothing and no question is left open) → default.',
+  expressPlusRisk: 'Express+: the note will be validated without being read.',
   journal: {
     title: 'Log',
     decisions: 'Decisions made on its own',

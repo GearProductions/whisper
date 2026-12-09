@@ -603,6 +603,20 @@ describe('keepNote : la note validée puis changée', () => {
     expect(keepNote(now, { validated: VALIDATED, design: WITH, accepted: [ACCEPTED] })).toBe(now);
     expect(keepNote(MARKS, { validated: VALIDATED, design: VALIDATED, accepted: [] })).toBe(MARKS);
   });
+
+  it('validée par le système, complétée de réponses choisies : by \'system\' gardé', () => {
+    const system: Marks = { ...MARKS, note: { ...MARKS.note, by: 'system' } };
+    expect(keepNote(system, { validated: VALIDATED, design: WITH, accepted: [ACCEPTED] }).note).toEqual({ hash: blobSha(WITH), verdict: 'ok', by: 'system' });
+  });
+
+  it('validée à la main, de même : gardée, sans by', () => {
+    expect(keepNote(MARKS, { validated: VALIDATED, design: WITH, accepted: [ACCEPTED] }).note).not.toHaveProperty('by');
+  });
+
+  it('validée par le système, changée autrement : marks tel quel (le ✓ tombe)', () => {
+    const system: Marks = { ...MARKS, note: { ...MARKS.note, by: 'system' } };
+    expect(keepNote(system, { validated: VALIDATED, design: WITH.replace('Un bouton.', 'Deux boutons.'), accepted: [ACCEPTED] })).toBe(system);
+  });
 });
 
 describe('skeletonMarks : les squelettes que la Forme laisse', () => {

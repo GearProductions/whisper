@@ -2145,6 +2145,28 @@ describe('le contrôle en trois points (0.16.0)', () => {
       expect(modulesDone({ outputs: proof(TOI) }).proof?.lines.filter((l) => !l.proved).map((l) => l.line)).toEqual([LINE]);
     });
 
+    it('Express+, la preuve en [toi], modules commités : Modules faite, la ligne [toi] toujours non prouvée dans le relevé', () => {
+      const v = modulesDone({ outputs: proof(TOI), vibe: true, express: true, expressPlus: true });
+      expect(status(v).modules).toBe('done');
+      expect([v.proof?.state, v.proof?.lines.filter((l) => !l.proved).map((l) => l.line)]).toEqual(['blocked', [LINE]]);
+    });
+
+    it('express, ou le rythme par défaut, la preuve en [toi] : Modules pas faite', () => {
+      expect(status(modulesDone({ outputs: proof(TOI), vibe: true, express: true })).modules).toBe('current');
+      expect(status(modulesDone({ outputs: proof(TOI) })).modules).toBe('current');
+    });
+
+    it('Express+, une étiquette inconnue, une ligne sans rubrique : Modules pas faite', () => {
+      const plus = { vibe: true, express: true, expressPlus: true };
+      expect(status(modulesDone({ ...plus, outputs: proof(`## [vert] ${LINE}\n\nx\n`) })).modules).toBe('current');
+      expect(status(modulesDone({ ...plus, outputs: proof(`## ${LINE}\n\nx\n`) })).modules).toBe('current');
+      expect(status(modulesDone({ ...plus, outputs: {} })).modules).toBe('current');
+    });
+
+    it('Express+, la preuve en [toi] : Prouver les invariants n\'est plus la prochaine action', () => {
+      expect(primary(modulesDone({ outputs: proof(TOI), vibe: true, express: true, expressPlus: true }))).not.toBe('prove');
+    });
+
     it('la preuve passée, un module corrigé ensuite : l\'étape Modules reste faite, Prouver les invariants n\'est pas la prochaine action', () => {
       // un commit de plus qui touche un module
       const later = modulesDone({ repo: repo([], [FIRST, HELLO, BUTTON, FIX]) });

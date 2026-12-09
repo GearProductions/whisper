@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decidingModel, holdsPause, nextVibeMode } from 'core/vibecoder';
+import { decidingModel, holdsPause, nextVibeMode, selfChecks, selfDecides, selfValidates } from 'core/vibecoder';
 
 describe('decidingModel : le modèle des décisions d\'Express+', () => {
   const o = { actionId: 'note', expressPlus: true, agentModel: 'sonnet', model: 'sonnet', effort: 'medium' };
@@ -114,3 +114,100 @@ describe('nextVibeMode : le mode Vibe d\'un agent', () => {
   });
 });
 
+describe('selfValidates : l\'appli valide-t-elle la note elle-même (Express+)', () => {
+  const o = { expressPlus: true, filled: true, note: null, verified: 'clean', questions: 0 } as const;
+
+  it('Express+, rédigée sans ✓, vérification \'clean\', aucune question : vrai', () => {
+    expect(selfValidates(o)).toBe(true);
+  });
+
+  it('la note qui a perdu son ✓ (\'changed\'), \'clean\' : vrai', () => {
+    expect(selfValidates({ ...o, note: 'changed' })).toBe(true);
+  });
+
+  it('une question ouverte, recommandée ou non : faux', () => {
+    expect(selfValidates({ ...o, questions: 1 })).toBe(false);
+    expect(selfValidates({ ...o, questions: 5 })).toBe(false);
+  });
+
+  it('vérification \'edited\' (note changée depuis) : faux', () => {
+    expect(selfValidates({ ...o, verified: 'edited' })).toBe(false);
+  });
+
+  it('jamais vérifiée, ou la dernière a trouvé quelque chose : faux', () => {
+    expect(selfValidates({ ...o, verified: null })).toBe(false);
+    expect(selfValidates({ ...o, verified: undefined })).toBe(false);
+  });
+
+  it('la note déjà validée, pas rédigée, ou sans étape : faux', () => {
+    expect(selfValidates({ ...o, note: 'ok' })).toBe(false);
+    expect(selfValidates({ ...o, filled: false })).toBe(false);
+    expect(selfValidates({ ...o, note: undefined })).toBe(false);
+  });
+
+  it('express seul ou rythme par défaut, le reste réuni : faux', () => {
+    expect(selfValidates({ ...o, expressPlus: false })).toBe(false);
+  });
+});
+
+describe('selfChecks : la vérification à lancer seule (Express+)', () => {
+  const o = { expressPlus: true, note: 'changed', questions: 0, busy: false, writing: false, design: 'd1', last: null } as const;
+
+  it('Express+, ✓ perdu, rien ne travaille, jamais lancée : vrai', () => {
+    expect(selfChecks(o)).toBe(true);
+  });
+
+  it('déjà lancée pour cette conception : faux ; pour une autre : vrai', () => {
+    expect(selfChecks({ ...o, last: 'd1' })).toBe(false);
+    expect(selfChecks({ ...o, last: 'd0' })).toBe(true);
+  });
+
+  it('la conversation travaille : faux', () => {
+    expect(selfChecks({ ...o, busy: true })).toBe(false);
+  });
+
+  it('une course note, answers ou design-check, ou chain à lancer (writing) : faux', () => {
+    expect(selfChecks({ ...o, writing: true })).toBe(false);
+  });
+
+  it('une question ouverte : faux', () => {
+    expect(selfChecks({ ...o, questions: 1 })).toBe(false);
+  });
+
+  it('la note jamais validée, validée, ou sans étape : faux', () => {
+    expect(selfChecks({ ...o, note: null })).toBe(false);
+    expect(selfChecks({ ...o, note: 'ok' })).toBe(false);
+    expect(selfChecks({ ...o, note: undefined })).toBe(false);
+  });
+
+  it('hors d\'Express+ : faux', () => {
+    expect(selfChecks({ ...o, expressPlus: false })).toBe(false);
+  });
+});
+
+describe('selfDecides : la question recommandée d\'après la validation, tranchée seule (Express+)', () => {
+  const o = { expressPlus: true, note: 'ok', recommended: true, busy: false, writing: false } as const;
+
+  it('Express+, note validée, une recommandée, rien ne travaille : vrai ; le ✓ perdu depuis (\'changed\') : vrai', () => {
+    expect(selfDecides(o)).toBe(true);
+    expect(selfDecides({ ...o, note: 'changed' })).toBe(true);
+  });
+
+  it('la note jamais validée, ou sans étape : faux (la fin des courses décide)', () => {
+    expect(selfDecides({ ...o, note: null })).toBe(false);
+    expect(selfDecides({ ...o, note: undefined })).toBe(false);
+  });
+
+  it('aucune question recommandée : faux', () => {
+    expect(selfDecides({ ...o, recommended: false })).toBe(false);
+  });
+
+  it('la conversation travaille, ou une course note, answers ou design-check : faux', () => {
+    expect(selfDecides({ ...o, busy: true })).toBe(false);
+    expect(selfDecides({ ...o, writing: true })).toBe(false);
+  });
+
+  it('hors d\'Express+ : faux', () => {
+    expect(selfDecides({ ...o, expressPlus: false })).toBe(false);
+  });
+});

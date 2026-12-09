@@ -31,9 +31,18 @@
  *  plus aucune question ouverte, la conversation ne travaille plus (busy), aucune course note, answers ou design-check
  *  en cours ou en file, ni la vérification en chaîne à lancer (writing), et pas déjà lancée seule pour cette conception
  *  (design : son empreinte ; last : celle de la dernière lancée seule, null : aucune).
+ *  Après la validation aussi, Express+ décide seul (même note, point 8) :
+ *  selfDecides(o: { expressPlus: boolean; note: VibeStepCheck['state'] | undefined; recommended: boolean; busy: boolean;
+ *  writing: boolean }): boolean — l'envoi seul des réponses recommandées pour une question apparue après la validation
+ *  de la note (l'orchestrateur ou une action l'a posée, aucune course note, answers ou design-check ne l'a écrite) :
+ *  en Express+, la note déjà validée (note 'ok', ou 'changed' : son ✓ perdu depuis), une question ouverte qui a une
+ *  réponse recommandée (recommended), la conversation libre (busy : jamais pendant le tour qui l'écrit encore), aucune
+ *  course note, answers ou design-check en cours ou en file (writing). Avant la première validation (note null ou
+ *  absente) : non, c'est la fin de ces courses qui décide, comme avant. Les mêmes réponses déjà envoyées seules : le
+ *  contrôleur (selfSent), pas ici.
  *  Ne connaît pas : Electron, le disque, les courses (leur compte est passé), le parcours (la pause est passée), les
  *  marques (l'état de la note et sa vérification sont passés).
- *  Utilisé par : app/controllers (runs ; vibecoder : selfValidates, selfChecks). */
+ *  Utilisé par : app/controllers (runs ; vibecoder : selfValidates, selfChecks, selfDecides). */
 import type { VibeNoteCheck, VibePause, VibeStepCheck } from 'shared/bridge';
 
 export type VibeMode = 'on' | 'halted' | 'off';
@@ -60,14 +69,20 @@ export function decidingModel(o: { actionId: string; expressPlus: boolean; agent
   return { model: keepsFable ? o.agentModel : 'opus', effort: 'max' };
 }
 
-export function selfValidates(_o: {
+export function selfValidates(o: {
   expressPlus: boolean; filled: boolean; note: VibeStepCheck['state'] | undefined; verified: VibeNoteCheck | null | undefined; questions: number;
 }): boolean {
-  throw new Error('not implemented');
+  return o.expressPlus && o.filled && (o.note === null || o.note === 'changed') && o.verified === 'clean' && !o.questions;
 }
 
-export function selfChecks(_o: {
+export function selfChecks(o: {
   expressPlus: boolean; note: VibeStepCheck['state'] | undefined; questions: number; busy: boolean; writing: boolean; design: string; last: string | null;
 }): boolean {
-  throw new Error('not implemented');
+  return o.expressPlus && o.note === 'changed' && !o.questions && !o.busy && !o.writing && o.design !== o.last;
+}
+
+export function selfDecides(o: {
+  expressPlus: boolean; note: VibeStepCheck['state'] | undefined; recommended: boolean; busy: boolean; writing: boolean;
+}): boolean {
+  return o.expressPlus && (o.note === 'ok' || o.note === 'changed') && o.recommended && !o.busy && !o.writing;
 }

@@ -277,6 +277,16 @@
  *  note, answers ou design-check en cours ou en file, ni chain à lancer, pas déjà lancée seule pour cette conception)
  *  la vérification part seule comme un clic (autoStart ; l'empreinte de la conception retenue) ; sa fin la revalide de
  *  même. step.validate (validateVibe) refuse toujours la note ; rien n'écrit la note sur le disque.
+ *  Après la validation aussi, Express+ décide seul (même note, point 8), en créateur : decide tranche aussi une question
+ *  apparue après la validation de la note (posée par l'orchestrateur ou une action) : au relevé où selfDecides de
+ *  core/vibecoder (Express+, la note déjà validée, son ✓ ou perdu depuis, une question qui a une réponse recommandée, la
+ *  conversation libre, aucune course note, answers ou design-check en cours ou en file), la demande est posée (deciding)
+ *  et Envoyer les réponses part seule comme avant la validation (selfAnswers, marquées « décidé seul par l'agent
+ *  (Express+) » ; les mêmes réponses une seconde fois : rien, selfSent) ; la note changée par ces réponses perd son ✓, la
+ *  vérification part seule et sa fin la revalide (plus haut), le moteur repart s'il enchaînait. step.validate des
+ *  modules : la porte de la preuve est proofPasses de core/vibecoder (preuve.md et les lignes « → invariant » du dernier
+ *  relevé) ; en Express+ une rubrique [toi] passe, jamais une rubrique absente ni une étiquette inconnue ; hors
+ *  d'Express+, 'ok' ou 'none' seulement, comme avant.
  *  Ne connaît pas : la page (seulement ses canaux), la fenêtre, le jeton du socket.
  *  Utilisé par : app/ipc (runVibeAction, vibeRunOp, draftVibe, dropOnArtifacts), app/menus, controllers/conversation,
  *  controllers/runs, controllers/agents et controllers/module-code
@@ -294,7 +304,7 @@ import { agentParent } from 'core/family';
 import { githubPage } from 'core/repo';
 import { START, type CommandError } from 'core/commands';
 import {
-  acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTarget, hasComment, keepNote, noteDesign, parseQuestions, selfAnswers, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
+  acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTarget, hasComment, keepNote, noteDesign, parseQuestions, proofPasses, selfAnswers, selfChecks, selfDecides, selfValidates, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
   CHECKED, filesText, parseFiles, stepChecks, stepContents, validateStep, versionName, withdraw, withdrawn, type CheckedStep, type FileBlobs, type Marks, type StepContent, type StepFiles,
   blockedBy, BRANCH_CHANGES, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
 } from 'core/vibecoder';
@@ -395,7 +405,10 @@ const chained = new Set<string>();             // la vérification de conception
 const readHeads = new Map<string, { pr: number; head: string }>();   // par agent et lecture de la revue (« agent\0action ») : la PR et le commit de tête du relevé d'où elle est partie
 const readSeen = new Map<string, number>();    // … et le départ de la dernière course dont la fin est rangée (readEnd)
 const deciding = new Set<string>();            // Express+ : l'envoi seul des réponses recommandées à faire (note, answers ou design-check finie sans erreur ; decide)
+const validating = new Set<string>();          // Express+ : la validation seule de la note à faire (vérification finie sans erreur, ou passage en Express+ ; selfValidate)
+const selfChecked = new Map<string, string>(); // par agent : l'empreinte de la conception de la dernière vérification lancée seule (selfCheck) ; la même, jamais relancée
 const selfSent = new Map<string, string>();    // par agent : les dernières réponses envoyées seules (decide) ; les mêmes une seconde fois : rien, le questionnaire attend l'utilisateur ; oubliées à la note réécrite et hors d'Express+
+const DECIDING = ['note', 'answers', 'design-check'];   // les courses qui écrivent la note ou ses questions (selfCheck : aucune en cours ni en file)
 const engine = new Set<string>();              // le moteur (vibe) à lancer : la note validée pour la première fois (ou revalidée, lui arrêté par sa pause), ou passé en express à une pause
 const accepts = new Map<string, string[]>();   // par agent : les textes « Accepter » choisis depuis la dernière validation de la note (answers)
 // Par agent : la course forme suivie (son départ), les empreintes de ses fichiers de module au départ (null : pas vues),
@@ -746,7 +759,7 @@ function markStep(agent: AgentConfig, view: VibeView, step: CheckedStep, verdict
   const before = store.marks[agent.id] || {};
   const contents = stepContents(view, before, viewBlobs.get(view) ?? []);
   // Une validation retirée tient pour ce contenu, retenue parmi les marques (withdraw) : ni le relevé suivant (vibeMarks) ni
-  // la CLI (by) ne la reposent ; seul le geste à la main l'oublie. La note : jamais validée par le système, aucun retrait retenu.
+  // la CLI (by) ne la reposent ; seul le geste à la main l'oublie. La note : validée par le système en Express+ seulement (selfValidate), aucun retrait retenu.
   const hash = contents[step]?.hash;
   if (verdict && by && hash && withdrawn(before, step) === hash) return false;
   const validated = validateStep(before, contents, step, verdict);
@@ -878,7 +891,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
     store.marks[agent.id] = designEnd(marks, { path: notePath, state: check.state as 'done' | 'failed' | 'stopped', questions, clicked: clicked.get(agent.id) ?? null });
     clicked.delete(agent.id);
     saveVibeStore(store);
-    if (check.state === 'done' && expressPlusOn(agent.id)) deciding.add(agent.id);
+    if (check.state === 'done' && expressPlusOn(agent.id)) { deciding.add(agent.id); validating.add(agent.id); }
   }
   // Rédiger la note ou Envoyer les réponses finie (créateur, la même course : runKey) : sa fin rangée une fois ; finie sans erreur, la
   // vérification de conception est à lancer (chain, au relevé qui suit : plus aucune question, la note pas validée). Vérifier en
@@ -1016,6 +1029,8 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
     drive(agent, view, cfg);
     chain(agent, view, cfg);
     decide(agent, view, cfg);
+    selfValidate(agent, view);
+    selfCheck(agent, view, cfg);
   }
   return view;
 }
@@ -1044,15 +1059,24 @@ function autoStart(agent: AgentConfig, def: ActionDef, args: VibeArgs, view: Vib
   return { sent, held };
 }
 
-// Express+ : la note, les réponses ou la vérification finie sans erreur (deciding), la note pas validée, une question ouverte dont
-// une réponse est recommandée : Envoyer les réponses part seule (selfAnswers), comme un clic ; retenue par une course : en file ;
-// refusée « grisée » : retentée au relevé suivant. Hors d'Express+ (repassé avant l'envoi) ou sans question recommandée : oubliée.
-// Jamais une validation de la note (I-67), jamais le moteur ; ces réponses n'entrent pas dans accepts (aucune n'est un « Accepter » entier).
+// Les courses qui écrivent la note ou ses questions : à lancer (chain), en file ou en cours (selfCheck, decide).
+const writingNote = (id: string) => chained.has(id) || queuedOf(id).some((q) => DECIDING.includes(q.action))
+  || lockingRuns(id).some((r) => DECIDING.includes(r.id));
+
+// Express+ : la note, les réponses ou la vérification finie sans erreur (deciding), ou, la note déjà validée, une question posée en
+// route par l'orchestrateur ou une action (selfDecides : la conversation libre, aucune course note, answers ou design-check), et une
+// question ouverte dont une réponse est recommandée : Envoyer les réponses part seule (selfAnswers), comme un clic ; retenue par une
+// course : en file ; refusée « grisée » : retentée au relevé suivant. Hors d'Express+ (repassé avant l'envoi) ou sans question
+// recommandée : oubliée. Jamais une validation de la note (I-67), jamais le moteur ; ces réponses n'entrent pas dans accepts (aucune
+// n'est un « Accepter » entier).
 function decide(agent: AgentConfig, view: VibeView, cfg: Config) {
-  if (!deciding.has(agent.id)) return;
+  const answers = expressPlusOn(agent.id) ? selfAnswers(view.questions, agentLang(cfg)) : null;
+  if (!deciding.has(agent.id)) {
+    const note = view.steps.find((s) => s.id === 'note')?.check?.state;
+    if (!selfDecides({ expressPlus: expressPlusOn(agent.id), note, recommended: !!answers, busy: isBusy(agent.id), writing: writingNote(agent.id) })) return;
+    deciding.add(agent.id);
+  }
   const def = vibeActions(vibeLang(cfg)).find((a) => a.id === 'answers');
-  const noteOk = isNoteOk(view);
-  const answers = expressPlusOn(agent.id) && !noteOk ? selfAnswers(view.questions, agentLang(cfg)) : null;
   // Les mêmes réponses qu'à l'envoi seul précédent : la course n'a rien retiré du questionnaire, le renvoi bouclerait ; il attend l'utilisateur.
   const key = answers?.join('\n');
   if (!def || !answers || selfSent.get(agent.id) === key) { deciding.delete(agent.id); return; }
@@ -1072,6 +1096,31 @@ function drive(agent: AgentConfig, view: VibeView, cfg: Config) {
   if (!def || !noteOk || vibeOn(agent.id) || view.pause?.startsWith('withdrawn:')) { engine.delete(agent.id); return; }
   const { sent } = autoStart(agent, def, {}, view, cfg, engine);
   if (sent.ok) { vibeStart(agent); refreshVibe({ now: true }); }
+}
+
+// Express+ : la note validée par l'appli (note 0.16.0-express-plus-validation-auto), comme par Valider la note mais by: 'system' ; la
+// demande (validating : une vérification finie sans erreur, ou le passage en Express+) est lue ici, une fois, au relevé qui suit. Seulement
+// si selfValidates (la note rédigée sans ✓, sa vérification 'clean', plus aucune question) ; sinon oubliée. Après drive : le moteur
+// (engine) part au relevé suivant, celui que demande le refresh. La référence du surlignage ne bouge pas : personne n'a relu la note.
+function selfValidate(agent: AgentConfig, view: VibeView) {
+  if (!validating.delete(agent.id)) return;
+  const note = view.steps.find((s) => s.id === 'note')?.check?.state;
+  if (!selfValidates({ expressPlus: expressPlusOn(agent.id), filled: !!view.note?.filled, note, verified: view.note?.verified, questions: view.questions.length })) return;
+  if (noteValidated(agent, view, 'system')) refreshVibe({ now: true });
+}
+
+// Express+ : la note qui a perdu son ✓ sans qu'une course note ou answers l'ait changée (dans la conversation, ou à la main) : la
+// vérification part seule comme un clic, au relevé où plus rien ne travaille (selfChecks), une fois par conception ; sa fin revalide
+// (selfValidate). Retenue par une course : en file ; refusée « grisée » : retentée au relevé suivant.
+function selfCheck(agent: AgentConfig, view: VibeView, cfg: Config) {
+  const def = vibeActions(vibeLang(cfg)).find((a) => a.id === 'design-check');
+  if (!def || !view.note?.filled) return;
+  const design = blobSha(noteDesign(view.note.text));
+  const writing = writingNote(agent.id);
+  const state = view.steps.find((s) => s.id === 'note')?.check?.state;
+  if (!selfChecks({ expressPlus: expressPlusOn(agent.id), note: state, questions: view.questions.length, busy: isBusy(agent.id), writing, design, last: selfChecked.get(agent.id) ?? null })) return;
+  const { sent, held } = autoStart(agent, def, {}, view, cfg, new Set());
+  if (sent.ok || held) selfChecked.set(agent.id, design);
 }
 
 /* ---- Ce que demande l'écran ------------------------------------------------ */
@@ -1589,7 +1638,8 @@ export function setVibe(patch: unknown) {
     // Passé en Express+ pendant qu'un questionnaire attend (décision du 8 déc.) : c'est la page qui envoie, comme un clic, avec
     // ce que l'utilisateur a déjà répondu ; rien ici.
     setExpress(agent, p.express);
-    if (p.express !== 'plus') { deciding.delete(agent.id); selfSent.delete(agent.id); }   // hors d'Express+ : l'envoi pas encore parti est oublié (en file : setExpress)
+    if (p.express !== 'plus') { deciding.delete(agent.id); validating.delete(agent.id); selfSent.delete(agent.id); }   // hors d'Express+ : l'envoi et la validation pas encore partis sont oubliés (en file : setExpress)
+    else validating.add(agent.id);   // la note qui attend déjà Valider la note : validée au relevé qui suit, aux mêmes conditions
     const pause = last.get(agent.id)?.pause;
     if (p.express && (pause === 'invariants' || pause === 'modules')) engine.add(agent.id); else if (!p.express) engine.delete(agent.id);
   }
@@ -1640,19 +1690,8 @@ export function markVibe(target: unknown, verdict: unknown) {
   const store = vibeStore();
   if (step) {
     // La note déjà validée une fois (sa marque, même dépassée) : la revalider ne lance pas le moteur, sauf arrêté par sa pause.
-    const first = !Object.hasOwn(store.marks[agent.id] || {}, 'note');
-    const done = markStep(agent, view, step, verdict === 'ok' ? 'ok' : null);
-    // Valider la note du créateur, par ce clic seul : sa conception retenue (keepNote la compare à la note d'après), les « Accepter »
-    // d'avant oubliés. Aucune vérification, aucune course : un Valider comme les autres. Le moteur à lancer (drive, au relevé qui
-    // suit) à la première validation seulement ; une revalidation en cours de parcours rend le ✓ et remet les choses comme avant
-    // le changement de la note : il ne repart que s'il enchaînait quand la pause de la note l'a arrêté (stoppedByNote) ; arrêté
-    // avant (une pause, Arrêter, l'appli relancée), il le reste, en express aussi : Reprendre.
-    if (done && step === 'note' && verdict === 'ok' && view.flow === 'create' && view.note) {
-      const design = noteDesign(view.note.text);
-      keep(vibeOutDir(agent.id), blobSha(design), design);
-      accepts.delete(agent.id);
-      if (first || stoppedByNote(agent.id)) engine.add(agent.id);
-    }
+    if (step === 'note' && verdict === 'ok') noteValidated(agent, view);   // Valider la note : par ce clic seul
+    else markStep(agent, view, step, verdict === 'ok' ? 'ok' : null);
   }
   else if (kase) {
     store.marks[agent.id] = setCaseMark(store.marks[agent.id] || {}, target, kase, verdict);
@@ -1665,6 +1704,23 @@ export function markVibe(target: unknown, verdict: unknown) {
   refreshVibe({ now: true });
 }
 
+// Valider la note du créateur (le clic, ou l'appli en Express+ : by 'system', selfValidate) : sa conception retenue (keepNote la compare
+// à la note d'après), les « Accepter » d'avant oubliés. Aucune vérification, aucune course : un Valider comme les autres. Le moteur à
+// lancer (drive, au relevé qui suit) à la première validation seulement ; une revalidation en cours de parcours rend le ✓ et remet les
+// choses comme avant le changement de la note : il ne repart que s'il enchaînait quand la pause de la note l'a arrêté (stoppedByNote) ;
+// arrêté avant (une pause, Arrêter, l'appli relancée), il le reste, en express aussi : Reprendre. false : refusée (markStep).
+function noteValidated(agent: AgentConfig, view: VibeView, by?: 'system'): boolean {
+  const first = !Object.hasOwn(vibeStore().marks[agent.id] || {}, 'note');
+  const done = markStep(agent, view, 'note', 'ok', by);
+  if (done && view.flow === 'create' && view.note) {
+    const design = noteDesign(view.note.text);
+    keep(vibeOutDir(agent.id), blobSha(design), design);
+    accepts.delete(agent.id);
+    if (first || stoppedByNote(agent.id)) engine.add(agent.id);
+  }
+  return done;
+}
+
 // La validation d'une étape par la CLI (step.validate, controllers/commands) : la Forme, les invariants, les modules
 // (valider : ok ; retirer la validation : null), jamais la note ; le même geste que markVibe (markStep : validateStep, les textes
 // retenus dans le dossier de sorties). Refus : reason 'step' (invalid-args), 'not-offered' (rien à valider, ou l'étape
@@ -1675,8 +1731,10 @@ export function validateVibe(agent: AgentConfig, step: unknown, verdict: unknown
   if (!view) return fail(lang, 'agent');
   if ((step !== 'forme' && step !== 'invariants' && step !== 'modules') || (verdict !== 'ok' && verdict !== null)) return { ...fail(lang, 'args'), reason: 'step' };
   if (view.flow !== 'create') return { ...fail(lang, 'action'), reason: 'flow' };
-  // Les modules : par la preuve qui passe seulement (view.proof : 'ok', ou 'none' sans ligne « → invariant »), en express aussi.
-  const unproved = step === 'modules' && verdict === 'ok' && view.proof && view.proof.state !== 'ok' && view.proof.state !== 'none';
+  // Les modules : par la preuve qui passe seulement (proofPasses : 'ok', ou 'none' sans ligne « → invariant »), en express aussi ;
+  // en Express+, une rubrique [toi] passe aussi. preuve.md est relu sur le disque, les lignes sont celles du dernier relevé.
+  const unproved = step === 'modules' && verdict === 'ok' && view.proof
+    && !proofPasses(readFile(path.join(vibeOutDir(agent.id), 'preuve.md')), view.proof.lines.map((l) => l.line), expressPlusOn(agent.id));
   if (unproved || !markStep(agent, view, step, verdict, 'system')) return { ...fail(lang, 'action'), reason: 'not-offered', why: notValidated(agent, view, step, !!unproved) };
   refreshVibe({ now: true });
   return { ok: true };

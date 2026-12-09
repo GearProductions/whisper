@@ -108,6 +108,7 @@ export function Breadcrumb({ view, t, selected, vibe, onPick, onVibe, onStopVibe
           {mark}
         </div>
       ) : null}
+      {!review && view.expressPlus ? <p className="vc-risk">{t.expressPlusRisk}</p> : null}
       {logged}
     </nav>
   );
