@@ -1432,8 +1432,8 @@ un envoi :
   n'êtes sollicité que pour les questions que l'IA ne peut pas trancher ; si elle a
   mal compris, dites-le dans la conversation. La note, avec ce que l'IA a décidé
   seule, reste à relire en review ; jamais de fusion, de publication ni de push en
-  force. Pour décider, `note`, `design-check` et
-  `answers` tournent avec Opus à l'effort le plus haut (jamais Fable de lui-même).
+  force. Express+ est juste un mode rapide : chaque
+  action garde son modèle et son effort habituels, comme aux autres rythmes.
   Le rythme pour une PR technique ou un non-développeur qu'on ne veut pas assaillir
   de questions de conception.
 

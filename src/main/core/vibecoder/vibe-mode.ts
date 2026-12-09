@@ -13,12 +13,6 @@
  *  relancer (released) ; null : non. Tenue, le contrôleur arrête le moteur comme la bannière (stop : la file jetée,
  *  la porte agent refuse halted), il ne repart qu'au geste de l'utilisateur.
  *  Express+ (note 0.16.0-express-plus) : pour les pauses, Express+ est l'express (express vrai) ; holdsPause inchangée.
- *  decidingModel(o: { actionId: string; expressPlus: boolean; agentModel: string; model: string; effort: string }):
- *  { model: string; effort: string } — le modèle et l'effort de la course d'une action qui écrit les recommandations
- *  ('note', 'design-check', 'answers') en Express+ : Opus à l'effort le plus haut ('max'), quel que soit le choix de
- *  l'étape (model, effort : ceux que la course aurait eus) ; l'agent sur Fable (agentModel) : 'note' et 'answers'
- *  gardent Fable, à l'effort le plus haut ('max', comme Opus), 'design-check' reste sur Opus ; jamais Fable de lui-même (I-36). Hors Express+, ou une autre action :
- *  model et effort inchangés.
  *  Express+ valide la note seul (note 0.16.0-express-plus-validation-auto) :
  *  selfValidates(o: { expressPlus: boolean; filled: boolean; note: VibeStepCheck['state'] | undefined;
  *  verified: VibeNoteCheck | null | undefined; questions: number }): boolean — l'appli valide-t-elle la note elle-même :
@@ -59,14 +53,6 @@ export function nextVibeMode(mode: VibeMode, e: 'stop' | VibeRest): VibeMode {
 export function holdsPause(o: { at: VibePause | null; express: boolean; released: VibePause | null }): boolean {
   if (!o.at) return false;
   return o.at === 'note' || o.at.startsWith('withdrawn:') || (!o.express && o.at !== o.released);
-}
-
-const DECIDING = ['note', 'design-check', 'answers'];
-
-export function decidingModel(o: { actionId: string; expressPlus: boolean; agentModel: string; model: string; effort: string }): { model: string; effort: string } {
-  if (!o.expressPlus || !DECIDING.includes(o.actionId)) return { model: o.model, effort: o.effort };
-  const keepsFable = o.actionId !== 'design-check' && /fable/i.test(o.agentModel);
-  return { model: keepsFable ? o.agentModel : 'opus', effort: 'max' };
 }
 
 export function selfValidates(o: {
