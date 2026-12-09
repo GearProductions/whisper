@@ -3108,11 +3108,10 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   la validation des modules admet alors une rubrique `[toi]` (I-66 changée en
   Express+). La note, avec ce que l'IA a décidé seule, reste à relire par les
   développeurs en review ; les règles fixes de l'appli ne changent pas (jamais
-  fusionner, publier, ni pousser en force). **Le modèle des décisions** : en Express+, `note`,
-  `design-check` et `answers` tournent avec Opus à l'effort le plus haut, quel que
-  soit le choix de l'étape ; l'agent sur Fable, `note` et `answers` gardent Fable
-  (le modèle de l'agent), `design-check` reste sur Opus ; jamais Fable de lui-même
-  (I-36).
+  fusionner, publier, ni pousser en force). **Express+ est juste un mode rapide** : le
+  modèle et l'effort de chaque action sont ceux des autres rythmes (son skill, le
+  choix de l'étape ou l'agent), ni plus chers ni plus lents ; jamais Fable de
+  lui-même (I-36).
 - **Dans les trois rythmes** : la note qui perd son ✓ (une pause `note`) est
   toujours tenue, en express aussi (I-67 ; en Express+, l'appli la revalide ensuite) ; de même la pause d'un ✓ d'étape
   retiré à la main (`withdrawn:<étape>`, F-102), relancée ou pas : l'appli arrête

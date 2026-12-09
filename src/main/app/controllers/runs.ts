@@ -64,9 +64,9 @@
  *  closeRuns ; l'appli relancée : par défaut) ; setExpress(agent, on: boolean | 'plus') : 'plus' l'y met (expressOn
  *  vrai aussi : pour les pauses, Express+ est l'express), true l'express seul, false le rythme par défaut ;
  *  expressPlusOn(agentId): boolean — l'agent est en Express+. Quitter Express+ retire de la file l'envoi seul de ses
- *  réponses qui n'est pas encore parti (queueStart(…, self) : celui de decide, controllers/vibecoder), jamais un envoi de l'utilisateur. startRun en Express+ : le modèle et l'effort de la course
- *  de note, design-check et answers passent par decidingModel de core/vibecoder (Opus à l'effort le plus haut, Fable
- *  gardé pour note et answers si l'agent l'a), après ceux du skill ou de l'agent ; les autres courses inchangées.
+ *  réponses qui n'est pas encore parti (queueStart(…, self) : celui de decide, controllers/vibecoder), jamais un envoi de l'utilisateur. Le modèle et l'effort d'une
+ *  course ne dépendent pas du rythme : en Express+ aussi, ceux du skill ou de l'agent (note 0.16.0-express-plus-sans-opus-max :
+ *  Express+ est juste un mode rapide).
  *  Les deux contrôles de la preuve (même note), tenus par l'appli et non par la consigne d'un skill :
  *  - la course Vérifier l'alignement (align) part avec, dans le contrôle de ses fichiers (bounds.frozen), les
  *    fichiers de tests d'invariants qui existaient au départ de la branche (isInvariantTest sur les fichiers du
@@ -112,7 +112,7 @@ import { EMPTY_LOG, runProgress, unreadAgents, type AgentConfig, type RunRights 
 import { agentList, vibeLang, type Config } from 'core/config';
 import type { PreparedImage } from 'core/conversation';
 import {
-  cutCommands, cutLine, decidingModel, denialLine, endNotice, fileDecision, GRACE_MS, headField, holdsPause, isInvariantTest, listSkill, LOCKING,
+  cutCommands, cutLine, denialLine, endNotice, fileDecision, GRACE_MS, headField, holdsPause, isInvariantTest, listSkill, LOCKING,
   lockCode, lockText, nextVibeMode, ownRun, parseQuestions, roleDefs, runEnv, runKey, runRules, skillModel, tmpLine, touched, touchedLine, unreadLine,
   noticedOnShow, remainingModules, runPhase, runSignal, runTasks, workState, type ActionDef, type Run, type RunState, type VibeMode, type WorkState,
 } from 'core/vibecoder';
@@ -380,10 +380,7 @@ export function startRun(
   signalFollow(agent.id);   // le robot clignote dès le départ
   const entry: AgentConfig = {
     ...agent, id: entryId(agent.id, key), name: `${agent.name} ~ ${def.id}`, sessionId: run.sessionId,
-    ...decidingModel({
-      actionId: def.id, expressPlus: expressPlusOn(agent.id), agentModel: agent.model,
-      model: skillModel(md) ?? agent.model, effort: headField(md, 'effort') || agent.effort,
-    }),
+    model: skillModel(md) ?? agent.model, effort: headField(md, 'effort') || agent.effort,
   };
   // Un processus neuf par course : rewind ramène au premier message de CELLE-CI.
   // Ses tâches de fond oubliées : celles d'une course précédente, tuée en route, la tiendraient en cours.

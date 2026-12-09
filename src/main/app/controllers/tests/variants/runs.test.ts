@@ -1798,7 +1798,7 @@ describe('le correctif express', () => {
 });
 
 // Express+ (note 0.16.0-express-plus) : un troisième rythme, en mémoire, oublié avec l'agent ; la course de note, design-check et
-// answers part sur le modèle et l'effort de decidingModel, les autres courses inchangées.
+// answers garde le modèle et l'effort du skill ou de l'agent, comme aux autres rythmes (note 0.16.0-express-plus-sans-opus-max).
 describe('Express+', () => {
   const agent = { id: 'a1' };
   // Une course de l'action `id` ; `model` : celui de l'agent (opus, effort high, dans config.json, sinon).
@@ -1853,8 +1853,8 @@ describe('Express+', () => {
     expect(expressOn('a1')).toBe(false);
   });
 
-  it('Express+ : la course design-check part sur opus, max', async () => {
-    expect(await run('design-check', '/vibecoder:conception fr out', 'plus', 'sonnet')).toMatchObject({ model: 'opus', effort: 'max' });
+  it('Express+ : la course design-check garde son modèle et son effort', async () => {
+    expect(await run('design-check', '/vibecoder:conception fr out', 'plus', 'sonnet')).toMatchObject({ model: 'sonnet', effort: 'high' });
   });
 
   it('express seul : la course design-check garde son modèle', async () => {
@@ -1865,16 +1865,12 @@ describe('Express+', () => {
     expect(await run('design-check', '/vibecoder:conception fr out', false, 'sonnet')).toMatchObject({ model: 'sonnet', effort: 'high' });
   });
 
-  it('Express+ : note et answers partent sur opus, max', async () => {
-    expect(await run('note', '/vibecoder:note fr out une note', 'plus', 'sonnet')).toMatchObject({ model: 'opus', effort: 'max' });
+  it('Express+ : note garde son modèle et son effort', async () => {
+    expect(await run('note', '/vibecoder:note fr out une note', 'plus', 'sonnet')).toMatchObject({ model: 'sonnet', effort: 'high' });
   });
 
-  it('Express+, l’agent sur Fable : note garde Fable (max), design-check reste sur opus', async () => {
-    expect(await run('note', '/vibecoder:note fr out une note', 'plus', 'fable')).toMatchObject({ model: 'fable', effort: 'max' });
-  });
-
-  it('Express+, l’agent sur Fable : design-check sur opus, jamais Fable de lui-même', async () => {
-    expect(await run('design-check', '/vibecoder:conception fr out', 'plus', 'fable')).toMatchObject({ model: 'opus', effort: 'max' });
+  it('Express+, l’agent sur Fable (le choix de l’utilisateur) : note garde Fable, effort inchangé', async () => {
+    expect(await run('note', '/vibecoder:note fr out une note', 'plus', 'fable')).toMatchObject({ model: 'fable', effort: 'high' });
   });
 
   it('Express+ : une autre course (forme) inchangée', async () => {

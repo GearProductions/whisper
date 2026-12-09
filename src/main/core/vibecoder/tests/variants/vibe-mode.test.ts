@@ -1,46 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decidingModel, holdsPause, nextVibeMode, selfChecks, selfDecides, selfValidates } from 'core/vibecoder';
-
-describe('decidingModel : le modèle des décisions d\'Express+', () => {
-  const o = { actionId: 'note', expressPlus: true, agentModel: 'sonnet', model: 'sonnet', effort: 'medium' };
-  const fable = 'claude-fable-5';
-
-  it('Express+, design-check sur sonnet medium : opus, max', () => {
-    expect(decidingModel({ ...o, actionId: 'design-check' })).toEqual({ model: 'opus', effort: 'max' });
-  });
-
-  it('Express+, note, l\'agent sur sonnet : opus, max', () => {
-    expect(decidingModel(o)).toEqual({ model: 'opus', effort: 'max' });
-  });
-
-  it('Express+, note, l\'agent sur Fable, étape sur low : Fable, max', () => {
-    expect(decidingModel({ ...o, agentModel: fable, model: 'haiku', effort: 'low' })).toEqual({ model: fable, effort: 'max' });
-  });
-
-  it('Express+, answers, l\'agent sur Fable : Fable, max', () => {
-    expect(decidingModel({ ...o, actionId: 'answers', agentModel: fable })).toEqual({ model: fable, effort: 'max' });
-    expect(decidingModel({ ...o, actionId: 'answers', agentModel: 'Fable' })).toEqual({ model: 'Fable', effort: 'max' });
-  });
-
-  it('Express+, design-check, l\'agent sur Fable : opus, max', () => {
-    expect(decidingModel({ ...o, actionId: 'design-check', agentModel: fable })).toEqual({ model: 'opus', effort: 'max' });
-  });
-
-  it('Express+, une autre action (forme) : inchangés', () => {
-    expect(decidingModel({ ...o, actionId: 'forme', agentModel: fable })).toEqual({ model: 'sonnet', effort: 'medium' });
-  });
-
-  it('hors Express+, note : inchangés', () => {
-    expect(decidingModel({ ...o, expressPlus: false })).toEqual({ model: 'sonnet', effort: 'medium' });
-    expect(decidingModel({ ...o, expressPlus: false, agentModel: fable })).toEqual({ model: 'sonnet', effort: 'medium' });
-  });
-
-  it('jamais Fable quand l\'agent n\'y est pas', () => {
-    for (const agentModel of ['', 'opus', 'sonnet', 'haiku'])
-      for (const actionId of ['note', 'answers', 'design-check'])
-        expect(decidingModel({ ...o, actionId, agentModel }).model).not.toMatch(/fable/i);
-  });
-});
+import { holdsPause, nextVibeMode, selfChecks, selfDecides, selfValidates } from 'core/vibecoder';
 
 const rest = { busy: false, live: 0, waiting: 0, questions: 0 };
 
