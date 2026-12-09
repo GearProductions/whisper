@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOutputName, parseChecklist, parseProof, parseQuestions, parseReading, newRequestCard, proofOf, questionsRule, toiCount, worktreeCard } from 'core/vibecoder';
+import { isOutputName, parseChecklist, parseProof, parseQuestions, parseReading, newRequestCard, proofOf, proofPasses, questionsRule, toiCount, worktreeCard } from 'core/vibecoder';
 
 const READING_FR = `# src/main/core/x/tests/invariants/x.test.ts
 
@@ -341,5 +341,43 @@ describe('toiCount : les rubriques [toi] d’un fichier de retour', () => {
 
   it('[toi] ailleurs qu’en titre : pas compté', () => {
     expect(toiCount('Voir [toi]\n### [toi] a\n## a [toi]\n')).toBe(0);
+  });
+});
+
+describe('proofPasses : la porte de la preuve des modules', () => {
+  const proved = (l: string) => `## [prouvé] ${l}\n\nMutant.\n`;
+  const toi = (l: string) => `## [toi] ${l}\n\nRaison.\n`;
+
+  it('tout prouvé, ou rien à prouver : vrai, Express+ ou non', () => {
+    for (const plus of [false, true]) {
+      expect(proofPasses(proved(L1) + proved(L2), [L1, L2], plus)).toBe(true);
+      expect(proofPasses('Rien à prouver.\n', [], plus)).toBe(true);
+      expect(proofPasses(null, [], plus)).toBe(true);
+    }
+  });
+
+  it('une rubrique [toi] : vrai en Express+, faux en express ou au rythme par défaut', () => {
+    expect(proofPasses(proved(L1) + toi(L2), [L1, L2], true)).toBe(true);
+    expect(proofPasses(proved(L1) + toi(L2), [L1, L2], false)).toBe(false);
+  });
+
+  it('une ligne sans rubrique, ou pas de preuve.md, Express+ : faux', () => {
+    expect(proofPasses(toi(L1), [L1, L2], true)).toBe(false);
+    expect(proofPasses(null, [L1], true)).toBe(false);
+  });
+
+  it('une étiquette inconnue, ou sans étiquette, Express+ : faux', () => {
+    expect(proofPasses(`## [vert] ${L1}\nx\n`, [L1], true)).toBe(false);
+    expect(proofPasses(`## ${L1}\nx\n`, [L1], true)).toBe(false);
+    expect(proofPasses(`## [] ${L1}\nx\n`, [L1], true)).toBe(false);
+  });
+
+  it('deux rubriques pour la même ligne : toutes doivent avoir une étiquette connue', () => {
+    expect(proofPasses(proved(L1) + toi(L1), [L1], true)).toBe(true);
+    expect(proofPasses(proved(L1) + `## [vert] ${L1}\nx\n`, [L1], true)).toBe(false);
+  });
+
+  it('[proved] en anglais, la ligne à l\'espace près, la rubrique d\'une autre ligne ignorée', () => {
+    expect(proofPasses(`## [proved] ${L1}\nm\n` + toi('Autre. → invariant'), [`  Lire   un autre fichier. → invariant `], true)).toBe(true);
   });
 });

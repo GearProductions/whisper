@@ -276,6 +276,38 @@ it('Express+ : le repère dit « Express+ », allumé, le même bouton ; un clic
   await m.unmount();
 });
 
+// L'avertissement d'Express+ (note 0.16.0-express-plus-validation-auto) : une ligne sous la ligne d'état, sans bouton.
+const risk = (page: HTMLElement) => page.querySelector<HTMLElement>('.vc-risk');
+
+it('Express+ : la ligne d\'avertissement sous la ligne d\'état, aucun bouton de plus', async () => {
+  const plain = await mount(creator({ express: true }), [], [], { a: act1(), on: false }, () => {});
+  const buttons = plain.page.querySelectorAll('button').length;
+  await plain.unmount();
+  const m = await mount(creator({ express: true, expressPlus: true }), [], [], { a: act1(), on: false }, () => {});
+  expect(s.expressPlusRisk).toMatch(/\S/);
+  expect(risk(m.page)!.textContent).toBe(s.expressPlusRisk);
+  expect(risk(m.page)!.querySelector('button, a, input')).toBeNull();
+  expect(risk(m.page)!.previousElementSibling).toBe(lines(m.page)[0].parentElement);   // sous la ligne d'état (sa ligne, avec le repère)
+  expect(m.page.querySelectorAll('button')).toHaveLength(buttons);
+  await m.unmount();
+});
+
+it('Express+ : l\'avertissement reste même sans ligne d\'état (relevé en erreur)', async () => {
+  const m = await mount(creator({ express: true, expressPlus: true, error: 'boom' as never }), [], [], null, () => {});
+  expect(lines(m.page)).toHaveLength(0);
+  expect(risk(m.page)).not.toBeNull();
+  await m.unmount();
+});
+
+it('Express seul, ou le rythme par défaut : pas de ligne d\'avertissement', async () => {
+  for (const view of [creator({ express: true }), creator()]) {
+    const m = await mount(view, [], [], { a: act1(), on: false }, () => {});
+    expect(risk(m.page)).toBeNull();
+    expect(m.page.textContent).not.toContain(s.expressPlusRisk);
+    await m.unmount();
+  }
+});
+
 it('Express est là note pas validée, pendant que le système enchaîne, action grisée ou absente, relevé en erreur ; absent sans onExpress', async () => {
   for (const vibe of [{ a: act1(), on: true }, { a: act1({ hidden: true }), on: false }, { a: act1({ disabled: 'x' }), on: false }, null]) {
     const m = await mount(creator({ steps: [{ id: 'note', status: 'current', facts: '' }] as never, vibe: vibe?.on, note: { filled: true, mark: 'none' } as never }), [], [], vibe, () => {});
@@ -429,6 +461,7 @@ it('pas de PR chargée, ou pas de rappel : pas de bouton', async () => {
 it('relecteur : toujours ni repère ni Express+, même dans une vue en Express+', async () => {
   const m = await mount(reviewer({ express: true, expressPlus: true } as never), [], [], null, () => {});
   expect(express(m.page)).toBeNull();
+  expect(risk(m.page)).toBeNull();
   expect(m.page.textContent).not.toMatch(/Express/);
   await m.unmount();
 });

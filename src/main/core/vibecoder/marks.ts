@@ -33,6 +33,8 @@
  *    validée puis changée : sa marque passe à la conception d'aujourd'hui (design) si celle-ci n'ajoute à la conception
  *    validée (validated : son texte retenu, null : pas retenu) que des textes de accepted (onlyAccepted) ; sinon,
  *    sans marque 'ok' sur la note, ou la marque déjà à jour : marks tel quel (le ✓ tombe : « modifiée depuis »).
+ *    La marque gardée garde son by (note 0.16.0-express-plus-validation-auto) : la note validée par l'appli en Express+
+ *    (by: 'system') reste « par le système » une fois complétée de réponses choisies ; validée à la main, sans by.
  *  - Un ✓ d'étape retiré à la main, enregistré : la cible 'withdrawn:<étape>' des marques porte l'empreinte du contenu
  *    dont la validation a été retirée (la Forme, les invariants, les modules).
  *    withdraw(marks: Marks, step: CheckedStep, hash: string | null): Marks — le retrait retenu pour ce contenu ; null :
@@ -103,13 +105,13 @@ export function designEnd(
 }
 
 // La note validée puis changée : son ✓ suit la conception d'aujourd'hui si le changement n'y ajoute que des textes
-// « Accepter » choisis par l'utilisateur (onlyAccepted de accepted) ; sinon marks tel quel.
+// « Accepter » choisis par l'utilisateur (onlyAccepted de accepted) ; sinon marks tel quel. Son by (système ou à la main) est gardé.
 export function keepNote(marks: Marks, { validated, design, accepted }: { validated: string | null; design: string; accepted: string[] }): Marks {
   const hash = blobSha(design);
   const mark = Object.hasOwn(marks, 'note') ? marks.note : undefined;
-  return mark?.verdict === 'ok' && mark.hash !== hash && validated !== null && onlyAccepted(validated, design, accepted)
-    ? setMark(marks, 'note', hash, 'ok')
-    : marks;
+  if (!(mark?.verdict === 'ok' && mark.hash !== hash && validated !== null && onlyAccepted(validated, design, accepted))) return marks;
+  const kept = setMark(marks, 'note', hash, 'ok');
+  return mark.by ? { ...kept, note: { ...kept.note, by: mark.by } } : kept;   // « par le système » reste tel (note 0.16.0-express-plus-validation-auto)
 }
 
 // Le retrait à la main de la validation d'une étape, retenu dans les marques (la cible 'withdrawn:<étape>') pour

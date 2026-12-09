@@ -16,12 +16,19 @@
  *  rubrique ; 'blocked' si une rubrique est [toi] ou pas prouvée ; 'ok' si chaque ligne de la note est prouvée.
  *  Elle ne lit que preuve.md et les lignes de la note, ni le code ni les tests : une preuve passée le reste quand le
  *  code change ensuite (une correction après l'essai à l'écran) ; seule une nouvelle course la remplace.
+ *  Express+ décide seul après la validation (note 0.16.0-express-plus-validation-auto, point 8 ; I-66 changée en
+ *  Express+ seulement) : proofPasses(md: string | null, lines: string[], expressPlus: boolean): boolean — la porte de
+ *  la preuve des modules : 'ok' ou 'none' de proofOf, à tous les rythmes ; en Express+ aussi quand chaque ligne de la
+ *  note a sa rubrique et que chacune est [prouvé] ou [toi] (l'étiquette [toi] telle que toiCount la lit) —
+ *  jamais une ligne sans rubrique, ni une rubrique sans étiquette ou sous une étiquette inconnue. proofOf ne change pas :
+ *  la ligne [toi] reste « non prouvée » dans le relevé. Elle ne lit pas la note : la décision de l'accepter non prouvée,
+ *  écrite sous sa ligne « → invariant », est l'affaire du skill vibe.
  *  Express+ (note 0.16.0-express-plus) : parseQuestions(md: string): VibeQuestion[] lit aussi la réponse recommandée
  *  d'une question (recommended) : la seule de ses réponses proposées marquée « (recommandé » ou « (recommended »
  *  hors du texte cité « … » (`- <réponse> (recommandé: <raison>)`, skill note ; `- **Accepter** (recommandé: <raison>)
  *  — *<où>* : « … »`, skill conception) ; aucune ou plusieurs : pas de recommended ; la réponse garde son texte.
  *  Ne connaît pas : le disque (textes passés), git, les skills.
- *  Utilisé par : core/vibecoder (journey, self-answers), app/controllers (vibecoder,
+ *  Utilisé par : core/vibecoder (journey : proofOf, proofPasses ; self-answers), app/controllers (vibecoder : proofPasses,
  *  worktrees, agents). */
 import path from 'node:path';
 import { okRef } from 'helpers';
@@ -153,28 +160,44 @@ export function toiCount(md: string): number {
 // preuve.md : une rubrique par ligne « → invariant » de la note, prouvée ([prouvé], [proved]) ou pour l'utilisateur ([toi]).
 // Le détail : le texte de la rubrique, jusqu'au titre suivant.
 export function parseProof(md: string): VibeProofLine[] {
-  const out: VibeProofLine[] = [];
-  const detail: string[][] = [];
+  return rubrics(md).map((r) => ({ line: r.line, proved: r.label === 'prouvé' || r.label === 'proved', detail: r.detail }));
+}
+
+// Le seul lecteur des rubriques `## [étiquette] <ligne>` de preuve.md : l'étiquette (undefined sans crochets), la ligne, le détail.
+function rubrics(md: string): { label: string | undefined; line: string; detail: string }[] {
+  const out: { label: string | undefined; line: string; detail: string[] }[] = [];
   for (const row of md.split(/\r?\n/)) {
     const h = /^##\s+(?:\[([^\]]*)\]\s*)?(.*?)\s*$/.exec(row);
-    if (h) {
-      out.push({ line: h[2], proved: h[1] === 'prouvé' || h[1] === 'proved', detail: '' });
-      detail.push([]);
-    } else if (out.length) detail[detail.length - 1].push(row);
+    if (h) out.push({ label: h[1], line: h[2], detail: [] });
+    else if (out.length) out.at(-1)!.detail.push(row);
   }
-  return out.map((r, i) => ({ ...r, detail: detail[i].join('\n').trim() }));
+  return out.map((r) => ({ ...r, detail: r.detail.join('\n').trim() }));
 }
+
+const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
 
 // L'état de la preuve pour les lignes « → invariant » de la note (leur texte) ; md null : pas de preuve.md.
 // Une ligne se compare à l'espace près ; une ligne n'est prouvée que si toutes ses rubriques le sont.
 export function proofOf(md: string | null, lines: string[]): VibeProof {
   if (!lines.length) return { state: 'none', lines: [] };
-  const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
-  const rubrics = md === null ? [] : parseProof(md);
+  const proof = md === null ? [] : parseProof(md);
   const got = lines.map((line): VibeProofLine & { found: boolean } => {
-    const mine = rubrics.filter((r) => norm(r.line) === norm(line));
+    const mine = proof.filter((r) => norm(r.line) === norm(line));
     return { line, proved: mine.length > 0 && mine.every((r) => r.proved), detail: (mine.find((r) => !r.proved) ?? mine[0])?.detail ?? '', found: mine.length > 0 };
   });
   const state = got.some((l) => !l.found) ? 'missing' : got.every((l) => l.proved) ? 'ok' : 'blocked';
   return { state, lines: got };
+}
+
+// La porte de la preuve des modules (step.validate, l'étape Modules faite) : voir l'en-tête ; en Express+, une rubrique [toi] passe.
+// Hors 'ok' et 'none', en Express+ : chaque ligne de la note a au moins une rubrique, toutes sous une étiquette connue.
+export function proofPasses(md: string | null, lines: string[], expressPlus: boolean): boolean {
+  const state = proofOf(md, lines).state;
+  if (state === 'ok' || state === 'none') return true;
+  if (!expressPlus || md === null) return false;
+  const all = rubrics(md);
+  return lines.every((line) => {
+    const mine = all.filter((r) => norm(r.line) === norm(line));
+    return mine.length > 0 && mine.every((r) => ['prouvé', 'proved', 'toi'].includes(r.label ?? ''));
+  });
 }

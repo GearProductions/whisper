@@ -94,7 +94,9 @@
  *    invariants, alignés (align.md sans rubrique [toi], toiCount) ou chaque cas validé à la main, et le premier commit
  *    fait ; sans ligne « → invariant » : comme avant ;
  *  - la preuve (proof : proofOf de outputs, preuve.md et les lignes « → invariant » de la note) : l'étape Modules n'est
- *    pas faite tant qu'elle n'est ni 'ok' ni 'none', quel que soit le rythme ; Prouver les invariants (prove) est sa
+ *    pas faite tant qu'elle n'est ni 'ok' ni 'none', quel que soit le rythme — sauf en Express+ (note
+ *    0.16.0-express-plus-validation-auto, point 8) : proofPasses de outputs, une rubrique [toi] passe aussi, jamais une
+ *    ligne sans rubrique ni une étiquette inconnue ; proof (le relevé) inchangé, la ligne [toi] non prouvée ; Prouver les invariants (prove) est sa
  *    prochaine action une fois chaque module commencé, avant Commiter les modules ; masquée sans ligne
  *    « → invariant » (ses faits le disent : « rien à prouver ») ; une preuve passée le reste quand le code change
  *    ensuite (un module corrigé, un commit de plus) : Prouver les invariants n'est pas reproposée ;
@@ -176,7 +178,8 @@
  *    (engineOn) ; jamais masqué (la CLI dit pourquoi elle refuse) ; ni note ni parcours ne lui sont demandés ;
  *  - les faits des étapes (facts) ne changent pas : le journal de la page les lit, l'infobulle du fil ne les dit plus.
  *  Express+ (note 0.16.0-express-plus) : expressPlus, recopié de l'entrée dans la vue (VibeView.expressPlus), n'y
- *  change rien d'autre (l'entrée porte aussi express vrai : pauses, revalidations et actions sont celles de l'express).
+ *  change rien d'autre (l'entrée porte aussi express vrai : pauses, revalidations et actions sont celles de l'express),
+ *  hormis la porte de la preuve de l'étape Modules (proofPasses, plus haut).
  *  Ne connaît pas : Electron, le disque, git, gh, si la pause est tenue (holdsPause de vibe-mode : journey dit où le
  *  parcours se tient, le contrôleur décide) (tout est passé ; `exists` dit si
  *  un chemin du dossier de l'agent existe ; les textes des tests, à la tête et à la base, sont lus par
@@ -191,7 +194,7 @@ import { DIRECT_ACTIONS, DIRECT_ONLY, EFFORT_LEVELS, prNumber, roleDefs, SKILL_M
 import { caseMarkState, caseTarget } from './case-marks';
 import { designState, markState, withdrawn, type Marks } from './marks';
 import { hasInvariantLines, noteDesign, parseNote } from './note';
-import { json, parseChecklist, parseQuestions, parseReading, proofOf, toiCount } from './outputs';
+import { json, parseChecklist, parseQuestions, parseReading, proofOf, proofPasses, toiCount } from './outputs';
 import { ELSEWHERE, onBase, onPr, placeReason, placeShown, type PlaceState } from './place';
 import { toPrepare } from './readings';
 import { canAssign, unassignable, type PrPeople } from './role';
@@ -446,9 +449,10 @@ export function vibeView(input: JourneyInput): VibeView {
   const unstarted = modules.some((m) => !m.started);
   const invLines = !!input.note && hasInvariantLines(input.note.text);
   // La preuve des invariants : preuve.md et les lignes « → invariant » de la note ; passée si elle est 'ok' (ou 'none' : rien à
-  // prouver). Elle ne dépend que d'eux : le code corrigé ensuite ne la périme pas.
-  const proof = proofOf(out('preuve.md'), (facts?.mustNot ?? []).filter((m) => m.mark === 'invariant').map((m) => m.text));
-  const proved = proof.state === 'ok' || proof.state === 'none';
+  // prouver), ou, en Express+, avec une rubrique [toi] (proofPasses). Elle ne dépend que d'eux : le code corrigé ensuite ne la périme pas.
+  const proofLines = (facts?.mustNot ?? []).filter((m) => m.mark === 'invariant').map((m) => m.text);
+  const proof = proofOf(out('preuve.md'), proofLines);
+  const proved = proofPasses(out('preuve.md'), proofLines, !!input.expressPlus);
 
   // Les tests de la branche (ceux qui ont des cas) : invariants et variants.
   const tests = input.tests.map((t) => ({ ...t, cases: caseTitles(t.text), lines: caseLines(t.text) })).filter((t) => t.cases.length);

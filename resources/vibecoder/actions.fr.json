@@ -27,7 +27,7 @@
     "needs": "none",
     "reads": true,
     "label": "Vérifier la conception",
-    "hint": "Un geste à part : vérifie la conception de la note, en une seule passe : cas oubliés, contradictions, cas limites des règles chiffrées, comportement inatteignable, ligne plutôt invariant ou variant ; ne valide jamais la note (sans rien de bloquant, Valider la note est proposé, et c'est vous qui validez) ni ne la modifie : ses suggestions vont au questionnaire.",
+    "hint": "Un geste à part : vérifie la conception de la note, en une seule passe : cas oubliés, contradictions, cas limites des règles chiffrées, comportement inatteignable, ligne plutôt invariant ou variant ; ne valide jamais la note (sans rien de bloquant, Valider la note est proposé, et c'est vous qui validez, ou l'appli elle-même en Express+) ni ne la modifie : ses suggestions vont au questionnaire.",
     "text": "/vibecoder:conception {{lang}} {{out}} note={{note}}"
   },
   {

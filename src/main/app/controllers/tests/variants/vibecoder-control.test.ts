@@ -1152,6 +1152,55 @@ describe('la validation des modules par la CLI attend la preuve', () => {
 
     expect(await validateModules()).toMatchObject({ ok: false });
   });
+
+  // La ligne laissée à l'utilisateur : ce que l'IA accepte non prouvé en Express+ (note 0.16.0-express-plus-validation-auto).
+  const TOI = () => `## [toi] ${line()}\n\nLe test reste vert sur chaque mutant essayé.\n`;
+  const plusRhythm = async () => {
+    const { setVibe } = await import('app/controllers');
+    setVibe({ express: 'plus' });
+    await settle();
+    await survey();
+  };
+
+  it('Express+, une rubrique [toi] : les modules sont validés', async () => {
+    await upToProof();
+    await plusRhythm();
+    write(path.join(out, 'preuve.md'), TOI());
+    await survey();
+
+    expect(await validateModules()).toMatchObject({ ok: true });
+    expect(checkOf('modules')).toMatchObject({ state: 'ok', by: 'system' });
+  });
+
+  it('Express+, une ligne de la note sans rubrique, ou une étiquette inconnue : refusé', async () => {
+    await upToProof();
+    await plusRhythm();
+    write(path.join(out, 'preuve.md'), '## [toi] Une ligne qui n’est pas dans la note.\n\nx\n');
+    await survey();
+    expect(await validateModules()).toMatchObject({ ok: false, error: { code: 'not-offered' } });
+    write(path.join(out, 'preuve.md'), TOI().replace('[toi]', '[vert]'));
+    await survey();
+    expect(await validateModules()).toMatchObject({ ok: false });
+    expect(checkOf('modules')?.state).not.toBe('ok');
+
+    // témoin : la ligne en [toi] passe, c'est bien la rubrique qui retenait
+    write(path.join(out, 'preuve.md'), TOI());
+    await survey();
+    expect(await validateModules()).toMatchObject({ ok: true });
+  });
+
+  it('express seul, ou le rythme par défaut, une rubrique [toi] : refusé', async () => {
+    await upToProof();
+    write(path.join(out, 'preuve.md'), TOI());
+    await survey();
+    expect(await validateModules()).toMatchObject({ ok: false });   // le rythme par défaut
+    await setExpress(true);
+    expect(await validateModules()).toMatchObject({ ok: false });   // express seul
+    expect(checkOf('modules')?.state).not.toBe('ok');
+
+    await plusRhythm();   // témoin : Express+ la laisse passer
+    expect(await validateModules()).toMatchObject({ ok: true });
+  });
 });
 
 /* ---- Les deux contrôles de l'appli : la course Vérifier l'alignement, la course Prouver les invariants ---- */
@@ -1496,7 +1545,8 @@ describe('Express+ : les réponses recommandées partent seules', () => {
     });
   }
 
-  it('la note validée : rien ne part', async () => {
+  // Après la validation aussi, Express+ décide seul (note 0.16.0-express-plus-validation-auto, point 8) : avant, rien ne partait.
+  it('la note validée : les réponses partent aussi, comme avant la validation', async () => {
     setup();
     await openPanel('a1');
     await plus();
@@ -1506,7 +1556,8 @@ describe('Express+ : les réponses recommandées partent seules', () => {
 
     expect(checkOf('note')?.state).toBe('ok');
     expect(turnsOf(NOTE).at(-1)!.done).toBe(true);
-    expect(answers()).toHaveLength(0);
+    expect(answers()).toHaveLength(1);
+    expect(answers()[0].text).toContain(MARK);
   });
 
   it('course finie en échec ou arrêtée : rien ne part', async () => {
@@ -1691,5 +1742,414 @@ describe('Express+ : les réponses recommandées partent seules', () => {
     await startNote();
     await ends(NOTE, `${RECOMMENDED}\n`);
     expect(answers()).toHaveLength(2);
+  });
+});
+
+/* ---- Express+ valide la note seul (note 0.16.0-express-plus-validation-auto) ---- */
+
+describe('Express+ : la note validée seule', () => {
+  const NOTE = '/vibecoder:note';
+  const ANSWERS = 'Réponses';
+  const CHECK = '/vibecoder:conception';
+  const CHAT = 'tu';   // le premier mot du message à la conversation (« tu as mal compris »)
+  const HELD = [NOTE, ANSWERS, CHECK, CHAT];
+  const OPEN = ['## 2. [important] Quelle couleur pour le bouton ?', 'Les deux se valent.', '- Le bouton bleu', '- Le bouton rouge'].join('\n');
+  beforeEach(() => { LONG.push(...HELD); });
+  afterEach(() => { LONG.splice(LONG.length - HELD.length, HELD.length); });
+  const turnsOf = (skill: string) => claude.turns.filter((t) => t.skill === skill);
+  const noteFile = () => fs.readFileSync(path.join(dir, NOTE_FILE), 'utf8');
+
+  async function rhythm(on: boolean | 'plus') {
+    const { setVibe } = await import('app/controllers');
+    setVibe({ express: on });
+    await settle();
+    await survey();
+  }
+  // Vérifier, comme la page la lance (sauf si une vérification est déjà en cours : lancée seule par l'appli).
+  async function startCheck() {
+    if (turnsOf(CHECK).some((t) => !t.done)) return;
+    const { runVibeAction } = await import('app/controllers');
+    expect(await runVibeAction('design-check', {})).toEqual({ ok: true });
+    await settle();
+  }
+  // La vérification en cours finit (après avoir écrit questions.md), puis deux relevés.
+  async function checkEnds(questions: string, ok = true) {
+    write(path.join(out, 'questions.md'), questions);
+    turnsOf(CHECK).at(-1)!.end(ok);
+    await settle();
+    await survey();
+    await survey();
+  }
+  async function check(questions = '') {
+    await startCheck();
+    await checkEnds(questions);
+  }
+  async function open() {
+    setup();
+    await openPanel('a1');
+  }
+  // Express+, la note validée seule : son moteur parti.
+  async function validatedAlone() {
+    await open();
+    await rhythm('plus');
+    await check();
+  }
+  // Le message de l'utilisateur à la conversation (tu as mal compris) : son tour dure ; la note change pendant ce temps.
+  async function chat() {
+    const { sendToAgent } = await import('app/controllers');
+    const { loadConfig } = await import('app/settings');
+    const { agentList } = await import('core/config');
+    const cfg = loadConfig();
+    expect(sendToAgent(agentList(cfg)[0], { text: 'tu as mal compris', images: [] }, cfg)).toEqual({ ok: true });
+    await settle();
+  }
+  async function chatEnds() {
+    turnsOf(CHAT).at(-1)!.end(true);
+    await settle();
+    await survey();
+    await survey();
+  }
+
+  it('Vérifier finie sans rien trouver : la note validée par le système, le moteur part', async () => {
+    await open();
+    await rhythm('plus');
+
+    await check();
+
+    expect(view().expressPlus).toBe(true);
+    expect(checkOf('note')).toMatchObject({ state: 'ok', by: 'system' });
+    expect(vibeTurns()).toHaveLength(1);
+  });
+
+  it('une question sans recommandée reste : pas validée', async () => {
+    await open();
+    await rhythm('plus');
+
+    await check(`${OPEN}\n`);
+
+    expect(turnsOf(CHECK).at(-1)!.done).toBe(true);   // témoin : la vérification est finie
+    expect(view().questions).toHaveLength(1);
+    expect(checkOf('note')?.state).not.toBe('ok');
+    expect(vibeTurns()).toHaveLength(0);
+  });
+
+  it('vérification en échec ou arrêtée : pas validée', async () => {
+    await open();
+    await rhythm('plus');
+    await startCheck();
+    await checkEnds('', false);
+    expect(turnsOf(CHECK).at(-1)!.done).toBe(true);
+    expect(checkOf('note')?.state).not.toBe('ok');
+
+    await startCheck();
+    const { vibeRunOp } = await import('app/controllers');
+    await vibeRunOp('design-check', 'stop');
+    await settle();
+    await survey();
+    await survey();
+
+    expect(turnsOf(CHECK)).toHaveLength(2);   // témoin : les deux sont finies, aucune relancée
+    expect(checkOf('note')?.state).not.toBe('ok');
+    expect(vibeTurns()).toHaveLength(0);
+  });
+
+  it('la note changée pendant la vérification : pas validée', async () => {
+    await open();
+    await rhythm('plus');
+    await startCheck();
+
+    write(path.join(dir, NOTE_FILE), REDESIGNED);
+    await checkEnds('');
+
+    expect(view().note?.verified).toBe('edited');
+    expect(checkOf('note')?.state).not.toBe('ok');
+    expect(vibeTurns()).toHaveLength(0);
+  });
+
+  for (const [name, on] of [['express seul', true], ['le rythme par défaut', false]] as const) {
+    it(`${name} : jamais validée seule`, async () => {
+      await open();
+      await rhythm(on);
+
+      await check();
+      await check();
+
+      expect(view().note?.verified).toBe('clean');
+      expect(checkOf('note')?.state).not.toBe('ok');
+      expect(vibeTurns()).toHaveLength(0);
+    });
+  }
+
+  it('passé en Express+, la note \'clean\' : validée, le moteur part', async () => {
+    await open();
+    await check();
+    expect(view().note?.verified).toBe('clean');
+    expect(checkOf('note')?.state).not.toBe('ok');
+
+    await rhythm('plus');
+    await survey();
+
+    expect(checkOf('note')).toMatchObject({ state: 'ok', by: 'system' });
+    expect(vibeTurns()).toHaveLength(1);
+  });
+
+  it('passé en Express+, la note \'edited\' : pas validée', async () => {
+    await open();
+    await check();
+    write(path.join(dir, NOTE_FILE), REDESIGNED);
+    await survey();
+
+    await rhythm('plus');
+    await survey();
+
+    expect(view().note?.verified).toBe('edited');
+    expect(checkOf('note')?.state).not.toBe('ok');
+    expect(vibeTurns()).toHaveLength(0);
+  });
+
+  it('quitté Express+ avant le relevé : pas validée', async () => {
+    await open();
+    await rhythm('plus');
+    await startCheck();
+    write(path.join(out, 'questions.md'), '');
+    turnsOf(CHECK).at(-1)!.end(true);
+    await settle();
+
+    await rhythm(false);
+    await survey();
+
+    expect(view().note?.verified).toBe('clean');
+    expect(checkOf('note')?.state).not.toBe('ok');
+    expect(vibeTurns()).toHaveLength(0);
+  });
+
+  it('validée seule : la conception retenue, le fichier de la note intact', async () => {
+    await open();
+    const before = noteFile();
+    await rhythm('plus');
+
+    await check();
+
+    const { blobSha, noteDesign, versionName } = await import('core/vibecoder');
+    expect(checkOf('note')).toMatchObject({ state: 'ok', by: 'system' });
+    expect(noteFile()).toBe(before);
+    const kept = versionName(blobSha(noteDesign(NOTE_TEXT)))!;
+    expect(fs.readFileSync(path.join(out, kept), 'utf8')).toBe(noteDesign(NOTE_TEXT));
+  });
+
+  it('validée seule puis complétée de réponses choisies : le ✓ garde « par le système »', async () => {
+    await validatedAlone();
+    expect(checkOf('note')).toMatchObject({ state: 'ok', by: 'system' });
+    write(path.join(out, 'questions.md'), `## 1. Une question ?\n- ${ACCEPT}\n- **Refuser** — *Ce que ça fait* : « ${ACCEPT_LINE} »\n`);
+    await survey();
+    const { runVibeAction } = await import('app/controllers');
+    expect(await runVibeAction('answers', { answers: [ACCEPT] })).toEqual({ ok: true });
+    await settle();
+
+    write(path.join(dir, NOTE_FILE), NOTE_TEXT.replace('- un essai\n', `- un essai\n${ACCEPT_LINE}\n`));
+    await survey();
+    await survey();
+
+    expect(checkOf('note')).toMatchObject({ state: 'ok', by: 'system' });
+  });
+
+  it('✓ perdu par un message à la conversation : rien pendant le tour, la vérification part une fois le tour fini, une seule fois', async () => {
+    await validatedAlone();
+    await endEngine();
+    const before = conceptions();
+    await chat();
+
+    write(path.join(dir, NOTE_FILE), REDESIGNED);
+    await survey();
+    await survey();
+    expect(checkOf('note')?.state).toBe('changed');
+    expect(conceptions()).toBe(before);   // le tour travaille encore
+
+    await chatEnds();
+    expect(conceptions()).toBe(before + 1);
+    await survey();
+    await survey();
+    expect(conceptions()).toBe(before + 1);   // une seule fois
+  });
+
+  it('sa fin sans rien trouver : revalidée ; le moteur repart s\'il enchaînait', async () => {
+    await validatedAlone();   // son tour dure : il enchaîne
+    write(path.join(dir, NOTE_FILE), REDESIGNED);
+    await survey();
+    await survey();
+    expect(view().pause).toBe('note');
+    expect(await halted()).toBe(true);
+    await endEngine();
+    const turns = vibeTurns().length;
+
+    await survey();   // la conversation libre : la vérification part seule
+    await checkEnds('');
+
+    expect(checkOf('note')).toMatchObject({ state: 'ok', by: 'system' });
+    expect(vibeTurns()).toHaveLength(turns + 1);
+  });
+
+  it('sa fin sans rien trouver : revalidée ; le moteur reste arrêté s\'il ne tournait pas', async () => {
+    await validatedAlone();
+    await endEngine();   // son tour fini : hors Vibe
+    const turns = vibeTurns().length;
+    write(path.join(dir, NOTE_FILE), REDESIGNED);
+    await survey();
+    await survey();
+
+    await checkEnds('');
+
+    expect(checkOf('note')).toMatchObject({ state: 'ok', by: 'system' });
+    expect(vibeTurns()).toHaveLength(turns);
+  });
+
+  it('hors d\'Express+ : le ✓ perdu ne lance aucune vérification', async () => {
+    await open();
+    await rhythm(true);
+    await validateNote();
+    await endEngine();
+    const before = conceptions();
+
+    write(path.join(dir, NOTE_FILE), REDESIGNED);
+    await survey();
+    await survey();
+
+    expect(checkOf('note')?.state).toBe('changed');
+    expect(conceptions()).toBe(before);
+  });
+
+  it('✓ perdu par une course note : la seule vérification en chaîne', async () => {
+    await validatedAlone();
+    await endEngine();
+    const before = conceptions();
+    const { runVibeAction } = await import('app/controllers');
+    expect(await runVibeAction('note', { text: 'un autre bouton' })).toEqual({ ok: true });
+    await settle();
+
+    write(path.join(dir, NOTE_FILE), REDESIGNED);
+    await survey();
+    expect(conceptions()).toBe(before);   // la course travaille encore
+    write(path.join(out, 'questions.md'), '');
+    turnsOf(NOTE).at(-1)!.end(true);
+    await settle();
+    await survey();
+    await survey();
+    await survey();
+
+    expect(conceptions()).toBe(before + 1);
+
+    await checkEnds('');   // la fin de la vérification en chaîne : revalidée, aucune seconde vérification
+
+    expect(checkOf('note')).toMatchObject({ state: 'ok', by: 'system' });
+    expect(conceptions()).toBe(before + 1);
+  });
+
+  it('la vérification lancée seule en échec : pas relancée, même conception', async () => {
+    await validatedAlone();
+    await endEngine();
+    const before = conceptions();
+    write(path.join(dir, NOTE_FILE), REDESIGNED);
+    await survey();
+    await survey();
+    expect(conceptions()).toBe(before + 1);
+
+    await checkEnds('', false);
+    await survey();
+    await survey();
+
+    expect(conceptions()).toBe(before + 1);
+    expect(checkOf('note')?.state).not.toBe('ok');
+    // témoin : une autre conception, la vérification repart
+    write(path.join(dir, NOTE_FILE), REDESIGNED.replace('- un essai\n', '- un essai\n- encore une ligne\n'));
+    await survey();
+    await survey();
+    expect(conceptions()).toBe(before + 2);
+  });
+
+  // Après la validation : une question posée par l'orchestrateur (le moteur) ou une action (note 0.16.0-express-plus-validation-auto, point 8).
+  describe('après la validation, une question de l\'orchestrateur', () => {
+    const MARK = 'décidé seul par l\'agent (Express+)';
+    const RECOMMENDED = ['## 1. [important] Où ranger le fichier ?', 'Le fichier doit vivre quelque part.',
+      '- Dans le projet', '- Dans les données de l’appli (recommandé: rien n’est écrit dans le projet)'].join('\n');
+    const answers = () => turnsOf(ANSWERS);
+    // Le moteur tourne ; il pose sa question (questions.md) pendant son tour, qui finit ensuite.
+    async function asks(questions: string) {
+      write(path.join(out, 'questions.md'), questions);
+      await survey();
+      await survey();
+    }
+
+    it('Express+, la note validée, une question recommandée : rien pendant le tour, puis les réponses envoyées seules, une seule fois', async () => {
+      await validatedAlone();
+      await asks(`${RECOMMENDED}\n`);
+      expect(view().questions).toHaveLength(1);   // témoin : la question est au relevé
+      expect(answers()).toHaveLength(0);          // le tour du moteur travaille encore
+
+      await endEngine();
+      await survey();
+      await survey();
+
+      expect(answers()).toHaveLength(1);
+      expect(answers()[0].text).toContain(`Dans les données de l’appli (recommandé: rien n’est écrit dans le projet) — ${MARK}`);
+      expect(checkOf('note')?.state).toBe('ok');
+    });
+
+    it('Express+, la note validée, une question sans recommandée : rien', async () => {
+      await validatedAlone();
+      await asks(`${OPEN}\n`);
+      await endEngine();
+      await survey();
+
+      expect(view().questions).toHaveLength(1);
+      expect(answers()).toHaveLength(0);
+    });
+
+    it('express seul, la note validée, une question recommandée : rien', async () => {
+      await open();
+      await rhythm(true);
+      await validateNote();
+      await asks(`${RECOMMENDED}\n`);
+      await endEngine();
+      await survey();
+
+      expect(view().questions).toHaveLength(1);
+      expect(answers()).toHaveLength(0);
+    });
+
+    it('les mêmes réponses déjà envoyées seules : pas de second envoi, le questionnaire attend', async () => {
+      await validatedAlone();
+      await asks(`${RECOMMENDED}\n`);
+      await endEngine();
+      await survey();
+      expect(answers()).toHaveLength(1);
+      write(path.join(out, 'questions.md'), `${RECOMMENDED}\n`);   // la course n'a rien retiré
+      turnsOf(ANSWERS).at(-1)!.end(true);
+      await settle();
+      await survey();
+      await survey();
+
+      expect(answers()).toHaveLength(1);
+    });
+
+    it('quitté Express+ avant la fin du tour : rien ne part', async () => {
+      await validatedAlone();
+      await asks(`${RECOMMENDED}\n`);
+      await rhythm(true);
+      await endEngine();
+      await survey();
+
+      expect(answers()).toHaveLength(0);
+    });
+  });
+
+  it('step.validate sur la note, en Express+ : refusée', async () => {
+    await open();
+    await rhythm('plus');
+
+    const res = await ask('step.validate', { step: 'note', verdict: 'ok' });
+    await survey();
+
+    expect(res.ok).toBe(false);
+    expect(checkOf('note')?.state).not.toBe('ok');
   });
 });
