@@ -1,5 +1,5 @@
-// Variants de Ici (pr-here) : le refus après une modification indexée et avec des modifications
-// déjà au relevé, déplacé de invariants/pr-place.test.ts, qui garde le témoin « propre » et un refus.
+// Variants de Ici (pr-here) : le refus après une modification indexée, déplacé de
+// invariants/pr-place.test.ts, qui garde le témoin « propre » et un refus.
 // Sur le vrai principal et le décor commun, comme pr-place.test.ts (le dépôt d'essai reste local).
 import fs from 'node:fs';
 import path from 'node:path';

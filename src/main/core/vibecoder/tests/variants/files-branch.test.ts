@@ -31,10 +31,10 @@ const reviewed = { ...created, flow: 'review' as const };
 describe('codeFile : un fichier de la branche par son id b<i> dans le dernier relevé, jamais par un chemin', () => {
   // Les formes d'id forgées (un rang négatif ne compte pas depuis la fin, un zéro devant ne fait pas b01 de b1, un hors liste, le chemin), en Créer et en Relire.
   it.each([
-    ['créer', created, 'b-1'], ['créer', created, 'b01'],
-    ['relire', reviewed, 'b9'], ['relire', reviewed, reviewed.files[0].path], ['relire', reviewed, 'b../../etc/passwd'],
-    ['relire', reviewed, 'b/etc/passwd'], ['relire', reviewed, 'b-1'], ['relire', reviewed, 'b01'],
-  ] as const)('en %s, %s : rien', (_, view, id) => {
+    ['créer', 'b-1', created], ['créer', 'b01', created],
+    ['relire', 'b9', reviewed], ['relire', reviewed.files[0].path, reviewed], ['relire', 'b../../etc/passwd', reviewed],
+    ['relire', 'b/etc/passwd', reviewed], ['relire', 'b-1', reviewed], ['relire', 'b01', reviewed],
+  ] as const)('en %s, %s : rien', (_, id, view) => {
     expect(codeFile(view, id)).toBeNull();
   });
 });

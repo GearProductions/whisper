@@ -5,8 +5,7 @@
 // d'un commit (note 0.13.0) : lus par git ; un fichier que change la branche (`b<i>`), lu
 // avec at comme un fichier de module, supprimé : text null et at, sans veilleur.
 // Puis (0.15.0), déplacés de invariants/module-code.test.ts : la forme du relevé, l'id de la
-// note (Créer, Relire), l'id du dossier d'un module, un autre fichier ou l'accordéon replié,
-// et le refus d'Enregistrer renvoyé à la page par sorte de course.
+// note en Relire, un autre fichier ou l'accordéon replié.
 // Puis (0.15.0, note ecran-statuts) le menu de diff de la vue IDE : at.validations, le texte du fichier à la validation
 // de chaque étape (la liste de sa marque, puis validated/<empreinte>), null : absent de la liste, une étape illisible
 // absente ; un fichier supprimé (`r<i>`) : lu par git seul, text null, Enregistrer refusé, rien en Relire.

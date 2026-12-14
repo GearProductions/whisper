@@ -103,7 +103,10 @@ describe('le sélecteur, la palette et les robots des agents', () => {
 });
 
 describe('la page des réglages', () => {
-  it('six catégories de réglages', () => {
+  it('mêmes catégories, réglages, informations et commandes dans les deux langues', () => {
+    for (const key of ['settingsCategory', 'settingLabel', 'settingInfo', 'settingRun', 'settingInfoValue'] as const) {
+      expect(Object.keys(t('en')[key]).sort()).toEqual(Object.keys(t('fr')[key]).sort());
+    }
     expect(Object.keys(t('fr').settingsCategory)).toHaveLength(6);
   });
 
@@ -262,6 +265,7 @@ describe('la revue essentielle', () => {
   it('les phrases, les libellés de Préparer la revue et ceux des vues : non vides, et propres à chaque langue', () => {
     const texts = (g: object): string[] => Object.values(g).flatMap((v) => (typeof v === 'object' ? texts(v) : typeof v === 'string' ? [v] : []));
     const [fr, en] = [texts(t('fr').essentialReview), texts(t('en').essentialReview)];
+    expect(fr.length).toBe(en.length);
     for (const s of [...fr, ...en]) expect(s.length).toBeGreaterThan(3);
     expect(fr).not.toEqual(en);
   });

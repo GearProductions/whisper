@@ -1073,16 +1073,10 @@ describe('la validation des modules par la CLI attend la preuve', () => {
 
   // La ligne laissée à l'utilisateur : ce que l'IA accepte non prouvé en Express+ (note 0.16.0-express-plus-validation-auto).
   const TOI = () => `## [toi] ${line()}\n\nLe test reste vert sur chaque mutant essayé.\n`;
-  const plusRhythm = async () => {
-    const { setVibe } = await import('app/controllers');
-    setVibe({ express: 'plus' });
-    await settle();
-    await survey();
-  };
 
   it('Express+, une rubrique [toi] : les modules sont validés', async () => {
     await upToProof();
-    await plusRhythm();
+    await setExpress('plus');
     write(path.join(out, 'preuve.md'), TOI());
     await survey();
 
@@ -1632,12 +1626,6 @@ describe('Express+ : la note validée seule', () => {
   const turnsOf = (skill: string) => claude.turns.filter((t) => t.skill === skill);
   const noteFile = () => fs.readFileSync(path.join(dir, NOTE_FILE), 'utf8');
 
-  async function rhythm(on: boolean | 'plus') {
-    const { setVibe } = await import('app/controllers');
-    setVibe({ express: on });
-    await settle();
-    await survey();
-  }
   // Vérifier, comme la page la lance (sauf si une vérification est déjà en cours : lancée seule par l'appli).
   async function startCheck() {
     if (turnsOf(CHECK).some((t) => !t.done)) return;
@@ -1664,7 +1652,7 @@ describe('Express+ : la note validée seule', () => {
   // Express+, la note validée seule : son moteur parti.
   async function validatedAlone() {
     await open();
-    await rhythm('plus');
+    await setExpress('plus');
     await check();
   }
   // Le message de l'utilisateur à la conversation (tu as mal compris) : son tour dure ; la note change pendant ce temps.
@@ -1685,7 +1673,7 @@ describe('Express+ : la note validée seule', () => {
 
   it('Vérifier finie sans rien trouver : la note validée par le système, le moteur part', async () => {
     await open();
-    await rhythm('plus');
+    await setExpress('plus');
 
     await check();
 
@@ -1700,7 +1688,7 @@ describe('Express+ : la note validée seule', () => {
     expect(view().note?.verified).toBe('clean');
     expect(checkOf('note')?.state).not.toBe('ok');
 
-    await rhythm('plus');
+    await setExpress('plus');
     await survey();
 
     expect(checkOf('note')).toMatchObject({ state: 'ok', by: 'system' });
@@ -1710,7 +1698,7 @@ describe('Express+ : la note validée seule', () => {
   it('validée seule : la conception retenue, le fichier de la note intact', async () => {
     await open();
     const before = noteFile();
-    await rhythm('plus');
+    await setExpress('plus');
 
     await check();
 
@@ -1789,7 +1777,7 @@ describe('Express+ : la note validée seule', () => {
 
   it('hors d\'Express+ : le ✓ perdu ne lance aucune vérification', async () => {
     await open();
-    await rhythm(true);
+    await setExpress(true);
     await validateNote();
     await endEngine();
     const before = conceptions();
@@ -1890,7 +1878,7 @@ describe('Express+ : la note validée seule', () => {
 
     it('express seul, la note validée, une question recommandée : rien', async () => {
       await open();
-      await rhythm(true);
+      await setExpress(true);
       await validateNote();
       await asks(`${RECOMMENDED}\n`);
       await endEngine();
@@ -1918,7 +1906,7 @@ describe('Express+ : la note validée seule', () => {
     it('quitté Express+ avant la fin du tour : rien ne part', async () => {
       await validatedAlone();
       await asks(`${RECOMMENDED}\n`);
-      await rhythm(true);
+      await setExpress(true);
       await endEngine();
       await survey();
 

@@ -286,13 +286,16 @@ describe('buildMessage : l\'effort', () => {
   const withAction = (efforts = EFFORT_LEVELS, model: string | null = 'opus') => ({ ...ctx, view: { ...view, actions: [shown(efforts, model)] } });
   const RELIRE = '/vibecoder:relire {{lang}}';
 
-  it.each<[string, () => unknown, unknown]>([
-    ['EFFORT_LEVELS : la liste du menu de l\'agent, sans « par défaut »', () => EFFORT_LEVELS, ['low', 'medium', 'high', 'xhigh', 'max']],
-    ['un effort proposé : <skill>--<modèle conseillé>--<effort>', () => build(RELIRE, { effort: 'max' }, withAction()), { text: '/vibecoder:relire--opus--max fr' }],
-    ['un effort et un autre modèle : <skill>--<modèle choisi>--<effort>', () => build(RELIRE, { model: 'haiku', effort: 'xhigh' }, withAction()), { text: '/vibecoder:relire--haiku--xhigh fr' }],
-    ['un effort et un modèle hors des choix : le modèle ignoré, l\'effort sur le conseillé', () => build(RELIRE, { model: 'fable', effort: 'low' }, withAction()), { text: '/vibecoder:relire--opus--low fr', ignored: ['model'] }],
-  ])('%s', (_, actual, expected) => {
-    expect(actual()).toEqual(expected);
+  it('EFFORT_LEVELS : la liste du menu de l\'agent, sans « par défaut »', () => {
+    expect(EFFORT_LEVELS).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+  });
+
+  it.each<[string, { model?: string; effort: string }, { text: string; ignored?: string[] }]>([
+    ['un effort proposé : <skill>--<modèle conseillé>--<effort>', { effort: 'max' }, { text: '/vibecoder:relire--opus--max fr' }],
+    ['un effort et un autre modèle : <skill>--<modèle choisi>--<effort>', { model: 'haiku', effort: 'xhigh' }, { text: '/vibecoder:relire--haiku--xhigh fr' }],
+    ['un effort et un modèle hors des choix : le modèle ignoré, l\'effort sur le conseillé', { model: 'fable', effort: 'low' }, { text: '/vibecoder:relire--opus--low fr', ignored: ['model'] }],
+  ])('%s', (_, args, expected) => {
+    expect(build(RELIRE, args, withAction())).toEqual(expected);
   });
 
   it('pas d\'effort : le nom d\'aujourd\'hui', () => {
