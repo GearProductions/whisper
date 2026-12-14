@@ -288,9 +288,14 @@
  *  modules : la porte de la preuve est proofPasses de core/vibecoder (preuve.md et les lignes « → invariant » du dernier
  *  relevé) ; en Express+ une rubrique [toi] passe, jamais une rubrique absente ni une étiquette inconnue ; hors
  *  d'Express+, 'ok' ou 'none' seulement, comme avant.
+ *  L'appli enchaîne les étapes (note 0.16.0-appli-enchaine-etapes), en créateur : chaque relevé, après pauseVibe, donne
+ *  la main au moteur (engineStep de controllers/engine) ; Reprendre (l'action vibe), quel que soit le geste (l'écran,
+ *  la CLI, la file, drive à la validation de la note) : aucun message à la conversation, startAction rend ok et le mode
+ *  passe en route (vibeStart), le relevé qui suit lance la course suivante ; son gabarit ne part plus qu'avec un réveil
+ *  (controllers/engine). autoStart, le départ commun des lancements seuls, est exporté pour le moteur.
  *  Ne connaît pas : la page (seulement ses canaux), la fenêtre, le jeton du socket.
  *  Utilisé par : app/ipc (runVibeAction, vibeRunOp, draftVibe, dropOnArtifacts), app/menus, controllers/conversation,
- *  controllers/runs, controllers/agents et controllers/module-code
+ *  controllers/engine (autoStart, startAction, validateVibe), controllers/runs, controllers/agents et controllers/module-code
  *  (lastView), controllers/artifacts et controllers/artifact-ops (lastView),
  *  controllers/commands (startAction, runDirect, editDraft, surveyAgent), controllers/agents (surveyQuiet),
  *  controllers/my-prs (fromGh). */
@@ -307,7 +312,7 @@ import { START, type CommandError } from 'core/commands';
 import {
   acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTarget, hasComment, keepNote, noteDesign, parseQuestions, proofPasses, selfAnswers, selfChecks, selfDecides, selfValidates, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
   CHECKED, filesText, parseFiles, stepChecks, stepContents, validateStep, versionName, withdraw, withdrawn, type CheckedStep, type FileBlobs, type Marks, type StepContent, type StepFiles,
-  blockedBy, BRANCH_CHANGES, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
+  blockedBy, BRANCH_CHANGES, GH_MS, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
 } from 'core/vibecoder';
 import { draftText, isVerdict } from 'shared/review';
 import { findEditor } from 'technicals/editor';
@@ -328,6 +333,7 @@ import { surveyMyPrs } from './my-prs';
 import { dropTodo, markIssues, markTodo, openTodo, todoSourceOf, todoView } from './todo';
 import { createWorktree } from './recipe';
 import { SOCKET_DOWN, screenSend, socketDown } from './socket';
+import { engineStep } from './engine';
 import { expressOn, expressPlusOn, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
 import { openChild, prWorktreeReady, removeWorktreeChild, showWorktree, syncWorktrees, wantWorktree, worktreeParent, worktreeState } from './worktrees';
 
@@ -335,7 +341,6 @@ const VIBE_MS = 4000;          // le relevé régulier, panneau visible
 const THROTTLE_MS = 1000;      // au plus un relevé par seconde
 const TARGET_MAX = 300;        // une remarque du brouillon de revue : sa cible…
 const REMARK_MAX = 5000;       // … et son texte
-const GH_MS = 60_000;          // une réponse de gh vaut 60 s
 
 const ERRORS: Record<VibeLang, Record<MessageError | 'agent' | 'action' | 'args' | 'noGit' | 'notRepo' | 'worktree' | 'socket' | 'heavyPieces' | 'noteOnBase', string>> = {
   fr: {
@@ -1027,6 +1032,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   viewBlobs.set(view, blobs);
   if (role === 'create') {
     pauseVibe(agent, view);   // la pause tenue arrête le moteur, comme le bouton Arrêter
+    engineStep(agent, view, cfg);   // le moteur en route : le geste suivant (course, validation des modules, réveil du modèle)
     drive(agent, view, cfg);
     chain(agent, view, cfg);
     decide(agent, view, cfg);
@@ -1052,7 +1058,7 @@ function chain(agent: AgentConfig, view: VibeView, cfg: Config) {
 
 // Le départ commun des trois lancements seuls (chain, decide, drive) : l'action lancée comme un clic, retenue par une course : en
 // file (self : l'envoi seul d'Express+) ; la demande `pending` est effacée si elle est partie, retenue ou refusée autrement que « grisée ».
-function autoStart(agent: AgentConfig, def: ActionDef, args: VibeArgs, view: VibeView, cfg: Config, pending: Set<string>, self?: true) {
+export function autoStart(agent: AgentConfig, def: ActionDef, args: VibeArgs, view: VibeView, cfg: Config, pending: Set<string>, self?: true) {
   const sent = startAction(agent, def, args, view, cfg);
   const held = (sent.reason === 'busy' || sent.reason === 'changing') && sent.by;
   if (held) queueStart(agent, def.id, args, held, self);
@@ -1279,7 +1285,8 @@ export function startAction(
     if ('error' in ready) return { ok: false, error: ready.error, invalid: true };
     outgoing = ready.message;
   }
-  const sent = ownRun(def) ? startRun(agent, def, outgoing, cfg, runModule(def.id, args, view.modules)) : sendToAgent(agent, outgoing, cfg);
+  // Reprendre (vibe) : aucun message à la conversation, le mode passe en route (afterStart) et le relevé suivant lance la course (engineStep).
+  const sent = def.id === 'vibe' ? { ok: true } : ownRun(def) ? startRun(agent, def, outgoing, cfg, runModule(def.id, args, view.modules)) : sendToAgent(agent, outgoing, cfg);
   // Toutes les vérifications (pas une seule relancée) : la ponytail review part avec elles, en même temps (même verrou de
   // lecture) ; déjà en cours, startRun la refuse (same) : pas en double. C'est l'appli qui la lance, pas le skill par la CLI.
   if (sent.ok && def.id === 'checks' && args.check === undefined) {

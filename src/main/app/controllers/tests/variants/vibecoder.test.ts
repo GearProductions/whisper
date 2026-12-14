@@ -857,8 +857,9 @@ describe('0.11.0 : invariants existants et courses', () => {
     expect(vibeStore().marks.a1 ?? {}).toEqual({});   // hors Vibe : aucun ✓ donné
     expect(await runVibeAction('vibe', {})).toEqual({ ok: true });
     await settle();
-    expect(fake.messages[0]).toBe(`/vibecoder:vibe fr ${out}`);
-    // Un relevé neuf précède le départ (surveyAgent) : celui qui porte le mode Vibe arrive un peu après.
+    expect(fake.messages).toEqual([]);   // Reprendre n'envoie rien à la conversation : le mode passe en route, l'appli enchaîne au relevé
+    // Aucun tour de conversation ne le signale plus : le relevé qui porte le mode Vibe est celui qu'on demande.
+    await (await import('app/controllers')).refreshVibe({ now: true });
     await vi.waitFor(() => expect(vibes().some((v) => v?.vibe === true)).toBe(true), { timeout: slow(3000), interval: 50 });
     expect(vibeStore().marks.a1 ?? {}).toEqual({});   // en cours : la note faite n'est pas validée à la place de l'utilisateur
     setVibe({ vibe: false });

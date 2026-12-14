@@ -27,9 +27,21 @@
  *  d'une question (recommended) : la seule de ses réponses proposées marquée « (recommandé » ou « (recommended »
  *  hors du texte cité « … » (`- <réponse> (recommandé: <raison>)`, skill note ; `- **Accepter** (recommandé: <raison>)
  *  — *<où>* : « … »`, skill conception) ; aucune ou plusieurs : pas de recommended ; la réponse garde son texte.
+ *  L'appli enchaîne les étapes (note 0.16.0-appli-enchaine-etapes) : la lecture des fichiers de retour, pour engine.
+ *  returnTags(name: string, text: string): { toi: number; agent: number } — les points étiquetés `[toi]` et `[agent]`
+ *  d'un fichier de retour : align.md, preuve.md, ponytail.md, review.md (chaque titre `##` ou ligne de liste qui commence
+ *  par son étiquette, après sa marque et, pour ponytail.md, l'adresse `<fichier>:L<ligne>` qui la précède) ; ci.md (ses titres `##` seuls, un par check en échec : la première ligne est
+ *  l'état, ciState) ; checks.json (le detail de chaque contrôle en erreur seulement : un ok ou un avertissement porte
+ *  aussi [agent], il ne compte pas) ; un nom inconnu ou un JSON illisible : { toi: 0, agent: 0 }.
+ *  stayedGreen(md: string, created: string[]): string[] — les lignes « → invariant » (le texte de leur rubrique) dont la
+ *  rubrique [toi] de preuve.md dit qu'un test est resté vert dans un fichier que la branche crée : sa ligne fixe
+ *  `vert : <fichier>` (`en` : `green: <file>`, skill prouver), le fichier parmi created ; un autre [toi] (pas de test,
+ *  rouge sur la copie intacte, aucun mutant qui compte, un fichier d'avant la branche) : absent.
+ *  ciState(md: string): 'ok' | 'ko' | 'pending' | null — l'état que dit la première ligne de ci.md (✓, ✗, ⏳, après son
+ *  étiquette) ; aucun des trois : null.
  *  Ne connaît pas : le disque (textes passés), git, les skills.
- *  Utilisé par : core/vibecoder (journey : proofOf, proofPasses ; self-answers), app/controllers (vibecoder : proofPasses,
- *  worktrees, agents). */
+ *  Utilisé par : core/vibecoder (journey : proofOf, proofPasses ; self-answers ; engine : returnTags, stayedGreen,
+ *  ciState), app/controllers (vibecoder : proofPasses, worktrees, agents). */
 import path from 'node:path';
 import { okRef } from 'helpers';
 import type { ReadingCase, VibeCheck, VibeProof, VibeProofLine, VibeQuestion } from 'shared/bridge';
@@ -200,4 +212,43 @@ export function proofPasses(md: string | null, lines: string[], expressPlus: boo
     const mine = all.filter((r) => norm(r.line) === norm(line));
     return mine.length > 0 && mine.every((r) => ['prouvé', 'proved', 'toi'].includes(r.label ?? ''));
   });
+}
+
+// Les points [toi] et [agent] d'un fichier de retour : voir l'en-tête.
+// Un point : un titre `##`, ou une ligne de liste, qui commence par son étiquette (après l'adresse `<fichier>:L<ligne>` de ponytail.md).
+const POINT = /^(?:##\s+|\s*(?:[-*+]|\d+[.)])\s+(?:\S+:L\d+\s+)?)\[(toi|agent)\]/;
+const TITLE = /^##\s+\[(toi|agent)\]/;
+const TAG = /^\s*\[(toi|agent)\]/;
+
+export function returnTags(name: string, text: string): { toi: number; agent: number } {
+  const tags: string[] = [];
+  if (name === 'checks.json') {
+    const items = json(text)?.items;
+    for (const c of Array.isArray(items) ? items as ({ ok?: unknown; level?: unknown; detail?: unknown } | null)[] : []) {
+      // en erreur seulement : ni level ok ni warning, et sans level, ok faux (comme journey)
+      const fails = c?.level === 'error' || (c?.level !== 'ok' && c?.level !== 'warning' && c?.ok === false);
+      const tag = fails && typeof c?.detail === 'string' ? TAG.exec(c.detail)?.[1] : undefined;
+      if (tag) tags.push(tag);
+    }
+  } else if (['align.md', 'preuve.md', 'ponytail.md', 'review.md', 'ci.md'].includes(name)) {
+    const re = name === 'ci.md' ? TITLE : POINT;
+    for (const line of text.split(/\r?\n/)) { const tag = re.exec(line)?.[1]; if (tag) tags.push(tag); }
+  }
+  return { toi: tags.filter((t) => t === 'toi').length, agent: tags.filter((t) => t === 'agent').length };
+}
+
+// Les lignes « → invariant » dont un test est resté vert dans un fichier que la branche crée (preuve.md) : voir l'en-tête.
+// La ligne fixe, seule sur la sienne : `vert : <fichier>` (`green: <file>`), le fichier entre accents graves ou non.
+const GREEN = /^\s*(?:vert|green)\s*:\s*`?([^\s`]+)`?\s*$/;
+
+export function stayedGreen(md: string, created: string[]): string[] {
+  const lines = rubrics(md).filter((r) => r.label === 'toi' && r.detail.split('\n').some((l) => created.includes(GREEN.exec(l)?.[1] ?? '')));
+  return [...new Set(lines.map((r) => r.line))];
+}
+
+// L'état de la CI que dit la première ligne de ci.md : voir l'en-tête.
+export function ciState(md: string): 'ok' | 'ko' | 'pending' | null {
+  const first = md.split(/\r?\n/).find((l) => l.trim());
+  const mark = first?.replace(TAG, '').trim()[0];
+  return mark === '✓' ? 'ok' : mark === '✗' ? 'ko' : mark === '⏳' ? 'pending' : null;
 }

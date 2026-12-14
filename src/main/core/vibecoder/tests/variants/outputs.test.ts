@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { isOutputName, parseChecklist, parseProof, parseQuestions, parseReading, newRequestCard, proofOf, proofPasses, questionsRule, toiCount, worktreeCard } from 'core/vibecoder';
+import {
+  ciState, isOutputName, newRequestCard, parseChecklist, parseProof, parseQuestions, parseReading, proofOf, proofPasses, questionsRule, returnTags,
+  stayedGreen, toiCount, worktreeCard,
+} from 'core/vibecoder';
 
 const READING_FR = `# src/main/core/x/tests/invariants/x.test.ts
 
@@ -379,5 +382,113 @@ describe('proofPasses : la porte de la preuve des modules', () => {
 
   it('[proved] en anglais, la ligne à l\'espace près, la rubrique d\'une autre ligne ignorée', () => {
     expect(proofPasses(`## [proved] ${L1}\nm\n` + toi('Autre. → invariant'), [`  Lire   un autre fichier. → invariant `], true)).toBe(true);
+  });
+});
+
+describe('returnTags : les points [toi] et [agent] d’un fichier de retour', () => {
+  const NONE = { toi: 0, agent: 0 };
+
+  it('align.md, deux ## [toi] et un ## [agent] : 2 et 1', () => {
+    expect(returnTags('align.md', '## [toi] a\nx\n## [agent] b\ny\n## [toi] c\nz\n')).toEqual({ toi: 2, agent: 1 });
+  });
+
+  it('« Aligné. » seul : 0 et 0', () => {
+    expect(returnTags('align.md', 'Aligné.\n')).toEqual(NONE);
+  });
+
+  it('ponytail.md, des remarques en liste : comptées, l’adresse avant l’étiquette comprise', () => {
+    const md = '- [agent] a\n* [toi] b\n1. [agent] c\n- src/x.ts:L12 [agent] — delete: d — e\n- src/y.ts:L3 [toi] — note: f\n\nnet: -4 lines possible.\n';
+    expect(returnTags('ponytail.md', md)).toEqual({ toi: 2, agent: 3 });
+    expect(returnTags('ponytail.md', 'Déjà sobre. On livre.\n')).toEqual(NONE);
+  });
+
+  it('preuve.md et review.md : leurs titres ##, un [prouvé] n’est ni l’un ni l’autre', () => {
+    expect(returnTags('preuve.md', '## [prouvé] a\nx\n## [toi] b\ny\n')).toEqual({ toi: 1, agent: 0 });
+    expect(returnTags('review.md', '## [agent] a\nx\n')).toEqual({ toi: 0, agent: 1 });
+  });
+
+  it('une étiquette ailleurs qu’en début de point : pas comptée', () => {
+    expect(returnTags('align.md', 'Voir [toi]\n### [toi] a\n## a [toi]\n- a [agent]\n')).toEqual(NONE);
+  });
+
+  it('checks.json, un ok [agent] et une erreur [toi] : toi 1, agent 0', () => {
+    const items = [
+      { name: 'a', ok: true, level: 'ok', detail: '[agent] Tout passe.' },
+      { name: 'b', ok: false, level: 'error', detail: '[toi] Un test échoue.' },
+      { name: 'c', ok: true, level: 'warning', detail: '[agent] Un avertissement.' },
+    ];
+    expect(returnTags('checks.json', JSON.stringify({ items, time: 1 }))).toEqual({ toi: 1, agent: 0 });
+  });
+
+  it('checks.json, une erreur [agent], ou sans level (ok faux) : comptée', () => {
+    const items = [{ name: 'a', ok: false, level: 'error', detail: '[agent] x' }, { name: 'b', ok: false, detail: '[agent] y' }];
+    expect(returnTags('checks.json', JSON.stringify({ items }))).toEqual({ toi: 0, agent: 2 });
+  });
+
+  it('checks.json illisible, sans items, ou un nom inconnu : 0 et 0', () => {
+    expect(returnTags('checks.json', 'pas du json')).toEqual(NONE);
+    expect(returnTags('checks.json', '{"items":3}')).toEqual(NONE);
+    expect(returnTags('checks.json', JSON.stringify({ items: [null, { name: 'a', level: 'error' }] }))).toEqual(NONE);
+    expect(returnTags('inconnu.md', '## [toi] a\n')).toEqual(NONE);
+  });
+
+  it('ci.md : la première ligne [agent] ✓ : 0 et 0 ; deux ## [agent] : 2', () => {
+    expect(returnTags('ci.md', '[agent] ✓ 3/3 checks\n')).toEqual(NONE);
+    expect(returnTags('ci.md', '[agent] ✗ 1/3 checks\n\n## [agent] a\ncause\n\n## [agent] b\ncause\n')).toEqual({ toi: 0, agent: 2 });
+  });
+
+  it('ci.md : les listes ne comptent pas, seulement les ##', () => {
+    expect(returnTags('ci.md', '✗ 1/2\n- [toi] a\n## [toi] b\n')).toEqual({ toi: 1, agent: 0 });
+  });
+});
+
+describe('stayedGreen : un test resté vert dans un fichier que la branche crée', () => {
+  const LINE = 'Lire un autre fichier. → invariant';
+  const FILE = 'src/core/tests/invariants/hello.test.ts';
+  const green = (label: string, line = LINE, file = FILE) => `## [${label}] ${line}\n\nLe test reste vert sur le mutant.\nvert : ${file}\n`;
+
+  it('un [toi] avec « vert : » sur un fichier créé : sa ligne', () => {
+    expect(stayedGreen(green('toi'), [FILE])).toEqual([LINE]);
+  });
+
+  it('le même sur un fichier d’avant la branche : rien', () => {
+    expect(stayedGreen(green('toi'), ['src/autre.test.ts'])).toEqual([]);
+    expect(stayedGreen(green('toi'), [])).toEqual([]);
+  });
+
+  it('un [toi] sans ligne « vert : » (pas de test, aucun mutant) : rien', () => {
+    expect(stayedGreen(`## [toi] ${LINE}\n\nAucun mutant ne compte.\n`, [FILE])).toEqual([]);
+  });
+
+  it('« green: » en anglais : reconnu', () => {
+    expect(stayedGreen(green('toi').replace('vert :', 'green:'), [FILE])).toEqual([LINE]);
+  });
+
+  it('un [prouvé] avec cette ligne : rien (seule une rubrique [toi] compte)', () => {
+    expect(stayedGreen(green('prouvé'), [FILE])).toEqual([]);
+  });
+
+  it('le fichier entre accents graves, plusieurs lignes dont une seule verte', () => {
+    const md = `## [toi] A → invariant\n\nvert : \`${FILE}\`\n\n## [toi] B → invariant\n\nvert : src/ancien.test.ts\n`;
+    expect(stayedGreen(md, [FILE])).toEqual(['A → invariant']);
+  });
+
+  it('« vert : » au milieu d’une phrase : pas la ligne fixe', () => {
+    expect(stayedGreen(`## [toi] ${LINE}\n\nIl est vert : ${FILE}\n`, [FILE])).toEqual([]);
+  });
+});
+
+describe('ciState : l’état de la première ligne de ci.md', () => {
+  it('✓ ok, ✗ ko, ⏳ pending, après l’étiquette', () => {
+    expect(ciState('[agent] ✓ 3/3 checks\n')).toBe('ok');
+    expect(ciState('[agent] ✗ 1/3 checks\n\n## [agent] a\n')).toBe('ko');
+    expect(ciState('[agent] ⏳ 2 en cours\n')).toBe('pending');
+    expect(ciState('✓ 1/1\n')).toBe('ok');
+  });
+
+  it('une autre première ligne, ou vide : null', () => {
+    expect(ciState('')).toBeNull();
+    expect(ciState('Tout va bien\n')).toBeNull();
+    expect(ciState('\n[agent] voir plus bas ✓\n')).toBeNull();
   });
 });

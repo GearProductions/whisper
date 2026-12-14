@@ -12,7 +12,7 @@
  *  réponses en Express+), renderer/core/vibecoder (questions : plusAnswers). */
 import type { VibeLang, VibeQuestion } from 'shared/bridge';
 
-const MARK: Record<VibeLang, string> = {
+export const MARK: Record<VibeLang, string> = {
   fr: " — décidé seul par l'agent (Express+)",
   en: ' — decided by the agent alone (Express+)',
 };
