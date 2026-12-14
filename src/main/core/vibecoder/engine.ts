@@ -77,8 +77,6 @@ export type EngineInput = {
 };
 
 const WAIT: EngineMove = { kind: 'wait' };
-// gh répond avec jusqu'à 60 s de retard (controllers/vibecoder l'importe).
-export const GH_MS = 60_000;
 const DENIED = /^\s*(?:Appels refusés|Calls denied)/;
 const OUTSIDE = /Failure outside the ticket|Échec hors du ticket/i;
 const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
@@ -94,7 +92,12 @@ export function engineMove(o: EngineInput): EngineMove {
 
   const start = (action: string, green?: string[]): EngineMove => ({ kind: 'start', action, ...(green && { green }) });
   const wake = (why: EngineWake, key: string, about: string): EngineMove => (memory.woke === key ? WAIT : { kind: 'wake', why, key, about });
-  const out = (name: string) => view.outputs[name];
+  // Un ci.md écrit avant le départ de la dernière course ci n'est pas le sien (elle a fini sans le réécrire) : absent.
+  const lastCi = runs.filter((r) => r.id === 'ci').sort((a, b) => b.since - a.since)[0];
+  const out = (name: string) => {
+    const f = view.outputs[name];
+    return name === 'ci.md' && f && lastCi && f.time < lastCi.since ? undefined : f;
+  };
   const points = (name: string) => { const f = out(name); return f && { ...returnTags(name, f.text), time: f.time }; };
 
   // La dernière course finie depuis le départ du moteur (la plus récente d'abord à fin égale).
@@ -165,7 +168,7 @@ export function engineMove(o: EngineInput): EngineMove {
       const open = proof.lines.filter((l) => !l.proved && !(o.expressPlus && decidedLines.has(l.line))).map((l) => l.line);
       if (o.expressPlus && proofPasses(md, lines, true) && !open.length) return { kind: 'validate' };
       const created = view.invariants.filter((f) => f.base === null).map((f) => f.path);
-      const green = stayedGreen(md, created).map(norm);
+      const green = stayedGreen(md!, created).map(norm);
       const had = (l: string) => memory.green.some((g) => norm(g) === norm(l));
       if (open.length && open.every((l) => green.includes(norm(l)) && !had(l))) return start('align', open);
       // en chemin (align, puis read-invariants, puis prove) : la ligne a déjà été reprise

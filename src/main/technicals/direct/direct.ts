@@ -242,6 +242,7 @@ export function directRunner({ dir, out, prefix, launch = launchFile }: { dir: s
       }
       const pushed = await run('git', ['push', '-u', 'origin', 'HEAD']);
       if (pushed.exit !== 0) return result(false, first(pushed, 'git push failed.'));
+      fs.mkdirSync(out, { recursive: true });
       const v = await run('gh', ['pr', 'view', '--json', 'number,url,title,state', '--', branch]);
       const card = v.exit === 0 ? parse(v.stdout) : null;
       let pr: { number: number; url: string; title: string };
@@ -249,7 +250,6 @@ export function directRunner({ dir, out, prefix, launch = launchFile }: { dir: s
         pr = { number: card.number, url: String(card.url ?? ''), title: String(card.title ?? '') };
       } else {
         const file = path.join(out, 'pr-body.md');
-        fs.mkdirSync(out, { recursive: true });
         fs.writeFileSync(file, body);
         const c = await run('gh', ['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body-file', file]);
         if (c.exit !== 0) return result(false, first(c, 'gh pr create failed.'));
@@ -257,7 +257,6 @@ export function directRunner({ dir, out, prefix, launch = launchFile }: { dir: s
         if (!link) return result(false, 'gh pr create gave no PR link.');
         pr = { number: Number(link[1]), url: link[0], title };
       }
-      fs.mkdirSync(out, { recursive: true });
       fs.writeFileSync(path.join(out, 'pr.json'), `${JSON.stringify(pr)}\n`);
       return result(true, `#${pr.number} ${pr.url}`);
     },
