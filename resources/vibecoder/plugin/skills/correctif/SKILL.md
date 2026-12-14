@@ -20,7 +20,7 @@ Stop and say why, changing nothing, when you are not on the base branch (`git br
 
 ## 3. The work
 
-1. **Test**: a red test first, for what the request asks (`tests/variants/` where the project keeps them, `AGENTS.md`). Run it: it fails because the code is missing or wrong, not for a typo. It never skips this.
+1. **Test**: a red test first, for what the request asks (`tests/variants/` where the project keeps them, `AGENTS.md`: read `AGENTS.md` only if absent from your context). Run it: it fails because the code is missing or wrong, not for a typo. It never skips this.
 2. **Code**: the simplest code that makes it pass; the test run again, green.
 3. **Checks**: the project's checks from `AGENTS.md` (typecheck, tests, invariants, lint — each one it has), each run as `<prefix> <command>`, the prefix exactly as given, none of your own. Fix what fails; never open the PR before all are green.
 4. **PR**: `git add` the files you changed (never `-A`), `git commit -m` with the project's commit convention, `git push -u origin HEAD`, then `gh pr create --base <name> --head <branch> --title <title> --body <body>`: the title and description follow the project's convention (`.claude/skills/gear-commit-message/SKILL.md`, `pr` case, if present), no link to a note. A PR already open for the branch (`gh pr view`) is kept.

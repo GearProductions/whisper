@@ -1451,12 +1451,14 @@ conversation ; note `0.9.0-actions-independantes.md`).
 
   Compromis accepté : une forme tordue que Claude Code ne découpe pas (`bash
   -c "…"`, `env`, `npx`) peut passer ; les agents et les skills sont les nôtres,
-  et le vrai rempart reste les bornes de fichiers ci-dessous. Les
-  `permissions.allow` des réglages de l'utilisateur s'ajoutent, `ask` vaut un
-  refus, `deny` l'emporte ; ses `additionalDirectories` ne sont pas repris. Un
-  crochet `PreToolUse`
+  et le vrai rempart reste les bornes de fichiers ci-dessous. Une course ne
+  charge que les réglages du projet (`settingSources` : `project`) : les règles de
+  l'utilisateur (`permissions.allow` et `deny` de `~/.claude/settings.json` et de
+  `.claude/settings.local.json`) n'y jouent pas, ni ses `additionalDirectories` ;
+  seuls les droits de l'appli et les réglages du projet jugent (la conversation
+  garde les siens). Un crochet `PreToolUse`
   (`core/vibecoder/bounds`), que l'appli donne au SDK pour la course et ses
-  sous-agents, borne les outils de fichiers, avant les règles de l'utilisateur :
+  sous-agents, borne les outils de fichiers :
   lecture dans le projet, les sorties de l'agent, le plugin de VibeCoder et le
   dossier d'artefacts du projet (s'il existe et n'est pas un lien : un artefact
   rangé depuis le dépôt principal se lit aussi depuis un worktree ; il reste
@@ -2306,7 +2308,7 @@ créateur ; le relecteur, F-101) :
    module, ou un fixup, rangés par l'agent ; en historique simple, un seul commit
    pour tout le code : le dev génère, relit, ajuste, et laisse les commits à la
    fin). *Générer* d'un module en génère un seul
-   (avec `ponytail`, la même boucle que *Générer les modules* pour un seul : son
+   (avec `au-plus-simple`, la même boucle que *Générer les modules* pour un seul : son
    diff relu, les défauts corrigés, le typage et ses tests relancés jusqu'au vert,
    dans sa course ; sans commit), au choix de l'agent qui le demande par la CLI. Plus de
    *Valider → commit → suivant* ni de *Commiter* par module (0.13.0 :
@@ -3156,7 +3158,7 @@ Un seul écran (F-92) :
    d'invariants, une correction par l'alignement de la preuve comprise, F-100),
    premier commit,
    modules (confiés à un agent, ou au-delà de 4 modules de code à des agents Sonnet
-   en parallèle, avec `ponytail`), *Prouver les invariants*, puis *Commiter les
+   en parallèle, avec `au-plus-simple`), *Prouver les invariants*, puis *Commiter les
    modules*, vérifications (la ponytail review comprise ; un échec corrigé :
    cette vérification seule relancée, en commit ordinaire en historique simple),
    fixups (sautés en historique simple : rien à replier), PR, CI suivie jusqu'au vert (un échec : un commit de correction
@@ -3537,7 +3539,7 @@ l'agent appelle quand il a besoin d'un journal ou d'une relance, et
 ou d'en arrêter une — hors du moteur, seulement à la demande de l'utilisateur ; le moteur arrêté ou à une pause, rien ; il se reprend par l'action `vibe`, *Reprendre* à l'écran)
 — ils ne coûtent rien tant
 qu'on ne les appelle pas —, et rien n'est écrit dans les projets pour eux.
-Ils s'appuient sur les skills du projet et de l'utilisateur quand ils
+Ils s'appuient sur les skills du projet et du plugin (jamais ceux de l'utilisateur) quand ils
 existent (`gear-prompt-specs-to-feature-note`, `gear-commit-message`,
 `gear-fix-up`, `ponytail`, `ponytail-review`) : ils en suivent les
 instructions, sinon le guide du dépôt (`docs/dev_guide/`), sinon les leurs.
@@ -3566,7 +3568,8 @@ commit chacun (un seul, avec son argument `module`, que l'écran ne propose
 plus) ; en historique simple (voir l'étape Modules), un seul commit pour tout le code,
 puis des commits ordinaires. **Le mode** se lit dans la convention de commit du
 projet : les mots « Historique simple » (« Simple history ») dans `AGENTS.md` ou
-`CLAUDE.md`, que lisent `commiter-modules`, `commit-preparer`, `appliquer-revue`,
+`CLAUDE.md` (déjà dans le contexte de la course ; `AGENTS.md` n'est relu que s'il
+n'y est pas), que cherchent `commiter-modules`, `commit-preparer`, `appliquer-revue`,
 `fixups`, `pr` et `vibe` ; sans eux, tout comme avant.
 **La note et la base** : les skills reçoivent, quand le gabarit les passe (F-97),
 `note=<chemin>` et `base=<réf>` après `{{out}}` et ne cherchent pas ; sinon
@@ -3603,7 +3606,7 @@ options se comprennent sans relire le code, la recommandée marquée
 « (recommandé) » avec sa raison en quelques mots.
 Un agent du plugin, Sonnet à effort élevé : `developpeur` (un module de la
 Forme, ou, pour au plus 4 modules de code, tous à la suite dans l'ordre de la Forme, chacun
-avec ses variants rouges avant son code ; il part du squelette — il le remplit, ne le recrée pas —, `ponytail` préchargé, ses
+avec ses variants rouges avant son code ; il part du squelette — il le remplit, ne le recrée pas —, `au-plus-simple` préchargé, ses
 variants d'abord, puis aussi ses fonctions complexes et son code technique — cas
 limites, bornes, erreurs, concurrence —, le typecheck et les tests de son module
 seulement, rien de commité), lancé par `modules` (Opus · élevé), qui relit

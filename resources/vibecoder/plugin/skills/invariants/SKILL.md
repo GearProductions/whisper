@@ -15,7 +15,7 @@ allowed-tools: "Read, Glob, Grep, Write, Edit"
 ## Read first
 
 - The note: `note=` if given, else under `docs/tickets/` the file named like the branch (`git branch --show-current`; `<type>/<name>` → `docs/tickets/<type>/<name>.md`, on the disk even if git ignores it), else the one the branch adds or changes (`git diff --name-only <base>...HEAD -- docs/tickets`, base: `git symbolic-ref --short refs/remotes/origin/HEAD`, else `origin/main`, `origin/master`, `main` or `master`, the first that exists, `git rev-parse --verify -q <ref>`). Its « Ce que ça ne doit pas faire » lines marked `→ invariant` are the tests to write (one already covered by an existing test → skip it, say so). Its « Forme »: the names of the modules and what they do; the signatures to call are in the skeletons *Poser la forme* wrote in the code, and their headers.
-- `AGENTS.md`, if present: where invariants live, how they are written (e.g. an « Écrire un invariant » section), the language of code and comments, the test commands, the protected folders.
+- What `AGENTS.md` (in your context; read it only if absent) says: where invariants live, how they are written (e.g. an « Écrire un invariant » section), the language of code and comments, the test commands, the protected folders.
 - The guide (`docs/dev_guide/*.html`) §3.1 to §3.6, if present.
 - Two or three existing invariant tests: their style, harness and helpers — reuse them.
 
@@ -29,7 +29,7 @@ allowed-tools: "Read, Glob, Grep, Write, Edit"
 - Titles are sentences (an `it` title; a Rust fn name such as `a_token_is_never_logged`). Setup, action and checks separated by a blank line; explicit names; one assertion per fact.
 - Where: the module's `tests/invariants/` folder, or what `AGENTS.md` says; cross-module ones in the root `tests/invariants/`. File header: what it guards (the note line, the project's invariant id such as `I-12`), and that it is protected: if it fails, fix the code.
 - Call the signatures of the skeletons that *Poser la forme* posed. A skeleton missing: pose it as the Forme says — path, file header, signature, a body that fails (`throw new Error('not implemented')`, `todo!()`, `raise NotImplementedError`). No implementation. In a compiled language, never leave the test suite uncompilable.
-- Apply the `ponytail` skill (`.claude/skills/ponytail/SKILL.md` of the project, if present) to helpers and harness — reuse, no new dependency — never to the cases.
+- Apply the `ponytail` skill (`.claude/skills/ponytail/SKILL.md` of the project, else the plugin's copy, `${CLAUDE_SKILL_DIR}/../au-plus-simple/SKILL.md`) to helpers and harness — reuse, no new dependency — never to the cases.
 - Existing invariant files are protected: change one only if the note changes that invariant, and say so. A new case added to an existing file will not be corrected later (the alignment and the proof of the invariants leave those files alone, a case that stays green goes up to the user as `[toi]`): put the ticket's invariants in a **new file**, preferably.
 - Nothing in the background: this run ends when you answer, and a command still running is lost. Never set `run_in_background`, never end the `Bash` command with `&`, never answer « still running ». A long command (the mutants, a full test run) runs in the foreground, in batches that each fit under Bash's maximum timeout (600000 ms): split by file or by mutant, run the batches one after the other. What did not run (batches left, mutants not tried) is named in the answer, never implied.
 

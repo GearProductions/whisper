@@ -14,7 +14,7 @@ allowed-tools: Read, Glob, Grep, Write
 
 ## Which commands
 
-From `AGENTS.md` (its commands section), read with `Read`, and nowhere else: no fallback on manifests (`package.json`, `Cargo.toml`…), only the commands written there count. Only these kinds, each one if `AGENTS.md` has it:
+From `AGENTS.md` (its commands section, already in your context: read `AGENTS.md` only if absent from your context), and nowhere else: no fallback on manifests (`package.json`, `Cargo.toml`…), only the commands written there count. Only these kinds, each one if `AGENTS.md` has it:
 - `typecheck` — the type check (`npm run typecheck`, `tsc`, `cargo check`, `mypy`…);
 - `tests` — the whole test suite;
 - `invariants` — the invariant tests alone, when the project has a command for them;

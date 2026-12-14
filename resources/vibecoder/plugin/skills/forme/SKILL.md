@@ -12,7 +12,7 @@ allowed-tools: "Read, Glob, Grep, Write, Edit"
 
 The note: `note=` if given, else under `docs/tickets/` the file named like the branch (`git branch --show-current`; `<type>/<name>` → `docs/tickets/<type>/<name>.md`, on the disk even if git ignores it), else the one the branch adds or changes (`git diff --name-only <base>...HEAD -- docs/tickets`, base: `git symbolic-ref --short refs/remotes/origin/HEAD`, else `origin/main`, `origin/master`, `main` or `master`, the first that exists, `git rev-parse --verify -q <ref>`). None → say so and stop.
 
-Read first: the note; `AGENTS.md` if present (layers, module layout, naming, barrels, imports); the guide's §2 « La forme : dans la note et en tête des fichiers », §4.1 and A.2 if the repo has it (`docs/dev_guide/*.html`); the « Forme » of the project's previous notes (their layout only: the typed signatures they repeat now live in the skeletons); the code the note touches (`Grep`, `Glob`): reuse what exists before creating a module.
+Read first: the note; what `AGENTS.md` (in your context; read it only if absent) says of layers, module layout, naming, barrels, imports; the guide's §2 « La forme : dans la note et en tête des fichiers », §4.1 and A.2 if the repo has it (`docs/dev_guide/*.html`); the « Forme » of the project's previous notes (their layout only: the typed signatures they repeat now live in the skeletons); the code the note touches (`Grep`, `Glob`): reuse what exists before creating a module.
 
 ## Write the skeletons, then the « Forme » section of the note
 

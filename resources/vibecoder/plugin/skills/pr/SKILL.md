@@ -16,7 +16,7 @@ allowed-tools: "Read, Glob, Grep, Write, Bash(git push -u origin HEAD), Bash(git
 
 Base: `base=` if given, else `git symbolic-ref --short refs/remotes/origin/HEAD` (e.g. `origin/main`), else the first of `origin/main`, `origin/master` that `git rev-parse --verify` finds; its name is the part after `origin/`. Stop and say why when:
 - you are on the base branch;
-- `fixup!`, `squash!` or `amend!` commits remain in `<base>..HEAD`: fold them first (this check is skipped when the project declares a simple history: the words « Historique simple » / « Simple history » in its commit convention, `AGENTS.md` or `CLAUDE.md` — no fold is asked);
+- `fixup!`, `squash!` or `amend!` commits remain in `<base>..HEAD`: fold them first (this check is skipped when the project declares a simple history: the words « Historique simple » / « Simple history » in its commit convention, `AGENTS.md` or `CLAUDE.md`, in your context; read `AGENTS.md` only if absent — no fold is asked);
 - tracked files have uncommitted changes (`git status --porcelain --untracked-files=no`): they would be missing from the PR.
 
 ## 2. Push
