@@ -3650,8 +3650,8 @@ qui tournent dans la conversation de l'agent (`charger-pr`, `nouvelle-demande`,
 `lire-invariants` : Sonnet à effort moyen, retenu par un banc (tests Rust de
 workflows-tester, tests TypeScript de whisper) : 79/90, contre 84/90 pour
 Opus à effort moyen, 1,8 fois plus cher ; Haiku écarté. Sans sous-contexte,
-chacun dans sa course (F-115) : `modules`, `module`,
-`appliquer-revue` sur leur modèle ; `note`, `forme` et *Envoyer les
+chacune dans sa course (F-115) : toutes les actions d'étape sur le modèle de
+leur skill ; `note`, `forme` et *Envoyer les
 réponses* (un message sans skill, qui reprend la session de la note) sur
 celui de l'agent (F-109) ; dans la conversation (en changer de
 modèle en cours de conversation en perdrait le cache) : `vibe`, `processus`,
