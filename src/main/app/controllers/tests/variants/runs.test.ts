@@ -1210,7 +1210,7 @@ describe('l’attente : runEnd, queueStart', () => {
 describe('le mode Vibe', () => {
 
   it('arrêté : la course en cours finit, la demande en file jetée, rien de nouveau ne part ; au repos, hors Vibe', async () => {
-    const { runVibeAction, queuedOf, vibeOn, vibeStart, vibeStop } = await open();
+    const { runVibeAction, queuedOf, takeNotices, vibeOn, vibeStart, vibeStop } = await open();
     await noteValidated();
     vibeStart({ id: 'a1' });
     runVibeAction('forme', {});
@@ -1227,12 +1227,10 @@ describe('le mode Vibe', () => {
     turn('/vibecoder:forme')!.finish('ok');
     await settle();
     expect(turn('/vibecoder:invariants')).toBeUndefined();
-    const ended = turn('VibeCoder : « Poser la forme » terminée');
-    expect(ended).toBeDefined();
-
-    // la conversation finit son tour, plus rien ne vit : hors Vibe, les demandes partent comme avant
-    ended!.finish('vu');
-    await settle();
+    // son avis est gardé (le moteur n'était pas au repos), aucun tour de conversation ; plus rien ne vit : hors Vibe
+    expect(turn('VibeCoder : « Poser la forme » terminée')).toBeUndefined();
+    expect(takeNotices('a1')).toHaveLength(1);
+    // les demandes partent comme avant
     await ask('run.start', { action: 'invariants', text: 'les cas' });
     expect(turn('/vibecoder:invariants')).toBeDefined();
   });
@@ -1266,7 +1264,7 @@ describe('le mode Vibe', () => {
     expect(await cliAsk(cli())).toBe(false);
   });
 
-  it('en cours : une question ouverte le garde, fini seul quand la conversation finit son tour sans rien d’ouvert', async () => {
+  it('en cours : une question ouverte le garde, le moteur de l’appli reprend la main quand la conversation finit son tour sans rien d’ouvert', async () => {
     const { refreshVibe, runVibeAction, vibeOn, vibeStart } = await open();
     await noteValidated();
     runVibeAction('new-request', { text: 'une question' });
@@ -1284,9 +1282,11 @@ describe('le mode Vibe', () => {
     await settle();
     expect(vibeOn('a1')).toBe(true);   // la conversation travaille
     request('encore')!.finish('ok');
-    // fini au relevé qui suit le tour (ses lectures git, lentes sur un runner Windows)
-    for (let i = 0; i < 30 && vibeOn('a1'); i++) await settle();
-    expect(vibeOn('a1')).toBe(false);
+    // le tour fini, plus rien d'ouvert : le relevé qui suit (ses lectures git, lentes sur un runner Windows) donne la main au moteur de
+    // l'appli (controllers/engine), qui lance l'étape suivante (la Forme) : Vibe reste en route tant qu'elle travaille
+    for (let i = 0; i < 30 && !fake.turns.some((t) => t.text.startsWith('/vibecoder:forme')); i++) await settle();
+    expect(fake.turns.some((t) => t.text.startsWith('/vibecoder:forme'))).toBe(true);
+    expect(vibeOn('a1')).toBe(true);
   });
 
   it('panneau caché tout du long : un relevé forcé avant de finir, la note jamais validée par le système', async () => {
@@ -1875,5 +1875,89 @@ describe('Express+', () => {
 
   it('Express+ : une autre course (forme) inchangée', async () => {
     expect(await run('forme', '/vibecoder:forme fr out', 'plus', 'sonnet')).toMatchObject({ model: 'sonnet', effort: 'high' });
+  });
+});
+
+// L'appli enchaîne les étapes (note 0.16.0-appli-enchaine-etapes) : le moteur en route, l'avis de fin d'une course est gardé,
+// jamais envoyé seul (chacun réveillerait la conversation) ; takeNotices les rend une fois, dans l'ordre. Une question ouverte
+// au questionnaire garde le moteur en route sans qu'il lance rien (la note validée, le moteur attend).
+describe('les avis de fin gardés, le moteur en route', () => {
+  async function twoRuns() {
+    const controllers = await open();
+    await noteValidated();
+    write(path.join(out, 'questions.md'), '## 1. Une question ?\n');
+    controllers.vibeStart({ id: 'a1' });
+    const { loadConfig, vibeActions } = await import('app/settings');
+    const { agentList, vibeLang } = await import('core/config');
+    const cfg = loadConfig();
+    const defs = vibeActions(vibeLang(cfg));
+    const agent = agentList(cfg)[0];
+    for (const id of ['ponytail', 'ci']) controllers.startRun(agent, defs.find((d) => d.id === id)!, { text: `/vibecoder:${id}`, images: [] }, cfg);
+    await settle();
+    return controllers;
+  }
+  const notices = () => fake.turns.filter((t) => t.text.startsWith('VibeCoder'));
+
+  it('une course finie, le moteur en route : aucun message à la conversation, même libre', async () => {
+    const { vibeOn } = await twoRuns();
+    turn('/vibecoder:ponytail')!.finish('a');
+    await settle();
+    expect(vibeOn('a1')).toBe(true);
+    expect(notices()).toEqual([]);
+  });
+
+  it('takeNotices : les avis dans l’ordre, puis vide', async () => {
+    const { takeNotices } = await twoRuns();
+    turn('/vibecoder:ponytail')!.finish('a');
+    await settle();
+    turn('/vibecoder:ci')!.finish('b');
+    await settle();
+    const taken = takeNotices('a1');
+    expect(taken).toHaveLength(2);
+    expect(taken[0]).toMatch(/— a\.$/);
+    expect(taken[1]).toMatch(/— b\.$/);
+    expect(takeNotices('a1')).toEqual([]);
+    expect(takeNotices('inconnu')).toEqual([]);
+  });
+
+  it('gardés, puis le moteur arrêté à une pause : toujours rien d’envoyé, les avis restent à prendre', async () => {
+    const { takeNotices, vibeOn, vibeStop } = await twoRuns();
+    turn('/vibecoder:ponytail')!.finish('a');
+    await settle();
+    vibeStop({ id: 'a1' });
+    await settle();
+    expect(vibeOn('a1')).toBe(false);
+    expect(notices()).toEqual([]);
+    expect(takeNotices('a1')).toHaveLength(1);
+  });
+
+  it('l’agent oublié (closeRuns) : ses avis gardés aussi', async () => {
+    const { closeRuns, takeNotices } = await twoRuns();
+    turn('/vibecoder:ponytail')!.finish('a');
+    await settle();
+    closeRuns({ id: 'a1' });
+    expect(takeNotices('a1')).toEqual([]);
+  });
+
+  it('une course finie après Arrêter, une autre encore en cours (arrêté, pas au repos) : l’avis est gardé aussi, rien d’envoyé', async () => {
+    const { takeNotices, vibeStop } = await twoRuns();
+    vibeStop({ id: 'a1' });
+    turn('/vibecoder:ponytail')!.finish('a');
+    await settle();
+    expect(notices()).toEqual([]);
+    expect(takeNotices('a1')).toHaveLength(1);
+  });
+
+  it('le moteur pas en route : l’avis part comme avant, une fois la conversation libre (I-25)', async () => {
+    const { runVibeAction } = await open();
+    runVibeAction('new-request', { text: 'une question' });
+    runVibeAction('forme', {});
+    await settle();
+    turn('/vibecoder:forme')!.finish('Forme posée');
+    await settle();
+    expect(notices()).toEqual([]);   // la conversation travaille encore
+    request('une question')!.finish('réponse');
+    await settle();
+    expect(notices()).toHaveLength(1);
   });
 });

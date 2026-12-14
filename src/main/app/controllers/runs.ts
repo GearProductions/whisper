@@ -94,7 +94,9 @@
  *  les avis gardés, dans l'ordre, rendus une fois et oubliés (controllers/engine les joint au prochain réveil). Une
  *  course finie le moteur pas en route : son avis part comme avant (I-25). La fin d'une course relève l'agent
  *  (refreshVibe) : le moteur y prend la suite (controllers/engine) ; au repos, rest relève d'abord, le moteur encore en
- *  route, et la course qu'il vient de lancer garde le mode on.
+ *  route, et la course qu'il vient de lancer garde le mode on. wakeSent(agentId) : un réveil du modèle vient de partir
+ *  (le tour commence après un await : il compte comme un tour jusque-là, comme un avis envoyé) ; conversationBusy(agentId) :
+ *  la conversation travaille, ou un envoi vient de partir.
  *  Courses, avis, file, mode Vibe et rythme : en mémoire. closeRuns : l'agent oublié.
  *  Une course dont le skill a `context: fork` part sans tâches de fond (forked :
  *  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1, le fork attend ses commandes) ; si une
@@ -111,8 +113,8 @@
  *  lectures, et elles ne le retiennent pas ; startRun reçoit sa définition déjà passée par roleDefs (controllers/vibecoder).
  *  Ne connaît pas : la page, les fenêtres.
  *  Utilisé par : controllers/vibecoder (releaseWaits), controllers/agents,
- *  controllers/module-code, controllers/commands (runOp, runEnd, queuedOf), controllers/engine (takeNotices, vibeOn,
- *  expressOn, expressPlusOn, releasedPause), menus/agent-menus. */
+ *  controllers/module-code, controllers/commands (runOp, runEnd, queuedOf), controllers/engine (takeNotices, wakeSent,
+ *  conversationBusy, vibeOn, expressOn, expressPlusOn, releasedPause), menus/agent-menus. */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { RunSignal, SendResult, VibeArgs, VibePause, VibeRunOp, VibeView } from 'shared/bridge';
@@ -217,6 +219,7 @@ const all = new Map<string, Map<string, Live>>();                       // par a
 const waits = new Map<string, { id: string; args: VibeArgs; by: string; self?: true }[]>();   // par agent : la file d'attente, dans l'ordre (queueStart ; self : l'envoi seul d'Express+)
 const ends = new Map<string, { action: string; resolve: (end: RunEnd | null) => void }[]>();   // par agent : ceux qui attendent une fin (runEnd)
 const notices = new Map<string, string[]>();                            // par agent : les avis pas encore envoyés
+const kept = new Map<string, string[]>();                               // par agent : les avis gardés le moteur en route (takeNotices)
 const wasBusy = new Set<string>();                                      // les conversations au travail au dernier changement
 const signals = new Map<string, RunSignal>();                           // par agent : le signal montré au dernier changement
 const modes = new Map<string, VibeMode>();                              // par agent : le mode Vibe (absent : off)
@@ -502,6 +505,8 @@ function finish(agentId: string, run: Live, failure?: string) {
   if (!agent) return;
   deliver(agent, cfg);
   void retryWaits(agent);
+  // Arrêté (Arrêter, une pause) pendant cette course : son avis gardé, aucun tour de conversation ne finira pour ramener le mode au repos.
+  if (modes.get(agentId) === 'halted') void rest(agent);
 }
 
 // La course Commit finie : si HEAD a bougé depuis son départ, le commit est passé et l'appli efface commit.md (le skill ne
@@ -516,19 +521,31 @@ async function dropCommitMessage(agentId: string, head: { dir: string; before: P
 // Un avis à l'orchestrateur (fin de course), envoyé par deliver.
 const notify = (agentId: string, notice: string) => notices.set(agentId, [...(notices.get(agentId) ?? []), notice]);
 
-// Les avis en attente, d'un message, si la conversation est libre (I-25) et qu'aucun avis n'est en envoi.
+// Les avis en attente, d'un message, si la conversation est libre (I-25) et qu'aucun avis n'est en envoi. Le moteur en route :
+// gardés (kept), jamais envoyés seuls, que la conversation soit libre ou non.
 function deliver(agent: AgentConfig, cfg: Config) {
   const queued = notices.get(agent.id);
-  if (!queued?.length || isBusy(agent.id) || sending.has(agent.id)) return;
+  if (!queued?.length) return;
+  if (modes.has(agent.id)) { notices.delete(agent.id); kept.set(agent.id, [...(kept.get(agent.id) ?? []), ...queued]); return; }
+  if (isBusy(agent.id) || sending.has(agent.id)) return;
   notices.delete(agent.id);
   if (!sendToAgent(agent, { text: queued.join('\n'), images: [] }, cfg).ok) notices.set(agent.id, queued);
   else sending.add(agent.id);
 }
 
 // Les avis de fin gardés le moteur en route, dans l'ordre : rendus une fois, puis oubliés (le prochain réveil, controllers/engine).
-export function takeNotices(_agentId: string): string[] {
-  throw new Error('not implemented');
+export function takeNotices(agentId: string): string[] {
+  const list = kept.get(agentId) ?? [];
+  kept.delete(agentId);
+  return list;
 }
+
+// Un réveil du modèle vient de partir (controllers/engine) : comme un avis, son tour commence après un await ; jusque-là
+// la conversation compte comme travaillante (conversationBusy, le repos de rest), le moteur n'enchaîne rien.
+export const wakeSent = (agentId: string) => { sending.add(agentId); };
+
+// La conversation travaille, ou un envoi vient de partir et son tour n'a pas commencé.
+export const conversationBusy = (agentId: string) => isBusy(agentId) || sending.has(agentId);
 
 // Le mode Vibe de l'agent est en cours (le relevé, la bannière) ; arrêté (halted) : non.
 export const vibeOn = (agentId: string) => modes.get(agentId) === 'on';
@@ -608,13 +625,14 @@ function restMode(agentId: string) {
   });
 }
 
-// Un point de repos : le mode suit (restMode) ; changé, la page aussi. Quitter on : un relevé forcé d'abord,
-// encore en Vibe, pour les ✓ des dernières étapes faites (vibeMarks, F-102), puis le mode revu.
+// Un point de repos : le mode suit (restMode) ; changé, la page aussi. Quitter on : deux relevés forcés d'abord,
+// encore en Vibe, pour les ✓ des dernières étapes faites (vibeMarks, F-102) et le geste du moteur (controllers/engine : un geste
+// par relevé, la validation des modules, puis la course qui la suit), puis le mode revu.
 // ponytail: un envoi qui échoue après coup laisse `sending` posé jusqu'au tour suivant ; à lever s'il arrive.
 async function rest(agent: Pick<AgentConfig, 'id'>) {
   const mode = modes.get(agent.id);
   if (restMode(agent.id) === mode) return;
-  if (mode === 'on') await refreshVibe({ now: true });
+  if (mode === 'on') { await refreshVibe({ now: true }); await refreshVibe({ now: true }); }
   const now = modes.get(agent.id);
   const next = restMode(agent.id);
   if (!next || next === now) return;
@@ -686,7 +704,7 @@ export function viewLocks(view: VibeView, defs: ActionDef[]) {
 export function closeRuns(agent: Pick<AgentConfig, 'id'>) {
   for (const r of mine(agent.id)) { stopGrace(r); dropTmp(r); agents.forget(entryId(agent.id, r.key)); }
   for (const w of ends.get(agent.id) ?? []) w.resolve(null);
-  for (const m of [all, waits, ends, notices, signals, modes, relaunched]) m.delete(agent.id);
+  for (const m of [all, waits, ends, notices, kept, signals, modes, relaunched]) m.delete(agent.id);
   express.delete(agent.id);
   noteStops.delete(agent.id);
   wasBusy.delete(agent.id);

@@ -2,7 +2,7 @@
  *  0.16.0-appli-enchaine-etapes) : à chaque relevé du créateur (refreshVibe de controllers/vibecoder, après pauseVibe,
  *  panneau visible ou non), engineStep(agent, view, cfg) joue le geste que rend engineMove de core/vibecoder, d'après le
  *  relevé, le mode et le rythme (vibeOn, expressOn, expressPlusOn, releasedPause de controllers/runs), la conversation
- *  (isBusy) et la mémoire du moteur :
+ *  (conversationBusy) et la mémoire du moteur :
  *  - start : l'action lancée comme un clic (autoStart de controllers/vibecoder : startAction, le modèle et l'effort de
  *    la configuration, actionPicks ; retenue par une course : en file ; refusée « grisée » : retentée au relevé suivant) ;
  *  - validate : les modules validés comme par step.validate (validateVibe, by 'system' ; la porte de la preuve
@@ -22,8 +22,44 @@
  *  Utilisé par : controllers/vibecoder (refreshVibe). */
 import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
-import type { Config } from 'core/config';
+import { actionPicks, agentLang, vibeLang, type Config } from 'core/config';
+import { buildMessage, engineMove, wakeText, type EngineMemory } from 'core/vibecoder';
+import { vibeActions, vibeOutDir } from 'app/settings';
+import { sendToAgent } from './agents';
+import { promptPrefix } from './processes';
+import { conversationBusy, expressOn, expressPlusOn, releasedPause, takeNotices, vibeOn, wakeSent } from './runs';
+import { autoStart, validateVibe } from './vibecoder';
 
-export function engineStep(_agent: AgentConfig, _view: VibeView, _cfg: Config): void {
-  throw new Error('not implemented');
+const memories = new Map<string, EngineMemory>();
+
+export function engineStep(agent: AgentConfig, view: VibeView, cfg: Config): void {
+  const id = agent.id;
+  if (!vibeOn(id)) { memories.delete(id); return; }
+  let memory = memories.get(id);
+  if (!memory) memories.set(id, memory = { since: Date.now(), resumed: true, green: [], docs: false, woke: null });
+  const move = engineMove({
+    view, mode: 'on', express: expressOn(id), expressPlus: expressPlusOn(id), released: releasedPause(id),
+    busy: conversationBusy(id), memory,
+  });
+  const lang = vibeLang(cfg);
+  const def = (action: string) => vibeActions(lang).find((a) => a.id === action);
+  if (move.kind === 'validate') validateVibe(agent, 'modules', 'ok');
+  else if (move.kind === 'start') {
+    const d = def(move.action);
+    if (!d) return;
+    const { sent, held } = autoStart(agent, d, {}, view, cfg, new Set());
+    if (!sent.ok && !held) return;
+    if (move.green) memory.green.push(...move.green);
+    if (move.action === 'align') memory.resumed = false;
+  } else if (move.kind === 'wake') {
+    const d = def('vibe');
+    if (!d) return;
+    const message = buildMessage(d, actionPicks(cfg, 'vibe'), { view, out: vibeOutDir(id), lang: agentLang(cfg), prefix: promptPrefix(agent, cfg) });
+    if ('error' in message) return;
+    const text = [message.text, wakeText(move, lang, takeNotices(id))].join('\n');
+    if (!sendToAgent(agent, { text, images: [] }, cfg).ok) return;
+    wakeSent(id);
+    memory.woke = move.key;
+    if (move.why === 'docs') memory.docs = true;
+  }
 }

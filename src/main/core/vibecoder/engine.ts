@@ -6,7 +6,7 @@
  *    file (view.queued) — checks et la ponytail review : la suite attend la fin des deux —, la dernière course
  *    arrêtée (ni relancée ni réveil), ou un réveil déjà fait pour cette situation (memory.woke : sa clé) ;
  *  - start : la prochaine action de l'étape en cours (l'action primary du relevé), comme un clic, sans argument (ni
- *    texte, ni modèle, ni effort : ceux de l'action) — forme, invariants, read-invariants, commit-prepare, commit,
+ *    texte, ni modèle, ni effort : ceux de l'action ; green : l'align d'un test resté vert porte les lignes qu'il reprend) — forme, invariants, read-invariants, commit-prepare, commit,
  *    modules, prove, commit-modules, checks, fixups, pr, ci ; à une pause que le rythme ne tient pas (express, ou celle
  *    d'où l'utilisateur vient de reprendre), pas vibe, que le parcours y propose, mais l'action d'après : le premier
  *    commit après les invariants (commit si commit.md est là, sinon commit-prepare), checks après les modules ; la PR
@@ -35,15 +35,19 @@
  *  Ne connaît pas : Electron, le disque, les courses vivantes (le relevé les porte), la conversation (busy passé), le
  *  modèle et l'effort d'une action.
  *  Utilisé par : app/controllers/engine (engineStep). */
-import type { VibeLang, VibePause, VibeView } from 'shared/bridge';
-import type { VibeMode } from './vibe-mode';
+import type { VibeLang, VibePause, VibeRun, VibeView } from 'shared/bridge';
+import { selfAnswers } from 'shared/self-answers';
+import { readCount } from 'shared/test-cases';
+import { holdsPause, type VibeMode } from './vibe-mode';
+import { ciState, proofOf, proofPasses, returnTags, stayedGreen } from './outputs';
+import { LOCKING } from './runs';
 
 // Pourquoi le modèle est réveillé.
 export type EngineWake = 'question' | 'failed' | 'denied' | 'settle' | 'outside' | 'stuck' | 'docs' | 'final';
 
 export type EngineMove =
   | { kind: 'wait' }
-  | { kind: 'start'; action: string }
+  | { kind: 'start'; action: string; green?: string[] }   // green : align d'un test resté vert, les lignes « → invariant » reprises (memory.green)
   | { kind: 'validate' }
   | { kind: 'wake'; why: EngineWake; key: string; about: string };   // about : le fichier de retour ou l'action en cause
 
@@ -66,10 +70,137 @@ export type EngineInput = {
   memory: EngineMemory;
 };
 
-export function engineMove(_o: EngineInput): EngineMove {
-  throw new Error('not implemented');
+const WAIT: EngineMove = { kind: 'wait' };
+// gh répond avec jusqu'à 60 s de retard (GH_MS de controllers/vibecoder) : un ci.md plus récent peut être en avance sur lui.
+const GH_MS = 60_000;
+const DENIED = /^\s*(?:Appels refusés|Calls denied)/;
+const OUTSIDE = /Failure outside the ticket|Échec hors du ticket/i;
+const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
+// La décision prise seule en Express+, telle que la note la marque (une seule marque : celle des réponses envoyées seules).
+const DECISION = (['fr', 'en'] as const).map((l) => selfAnswers([{ n: 1, text: '', options: ['x'], recommended: 0 }], l)![0].slice(1).trim());
+
+export function engineMove(o: EngineInput): EngineMove {
+  const { view, memory } = o;
+  if (o.mode !== 'on' || view.flow !== 'create' || !view.repo) return WAIT;
+  if (holdsPause({ at: view.pause ?? null, express: o.express, released: o.released })) return WAIT;
+  const runs = view.runs ?? [];
+  if (o.busy || view.queued?.length || view.questions.length || runs.some((r) => LOCKING.includes(r.state))) return WAIT;
+
+  const start = (action: string, green?: string[]): EngineMove => ({ kind: 'start', action, ...(green && { green }) });
+  const wake = (why: EngineWake, key: string, about: string): EngineMove => (memory.woke === key ? WAIT : { kind: 'wake', why, key, about });
+  const out = (name: string) => view.outputs[name];
+  const points = (name: string) => { const f = out(name); return f && { ...returnTags(name, f.text), time: f.time }; };
+
+  // La dernière course finie depuis le départ du moteur (la plus récente d'abord à fin égale).
+  const last: VibeRun | undefined = runs.filter((r) => r.end !== null && r.end >= memory.since).sort((a, b) => b.end! - a.end!)[0];
+  if (last) {
+    if (last.state === 'failed') return wake('failed', `failed:${last.id}:${last.since}`, last.id);
+    if (last.state !== 'done') return WAIT;   // gardée ou annulée : le choix de l'utilisateur
+    if (DENIED.test(last.reply)) return wake('denied', `denied:${last.id}:${last.since}`, last.id);
+    if (last.id === 'modules' && OUTSIDE.test(last.reply)) return wake('outside', `outside:${last.since}`, 'modules');
+  }
+
+  const current = view.steps.find((s) => s.status === 'current')?.id ?? null;
+  const modules = view.modules;
+  const begun = modules.some((m) => m.started);
+  if (memory.resumed && view.note?.git === 'modified' && begun) return start('align');   // la note a changé depuis son commit : les tests d'abord
+
+  // Une rubrique [toi] d'un fichier de retour : une question pour l'utilisateur, jamais la course suivante. Un fichier de retour
+  // ne compte que là où il sert : align.md tant que les invariants ne sont pas faits (ou qu'il vient d'être refait), les fichiers de
+  // la Revue avant la PR, ci.md après ; preuve.md plus bas.
+  const relevant: Record<string, boolean> = {
+    'align.md': ['note', 'forme', 'invariants'].includes(current ?? '') || last?.id === 'align',
+    'ponytail.md': !view.pr && (current === 'revue' || current === 'pr'),
+    'checks.json': !view.pr && (current === 'revue' || current === 'pr'),
+    'review.md': !view.pr && (current === 'revue' || current === 'pr'),
+    'ci.md': !!view.pr,
+  };
+  for (const name of Object.keys(relevant)) {
+    const p = relevant[name] && points(name);
+    if (p && p.toi) return wake('question', `question:${name}:${p.time}`, name);
+  }
+  // Les points [agent] à trancher : les remarques de ponytail (réveillé une fois, la suite reprend sa décision prise : la
+  // documentation vient après), une vérification rouge (réveillée, puis attendre qu'elle soit relancée).
+  const remarks = relevant['ponytail.md'] && points('ponytail.md');
+  if (remarks && remarks.agent) {
+    const key = `settle:ponytail.md:${remarks.time}`;
+    if (memory.woke !== key && !memory.docs) return wake('settle', key, 'ponytail.md');
+  }
+  const red = relevant['checks.json'] && points('checks.json');
+  if (red && red.agent) return wake('settle', `settle:checks.json:${red.time}`, 'checks.json');
+
+  // La preuve des invariants : les modules à valider quand elle passe (I-66), le test resté vert dans un fichier que la branche
+  // crée (une fois par ligne), sinon la question.
+  const modulesCheck = view.steps.find((s) => s.id === 'modules')?.check;
+  if (!view.pr && modules.length > 0 && modules.every((m) => m.started ?? m.touched) && modulesCheck && !['ok', 'cascade'].includes(modulesCheck.state ?? '')) {
+    const lines = (view.note?.mustNot ?? []).filter((m) => m.mark === 'invariant').map((m) => m.text);
+    const md = out('preuve.md')?.text ?? null;
+    if (proofPasses(md, lines, false)) return { kind: 'validate' };
+    if (md !== null && proofOf(md, lines).state === 'blocked') {
+      const decided = (line: string) => o.expressPlus && DECISION.some((d) => line.includes(d));
+      const open = proofOf(md, lines).lines.filter((l) => !l.proved && !decided(l.line)).map((l) => l.line);
+      if (o.expressPlus && proofPasses(md, lines, true) && !open.length) return { kind: 'validate' };
+      const created = view.invariants.filter((f) => f.base === null).map((f) => f.path);
+      const green = stayedGreen(md, created).map(norm);
+      const had = (l: string) => memory.green.some((g) => norm(g) === norm(l));
+      if (open.length && open.every((l) => green.includes(norm(l)) && !had(l))) return start('align', open);
+      // en chemin (align, puis read-invariants, puis prove) : la ligne a déjà été reprise
+      const midway = (last?.id === 'align' || last?.id === 'read-invariants') && open.every((l) => green.includes(norm(l)) && had(l));
+      if (!midway) return wake('question', `question:preuve.md:${out('preuve.md')!.time}`, 'preuve.md');
+    }
+  }
+
+  // Les tests changés par align : lus de nouveau ; lus, ou pas, après read-invariants : un cas encore non lu remonte.
+  const unread = view.invariants.some((f) => readCount(f.cases, f.reading?.map((c) => c.title) ?? null, f.staleCases) < f.cases.length);
+  if (last?.id === 'align' && unread) return start('read-invariants');
+  if (last?.id === 'read-invariants' && unread) return wake('stuck', `stuck:read-invariants:${last.since}`, 'read-invariants');
+
+  // La PR ouverte : ci, puis attendre sa fin d'après gh, puis la réponse finale.
+  if (view.pr) {
+    if ((view.pr.state ?? 'OPEN') !== 'OPEN') return WAIT;
+    const ci = out('ci.md');
+    if (!ci) return last?.id === 'ci' ? wake('stuck', `stuck:ci:${last.since}`, 'ci') : start('ci');
+    const state = ciState(ci.text);
+    if (state === 'ok') return wake('final', `final:${view.pr.number}`, 'ci');
+    if (state !== 'pending') return wake('settle', `settle:ci.md:${ci.time}`, 'ci.md');
+    const gh = view.pr.ci?.state;
+    return gh && gh !== 'pending' && view.time - ci.time >= GH_MS ? start('ci') : WAIT;
+  }
+
+  // L'action de l'étape en cours ; à une pause que le rythme ne tient pas, pas vibe (Reprendre) mais l'action d'après.
+  let action = view.actions.find((a) => a.primary)?.id ?? null;
+  if (action === 'vibe') action = view.pause === 'invariants' ? (out('commit.md') ? 'commit' : 'commit-prepare') : 'checks';
+  if (action === 'note' || action === 'answers') return WAIT;   // la note est à l'utilisateur
+  if (!action) return current === null ? WAIT : wake('stuck', `stuck:${current}`, current);
+  if (last?.id === action) return wake('stuck', `stuck:${action}:${last.since}`, action);
+  if (action === 'pr' && !memory.docs) return wake('docs', 'docs', 'pr');
+  return start(action);
 }
 
-export function wakeText(_move: Extract<EngineMove, { kind: 'wake' }>, _lang: VibeLang, _notices: string[]): string {
-  throw new Error('not implemented');
+const REASON: Record<VibeLang, Record<EngineWake, (about: string) => string>> = {
+  fr: {
+    question: (a) => `${a} porte une rubrique [toi] : une décision de l'utilisateur (la question va au questionnaire, jamais dans la note).`,
+    failed: (a) => `La course « ${a} » a échoué.`,
+    denied: (a) => `La réponse de la course « ${a} » commence par « Appels refusés » : son travail est peut-être incomplet.`,
+    settle: (a) => `${a} porte des points [agent] à trancher.`,
+    outside: () => 'La réponse de « modules » signale un échec hors du ticket.',
+    stuck: (a) => `« ${a} » n'a pas fait avancer le parcours : l'appli ne la relance pas.`,
+    docs: () => 'La revue est faite et la PR pas encore ouverte : mets la documentation en accord avec ce qui est livré, puis l\'appli ouvrira la PR.',
+    final: () => 'La PR est ouverte et sa CI au vert : réponds à l\'utilisateur (le lien de la PR, quoi essayer d\'abord, les décisions prises seul).',
+  },
+  en: {
+    question: (a) => `${a} carries a [toi] item: a decision for the user (the question goes to the questionnaire, never into the note).`,
+    failed: (a) => `The run "${a}" failed.`,
+    denied: (a) => `The reply of the run "${a}" starts with "Calls denied": its work may be incomplete.`,
+    settle: (a) => `${a} carries [agent] points to settle.`,
+    outside: () => 'The reply of "modules" reports a failure outside the ticket.',
+    stuck: (a) => `"${a}" did not move the journey forward: the app does not start it again.`,
+    docs: () => 'The review is done and the PR is not open yet: bring the documentation in line with what is delivered, then the app opens the PR.',
+    final: () => 'The PR is open and its CI is green: answer the user (the PR link, what to try first, the decisions taken alone).',
+  },
+};
+
+// La situation, puis les avis de fin de course gardés depuis le dernier tour du modèle, dans l'ordre ; aucun avis : rien de plus.
+export function wakeText(move: Extract<EngineMove, { kind: 'wake' }>, lang: VibeLang, notices: string[]): string {
+  return [REASON[lang][move.why](move.about), ...notices].join('\n');
 }

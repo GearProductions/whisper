@@ -499,7 +499,7 @@
     "kind": "send",
     "needs": "none",
     "label": "Resume",
-    "hint": "The agent picks up at the first step not done and chains everything up to the PR and its CI green; at the default rhythm, two pauses (after the invariants, after the modules) where you resume it, in express none; a blocking question waits for you without stopping it; long and costly.",
+    "hint": "The app picks up at the first step not done and chains everything itself up to the PR and its CI green, without waking a model; the agent is called only to judge (a question, a failure, a remark to settle, the documentation, the final answer); at the default rhythm, two pauses (after the invariants, after the modules) where you resume it, in express none; a blocking question waits for you without stopping it.",
     "text": "/vibecoder:vibe {{lang}} {{out}} note={{note}}"
   },
   {

@@ -499,7 +499,7 @@
     "kind": "send",
     "needs": "none",
     "label": "Reprendre",
-    "hint": "L'agent reprend à la première étape pas faite et enchaîne jusqu'à la PR et sa CI au vert ; au rythme par défaut, deux pauses (après les invariants, après les modules) où vous reprenez, en express aucune ; une question qui bloque l'attend sans l'arrêter ; long et coûteux.",
+    "hint": "L'appli reprend à la première étape pas faite et enchaîne elle-même jusqu'à la PR et sa CI au vert, sans réveiller de modèle ; l'agent n'est appelé que pour juger (une question, un échec, une remarque à trancher, la documentation, la réponse finale) ; au rythme par défaut, deux pauses (après les invariants, après les modules) où vous reprenez, en express aucune ; une question qui bloque l'attend sans l'arrêter.",
     "text": "/vibecoder:vibe {{lang}} {{out}} note={{note}}"
   },
   {

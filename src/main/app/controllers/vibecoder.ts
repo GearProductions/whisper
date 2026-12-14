@@ -333,6 +333,7 @@ import { surveyMyPrs } from './my-prs';
 import { dropTodo, markIssues, markTodo, openTodo, todoSourceOf, todoView } from './todo';
 import { createWorktree } from './recipe';
 import { SOCKET_DOWN, screenSend, socketDown } from './socket';
+import { engineStep } from './engine';
 import { expressOn, expressPlusOn, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
 import { openChild, prWorktreeReady, removeWorktreeChild, showWorktree, syncWorktrees, wantWorktree, worktreeParent, worktreeState } from './worktrees';
 
@@ -1032,6 +1033,7 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   viewBlobs.set(view, blobs);
   if (role === 'create') {
     pauseVibe(agent, view);   // la pause tenue arrête le moteur, comme le bouton Arrêter
+    engineStep(agent, view, cfg);   // le moteur en route : le geste suivant (course, validation des modules, réveil du modèle)
     drive(agent, view, cfg);
     chain(agent, view, cfg);
     decide(agent, view, cfg);
@@ -1284,7 +1286,8 @@ export function startAction(
     if ('error' in ready) return { ok: false, error: ready.error, invalid: true };
     outgoing = ready.message;
   }
-  const sent = ownRun(def) ? startRun(agent, def, outgoing, cfg, runModule(def.id, args, view.modules)) : sendToAgent(agent, outgoing, cfg);
+  // Reprendre (vibe) : aucun message à la conversation, le mode passe en route (afterStart) et le relevé suivant lance la course (engineStep).
+  const sent = def.id === 'vibe' ? { ok: true } : ownRun(def) ? startRun(agent, def, outgoing, cfg, runModule(def.id, args, view.modules)) : sendToAgent(agent, outgoing, cfg);
   // Toutes les vérifications (pas une seule relancée) : la ponytail review part avec elles, en même temps (même verrou de
   // lecture) ; déjà en cours, startRun la refuse (same) : pas en double. C'est l'appli qui la lance, pas le skill par la CLI.
   if (sent.ok && def.id === 'checks' && args.check === undefined) {
