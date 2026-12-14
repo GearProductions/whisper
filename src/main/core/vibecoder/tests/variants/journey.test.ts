@@ -912,6 +912,14 @@ describe('le relevé : modules, tests, faits', () => {
       files: [{ id: 'm0/0', path: 'src/main/core/x/a.ts' }], locked: null, uncommitted: false });
   });
 
+  it('un module dossier aux fichiers pas commités, la note commitée : commencé et à commiter', () => {
+    const text = '# x\n\n## Forme\nmain/core/x/   pur\n';
+    const n = { ...note, text };
+    const v = vibeView(input({ note: n, repo: repo(['src/main/core/x/a.ts'], [commit('a', 'note', [n.path])]),
+      exists: (p) => p.startsWith('src/main/core/x') }));
+    expect(v.modules[0]).toMatchObject({ started: true, uncommitted: true });
+  });
+
   it('un module introuvable n\'a pas de fichier', () => {
     expect(vibeView(input({ note })).modules[0].file).toBeNull();
   });
