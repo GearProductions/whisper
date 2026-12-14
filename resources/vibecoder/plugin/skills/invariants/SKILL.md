@@ -24,7 +24,7 @@ allowed-tools: "Read, Glob, Grep, Write, Edit"
 
 - From the note, not from the code: never read an implementation to shape a test. The test states the property.
 - Never mock the system under test: the real thing for what belongs to the system (real files, real processes, real database, real IPC); a fake server only for what is external (a third-party API, a model server). A pure function is simply called.
-- One test per case, even if it means repeating code (« quitte à répéter »): no loop or hidden table over cases (a table only if `AGENTS.md` allows it, one commented line per entry).
+- One test per distinct risk of the line, never one per value of the same risk: one representative value per family of inputs, plus the bound (one test for a parent component `..`, not one per spelling of it) — usually 1 to 5 tests a « → invariant » line; each test is written out, even if it means repeating code (« quitte à répéter »): no loop or hidden table over cases (a table only if `AGENTS.md` allows it, one commented line per entry). Every test is aligned, read in pseudo-code and proved: one more costs four times.
 - A one-line comment before each edge case and before each assertion: what it checks, in plain words.
 - A relation, an absence or a bound rather than a value: `toEqual(other)`, `not.toContain(secret)`, `toBeLessThan(limit)`. The number lives in config; the test runs with a small limit (§3.3).
 - Titles are sentences (an `it` title; a Rust fn name such as `a_token_is_never_logged`). Setup, action and checks separated by a blank line; explicit names; one assertion per fact.

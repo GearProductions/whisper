@@ -48,7 +48,7 @@ Such a remark is `[important]`; its **Accepter** describes the other approach in
 - Contradictions between lines (« Ce que ça fait », « Ce que ça ne doit pas faire », « Où ça casse »).
 - Edge cases of numeric rules: a single option, an empty group, an overrun of the bound, zero, the exact limit.
 - A visible behaviour that cannot be reached, front included: trace it in the existing code, from the click or the input to the screen; what the note promises but nothing can trigger or show.
-- A line that is rather an invariant (critical, invisible on screen: §3.2), or rather a variant — the label is the developer's to decide, so suggest, never rule.
+- A line that is rather an invariant (critical, invisible on screen: §3.2), or rather a variant — an `→ invariant` that is not critical or that a variant would catch costs a protected test, its alignment, its reading and its proof: suggest `→ variant suffit` — the label is the developer's to decide, so suggest, never rule.
 
 Only what you can name and place in the note. No style remark, no wording remark, no suggestion for a later ticket.
 
