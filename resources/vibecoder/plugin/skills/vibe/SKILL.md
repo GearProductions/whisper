@@ -38,7 +38,7 @@ The user tests, then asks you for a correction in the conversation, and you make
 
 - `git push --force`: only `--force-with-lease`, and only after folding fixups.
 - Merge the PR, publish an official release, delete a release, a tag or a branch.
-- Change a protected test (`AGENTS.md`) to make it pass or to pass a proof: fix the code, or ask. Only the invariant test files the ticket creates are corrected, by `align`.
+- Change a protected test (`AGENTS.md`, already in your context: re-read `AGENTS.md` only if it is not already in your context (the project's `CLAUDE.md` does not import it, or there is none)) to make it pass or to pass a proof: fix the code, or ask. Only the invariant test files the ticket creates are corrected, by `align`.
 - Leave a mutation in the working folder, the index or a commit: the proof lives in its copy only.
 - Validate the note, the forme or the invariants yourself, or the modules without a proof that passed (a `[toi]` rubric counts only when the note records the decision to accept it) — nor put back a ✓ the user withdrew by hand.
 - Close, kill or restart the user's running app: you may be running inside it.

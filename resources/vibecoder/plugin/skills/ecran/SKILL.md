@@ -16,7 +16,7 @@ The eye sees in two seconds what no test captures.
 - `WORKTREE`: the creator's current branch, uncommitted and untracked files included. Base: `base=` if given, else `git symbolic-ref --short refs/remotes/origin/HEAD` (e.g. `origin/main`), else `origin/main`, `origin/master`, `main` or `master`, the first that exists (`git rev-parse --verify -q <ref>`); range `<base>...HEAD`; the untracked files: `git ls-files --others --exclude-standard`.
 - `HEAD`: a pull request, checked out in this folder (the reviewer) — read its files in the folder; base = `base` of the `<out>/pr-<n>.json` whose `head` is the current branch (`git rev-parse --abbrev-ref HEAD`; on a `pr-<n>` branch, that `<n>`); none → as for `WORKTREE`; range `origin/<base>...HEAD`.
 
-Read: the note (« Ce que ça fait », the lines marked `→ vu en review`), the project's scenarios or spec if any (`SPEC.md`, `docs/`), `README.md` and `AGENTS.md` (how to run the project), and the parts of the diff the user sees (`git diff <range>`); all read with Read, Glob and Grep.
+Read: the note (« Ce que ça fait », the lines marked `→ vu en review`), the project's scenarios or spec if any (`SPEC.md`, `docs/`), `README.md` and `AGENTS.md` (how to run the project: already in your context, re-read `AGENTS.md` only if it is not already in your context (the project's `CLAUDE.md` does not import it, or there is none)), and the parts of the diff the user sees (`git diff <range>`); all read with Read, Glob and Grep.
 
 ## `<out>/ecran.md`, in `lang`: checkboxes only
 

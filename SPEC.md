@@ -1451,12 +1451,14 @@ conversation ; note `0.9.0-actions-independantes.md`).
 
   Compromis accepté : une forme tordue que Claude Code ne découpe pas (`bash
   -c "…"`, `env`, `npx`) peut passer ; les agents et les skills sont les nôtres,
-  et le vrai rempart reste les bornes de fichiers ci-dessous. Les
-  `permissions.allow` des réglages de l'utilisateur s'ajoutent, `ask` vaut un
-  refus, `deny` l'emporte ; ses `additionalDirectories` ne sont pas repris. Un
-  crochet `PreToolUse`
+  et le vrai rempart reste les bornes de fichiers ci-dessous. Une course ne
+  charge que les réglages du projet (`settingSources` : `project`) : les règles de
+  l'utilisateur (`permissions.allow` et `deny` de `~/.claude/settings.json` et de
+  `.claude/settings.local.json`) n'y jouent pas, ni ses `additionalDirectories` ;
+  seuls les droits de l'appli et les réglages du projet jugent (la conversation
+  garde les siens). Un crochet `PreToolUse`
   (`core/vibecoder/bounds`), que l'appli donne au SDK pour la course et ses
-  sous-agents, borne les outils de fichiers, avant les règles de l'utilisateur :
+  sous-agents, borne les outils de fichiers :
   lecture dans le projet, les sorties de l'agent, le plugin de VibeCoder et le
   dossier d'artefacts du projet (s'il existe et n'est pas un lien : un artefact
   rangé depuis le dépôt principal se lit aussi depuis un worktree ; il reste
@@ -3566,7 +3568,8 @@ commit chacun (un seul, avec son argument `module`, que l'écran ne propose
 plus) ; en historique simple (voir l'étape Modules), un seul commit pour tout le code,
 puis des commits ordinaires. **Le mode** se lit dans la convention de commit du
 projet : les mots « Historique simple » (« Simple history ») dans `AGENTS.md` ou
-`CLAUDE.md`, que lisent `commiter-modules`, `commit-preparer`, `appliquer-revue`,
+`CLAUDE.md` (déjà dans le contexte de la course ; `AGENTS.md` n'est relu que s'il
+n'y est pas), que cherchent `commiter-modules`, `commit-preparer`, `appliquer-revue`,
 `fixups`, `pr` et `vibe` ; sans eux, tout comme avant.
 **La note et la base** : les skills reçoivent, quand le gabarit les passe (F-97),
 `note=<chemin>` et `base=<réf>` après `{{out}}` et ne cherchent pas ; sinon

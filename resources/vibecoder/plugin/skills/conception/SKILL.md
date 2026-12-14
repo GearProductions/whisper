@@ -18,7 +18,7 @@ Does the design hold, and is it the right design? Read it as the developer's des
 
 `$ARGUMENTS` = `<lang> <out> [note=<path>]`. `note=<path>`: optional, the ticket note, given by the app right after `out` (an empty value, `base=` or `note=` alone, counts as not given) (absent → the search below). `lang`: the language of the suggestions and of your answer; identifiers, paths and signatures stay as they are. `out`: the agent's output folder (ends with `vibecoder-out/<agent id>`, may contain spaces).
 
-Read: the note (`note=` if given, else under `docs/tickets/`, named like the branch, on the disk even if git ignores it, else the one the branch adds or changes); `AGENTS.md`, if present; the guide (`docs/dev_guide/*.html`) §2 and §3.1 to §3.3, if present; the existing code the note says it touches, enough to judge. In another repository (a project the note names beside this one), read only the files the note cites by path, never more: no search, no listing, no browsing around them — what they do not settle is a question, not a reason to explore. One pass: no loop.
+Read: the note (`note=` if given, else under `docs/tickets/`, named like the branch, on the disk even if git ignores it, else the one the branch adds or changes); `AGENTS.md` if present, already in your context (re-read `AGENTS.md` only if it is not already in your context (the project's `CLAUDE.md` does not import it, or there is none)); the guide (`docs/dev_guide/*.html`) §2 and §3.1 to §3.3, if present; the existing code the note says it touches, enough to judge. In another repository (a project the note names beside this one), read only the files the note cites by path, never more: no search, no listing, no browsing around them — what they do not settle is a question, not a reason to explore. One pass: no loop.
 
 ## First check or re-check
 
@@ -36,7 +36,7 @@ Tools: read files with `Read`, `Glob` and `Grep`, write with `Write`; `Bash` onl
 Before the details, the direction — the most valuable remark you can make, and the one a line-by-line check never makes:
 
 - **The wrong direction**: the note solves the problem the hard way while something that already exists in the code would do (reuse a view, a list, a mechanism the app already has instead of building a new one). Read the code the note touches with that question.
-- **Over-engineering** (the `ponytail` lens: `.claude/skills/ponytail/SKILL.md`, else the plugin's, `${CLAUDE_SKILL_DIR}/../ponytail/SKILL.md`): a rule, an option, a setting, a layer, a language or a case nobody asked for; a mechanism whose complexity outweighs its use; flexibility for a later ticket.
+- **Over-engineering** (the `ponytail` lens: `.claude/skills/ponytail/SKILL.md`, else the plugin's, `${CLAUDE_SKILL_DIR}/../au-plus-simple/SKILL.md`): a rule, an option, a setting, a layer, a language or a case nobody asked for; a mechanism whose complexity outweighs its use; flexibility for a later ticket.
 - **A fragile core**: a part that keeps calling for more rules (heuristics, parsing, special cases) — the sign that a simpler approach exists. Say which one.
 
 Such a remark is `[important]`; its **Accepter** describes the other approach in a sentence or two, and what it lets the note drop. Never rewrite the note's intent: propose, the developer decides. On a re-check, only if the changes brought it.

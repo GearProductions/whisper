@@ -14,7 +14,7 @@ The whole diff, in one pass. Not the history of the commits.
 
 `$ARGUMENTS` = `<lang> <out> <n>`. `lang`: the user's language, not used here — code-related work: the review and your answer in English. `out`: the agent's output folder (ends with `vibecoder-out/<agent id>`, may contain spaces). `n`: the PR number.
 
-The PR is the branch of this folder (`HEAD`), checked out; its base is the `base` of `<out>/pr-<n>.json`. The diff: `git diff origin/<base>...HEAD` (the file list first: `git diff --stat origin/<base>...HEAD`), read in one pass, with `Read` on the files that need their context. The note (under `docs/tickets/`, named like the branch on the disk, else added or changed by the PR) and its « Forme »: the contract of each module. No note and `docs/tickets/` ignored here (`git check-ignore -q docs/tickets/x.md`): the author kept it out of the project, no reproach. Also `AGENTS.md` and the guide (`docs/dev_guide/*.html`) §5, if present.
+The PR is the branch of this folder (`HEAD`), checked out; its base is the `base` of `<out>/pr-<n>.json`. The diff: `git diff origin/<base>...HEAD` (the file list first: `git diff --stat origin/<base>...HEAD`), read in one pass, with `Read` on the files that need their context. The note (under `docs/tickets/`, named like the branch on the disk, else added or changed by the PR) and its « Forme »: the contract of each module. No note and `docs/tickets/` ignored here (`git check-ignore -q docs/tickets/x.md`): the author kept it out of the project, no reproach. Also `AGENTS.md` (already in your context: re-read `AGENTS.md` only if it is not already in your context (the project's `CLAUDE.md` does not import it, or there is none)) and the guide (`docs/dev_guide/*.html`) §5, if present.
 
 ## What to look for
 

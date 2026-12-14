@@ -218,9 +218,10 @@ bouton ; un fichier illisible : les boutons d'origine.
 Ils arrivent dans Claude Code comme le plugin `vibecoder` : chacun s'appelle
 `/vibecoder:<nom>`. Avec `disable-model-invocation: true`, seul un bouton (ou
 vous, en tapant la commande) les lance : ils ne coûtent rien tant qu'on ne les
-appelle pas. Ils suivent les skills du projet et de l'utilisateur quand ils
-existent (`gear-prompt-specs-to-feature-note`, `gear-commit-message`,
-`gear-fix-up`, `ponytail`, `ponytail-review`), sinon le guide du dépôt
+appelle pas. Ils suivent les skills du projet quand ils existent
+(`gear-prompt-specs-to-feature-note`, `gear-commit-message`, `gear-fix-up`,
+`ponytail`, `ponytail-review`), pas ceux de l'utilisateur (une action ne charge que
+les réglages du projet), sinon le guide du dépôt
 (`docs/dev_guide/`), sinon leurs propres règles.
 
 L'en-tête d'un skill :
@@ -339,7 +340,7 @@ sinon.
 **L'historique, choix du projet.** Par défaut (sans réglage) : un commit par module,
 les corrections en fixups du commit qui possède le code, repliés avant la PR. Les skills
 de commit (`commiter-modules`, `commit-preparer`, `appliquer-revue`, `fixups`, `pr`, `vibe`)
-lisent dans la convention de commit du projet (`AGENTS.md`, `CLAUDE.md`) les mots
+cherchent dans la convention de commit du projet (`AGENTS.md`, `CLAUDE.md`, déjà dans leur contexte) les mots
 « Historique simple » (« Simple history » dans un projet en anglais) : ils passent alors à un
 seul commit pour le code de tous les modules, puis des commits ordinaires, jamais un fixup.
 Rien dans l'appli ni dans `.vibecoder/project.json` : le mot est dans le dépôt, partagé par

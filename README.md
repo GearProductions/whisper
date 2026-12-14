@@ -586,9 +586,10 @@ demander », quel que soit le mode de l'agent. Elle a les outils de son skill et
 (ci-dessous), tenue même si l'agent est en mode *Auto*. Un refus ne la fait pas
 échouer : sa réponse cite chaque appel refusé en première ligne (« Appels
 refusés : … »), et c'est vous, ou l'orchestrateur, qui jugez en la lisant si le
-travail est complet. Vos règles `permissions.allow` (réglages de
-Claude Code) s'ajoutent, `permissions.ask` compte comme un refus,
-`permissions.deny` l'emporte. Ses outils de fichiers lisent dans le projet, les
+travail est complet. Vos règles `permissions` (réglages de
+Claude Code, `~/.claude/settings.json` et `.claude/settings.local.json`) n'y jouent
+plus : une action ne charge que les réglages du projet, et seuls les droits de
+l'appli et ces réglages jugent. Ses outils de fichiers lisent dans le projet, les
 sorties de l'agent, le plugin de VibeCoder et le dossier d'artefacts du projet
 (sans y écrire), écrivent dans le projet et les
 sorties (une action en lecture : les sorties seules), jamais `.claude/`, `.git/`,
@@ -1555,10 +1556,12 @@ ses sous-agents, et les 3 skills de la conversation, ont des `subagents/`.
 **Les skills.** Les boutons s'appuient sur un plugin, `vibecoder`, que l'appli
 donne à Claude Code : ses skills (`/vibecoder:note`, `/vibecoder:relire`…)
 servent à tous les agents sans rien écrire dans vos projets, et ne coûtent
-rien tant qu'on ne les appelle pas. Ils suivent les skills de votre projet ou
-les vôtres quand ils existent (`gear-prompt-specs-to-feature-note`,
-`gear-commit-message`, `gear-fix-up`, `ponytail`, `ponytail-review` ; avec
-`gear-guide`, un bouton *Où j'en suis ?*), sinon le guide du dépôt. Ce qu'ils
+rien tant qu'on ne les appelle pas. Une action suit les skills de votre projet
+(`.claude/skills/` : `gear-prompt-specs-to-feature-note`, `gear-commit-message`,
+`gear-fix-up`, `ponytail`, `ponytail-review` ; avec `gear-guide`, un bouton
+*Où j'en suis ?*) et ceux du plugin, jamais vos skills personnels
+(`~/.claude/skills`) ni vos plugins installés ; la conversation, elle, garde les
+siens. Sans skill du projet, le guide du dépôt. Ce qu'ils
 produisent pour l'écran va dans `vibecoder-out/`, à côté de `config.json` :
 un dossier par agent ; quand l'agent change de branche, ce qui a été produit
 pour l'ancienne est mis de côté (`branches/`) et revient avec elle, ses

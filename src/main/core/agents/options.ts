@@ -92,7 +92,7 @@ export function queryOptions(agent: AgentConfig, launch: Launch, instructions: s
     ...(agent.model ? { model: agent.model } : {}),
     ...(agent.effort ? { effort: agent.effort } : {}),
     ...(agent.sessionId ? { resume: agent.sessionId } : {}),
-    settingSources: ['user', 'project', 'local'],
+    settingSources: rights ? ['project'] : ['user', 'project', 'local'],
     systemPrompt: { type: 'preset', preset: 'claude_code', ...(append ? { append } : {}) },
     pathToClaudeCodeExecutable: launch.executable,
     ...(launch.spawn ? { spawnClaudeCodeProcess: launch.spawn } : {}),

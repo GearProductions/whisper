@@ -304,6 +304,12 @@ describe('tours', () => {
     expect(queries[0]).toMatchObject({ plugins: [{ type: 'local', path: '/u/vibecoder/plugin' }], additionalDirectories: ['/u/vibecoder-out/a1'] });
   });
 
+  it('la sonde (sans droits) : les réglages de l’utilisateur, du projet et locaux, comme la conversation', async () => {
+    const { rt, queries } = runtime(async function* t() { yield ok; });
+    await rt.probe(agent);
+    expect(queries[0]).toMatchObject({ settingSources: ['user', 'project', 'local'] });
+  });
+
   it('mode et modèle changés entre deux tours : appliqués au processus avant le message', async () => {
     const { rt, hooks, log, queries } = runtime(async function* t() { yield ok; });
     await rt.send(agent, { text: 'un' }, hooks);
@@ -437,6 +443,23 @@ describe('les droits d’une course (rights)', () => {
   it('un contrôle qui plante : refus, jamais un passage', async () => {
     const out = await call(rights(() => { throw new Error('boum'); }), 'Read', {}) as { hookSpecificOutput: { permissionDecision: string } };
     expect(out.hookSpecificOutput.permissionDecision).toBe('deny');
+  });
+
+  it('une course ne charge que les réglages du projet ; la conversation garde ceux de l’utilisateur', () => {
+    expect(queryOptions(agent, claude, '', { rights: rights(() => ({ allow: true })) }).settingSources).toEqual(['project']);
+    expect(queryOptions(agent, claude, '').settingSources).toEqual(['user', 'project', 'local']);
+  });
+
+  it('une course : plugins, droits, modèle et effort comme avant', () => {
+    const o = queryOptions({ ...agent, model: 'opus', effort: 'high' }, claude, '', { plugins: ['/p'], dirs: ['/d'], rights: rights(() => ({ allow: true })) });
+    expect(o).toMatchObject({ plugins: [{ type: 'local', path: '/p' }], additionalDirectories: ['/d'], permissionMode: 'dontAsk', allowedTools: ['Read', 'Bash(git status)'], disallowedTools: [], model: 'opus', effort: 'high' });
+    expect(o.hooks?.PreToolUse).toHaveLength(1);
+  });
+
+  it('une course sans modèle ni effort : aucun model ni effort posé', () => {
+    const o = queryOptions(agent, claude, '', { rights: rights(() => ({ allow: true })) });
+    expect(o).not.toHaveProperty('model');
+    expect(o).not.toHaveProperty('effort');
   });
 
   it('sans rights : le mode de l’agent, ni allowedTools ni hooks', () => {
