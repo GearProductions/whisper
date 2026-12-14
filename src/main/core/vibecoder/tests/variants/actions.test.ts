@@ -682,7 +682,6 @@ describe('les actions de resources/vibecoder (fr et en)', () => {
 });
 
 describe('les actions de resources/vibecoder : le français et l\'anglais portent les mêmes variables', () => {
-  const ROOT = path.resolve(__dirname, '../../../../../../resources/vibecoder');
   const vars = (text: string) => [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]);
 
   it('chaque action : les mêmes variables, dans le même ordre, dans les deux langues (prove comprise)', () => {
