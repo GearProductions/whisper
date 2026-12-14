@@ -5,6 +5,8 @@
  *  (conversationBusy) et la mémoire du moteur :
  *  - start : l'action lancée comme un clic (autoStart de controllers/vibecoder : startAction, le modèle et l'effort de
  *    la configuration, actionPicks ; retenue par une course : en file ; refusée « grisée » : retentée au relevé suivant) ;
+ *    une action de DIRECT_ONLY (pr, note 0.16.0-ci-pr-sans-modele) par runDirect, comme le clic de « direct », sans
+ *    modèle ; ci lancé : memory.ciHead prend le commit de tête jugé par gh (view.pr.headOid) ;
  *  - validate : les modules validés comme par step.validate (validateVibe, by 'system' ; la porte de la preuve
  *    inchangée, I-66), puis le relevé suivant lance commit-modules ;
  *  - wake : un message à la conversation de l'agent (sendToAgent ; refusé, elle travaille : retenté au relevé suivant,

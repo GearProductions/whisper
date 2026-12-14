@@ -11,7 +11,7 @@
  *  l'action (l'agent lance des commandes avec ces valeurs, I-38). Et les
  *  actions que l'appli fait aussi elle-même (DIRECT_ACTIONS, F-114), dont
  *  celles qu'elle seule fait (DIRECT_ONLY : changer de branche, pull, rebase,
- *  pousser, fetch, les lieux, s'assigner la PR ou s'en retirer, copier un artefact dans le projet, déposer des
+ *  pousser, fetch, ouvrir la PR (pr, sans modèle : note 0.16.0-ci-pr-sans-modele), les lieux, s'assigner la PR ou s'en retirer, copier un artefact dans le projet, déposer des
  *  fichiers, renommer, créer, mettre à la corbeille, déplacer, coller et dupliquer des artefacts).
  *  {{ref}} : WORKTREE pour le créateur, HEAD pour le relecteur (la PR se charge dans le dossier de l'agent) ;
  *  le rôle (view.flow) est décidé par l'appli, jamais choisi. Si une

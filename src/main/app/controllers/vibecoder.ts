@@ -20,8 +20,11 @@
  *  DIRECT_ACTIONS (commit, publish, load-pr, base, pr-here, pr-worktree,
  *  remove-worktree, stash, unload-pr, switch-branch, new-here, new-worktree, pull, rebase, push,
  *  fetch, request-review, assign-pr, unassign-pr, copy-artifact, add-artifact, rename-artifact, new-artifact-file,
- *  new-artifact-folder, trash-artifacts, move-artifacts, copy-artifacts, duplicate-artifacts), au clic de « direct » : leurs
- *  commandes, lancées par l'appli, F-114 ; copy-artifact : des artefacts du
+ *  new-artifact-folder, trash-artifacts, move-artifacts, copy-artifacts, duplicate-artifacts, pr), au clic de « direct » : leurs
+ *  commandes, lancées par l'appli, F-114 ; pr (note 0.16.0-ci-pr-sans-modele) : la note du relevé, la base, les fixups
+ *  de view.commits, l'historique simple (AGENTS.md et CLAUDE.md lus par git à HEAD) et les fichiers suivis modifiés
+ *  (git status --porcelain --untracked-files=no) passés à prBlocker, puis prTitle et prBody (core/vibecoder) à
+ *  openPr (technicals/direct) ; sans note ou sans titre : refusée ; copy-artifact : des artefacts du
  *  dernier relevé (args.artifacts), copiés par controllers/artifacts, I-39, un id inconnu refusé
  *  (unknown-artifact) avant la boîte de dialogue ; les sept autres actions sur
  *  les artefacts (args.artifacts, args.folder, args.name, args.names, rien d'autre lu ; rename-artifact : un seul

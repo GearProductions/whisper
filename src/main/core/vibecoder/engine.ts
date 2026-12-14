@@ -9,8 +9,11 @@
  *    texte, ni modèle, ni effort : ceux de l'action ; green : l'align d'un test resté vert porte les lignes qu'il reprend) — forme, invariants, read-invariants, commit-prepare, commit,
  *    modules, prove, commit-modules, checks, fixups, pr, ci ; à une pause que le rythme ne tient pas (express, ou celle
  *    d'où l'utilisateur vient de reprendre), pas vibe, que le parcours y propose, mais l'action d'après : le premier
- *    commit après les invariants (commit si commit.md est là, sinon commit-prepare), checks après les modules ; la PR
- *    ouverte : ci, puis de nouveau quand la CI de gh (view.pr.ci) quitte pending après un ci.md ⏳ ; et les
+ *    commit après les invariants (commit si commit.md est là, sinon commit-prepare), checks après les modules ; pr, une
+ *    action directe (DIRECT_ONLY : l'appelant la joue par runDirect, sans modèle) ; la PR ouverte (note
+ *    0.16.0-ci-pr-sans-modele) : ci seulement quand gh dit sa CI rouge (view.pr.ci 'ko'), et jamais deux fois pour le
+ *    même commit de tête jugé par gh (view.pr.headOid, comparé à memory.ciHead, celui de la dernière course ci) ;
+ *    gh en cours, sans réponse ou sans check : wait ; et les
  *    enchaînements que tenait le skill vibe : repris (memory.resumed) la note modifiée depuis son commit (note.git
  *    'modified') et un module commencé, align d'abord ; un test d'invariant pas lu ou périmé après une course align :
  *    read-invariants ; un test resté vert dans un fichier que la branche crée (stayedGreen de outputs), une seule fois
@@ -20,12 +23,14 @@
  *    note écrit la décision, « décidé seul par l'agent (Express+) » sous sa ligne « → invariant » ; validés, la suite
  *    est commit-modules (start) ;
  *  - wake : le modèle réveillé pour juger, une fois par situation (key) : une rubrique [toi] d'un fichier de retour
- *    (returnTags : align.md, preuve.md hors des deux exceptions, ponytail.md, review.md, checks.json, ci.md) ; la
- *    dernière course en échec, ou dont la réponse commence par « Appels refusés » (« Calls denied ») ; des remarques
- *    [agent] de ponytail.md à trancher, une vérification rouge [agent], une CI rouge [agent] ; une ligne « Failure
+ *    (returnTags : align.md, preuve.md hors des deux exceptions, ponytail.md, review.md, checks.json, ci.md — ci.md
+ *    seulement tant que gh dit la CI rouge) ; la dernière course en échec, ou dont la réponse commence par « Appels
+ *    refusés » (« Calls denied ») ; la PR directe (pr) refusée ou en échec depuis le départ du moteur (son dernier
+ *    résultat au relevé, view.actions : failed, about porte sa ligne ; pas relancée) ; des remarques [agent] de
+ *    ponytail.md à trancher, une vérification rouge [agent], une CI rouge [agent] ; une ligne « Failure
  *    outside the ticket » dans la réponse de modules ; l'action à lancer est celle qui vient de finir sans faire
  *    avancer le parcours (stuck : pas relancée) ; la revue faite, avant pr, la documentation (docs, une fois :
- *    memory.docs) ; la CI au vert (final, une fois).
+ *    memory.docs) ; la CI au vert d'après gh (final, une fois, sans course).
  *  Une course finie avant memory.since (le départ du moteur) ne compte pas. align.md « Aligné. » ou sans [toi] : la
  *  suite, sans course de plus.
  *  wakeText(move, lang: VibeLang, notices: string[]): string — la situation jointe au gabarit du skill vibe (le skill de
@@ -58,6 +63,7 @@ export type EngineMemory = {
   green: string[];          // les lignes « → invariant » déjà reprises une fois après un test resté vert
   docs: boolean;            // le réveil de la documentation déjà fait
   woke: string | null;      // la clé du dernier réveil
+  ciHead?: string;          // le commit de tête jugé par gh (view.pr.headOid) quand ci a été lancé la dernière fois
 };
 
 export type EngineInput = {

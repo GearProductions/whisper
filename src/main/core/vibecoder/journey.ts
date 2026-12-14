@@ -160,7 +160,8 @@
  *    montre plus), modulesView aussi.
  *  La ligne d'état après la PR (note 0.16.0-ligne-apres-pr), en créateur :
  *  - pr.ci : les checks de la tête de la PR, d'après github.pr seul (gh : technicals/github) ; jamais d'une fiche (pr.json,
- *    pr-<n>.json) ni de ci.md ; gh sans réponse : absent (inconnu) ;
+ *    pr-<n>.json) ni de ci.md ; gh sans réponse : absent (inconnu) ; pr.headOid, le commit de tête qu'ils jugent, de même
+ *    (note 0.16.0-ci-pr-sans-modele) ;
  *  - la note n'est faite que si son ✓ vaut pour sa conception d'aujourd'hui ('ok'), modules commencés compris : une note
  *    'changed' perd son étape et la pause 'note' revient dès que sa conception a changé, le moteur arrêté, Vibe masquée
  *    (unvalidated) jusqu'à la validation de l'utilisateur ; les cas d'invariants 'changed' comptent encore une fois un

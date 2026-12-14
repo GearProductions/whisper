@@ -12,7 +12,11 @@
  *  --force-with-lease, jamais --force), Actualiser (git fetch origin), Me
  *  demander en relecture (gh pr edit <n> --add-reviewer <identifiant>),
  *  S'assigner la PR et Me retirer de la PR (gh pr edit <n> --add-assignee
- *  / --remove-assignee <identifiant>).
+ *  / --remove-assignee <identifiant>), ouvrir la PR de la branche (openPr, note 0.16.0-ci-pr-sans-modele :
+ *  git push -u origin HEAD — refusé : l'échec, rien de forcé —, puis gh pr view --json number,url,title,state
+ *  -- <branche> ; une PR OPEN reprise telle quelle, sinon gh pr create --base <base> --head <branche> --title
+ *  <titre> --body-file <out>/pr-body.md ; puis <out>/pr.json : {"number","url","title"} ; titre et corps
+ *  donnés par l'appelant, le titre sur une ligne, base et branche des refs sûrs (okRef)).
  *  Une liste fermée de commandes (DIRECT_GIT, DIRECT_GH), aux arguments fixes ou
  *  vérifiés : une PR est un entier positif, un verdict l'un des trois, un
  *  identifiant GitHub ses seuls caractères (okLogin), une
@@ -230,6 +234,11 @@ export function directRunner({ dir, out, prefix, launch = launchFile }: { dir: s
     // gh pr edit <n> --add-assignee / --remove-assignee <identifiant> : s'assigner la PR, s'en retirer
     assign: (n: unknown, login: unknown) => editPr(n, login, '--add-assignee', `${login} assigned to #${n}.`),
     unassign: (n: unknown, login: unknown) => editPr(n, login, '--remove-assignee', `${login} removed from #${n}.`),
+
+    // git push -u origin HEAD, puis la PR OPEN de `branch` reprise, sinon gh pr create ; <out>/pr.json écrit.
+    async openPr(_o: { title: string; body: string; base: unknown; branch: unknown }): Promise<DirectResult> {
+      throw new Error('not implemented');
+    },
 
     // git fetch origin : tout le distant (Actualiser, au clic seulement).
     async fetchAll(): Promise<DirectResult> {

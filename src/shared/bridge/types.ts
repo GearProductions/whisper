@@ -488,6 +488,7 @@ export type VibePr = {
   number: number; title: string; url: string; author: string; base: string; head: string; body: string;
   state: 'OPEN' | 'CLOSED' | 'MERGED' | null;   // null : inconnu (fiche d'avant la 0.8.0-rc.2)
   ci?: VibeCi | null;   // créateur : les checks de sa tête, d'après gh seul (jamais ci.md ni une fiche) ; absent ou null : inconnu
+  headOid?: string;     // créateur : le commit de tête que gh juge (headRefOid), d'après gh seul ; absent : inconnu
   reviews?: VibeReviews | null;   // créateur : la revue reçue, d'après gh seul ; absent ou null : inconnue
 };
 export type VibePrItem = { number: number; title: string; author: string; url: string };
