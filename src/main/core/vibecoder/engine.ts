@@ -96,7 +96,10 @@ export function engineMove(o: EngineInput): EngineMove {
   if (last) {
     if (last.state === 'failed') return wake('failed', `failed:${last.id}:${last.since}`, last.id);
     if (last.state !== 'done') return WAIT;   // gardée ou annulée : le choix de l'utilisateur
-    if (DENIED.test(last.reply)) return wake('denied', `denied:${last.id}:${last.since}`, last.id);
+    // Appels refusés : le modèle juge une fois ; son tour fini sans question (travail complet), le parcours reprend. Incomplet :
+    // il pose une question bloquante (questions.md), qui retient le moteur.
+    const denied = `denied:${last.id}:${last.since}`;
+    if (DENIED.test(last.reply) && memory.woke !== denied) return wake('denied', denied, last.id);
     if (last.id === 'modules' && OUTSIDE.test(last.reply)) return wake('outside', `outside:${last.since}`, 'modules');
   }
 

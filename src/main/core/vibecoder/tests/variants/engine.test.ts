@@ -243,6 +243,12 @@ describe('une course finie : échec, arrêt, appels refusés, avant le départ',
     expect(move({ runs: [run('modules', 'done', 'Calls denied: Bash(rm).\n\nDone.')] })).toMatchObject({ kind: 'wake', why: 'denied' });
   });
 
+  it('« Appels refusés » déjà jugé (le modèle réveillé pour cette course) : le parcours reprend', () => {
+    const a = move({ runs: [run('modules', 'done', 'Appels refusés : Bash(rm).\n\nFait.')] }) as { key: string };
+    expect(move({ runs: [run('modules', 'done', 'Appels refusés : Bash(rm).\n\nFait.')], memory: { woke: a.key } }))
+      .toEqual(move({ runs: [run('modules', 'done', 'Fait.')], memory: { woke: a.key } }));
+  });
+
   it('« appels refusés » plus loin dans la réponse : une réponse ordinaire', () => {
     expect(move({ runs: [run('modules', 'done', 'Fait. Aucun des appels refusés ne manque.')] })).toEqual(start('prove'));
   });

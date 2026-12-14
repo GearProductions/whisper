@@ -2991,7 +2991,8 @@ clic (le modèle et l'effort de toujours), valider les modules quand la preuve p
 (I-66), ou réveiller le modèle, une fois par situation. À une pause que le rythme ne
 tient pas, l'action d'après : `commit-prepare` après les invariants, `checks` après
 les modules. Elle ne lance jamais rien pause tenue ni moteur arrêté, ni après une
-course en échec ou arrêtée, une réponse « Appels refusés », une rubrique `[toi]` —
+course en échec ou arrêtée, une réponse « Appels refusés » avant que le modèle l'ait
+jugée (jugée complète, son tour fini sans question : le parcours reprend), une rubrique `[toi]` —
 sauf les deux de `preuve.md` : un test resté vert dans un fichier que la branche
 crée (la ligne `vert : <fichier>`), repris une fois (`align`, `read-invariants`,
 `prove`), et en Express+ une rubrique dont la note écrit la décision. Le modèle est
