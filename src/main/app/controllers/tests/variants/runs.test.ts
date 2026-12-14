@@ -415,68 +415,50 @@ describe('checks lance aussi la ponytail review', () => {
   });
 });
 
-// Une course en sous-contexte (note fix/0.13.0-fix-and-improvements, sujet 11) : rien en arrière-plan, et le dire si ça arrive.
+// Une course ne compense plus le fork (note 0.16.0-sans-context-fork) : un skill qui garde context: fork (le sien, F-107) part
+// comme un autre ; ses commandes de fond sont permises, une arrêtée ne fait pas échouer la course. F-115 (en cours tant que le
+// runtime lui voit des tâches) : « une course n'est finie que quand son travail l'est », plus bas.
 describe('une course dont le skill a context: fork', () => {
-  const start = async (id: string, head: string) => {
+  const start = async (id: string, head: string, name = id) => {
     const { startRun } = await open();
     const { loadConfig, vibeActions, vibePluginDir } = await import('app/settings');
     const { agentList, vibeLang } = await import('core/config');
-    write(path.join(vibePluginDir(), 'skills', id, 'SKILL.md'), `---\nname: ${id}\n${head}---\n`);
+    write(path.join(vibePluginDir(), 'skills', name, 'SKILL.md'), `---\nname: ${name}\n${head}---\n`);
     const cfg = loadConfig();
     const def = vibeActions(vibeLang(cfg)).find((d) => d.id === id)!;
-    expect(startRun(agentList(cfg)[0], def, { text: `/vibecoder:${id}`, images: [] }, cfg)).toEqual({ ok: true });
+    expect(startRun(agentList(cfg)[0], def, { text: `/vibecoder:${name}`, images: [] }, cfg)).toEqual({ ok: true });
     await settle();
-    return turn(`/vibecoder:${id}`)!;
-  };
-  // La commande de fond finit (son état final) une fois le tour fini, puis le délai de grâce passe.
-  const endsWith = async (ci: Awaited<ReturnType<typeof start>>, status: string) => {
-    const { GRACE_MS } = await import('core/vibecoder');
-    ci.emit({ type: 'system', subtype: 'task_started', task_id: 'b1', task_type: 'local_bash', description: 'les mutants' });
-    ci.finish('Les mutants tournent encore');
-    await settle();
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    ci.emit({ type: 'system', subtype: 'task_notification', task_id: 'b1', status });
-    await settle();
-    vi.advanceTimersByTime(GRACE_MS + 1);
-    vi.useRealTimers();
-    await settle();
+    return turn(`/vibecoder:${name}`)!;
   };
 
-  it('part sans tâches de fond, le reste de l’environnement gardé', async () => {
-    const env = (await start('ci', 'context: fork\n')).options.env as Record<string, string>;
-    expect(env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS).toBe('1');
+  it('l’environnement de la course sans CLAUDE_CODE_DISABLE_BACKGROUND_TASKS, le reste gardé', async () => {
+    const env = (await start('ci', 'context: fork\n')).options.env as Record<string, string | undefined>;
+    expect(env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS).toBe(process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS);   // pas ajoutée (ces tests peuvent tourner dans un fork)
     expect(env.PATH).toBe(process.env.PATH);
     expect(env.VIBECODER_TOKEN).toBe((await import('app/controllers')).robotToken('a1'));   // le jeton de son robot, aussi
   });
 
-  it('sans fork : l’environnement du robot (son jeton), sans cette variable', async () => {
-    const { robotToken } = await import('app/controllers');
-    // Le robot recopie process.env : lancé depuis une action forkée, il porte déjà la variable. Départ d'un environnement propre.
-    const had = process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS;
-    delete process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS;
-    try {
-      const env = (await start('ci', '')).options.env as Record<string, string>;
-      expect(env.VIBECODER_TOKEN).toBe(robotToken('a1'));
-      expect(env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS).toBeUndefined();
-    } finally {
-      if (had !== undefined) process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS = had;
-    }
+  it('une commande de fond arrêtée (local_bash stopped) : la course finit, la réponse sans ligne en tête', async () => {
+    const { GRACE_MS } = await import('core/vibecoder');
+    const ci = await start('ci', 'context: fork\n');
+    ci.emit({ type: 'system', subtype: 'task_started', task_id: 'b1', task_type: 'local_bash', description: 'les mutants' });
+    ci.finish('Les mutants tournent encore');
+    await settle();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    ci.emit({ type: 'system', subtype: 'task_notification', task_id: 'b1', status: 'stopped' });
+    await settle();
+    vi.advanceTimersByTime(GRACE_MS + 1);
+    vi.useRealTimers();
+    await settle();
+    expect(await runsNow()).toMatchObject([{ id: 'ci', state: 'done', reply: 'Les mutants tournent encore' }]);
   });
 
-  it('une commande de fond coupée à sa fin : en échec, sa réponse le dit en tête', async () => {
-    const { cutLine } = await import('core/vibecoder');
-    await endsWith(await start('ci', 'context: fork\n'), 'stopped');
-    expect((await runsNow())).toMatchObject([{ id: 'ci', state: 'failed', reply: `${cutLine(1, 'fr')}\nLes mutants tournent encore` }]);
+  it('le modèle et l’effort de l’en-tête du skill (F-99)', async () => {
+    expect((await start('ci', 'model: sonnet\neffort: low\n')).options).toMatchObject({ model: 'sonnet', effort: 'low' });
   });
 
-  it('une commande de fond finie normalement : la course finit bien', async () => {
-    await endsWith(await start('ci', 'context: fork\n'), 'completed');
-    expect((await runsNow())).toMatchObject([{ id: 'ci', state: 'done', reply: 'Les mutants tournent encore' }]);
-  });
-
-  it('sans fork, une commande de fond coupée : la course finit comme avant', async () => {
-    await endsWith(await start('ci', ''), 'stopped');
-    expect((await runsNow())).toMatchObject([{ id: 'ci', state: 'done' }]);
+  it('la variante <nom>--<modèle>--<effort> du skill : son modèle et son effort (F-99)', async () => {
+    expect((await start('ci', 'model: haiku\neffort: medium\n', 'ci--haiku--medium')).options).toMatchObject({ model: 'haiku', effort: 'medium' });
   });
 });
 
@@ -508,19 +490,6 @@ describe('le dossier temporaire d’une course', () => {
     expect(fs.statSync(tmp()).isDirectory()).toBe(true);
     expect(envOf().VIBECODER_TOKEN).toBe(robotToken('a1'));
     expect(envOf().CLAUDE_CODE_DISABLE_BACKGROUND_TASKS).toBe(process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS);   // pas ajoutée (ces tests peuvent tourner dans un fork)
-  });
-
-  it('un fork : les deux variables', async () => {
-    const { startRun } = await open();
-    const { loadConfig, vibeActions, vibePluginDir } = await import('app/settings');
-    const { agentList, vibeLang } = await import('core/config');
-    write(path.join(vibePluginDir(), 'skills', 'ci', 'SKILL.md'), '---\nname: ci\ncontext: fork\n---\n');
-    const cfg = loadConfig();
-    startRun(agentList(cfg)[0], vibeActions(vibeLang(cfg)).find((d) => d.id === 'ci')!, { text: '/vibecoder:ci', images: [] }, cfg);
-    await settle();
-    const env = turn('/vibecoder:ci')!.options.env as Record<string, string>;
-    expect(env.CLAUDE_CODE_TMPDIR).toBe(path.join(out, 'tmp', 'ci'));
-    expect(env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS).toBe('1');
   });
 
   it('finie : son dossier temporaire n’existe plus', async () => {

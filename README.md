@@ -574,11 +574,7 @@ finie que quand son travail l'est (ses sous-agents, la CI qu'elle attend) :
 pas de limite de temps, *Arrêter* l'arrête. Quand ce qu'elle attendait se termine,
 elle reste en cours 10 s : si l'agent repart en dire le résultat, elle finit
 avec cette réponse ; sinon, au bout des 10 s (un agent qui repart plus tard
-trouve l'action déjà finie). Une action dont le skill tourne en sous-contexte
-ne lance rien en arrière-plan : elle attend ses commandes au premier plan (en fond,
-sa réponse les couperait). Si une commande a quand même été coupée à sa fin, l'action
-finit en échec et sa réponse le dit en première ligne (le travail est peut-être
-incomplet). Un sous-agent qu'une action relance tient aussi l'action en cours ;
+trouve l'action déjà finie). Un sous-agent qu'une action relance tient aussi l'action en cours ;
 fini sans qu'aucun tour relise sa réponse, l'action finit en échec et le dit.
 Chaque action a son dossier temporaire (sous les sorties de l'agent, `tmp/`),
 effacé à sa fin quelle qu'elle soit ; au-delà de 1 Go (`runTmpMax`), elle est arrêtée
@@ -1532,7 +1528,8 @@ d'état — plus cher) ; le choix d'une action ne propose jamais Fable, même
 `~/.claude/projects/<dossier>/<session>.jsonl` (`<dossier>` : le chemin du
 projet, chaque `/` et `.` changé en `-` ; un même projet peut en avoir deux,
 `-home-…` et `-var-home-…`), et chaque sous-agent ou skill en sous-contexte
-(`context: fork`) dans `<session>/subagents/*.jsonl`. Dans la box `dev`, ce
+(`context: fork` : les 3 skills de la conversation, `charger-pr`, `nouvelle-demande`
+et `lancement`) dans `<session>/subagents/*.jsonl`. Dans la box `dev`, ce
 `node -e` fait la somme des jetons (`message.usage` : entrée, cache écrit,
 cache lu, sortie) par modèle, sur les sessions du dossier passées par la
 branche du ticket (sans branche : toutes), d'un côté les sessions, de
@@ -1552,8 +1549,8 @@ console.table(t)' ~/.claude/projects/<dossier> <branche>
 
 Un message est compté une fois (le journal le répète, une ligne par bloc).
 Multipliez chaque colonne par le tarif du modèle pour un prix. Une course
-dont le skill tourne en sous-contexte n'a de jetons que dans ses
-`subagents/` : son processus n'appelle pas le modèle lui-même.
+d'étape a ses jetons dans sa propre session (son skill ne forke pas) ; seuls
+ses sous-agents, et les 3 skills de la conversation, ont des `subagents/`.
 
 **Les skills.** Les boutons s'appuient sur un plugin, `vibecoder`, que l'appli
 donne à Claude Code : ses skills (`/vibecoder:note`, `/vibecoder:relire`…)

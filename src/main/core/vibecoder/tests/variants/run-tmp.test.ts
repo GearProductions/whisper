@@ -19,26 +19,25 @@ describe('runEnv', () => {
   const base: NodeJS.ProcessEnv = { PATH: '/bin', HOME: '/h' };
 
   it('CLAUDE_CODE_TMPDIR posé, le reste de base gardé, base intact', () => {
-    const env = runEnv(base, { tmp: '/t', forked: false });
+    const env = runEnv(base, '/t');
     expect(env).toEqual({ PATH: '/bin', HOME: '/h', CLAUDE_CODE_TMPDIR: '/t' });
     expect(base).toEqual({ PATH: '/bin', HOME: '/h' });
     expect(env).not.toBe(base);
   });
 
-  it('forked : la variable des tâches de fond en plus', () => {
-    const env = runEnv(base, { tmp: '/t', forked: true });
-    expect(env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS).toBe('1');
-    expect(env.CLAUDE_CODE_TMPDIR).toBe('/t');
-    expect(base).toEqual({ PATH: '/bin', HOME: '/h' });
-  });
-
-  it('non forked : sans elle', () => {
-    expect('CLAUDE_CODE_DISABLE_BACKGROUND_TASKS' in runEnv(base, { tmp: '/t', forked: false })).toBe(false);
-  });
-
   it('un CLAUDE_CODE_TMPDIR déjà dans base est remplacé', () => {
-    const env = runEnv({ ...base, CLAUDE_CODE_TMPDIR: '/ailleurs' }, { tmp: '/t', forked: false });
+    const env = runEnv({ ...base, CLAUDE_CODE_TMPDIR: '/ailleurs' }, '/t');
     expect(env.CLAUDE_CODE_TMPDIR).toBe('/t');
+  });
+
+  it('sans dossier : celui de base gardé ; absent de base, absent', () => {
+    expect(runEnv({ ...base, CLAUDE_CODE_TMPDIR: '/ailleurs' }, null)).toEqual({ ...base, CLAUDE_CODE_TMPDIR: '/ailleurs' });
+    expect('CLAUDE_CODE_TMPDIR' in runEnv(base, null)).toBe(false);
+  });
+
+  it('jamais CLAUDE_CODE_DISABLE_BACKGROUND_TASKS ajouté', () => {
+    expect('CLAUDE_CODE_DISABLE_BACKGROUND_TASKS' in runEnv(base, '/t')).toBe(false);
+    expect('CLAUDE_CODE_DISABLE_BACKGROUND_TASKS' in runEnv(base, null)).toBe(false);
   });
 });
 

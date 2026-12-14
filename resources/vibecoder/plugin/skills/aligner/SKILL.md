@@ -3,7 +3,6 @@ name: aligner
 description: "Check the invariants only — every « → invariant » line of the note truly observed by a test, every invariant test tied to a line — and, in the creator's worktree, fix the tests (3 rounds at most); gaps left go to <out>/align.md, and which test guards which line to <out>/liens.md. Followed by invariants (Create) in its own run, after the red tests. In a PR (HEAD): a list and the links, nothing fixed, nothing written in the branch."
 argument-hint: "<lang> <out> [base=<base>] <ref>"
 disable-model-invocation: true
-context: fork
 model: opus
 effort: high
 allowed-tools: "Read, Glob, Grep, Write, Edit"

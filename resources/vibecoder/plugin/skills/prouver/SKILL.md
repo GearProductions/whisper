@@ -3,7 +3,6 @@ name: prouver
 description: "Prove the invariants by mutation, in read mode: for each « → invariant » line of the note, break its rule in a copy of the code made outside the working folder, run its test alone — it must go red on an assertion — and write <out>/preuve.md, one section per line ([prouvé] with its mutant, or [toi]). Changes nothing in the project (the app checks the working folder and the index at the end)."
 argument-hint: "<lang> <out> [note=<path>] [base=<ref>] [prefix…]"
 disable-model-invocation: true
-context: fork
 model: opus
 effort: high
 allowed-tools: "Read, Glob, Grep, Write, Edit"

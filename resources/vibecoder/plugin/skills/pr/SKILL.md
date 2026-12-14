@@ -3,7 +3,6 @@ name: pr
 description: "Push the branch and open its pull request with the project's title and description convention, or pick up the one already open, and record it in <out>/pr.json."
 argument-hint: "<lang> <out> [base=<ref>]"
 disable-model-invocation: true
-context: fork
 model: sonnet
 effort: medium
 allowed-tools: "Read, Glob, Grep, Write, Bash(git push -u origin HEAD), Bash(git push --force-with-lease -u origin HEAD), Bash(gh pr view *), Bash(gh pr list *), Bash(gh pr create *)"

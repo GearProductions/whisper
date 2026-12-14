@@ -1397,17 +1397,9 @@ conversation ; note `0.9.0-actions-independantes.md`).
   que `SendMessage` relance (même tâche, qui repart) tient la course *en cours*
   comme au premier lancement (T-32, I-44) ; un sous-agent fini après le dernier
   tour sans qu'aucun tour relise sa réponse : la course finit *en échec*, une
-  ligne en tête de sa réponse le dit (comme une commande de fond coupée).
+  ligne en tête de sa réponse le dit.
   Finie, la course est fermée (son processus aussi), puis l'avis de
   fin.
-  **Sans arrière-plan en sous-contexte** : une course dont le skill a
-  `context: fork` part avec `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` (le
-  sous-contexte attend ses commandes au premier plan, il ne les lance pas en
-  fond, où sa réponse les couperait). Si une commande d'arrière-plan a quand
-  même été coupée à sa fin (une tâche `local_bash` arrêtée), la course finit
-  *en échec* et sa réponse commence par la ligne qui le dit (« n commande(s)
-  en arrière-plan coupée(s) à la fin de l'action : le travail est
-  peut-être incomplet »).
 - **Ses droits** (0.15.0, I-57 ; `core/vibecoder/rights`, `runRights` de
   `controllers/runs`) : une course part en mode `dontAsk`, quel que soit le mode
   de l'agent principal (que l'action parte d'un clic ou de l'orchestrateur) :
@@ -3642,9 +3634,10 @@ ticket. Aucun skill livré ne fait
 `git push --force` ni ne fusionne une PR.
 
 **F-106 Modèles** : chaque skill fixe son modèle et son effort (son
-en-tête). Ce qui se suffit à soi-même tourne dans un sous-contexte
-(`context: fork`), sans relire la conversation : son coût ne dépend pas de la
-longueur de celle-ci.
+en-tête). Une course d'étape est déjà une conversation neuve : son skill ne
+forke pas (0.16.0). Le sous-contexte (`context: fork`) est réservé aux 3 skills
+qui tournent dans la conversation de l'agent (`charger-pr`, `nouvelle-demande`,
+`lancement`) : il les isole d'une longue conversation, son coût n'en dépend pas.
 - *haiku* (effort faible) : `prs` (gardé, plus appelé par l'écran : F-112), `charger-pr`, `verifier`, `commit` (le
   message préparé, tel quel), `base`, `publier-revue` (`charger-pr`, `commit`, `base`, `publier-revue` : le
   *via* des actions directes, F-114), `nouvelle-demande` (F-110), `lancement` ;
@@ -3657,8 +3650,8 @@ longueur de celle-ci.
 `lire-invariants` : Sonnet à effort moyen, retenu par un banc (tests Rust de
 workflows-tester, tests TypeScript de whisper) : 79/90, contre 84/90 pour
 Opus à effort moyen, 1,8 fois plus cher ; Haiku écarté. Sans sous-contexte,
-chacun dans sa course (F-115) : `modules`, `module`,
-`appliquer-revue` sur leur modèle ; `note`, `forme` et *Envoyer les
+chacune dans sa course (F-115) : toutes les actions d'étape sur le modèle de
+leur skill ; `note`, `forme` et *Envoyer les
 réponses* (un message sans skill, qui reprend la session de la note) sur
 celui de l'agent (F-109) ; dans la conversation (en changer de
 modèle en cours de conversation en perdrait le cache) : `vibe`, `processus`,
@@ -4866,8 +4859,8 @@ relire, une PR d'essai sur GitHub)
   `vibecoder-out/<agent>/branches/` ; les modifications mises de côté, dans
   `git stash list`. Une PR venue d'un fork ne se charge pas (sa branche
   n'est pas sur `origin`).
-- VibeCoder : chaque lecture ou relecture par un skill se paie. En
-  sous-contexte, ≈ 0,02 $ sur Haiku (≈ 25 000 jetons : le prompt de Claude
+- VibeCoder : chaque lecture ou relecture par un skill se paie. Dans sa
+  course ou en sous-contexte, ≈ 0,02 $ sur Haiku (≈ 25 000 jetons : le prompt de Claude
   Code et le skill ; SDK 0.3.285, Claude Code 2.1.285), quelle que soit la
   longueur de la conversation, bien davantage sur Opus à effort élevé ;
   *Générer les modules*, le moteur, les releases : longs et

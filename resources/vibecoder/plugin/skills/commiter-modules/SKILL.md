@@ -3,7 +3,6 @@ name: commiter-modules
 description: "Commit the uncommitted changes of every module of the forme that has some, one commit per module (one for modules that only compile together) following the project's message convention, a fixup for a module already committed (a new commit once the PR is open), without pushing. In a project that declares a simple history: one commit for all the code, then ordinary commits, never a fixup."
 argument-hint: "<lang> <out> [base=<ref>] [prefix…]"
 disable-model-invocation: true
-context: fork
 model: sonnet
 effort: medium
 allowed-tools: Read, Glob, Grep, Write, Bash(git add *), Bash(git commit *), Bash(gh pr view *), Bash(rm -r "${VIBECODER_OUT}/commit-tree" "${VIBECODER_OUT}/commit-tree.idx")

@@ -3,7 +3,6 @@ name: commit
 description: "Commit the staged changes with the exact message of <out>/commit.md, and nothing else."
 argument-hint: "<lang> <out>"
 disable-model-invocation: true
-context: fork
 model: haiku
 effort: low
 allowed-tools: "Read, Bash(git commit -F *)"

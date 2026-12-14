@@ -3,7 +3,6 @@ name: fixups
 description: "Fold the branch's fixup! commits into their targets with an autosquash rebase before the PR, refusing once the PR is open if the project forbids rewriting, and never pushing."
 argument-hint: "<lang> <out> [base=<ref>]"
 disable-model-invocation: true
-context: fork
 model: sonnet
 effort: medium
 allowed-tools: "Read, Glob, Grep, Bash(git rebase *), Bash(GIT_SEQUENCE_EDITOR=true git rebase *), Bash(gh pr view *)"
