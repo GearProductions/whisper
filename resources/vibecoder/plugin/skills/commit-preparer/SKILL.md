@@ -3,7 +3,6 @@ name: commit-preparer
 description: "Pick and stage the files of the next commit — one module, note + skeletons of the forme + red invariants for the first one, or a fixup of an earlier commit (the note or the forme changed since, before the PR) — and write its exact message to <out>/commit.md, without committing. In a project that declares a simple history: after the first commit, one ordinary commit of what changed, never a fixup."
 argument-hint: "<lang> <out> [base=<ref>]"
 disable-model-invocation: true
-context: fork
 model: sonnet
 effort: low
 allowed-tools: "Read, Glob, Grep, Write, Bash(git add *), Bash(gh pr view *)"

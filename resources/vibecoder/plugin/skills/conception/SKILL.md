@@ -3,7 +3,6 @@ name: conception
 description: "Check the design of the ticket note, in one pass, started by the user's *Check the design*, as often as they want — forgotten cases, contradictions, edge cases of numeric rules, unreachable visible behaviour, a line that is rather an invariant or a variant — and write its suggestions after the questions in <out>/questions.md; a re-check reads only what changed since the last one and reports only what blocks. Never edits the note."
 argument-hint: "<lang> <out> [note=<path>]"
 disable-model-invocation: true
-context: fork
 model: opus
 effort: high
 allowed-tools: "Read, Glob, Grep, Write"

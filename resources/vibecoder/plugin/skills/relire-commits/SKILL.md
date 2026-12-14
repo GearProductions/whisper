@@ -3,7 +3,6 @@ name: relire-commits
 description: "Review the code of pull request <n> in one pass over its whole diff — the four questions, duplication, the note and its Forme followed, bugs, file headers — into <out>/pr-<n>-commits.md, one `##` title per finding. The reviewer's read-only code review."
 argument-hint: "<lang> <out> <n>"
 disable-model-invocation: true
-context: fork
 model: opus
 effort: high
 allowed-tools: "Read, Glob, Grep, Write"

@@ -3,7 +3,6 @@ name: relire
 description: "Review a diff — one commit or the uncommitted changes — with the guide's four questions (§5.1), plus duplication and file headers, into <out>/review.md."
 argument-hint: "<lang> <out> [base=<base>] <commit | WORKTREE>"
 disable-model-invocation: true
-context: fork
 model: opus
 effort: high
 allowed-tools: "Read, Glob, Grep, Write"

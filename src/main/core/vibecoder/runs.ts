@@ -59,7 +59,6 @@ const TEXT = {
     quote: (s: string) => `« ${s} »`,
     talking: 'La conversation travaille', generating: 'Ce module est en cours de génération',
     running: 'Une action de l’agent est en cours',
-    cut: (n: number) => `${n} commande${n > 1 ? 's' : ''} en arrière-plan coupée${n > 1 ? 's' : ''} à la fin de l’action : le travail est peut-être incomplet.`,
     denied: 'Appels refusés', colon: ' : ',
     unread: (n: number) => `${n} sous-agent${n > 1 ? 's ont' : ' a'} fini sans qu’un tour relise ${n > 1 ? 'leur' : 'sa'} réponse : le travail n’a pas été relu.`,
   },
@@ -69,7 +68,6 @@ const TEXT = {
     quote: (s: string) => `“${s}”`,
     talking: 'The conversation is working', generating: 'This module is being generated',
     running: 'An action of the agent is running',
-    cut: (n: number) => `${n} background command${n > 1 ? 's' : ''} cut when the action ended: the work may be incomplete.`,
     denied: 'Calls denied', colon: ': ',
     unread: (n: number) => `${n} subagent${n > 1 ? 's' : ''} finished without a turn reading ${n > 1 ? 'their' : 'its'} reply back: the work was not reviewed.`,
   },
@@ -148,13 +146,6 @@ export const runTasks = (status: string, tasks: number, before: number) =>
 // Les modules qu'il reste à générer : pas commencés (started : un module au squelette seul compte encore ;
 // absent, comme touched).
 export const remainingModules = (modules: VibeModule[]) => modules.filter((m) => !(m.started ?? m.touched)).length;
-
-// Les commandes d'arrière-plan qu'a coupées la fin d'une course : les local_bash arrêtés de ses tâches.
-export const cutCommands = (tasks: { type: string; status: string }[]) =>
-  tasks.filter((t) => t.type === 'local_bash' && t.status === 'stopped').length;
-
-// La ligne en tête de la réponse d'une course coupée (n : cutCommands, au moins 1).
-export const cutLine = (n: number, lang: VibeLang) => TEXT[lang].cut(n);
 
 // La ligne en tête de la réponse d'une course qui a essuyé des refus (au moins 1) : chaque appel
 // refusé, outil et cible, en une seule liste ; un refus ne fait pas échouer la course

@@ -231,7 +231,6 @@ name: relire
 description: "Une phrase : ce que fait le skill."
 argument-hint: "<lang> <out> <commit | WORKTREE>"
 disable-model-invocation: true
-context: fork
 model: opus
 effort: high
 allowed-tools: "Read, Glob, Grep, Write"
@@ -240,7 +239,7 @@ allowed-tools: "Read, Glob, Grep, Write"
 
 | Ligne | Effet |
 |---|---|
-| `context: fork` | le skill tourne dans un sous-contexte, sans relire la conversation : son coût ne dépend pas de la longueur de celle-ci ; sans cette ligne, il tourne dans la conversation |
+| `context: fork` | le skill tourne dans un sous-contexte, sans relire la conversation : son coût ne dépend pas de la longueur de celle-ci ; sans cette ligne, il tourne dans la conversation. Réservé aux skills envoyés à la conversation de l'agent (`charger-pr`, `nouvelle-demande`, `lancement`) : un bouton d'étape part déjà dans sa propre conversation, ses skills ne l'ont pas |
 | `model` | `haiku`, `sonnet` ou `opus` ; sans cette ligne, le modèle de l'agent |
 | `effort` | `low`, `medium`, `high`, `xhigh` ou `max` ; sans cette ligne, celui de l'agent |
 | `allowed-tools` | les **outils** de l'action, plus `Bash` entier (elle ne demande jamais) ; une règle `Bash(…)` n'y sert qu'à rouvrir une commande de la liste de refus (`git push`, `git commit`, `gh pr create`… : voir le README principal ; `git push --force`, `-f` et `git commit --amend` restent refusés quoi que le skill ouvre) ; un refus ne la fait pas échouer ; elle n'écrit jamais `AGENTS.md`, `package.json`, `.claude/`, `.git/` ni `.husky/` |
@@ -305,30 +304,30 @@ sinon.
 | Skill | Où | Modèle · effort | Écrit dans `{{out}}` |
 |---|---|---|---|
 | `note` | conversation | agent | `questions.md` |
-| `conception` | sous-contexte | opus · high | `questions.md` (ses suggestions à la suite ; ne modifie jamais la note ; lecture, `git` en lecture et `Write` pour ce fichier seul ; ne la valide jamais : lancée par *Vérifier*, à volonté) |
+| `conception` | conversation | opus · high | `questions.md` (ses suggestions à la suite ; ne modifie jamais la note ; lecture, `git` en lecture et `Write` pour ce fichier seul ; ne la valide jamais : lancée par *Vérifier*, à volonté) |
 | `forme` | conversation | agent | — (les squelettes dans le code, avec les signatures typées, puis la forme dans la note, en prose : sans signatures ; `note=<chemin>` reçu, sinon cherché) |
-| `invariants` | sous-contexte | opus · high | `align.md` (suit `aligner` une fois : il corrige les tests lui-même) |
-| `lire-invariants` | sous-contexte | sonnet · medium | `invariants/<blob>.md` |
-| `aligner` | sous-contexte | opus · high | `align.md`, et `liens.md` (quel test garde quelle ligne « → invariant » : c'est ce qui range les tests sous leur règle à l'écran) (les invariants seuls : corrige les tests, 3 tours, seulement les fichiers de tests d'invariants que la branche crée, l'appli lui refuse les autres ; lit `preuve.md` s'il existe ; relecteur, `HEAD` : une liste, rien de corrigé, et `liens.md` dans le dossier de sorties seulement) |
-| `prouver` | sous-contexte | opus · high | `preuve.md` (en lecture : une rubrique par ligne « → invariant », `## [prouvé]` et son mutant ou `## [toi]` et sa raison, « Rien à prouver. » sans ligne ; sa copie du code dans son dossier temporaire, aucune commande git qui écrit ; `note=` et `base=` reçus) |
+| `invariants` | conversation | opus · high | `align.md` (suit `aligner` une fois : il corrige les tests lui-même) |
+| `lire-invariants` | conversation | sonnet · medium | `invariants/<blob>.md` |
+| `aligner` | conversation | opus · high | `align.md`, et `liens.md` (quel test garde quelle ligne « → invariant » : c'est ce qui range les tests sous leur règle à l'écran) (les invariants seuls : corrige les tests, 3 tours, seulement les fichiers de tests d'invariants que la branche crée, l'appli lui refuse les autres ; lit `preuve.md` s'il existe ; relecteur, `HEAD` : une liste, rien de corrigé, et `liens.md` dans le dossier de sorties seulement) |
+| `prouver` | conversation | opus · high | `preuve.md` (en lecture : une rubrique par ligne « → invariant », `## [prouvé]` et son mutant ou `## [toi]` et sa raison, « Rien à prouver. » sans ligne ; sa copie du code dans son dossier temporaire, aucune commande git qui écrit ; `note=` et `base=` reçus) |
 | `module` | conversation | opus · high | — (la boucle de `modules` pour un seul module, `developpeur` sonnet · high ; plus de `review-diff` en seconde course) |
 | `modules` | conversation | opus · high, `developpeur` sonnet · high (opus au second échec) : un seul agent pour au plus 4 modules de code, sans compter ceux qui n'ont pas de variants, sinon des sous-agents en vagues parallèles | — (ne commite pas ; son contrôle de chaque diff est une lecture de conformité, les défauts sont ceux de `ponytail` ; `note=` et `base=` reçus, sinon cherchés) |
-| `commiter-modules` | sous-contexte | sonnet · medium | — (un module, ou tous ceux qui ont des changements : un commit chacun, un fixup pour un module déjà commité ; historique simple : un seul commit pour tout le code, ses fichiers hors Forme nommés dans la réponse, puis des commits ordinaires ; son message, `commit-message.txt`, écrit à neuf à chaque commit — l'appli l'efface au départ ; `base=` reçu) |
-| `relire` | sous-contexte | opus · high | `review.md` |
-| `commit-preparer` | sous-contexte | sonnet · low | `commit.md` (un fichier déjà commité : un fixup ; historique simple : un commit ordinaire ; `base=` reçu) |
-| `commit` | sous-contexte | haiku · low | (l'appli efface `commit.md` à la fin de la course si le commit est passé) |
-| `verifier` | sous-contexte | haiku · low | `checks.json` (la ponytail review est lancée par l'appli, pas par lui) |
-| `ponytail` | sous-contexte | opus · high | `ponytail.md` |
+| `commiter-modules` | conversation | sonnet · medium | — (un module, ou tous ceux qui ont des changements : un commit chacun, un fixup pour un module déjà commité ; historique simple : un seul commit pour tout le code, ses fichiers hors Forme nommés dans la réponse, puis des commits ordinaires ; son message, `commit-message.txt`, écrit à neuf à chaque commit — l'appli l'efface au départ ; `base=` reçu) |
+| `relire` | conversation | opus · high | `review.md` |
+| `commit-preparer` | conversation | sonnet · low | `commit.md` (un fichier déjà commité : un fixup ; historique simple : un commit ordinaire ; `base=` reçu) |
+| `commit` | conversation | haiku · low | (l'appli efface `commit.md` à la fin de la course si le commit est passé) |
+| `verifier` | conversation | haiku · low | `checks.json` (la ponytail review est lancée par l'appli, pas par lui) |
+| `ponytail` | conversation | opus · high | `ponytail.md` |
 | `appliquer-revue` | conversation | sonnet · high | `ponytail-applied.json` (chaque remarque en fixup du commit qui possède le code ; historique simple : un commit ordinaire « revue : … », son droit `git commit -m` en plus) |
-| `fixups` | sous-contexte | sonnet · medium | — (historique simple : « Rien à replier » sans commit `fixup!`, sinon le repli habituel ; `base=` reçu) |
-| `pr` | sous-contexte | sonnet · medium | `pr.json` (historique simple : ne réclame aucun repli ; `base=` reçu) |
-| `ci` | sous-contexte | sonnet · medium | `ci.md` |
-| `base` | sous-contexte | haiku · low | — |
+| `fixups` | conversation | sonnet · medium | — (historique simple : « Rien à replier » sans commit `fixup!`, sinon le repli habituel ; `base=` reçu) |
+| `pr` | conversation | sonnet · medium | `pr.json` (historique simple : ne réclame aucun repli ; `base=` reçu) |
+| `ci` | conversation | sonnet · medium | `ci.md` |
+| `base` | conversation | haiku · low | — |
 | `charger-pr` | sous-contexte | haiku · low | `pr-<n>.json` |
-| `relire-note` | sous-contexte | opus · high | `pr-<n>-note.md` |
-| `relire-commits` | sous-contexte | opus · high | `pr-<n>-commits.md` (la relecture du code, en une seule passe sur tout le diff de la PR, l'action `review-commits` : un titre `##` par constat, ou une ligne sans titre s'il n'y en a pas ; rien sur l'histoire des commits) |
-| `ecran` | sous-contexte | sonnet · medium | `ecran.md` |
-| `publier-revue` | sous-contexte | haiku · low | `pr-<n>-review.json` |
+| `relire-note` | conversation | opus · high | `pr-<n>-note.md` |
+| `relire-commits` | conversation | opus · high | `pr-<n>-commits.md` (la relecture du code, en une seule passe sur tout le diff de la PR, l'action `review-commits` : un titre `##` par constat, ou une ligne sans titre s'il n'y en a pas ; rien sur l'histoire des commits) |
+| `ecran` | conversation | sonnet · medium | `ecran.md` |
+| `publier-revue` | conversation | haiku · low | `pr-<n>-review.json` |
 | `correctif` | conversation | agent | — (l'action `express-fix`, sans note ni Forme : depuis la base, une branche neuve, un test rouge d'abord, le code, les vérifications, la PR ; ses étapes par `TodoWrite` ; `base=` reçu ; jamais un test protégé, fusionner, pousser en force ni `--amend`) |
 | `vibe` | conversation | agent ; le moteur des trois rythmes (à l'écran, le bouton *Arrêter* / *Reprendre*) : lancé seul ou repris, il reprend à la première étape pas faite et enchaîne les actions (historique simple : saute *Replier les fixups*) ; un refus `halted` (arrêté, ou une pause tenue) : il dit où il en est et quoi regarder, puis rend la main ; ne valide ni la Forme ni les invariants (l'appli le fait), valide les modules une fois la preuve passée, jamais la note ; `note=` reçu | `vibecoder run start <id>` |
 | `actions` | conversation (l'agent l'appelle de lui-même) | agent | `vibecoder run start`, `run stop`, `run wait`, `run list` |

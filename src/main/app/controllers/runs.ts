@@ -122,7 +122,7 @@ import { EMPTY_LOG, runProgress, unreadAgents, type AgentConfig, type RunRights 
 import { agentList, vibeLang, type Config } from 'core/config';
 import type { PreparedImage } from 'core/conversation';
 import {
-  cutCommands, cutLine, denialLine, endNotice, fileDecision, GRACE_MS, headField, holdsPause, isInvariantTest, listSkill, LOCKING,
+  denialLine, endNotice, fileDecision, GRACE_MS, headField, holdsPause, isInvariantTest, listSkill, LOCKING,
   lockCode, lockText, nextVibeMode, ownRun, parseQuestions, roleDefs, runEnv, runKey, runRules, skillModel, tmpLine, touched, touchedLine, unreadLine,
   noticedOnShow, remainingModules, runPhase, runSignal, runTasks, workState, type ActionDef, type EngineMemory, type Run, type RunState, type VibeMode, type WorkState,
 } from 'core/vibecoder';
@@ -144,7 +144,7 @@ export type RunEnd = { action: string; state: 'done' | 'failed' | 'stopped'; rep
 // `guard` (les courses align, express-fix et prove) : ce qu'elle ne doit pas changer, relevé à son départ ; `closing` : la comparaison de sa fin, en cours (sa fin et son arrêt l'attendent) ; `line` : la ligne
 // en tête de sa réponse quand elle a touché ce qu'elle ne devait pas (touchedLine).
 type Live = Run & {
-  reads: boolean; seen: boolean; forked: boolean; tasks: number; noticed: RunState | null; grace?: NodeJS.Timeout; tmp?: { dir: string; stop: () => void };
+  reads: boolean; seen: boolean; tasks: number; noticed: RunState | null; grace?: NodeJS.Timeout; tmp?: { dir: string; stop: () => void };
   head?: { dir: string; before: Promise<string | null> }; guard?: Guard; closing?: Promise<string>; line?: string;
 };
 
@@ -380,9 +380,8 @@ export function startRun(
   const runs = all.get(agent.id) ?? new Map<string, Live>();
   all.set(agent.id, runs);
   const md = skillMd(message.text);
-  const forked = headField(md, 'context') === 'fork';
   const run: Live = {
-    id: def.id, key, since: Date.now(), end: null, state: 'running', reply: '', reads: !!def.reads, seen: false, forked, tasks: 0, noticed: null, module,
+    id: def.id, key, since: Date.now(), end: null, state: 'running', reply: '', reads: !!def.reads, seen: false, tasks: 0, noticed: null, module,
     total: def.id === 'modules' ? remainingModules(lastView(agent.id)?.modules ?? []) : null,
     sessionId: def.id === 'answers' ? runs.get(key)?.sessionId ?? null : null, guard: guardOf(def.id, agent.dir),
   };
@@ -416,8 +415,7 @@ export function startRun(
     ...launch, checkpoint: true, rights: runRights(agent, def, message.text, def.id === 'answers' ? skillMd('/vibecoder:note') : md, cfg, frozen),
     dirs: [vibeOutDir(agent.id)],   // les sorties seules : le dossier des artefacts du projet reste à la conversation, la course le lit par le contrôle (runRights)
     // env remplace celui du processus (le SDK ne fusionne pas) : celui du robot, sinon process.env recopié, plus le dossier
-    // temporaire ; un fork qui lance une commande de fond la verrait tuée à sa réponse : il l'attend au premier plan.
-    // Sans dossier temporaire (pas pu le créer) : la variable reste ce qu'elle était.
+    // temporaire (pas pu le créer : la variable reste ce qu'elle était).
     env: runEnv(base, tmp),
     onChange: () => changed(agent.id, run),
     onSession: (id) => { run.sessionId = id; },
@@ -466,9 +464,8 @@ function changed(agentId: string, run: Live) {
 }
 
 // Fin d'une course : sa réponse (ou `failure` : elle n'a pas pu partir), son processus fermé, l'avis à la
-// conversation, les demandes revues. En échec, sa réponse en tête le dit : un fork dont une commande de fond a été
-// coupée (la variable n'a pas agi), un refus qui n'est pas une lecture (une lecture refusée seule : citée, sans échec),
-// un sous-agent fini que rien n'a relu (unreadAgents, d'après la fin de son dernier tour) ; les tâches et les refus
+// conversation, les demandes revues. En échec, sa réponse en tête le dit : un refus qui n'est pas une lecture (une lecture
+// refusée seule : citée, sans échec), un sous-agent fini que rien n'a relu (unreadAgents, d'après la fin de son dernier tour) ; les tâches et les refus
 // sont lus avant la fermeture, qui les emporte.
 function finish(agentId: string, run: Live, failure?: string) {
   // Une course gardée finit après la comparaison de son état (async) ; un second appel pendant ce temps attend, et une course
@@ -490,11 +487,10 @@ function finish(agentId: string, run: Live, failure?: string) {
   const lang = vibeLang(cfg);
   const last: { text: string; error?: boolean; at?: number } | null | undefined = failure === undefined ? agents.lastReply(entry) : { error: true, text: failure };
   const log = failure === undefined ? agents.tasks(entry) : EMPTY_LOG;
-  const cut = run.forked ? cutCommands(log.tasks) : 0;
   const unread = unreadAgents(log, last?.at ?? null);
-  const head = [run.line, cut && cutLine(cut, lang), log.denials.length && denialLine(log.denials, lang), unread && unreadLine(unread, lang)];
+  const head = [run.line, log.denials.length && denialLine(log.denials, lang), unread && unreadLine(unread, lang)];
   // Un refus ne fait plus échouer une course (note 0.15.0-contrat-elargi) : l'appel reste refusé, la ligne en tête le cite.
-  const failed = cut || unread || last?.error || run.line;
+  const failed = unread || last?.error || run.line;
   Object.assign(run, { state: failed ? 'failed' : 'done', reply: head.filter(Boolean).map((l) => `${l}\n`).join('') + (last?.text ?? ''), end: Date.now() });
   void agents.close(entry);
   if (run.head) void dropCommitMessage(agentId, run.head);

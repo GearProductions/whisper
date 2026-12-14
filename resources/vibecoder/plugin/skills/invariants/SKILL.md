@@ -3,7 +3,6 @@ name: invariants
 description: "Write the red invariant tests of the ticket from the note's « → invariant » lines, or from the pseudo-code given, in the project's language and test framework, then follow aligner once (WORKTREE: it fixes the tests itself and loops, 3 rounds at most), without committing."
 argument-hint: "<lang> <out> [note=<path>] [pseudo-code…]"
 disable-model-invocation: true
-context: fork
 model: opus
 effort: high
 allowed-tools: "Read, Glob, Grep, Write, Edit"

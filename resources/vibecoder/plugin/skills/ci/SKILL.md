@@ -3,7 +3,6 @@ name: ci
 description: "Read the CI state of the branch and, when it fails, give the probable cause and the proposed fix in <out>/ci.md, without fixing anything."
 argument-hint: "<lang> <out>"
 disable-model-invocation: true
-context: fork
 model: sonnet
 effort: medium
 allowed-tools: "Read, Glob, Grep, Write, Bash(gh pr checks *), Bash(gh run list *), Bash(gh run view *)"

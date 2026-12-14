@@ -3,7 +3,6 @@ name: ecran
 description: "Write the manual test plan of the branch — how to run it and what to try on screen — as a checklist in <out>/ecran.md. The « Relire à l'écran » category of the Revue step, for the creator and the reviewer alike."
 argument-hint: "<lang> <out> [base=<base>] <ref>"
 disable-model-invocation: true
-context: fork
 model: sonnet
 effort: medium
 allowed-tools: "Read, Glob, Grep, Write"

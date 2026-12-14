@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { VibeView } from 'shared/bridge';
-import { buildMessage, DIRECT_ACTIONS, ignoredText, EFFORT_LEVELS, DIRECT_ONLY, parseActions, readArgs, roleDefs, skillModel, SKILL_MODELS, targetModule, whoOf, type ActionDef, type MessageContext } from 'core/vibecoder';
+import { buildMessage, DIRECT_ACTIONS, headField, ignoredText, listSkill, ownRun, EFFORT_LEVELS, DIRECT_ONLY, parseActions, readArgs, roleDefs, skillModel, SKILL_MODELS, targetModule, whoOf, type ActionDef, type MessageContext } from 'core/vibecoder';
 
 const C1 = '9fceb02d0ae598e95dc970b74767f19372d61af8';
 const BLOB = '3b18e512dba79e4c8300dd08aeb37f8e728b8dad';
@@ -771,5 +771,25 @@ describe('roleDefs : le catalogue tel que le rôle le lance', () => {
     expect(out.map((d) => d.id)).toEqual(['align', 'read', 'chat', 'write']);
     expect(out.map(({ reads, ...rest }) => rest)).toEqual(before.map(({ reads, ...rest }) => rest));
     expect(defs).toEqual(before);
+  });
+});
+
+// Note 0.16.0-sans-context-fork : une course d'étape est déjà une conversation neuve, son skill ne forke plus ; les 3 skills qui
+// tournent dans la conversation de l'agent gardent le fork (il les isole d'une longue conversation, F-106).
+describe('context: fork dans les skills livrés', () => {
+  const RESOURCES = path.resolve(__dirname, '../../../../../../resources/vibecoder');
+  const context = (name: string) => headField(fs.readFileSync(path.join(RESOURCES, 'plugin', 'skills', name, 'SKILL.md'), 'utf8'), 'context');
+
+  for (const lang of ['fr', 'en']) {
+    it(`${lang} : les skills appelés par une action ownRun n'ont aucun context: fork`, () => {
+      const defs = parseActions(JSON.parse(fs.readFileSync(path.join(RESOURCES, `actions.${lang}.json`), 'utf8'))).filter(ownRun);
+      const skills = [...new Set(defs.map((d) => listSkill(d.id, d.text)).filter((n): n is string => !!n))];
+      expect(skills.length).toBeGreaterThan(10);
+      expect(skills.filter((n) => context(n) === 'fork')).toEqual([]);
+    });
+  }
+
+  it('charger-pr, nouvelle-demande, lancement (la conversation) : context: fork gardé', () => {
+    for (const name of ['charger-pr', 'nouvelle-demande', 'lancement']) expect(context(name), name).toBe('fork');
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockedBy, codeLock, lockCode, REQUEST_ARGS, cutCommands, cutLine, denialLine, unreadLine, endNotice, ownRun, remainingModules, runKey, runModule, runPhase, runTasks, runViews, type ActionDef, type Run } from 'core/vibecoder';
+import { blockedBy, codeLock, lockCode, REQUEST_ARGS, denialLine, unreadLine, endNotice, ownRun, remainingModules, runKey, runModule, runPhase, runTasks, runViews, type ActionDef, type Run } from 'core/vibecoder';
 
 const A = (id: string, step: ActionDef['step'], reads = false, kind: ActionDef['kind'] = 'send'): ActionDef =>
   ({ id, flow: 'create', step, kind, needs: 'none', label: `L-${id}`, hint: '', text: `/vibecoder:${id}`, reads });
@@ -131,21 +131,6 @@ describe('runTasks', () => {
   it('hors repos, le plus haut de tasks et before ; au repos, tasks', () => {
     expect([runTasks('working', 0, 2), runTasks('asking', 3, 1), runTasks('working', 2, 0), runTasks('idle', 0, 2), runTasks('idle', 1, 3)])
       .toEqual([2, 3, 2, 0, 1]);
-  });
-});
-
-describe('cutCommands et cutLine', () => {
-  it('compte les local_bash arrêtés, pas les autres', () => {
-    const t = (type: string, status: string) => ({ type, status });
-    expect(cutCommands([t('local_bash', 'stopped'), t('local_bash', 'running'), t('local_bash', 'completed'), t('local_agent', 'stopped'), t('local_bash', 'stopped')])).toBe(2);
-    expect(cutCommands([])).toBe(0);
-  });
-
-  it('la ligne dit combien, dans la langue', () => {
-    expect(cutLine(1, 'fr')).toContain('1 commande en arrière-plan coupée ');
-    expect(cutLine(2, 'fr')).toContain('2 commandes en arrière-plan coupées ');
-    expect(cutLine(1, 'en')).toContain('1 background command cut ');
-    expect(cutLine(3, 'en')).toContain('3 background commands cut ');
   });
 });
 

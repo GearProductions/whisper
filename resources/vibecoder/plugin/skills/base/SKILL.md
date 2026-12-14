@@ -3,7 +3,6 @@ name: base
 description: "Only if the branch's PR is merged: switch to the base branch, pull it and delete the merged local branch; otherwise say so and do nothing."
 argument-hint: "<lang> <out>"
 disable-model-invocation: true
-context: fork
 model: haiku
 effort: low
 allowed-tools: "Bash(gh pr view *), Bash(git switch *), Bash(git pull *), Bash(git branch -D *)"

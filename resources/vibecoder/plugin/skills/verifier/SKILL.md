@@ -3,7 +3,6 @@ name: verifier
 description: "Run the project's own verification commands — typecheck, tests, invariants, lint — and write the results to <out>/checks.json; or run one check again, the others kept."
 argument-hint: "<lang> <out> <check> [prefix…]"
 disable-model-invocation: true
-context: fork
 model: haiku
 effort: low
 allowed-tools: Read, Glob, Grep, Write

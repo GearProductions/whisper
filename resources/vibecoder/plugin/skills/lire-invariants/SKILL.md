@@ -3,7 +3,6 @@ name: lire-invariants
 description: "Read invariant test files and write, for each test case, a plain given / when / then pseudo-code the developer can validate in seconds whatever the test's language, into <out>/invariants/<blob>.md."
 argument-hint: "<lang> <out> <ref> <path@blob>…"
 disable-model-invocation: true
-context: fork
 model: sonnet
 effort: medium
 allowed-tools: "Read, Glob, Grep, Write"

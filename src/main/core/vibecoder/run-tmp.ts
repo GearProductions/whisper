@@ -16,8 +16,8 @@ export const runTmpDir = (out: string, key: string): string => join(out, 'tmp', 
 
 // L'environnement d'une course : `base` (celui du robot, sinon process.env) recopié, plus
 // CLAUDE_CODE_TMPDIR = tmp ; tmp null (dossier pas créé) : la variable de `base`, telle quelle. `base` intact.
-export function runEnv(_base: NodeJS.ProcessEnv, _tmp: string | null): NodeJS.ProcessEnv {
-  throw new Error('not implemented');
+export function runEnv(base: NodeJS.ProcessEnv, tmp: string | null): NodeJS.ProcessEnv {
+  return tmp === null ? { ...base } : { ...base, CLAUDE_CODE_TMPDIR: tmp };
 }
 
 const SIZE: Record<VibeLang, { go: string; mo: string; locale: string }> = {
