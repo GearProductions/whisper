@@ -420,7 +420,8 @@ export function vibeView(input: JourneyInput): VibeView {
     // ponytail: un chemin jamais touché n'est cherché qu'à la racine et sous src/ (la Forme omet souvent src/).
     const roots = bares.map((b, k) => [...new Set([...per[k], b, `src/${b}`])].find((p) => input.exists(p)));
     const real = roots.find(Boolean);
-    const uncommitted = hits.some((f) => dirty.includes(f));
+    // les fichiers eux-mêmes, pas ce que rend within (le chemin du module : un dossier n'est jamais dans dirty)
+    const uncommitted = changed.some((f) => dirty.includes(f) && bares.some((b) => within(f, b) !== null));
     // Touché : la branche change un fichier sous ses chemins (le squelette compris) ; commencé : un commit sans la note
     // en touche un, ou, la note commitée, un fichier n'est pas commité (un squelette commité n'est pas un module fait).
     const touched = hits.length > 0 || on.length > 0;
