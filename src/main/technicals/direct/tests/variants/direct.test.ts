@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { directRunner } from 'technicals/direct';
+import { directRunner, type Launch } from 'technicals/direct';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vibecoder-direct-git-'));
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -336,6 +336,78 @@ describe('Pull, Rebase, Pousser, Actualiser', () => {
     const { out, runner } = setup();
     for (const b of ['-i', '--exec=x', 'a..b', 'a b', '', 7, undefined]) expect((await runner.rebase(b)).ok).toBe(false);
     expect(fs.existsSync(path.join(out, 'direct.log'))).toBe(false);
+  });
+});
+
+describe('openPr : push, la PR de la branche reprise ou créée, pr.json', () => {
+  const URL = 'https://github.com/o/r/pull/9';
+  const OPEN = JSON.stringify({ number: 4, url: 'https://github.com/o/r/pull/4', title: 'Déjà là', state: 'OPEN' });
+  const PR = { title: '0.16.0 : Un essai', body: '## Corps\n', base: 'main', branch: 'feat/x' };
+  // Un Launch scripté : `reply(sous-commande)` répond par sous-commande (« push », « view », « create »), 0 et rien par défaut.
+  function bench(reply: Partial<Record<'push' | 'view' | 'create', { exit?: number; stdout?: string; stderr?: string }>> = {}) {
+    const out = path.join(tmp, `open-${k++}`);
+    const calls: string[] = [];
+    const launch: Launch = async (argv) => {
+      const sub = (['push', 'view', 'create'] as const).find((s) => argv.includes(s)) as 'push' | 'view' | 'create';
+      calls.push(sub);
+      const r = reply[sub] ?? {};
+      return { exit: r.exit ?? 0, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+    };
+    return { out, calls, runner: directRunner({ dir: tmp, out, prefix: [], launch }) };
+  }
+  const prJson = (out: string) => JSON.parse(fs.readFileSync(path.join(out, 'pr.json'), 'utf8'));
+
+  it('aucune PR : gh pr create, le corps dans pr-body.md ; pr.json {number, url, title}', async () => {
+    const { out, calls, runner } = bench({ view: { exit: 1, stderr: 'no pull requests found' }, create: { stdout: `${URL}\n` } });
+    const r = await runner.openPr(PR);
+    expect(r).toMatchObject({ ok: true, line: expect.stringContaining(URL) });
+    expect(calls).toEqual(['push', 'view', 'create']);
+    expect(prJson(out)).toEqual({ number: 9, url: URL, title: PR.title });
+    expect(fs.readFileSync(path.join(out, 'pr-body.md'), 'utf8')).toBe(PR.body);
+  });
+
+  it('une PR OPEN de la branche : reprise telle quelle (son numéro, son titre), aucun gh pr create', async () => {
+    const { out, calls, runner } = bench({ view: { stdout: OPEN } });
+    expect((await runner.openPr(PR)).ok).toBe(true);
+    expect(calls).toEqual(['push', 'view']);
+    expect(prJson(out)).toEqual({ number: 4, url: 'https://github.com/o/r/pull/4', title: 'Déjà là' });
+    expect(fs.existsSync(path.join(out, 'pr-body.md'))).toBe(false);
+  });
+
+  it('une PR fermée ou fusionnée de la branche, ou une réponse illisible : une nouvelle PR créée', async () => {
+    for (const stdout of [JSON.stringify({ number: 4, url: 'u', title: 't', state: 'MERGED' }), 'pas du JSON', '{"state":"OPEN"}']) {
+      const { out, calls, runner } = bench({ view: { stdout }, create: { stdout: URL } });
+      expect((await runner.openPr(PR)).ok).toBe(true);
+      expect(calls).toEqual(['push', 'view', 'create']);
+      expect(prJson(out).number).toBe(9);
+    }
+  });
+
+  it('push refusé : l’échec et sa ligne, rien d’autre lancé ni écrit', async () => {
+    const { out, calls, runner } = bench({ push: { exit: 1, stderr: 'rejected (non-fast-forward)\nhint: …' } });
+    expect(await runner.openPr(PR)).toMatchObject({ ok: false, line: 'rejected (non-fast-forward)' });
+    expect(calls).toEqual(['push']);
+    expect(fs.existsSync(path.join(out, 'pr.json')) || fs.existsSync(path.join(out, 'pr-body.md'))).toBe(false);
+  });
+
+  it('gh pr create en échec : l’échec, pas de pr.json', async () => {
+    const { out, runner } = bench({ view: { exit: 1 }, create: { exit: 1, stderr: 'GraphQL: base branch missing\n' } });
+    expect(await runner.openPr(PR)).toMatchObject({ ok: false, line: 'GraphQL: base branch missing' });
+    expect(fs.existsSync(path.join(out, 'pr.json'))).toBe(false);
+  });
+
+  it('gh pr create réussi sans lien dans sa sortie : l’échec, pas de pr.json', async () => {
+    const { out, runner } = bench({ view: { exit: 1 }, create: { stdout: 'created\n' } });
+    expect((await runner.openPr(PR)).ok).toBe(false);
+    expect(fs.existsSync(path.join(out, 'pr.json'))).toBe(false);
+  });
+
+  it('base ou branche pas sûre, titre vide ou sur plusieurs lignes : refusé, rien lancé', async () => {
+    const { calls, runner } = bench();
+    for (const o of [{ base: '--repo=x' }, { base: 7 }, { branch: '-f' }, { branch: 'a..b' }, { branch: undefined }, { title: '' }, { title: '  ' }, { title: 'a\nb' }, { title: 'a\rb' }]) {
+      expect((await runner.openPr({ ...PR, ...o })).ok).toBe(false);
+    }
+    expect(calls).toEqual([]);
   });
 });
 

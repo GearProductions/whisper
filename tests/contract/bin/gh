@@ -2,8 +2,8 @@
 // Le faux gh du banc de contrat : en tête du PATH de l'appli (tests/contract/
 // bench.mjs), il répond une PR d'essai (#1, sur feat/0.9.0-essai, base main) aux
 // seules sous-commandes que lancent l'appli et ses actions directes : pr view,
-// pr list, pr edit, pr review, api user --jq .login ; toute autre (pr checkout,
-// pr create…) : code 1, un message sur stderr. Il ne joint jamais GitHub et ne
+// pr list, pr edit, pr review, pr create, api user --jq .login ; toute autre
+// (pr checkout…) : code 1, un message sur stderr. Il ne joint jamais GitHub et ne
 // lance aucun autre programme ; chaque appel noté, une ligne JSON (ses
 // arguments), dans GH_LOG si l'environnement le donne.
 // Son état (la PR change au fil des cas) : le JSON de GH_STATE_FILE s'il est
@@ -12,7 +12,9 @@
 //   author     le login de l'auteur (défaut : l'utilisateur, rôle créateur ; un
 //              autre : rôle relecteur, request-review et assign-pr s'offrent) ;
 //   assignees  les logins assignés (défaut : aucun) ; pr edit --add-assignee et
-//              --remove-assignee les réécrivent dans ce fichier.
+//              --remove-assignee les réécrivent dans ce fichier ;
+//   noPr       true : la branche n'a aucune PR (pr view échoue, pr list est vide) ;
+//              pr create répond alors l'adresse de la PR #1.
 // Ne connaît pas : l'appli, ce que le banc vérifie.
 // Utilisé par : l'appli lancée par tests/contract/bench.mjs (relevé des PR,
 // actions directes qui passent par gh).
@@ -41,7 +43,7 @@ const fields = () => {
 };
 const print = (v) => process.stdout.write(`${JSON.stringify(v)}\n`);
 // La PR visée : son numéro ou sa branche (le dernier argument, après --).
-const target = () => { const t = args.at(-1); return t === '1' || t === pr.headRefName ? pr : fail(`no pull requests found for « ${t} »`); };
+const target = () => { const t = args.at(-1); return !st.noPr && (t === '1' || t === pr.headRefName) ? pr : fail(`no pull requests found for « ${t} »`); };
 
 const [a, b] = args;
 if (a === 'api' && args.join(' ') === 'api user --jq .login') {
@@ -51,7 +53,7 @@ if (a === 'api' && args.join(' ') === 'api user --jq .login') {
   print(fields());
 } else if (a === 'pr' && b === 'list') {
   // Ouvertes seulement : les miennes (--author @me), à relire (--search review-requested:@me : jamais), toutes.
-  const listed = st.state === 'OPEN' && !args.includes('--search') && (!args.includes('--author') || st.author === LOGIN);
+  const listed = !st.noPr && st.state === 'OPEN' && !args.includes('--search') && (!args.includes('--author') || st.author === LOGIN);
   print(listed ? [fields()] : []);
 } else if (a === 'pr' && b === 'edit') {
   const flag = args[3], login = args[4];
@@ -61,6 +63,11 @@ if (a === 'api' && args.join(' ') === 'api user --jq .login') {
     const rest = st.assignees.filter((l) => l !== login);
     fs.writeFileSync(GH_STATE_FILE, JSON.stringify({ ...st, assignees: flag === '--add-assignee' ? [...rest, login] : rest }));
   }
+  process.stdout.write(`${pr.url}\n`);
+} else if (a === 'pr' && b === 'create') {
+  // gh pr create --base <b> --head <h> --title <t> --body-file <f> : la PR #1 de l'essai, son adresse sur stdout.
+  const flags = ['--base', '--head', '--title', '--body-file'];
+  if (args.length !== 10 || !flags.every((f, i) => args[2 + 2 * i] === f) || !fs.existsSync(args[9])) fail(`arguments inattendus : ${args.slice(2).join(' ')}`);
   process.stdout.write(`${pr.url}\n`);
 } else if (a === 'pr' && b === 'review') {
   if (args[2] !== '1' || !['--approve', '--comment', '--request-changes'].includes(args[3]) || args[4] !== '--body-file') fail(`arguments inattendus : ${args.slice(2).join(' ')}`);

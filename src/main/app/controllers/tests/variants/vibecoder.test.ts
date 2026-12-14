@@ -151,6 +151,7 @@ vi.mock('technicals/direct', async (original) => ({
     pull: async () => { fake.calls.push(['pull']); return OK; },
     rebase: async (onto: string) => { fake.calls.push(['rebase', onto]); return OK; },
     push: async () => { fake.calls.push(['push']); return OK; },
+    openPr: async (a: unknown) => { fake.calls.push(['openPr', a]); return { ok: true, line: '#7 https://github.com/o/d/pull/7', detail: '' }; },
     requestReview: async (n: number, login: string) => { fake.calls.push(['requestReview', n, login]); return OK; },
   }),
 }));
@@ -3694,5 +3695,122 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
       expect(fake.edited).toEqual([]);
       await noTodoFile();
     });
+  });
+});
+
+describe('0.16.0 : pr, la PR ouverte sans modèle', () => {
+  const PR_NOTE = '# 0.8.0 — essai\n\nIssues : #7\n\n## Ce que ça fait\n\n- un essai\n\n## Forme\n\n```\nsrc/x.ts\n```\n\n## Ce que ça ne doit pas faire\n\n- fuir → invariant\n';
+  const NOTE_FILE = 'docs/tickets/feat/0.8.0-essai.md';
+  // git, réglé par le cas : la branche, les fichiers suivis modifiés, AGENTS.md et CLAUDE.md à HEAD (null : absent).
+  const gitFor = ({ branch = 'feat/0.8.0-essai', tracked = '', agents = null, claude = null }: { branch?: string; tracked?: string; agents?: string | null; claude?: string | null } = {}) => {
+    fake.git = (args) => args[0] === 'rev-parse' ? `${branch}\n`
+      : args[0] === 'status' ? (args.includes('--untracked-files=no') ? tracked : '')
+        : args[0] === 'show' ? (args[1] === 'HEAD:AGENTS.md' ? agents : args[1] === 'HEAD:CLAUDE.md' ? claude : null) : null;
+    fake.facts = { ...fake.facts as object, branch };
+  };
+  const fixups = (n: number) => { fake.facts = { ...fake.facts as object, commits: Array.from({ length: n }, (_, i) => ({ hash: `${i}`.padEnd(40, 'a'), subject: `fixup! x${i}`, fixup: true, files: [] })) }; };
+  const directOf = async () => ((await import('app/controllers')).lastView('a1') as unknown as JourneyInput | null)?.direct?.pr;
+  const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 60 && !await ok(); i++) await settle(); };
+  // runDirect sur le dernier relevé ; rend le refus immédiat, ou attend la fin de l'action (direct.pr.last).
+  async function pr() {
+    await open();
+    const { runDirect, lastView, viewAgent } = await import('app/controllers');
+    const { loadConfig, vibeActions } = await import('app/settings');
+    const def = vibeActions('fr').find((a) => a.id === 'pr')!;
+    const sent = runDirect(viewAgent()!, def, { direct: true }, lastView('a1')!, loadConfig());
+    if (sent.ok) await until(async () => (await directOf())?.running === false);
+    return { sent, last: (await directOf())?.last, opened: fake.calls.filter(([c]) => c === 'openPr') };
+  }
+  beforeEach(() => {
+    write(path.join(fake.userData, 'vibecoder', 'actions.fr.json'), JSON.stringify([
+      { id: 'pr', flow: 'create', step: 'pr', kind: 'send', needs: 'none', label: 'Ouvrir la PR', text: 'pr' },
+    ]));
+    write(path.join(dir, NOTE_FILE), PR_NOTE);
+    gitFor();
+  });
+
+  it('ouverte : le titre et le corps de la note (Closes, sans lien vers la note) passés à openPr, avec la base et la branche', async () => {
+    const { sent, last, opened } = await pr();
+    expect(sent).toEqual({ ok: true });
+    expect(opened).toEqual([['openPr', {
+      title: '0.8.0 : essai',
+      body: '## Ce que ça fait\n\n- un essai\n\n## Forme\n\n```\nsrc/x.ts\n```\n\n## Ce que ça ne doit pas faire\n\n- fuir → invariant\n\nCloses #7',
+      base: 'main', branch: 'feat/0.8.0-essai',
+    }]]);
+    expect(last).toMatchObject({ ok: true, line: '#7 https://github.com/o/d/pull/7' });
+    expect(JSON.stringify(opened)).not.toContain('docs/tickets');
+  });
+
+  // Sur la base, le relevé ne trouve pas de note : refusée à ce premier garde ; prBlocker (core) tient l'autre.
+  it('sur la base : refusée, rien poussé', async () => {
+    gitFor({ branch: 'main' });
+    const { sent, last, opened } = await pr();
+    expect(opened).toEqual([]);
+    expect(sent.ok && last?.ok).toBeFalsy();
+  });
+
+  it('base inconnue : refusée, rien poussé', async () => {
+    fake.facts = { ...fake.facts as object, base: '' };
+    const { last, opened } = await pr();
+    expect(opened).toEqual([]);
+    expect(last).toMatchObject({ ok: false, line: expect.stringMatching(/unknown/) });
+  });
+
+  it('un fixup : refusée ; AGENTS.md (ou CLAUDE.md) à « Historique simple » à HEAD : ouverte', async () => {
+    fixups(1);
+    let r = await pr();
+    expect(r.opened).toEqual([]);
+    expect(r.last).toMatchObject({ ok: false, line: expect.stringMatching(/Fixup/) });
+    for (const conv of [{ agents: '- Historique simple : un commit.' }, { claude: 'Simple history.' }]) {
+      await relaunch();
+      fake.calls = [];
+      write(path.join(fake.userData, 'config.json'), JSON.stringify({ agents: [{ id: 'a1', dir, name: 'essai', model: '', effort: '', mode: 'default', sessionId: null }] }));
+      gitFor(conv);
+      fixups(1);
+      r = await pr();
+      expect(r.opened).toHaveLength(1);
+      expect(r.last).toMatchObject({ ok: true });
+    }
+  });
+
+  it('AGENTS.md absent à HEAD (git show sans réponse), aucun fixup : ouverte', async () => {
+    gitFor({ agents: null, claude: null });
+    const { opened } = await pr();
+    expect(opened).toHaveLength(1);
+  });
+
+  it('un fichier suivi modifié (ou git status sans réponse) : refusée, rien poussé', async () => {
+    for (const tracked of [' M src/x.ts\n', null]) {
+      await relaunch();
+      fake.calls = [];
+      write(path.join(fake.userData, 'config.json'), JSON.stringify({ agents: [{ id: 'a1', dir, name: 'essai', model: '', effort: '', mode: 'default', sessionId: null }] }));
+      gitFor({ tracked: tracked as string });
+      const { opened, last } = await pr();
+      expect(opened).toEqual([]);
+      expect(last).toMatchObject({ ok: false });
+    }
+  });
+
+  it('sans note, ou une note sans titre : refusée tout de suite (note), rien « en cours »', async () => {
+    for (const text of [null, '## Ce que ça fait\n\n- un essai\n']) {
+      await relaunch();
+      fake.calls = [];
+      write(path.join(fake.userData, 'config.json'), JSON.stringify({ agents: [{ id: 'a1', dir, name: 'essai', model: '', effort: '', mode: 'default', sessionId: null }] }));
+      if (text === null) { fs.rmSync(path.join(dir, NOTE_FILE)); fake.facts = { ...fake.facts as object, changed: [] }; } else write(path.join(dir, NOTE_FILE), text);
+      const { sent, last, opened } = await pr();
+      expect(sent).toMatchObject({ ok: false, reason: 'note' });
+      expect(last).toBeUndefined();
+      expect(opened).toEqual([]);
+    }
+  });
+
+  it('par la commande pr (l\'écran, la CLI) : le même chemin, le résultat au relevé', async () => {
+    await open();
+    const { runVibeAction } = await import('app/controllers');
+    expect(await runVibeAction('pr', { direct: true })).toEqual({ ok: true });
+    await until(async () => (await directOf())?.running === false);
+    expect(fake.sent).toEqual([['pr', {}]]);
+    expect(fake.calls.filter(([c]) => c === 'openPr')).toHaveLength(1);
+    expect((await directOf())?.last).toMatchObject({ ok: true });
   });
 });

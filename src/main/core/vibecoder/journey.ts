@@ -544,7 +544,9 @@ export function vibeView(input: JourneyInput): VibeView {
   const ci = flow === 'create' ? gh.pr?.ci as VibeCi | null | undefined : undefined;
   // pr.reviews : la revue reçue, lue par le même gh, créateur seul ; gh sans réponse : absente (inconnue).
   const reviews = flow === 'create' ? gh.pr?.reviews as VibeReviews | null | undefined : undefined;
-  const pr = number ? { ...toPr(number, card), ...(ci && { ci }), ...(reviews && { reviews }) } : null;
+  // pr.headOid : le commit de tête que ces checks jugent, du même gh, créateur seul ; absent : inconnu.
+  const headOid = flow === 'create' ? gh.pr?.headOid : undefined;
+  const pr = number ? { ...toPr(number, card), ...(ci && { ci }), ...(typeof headOid === 'string' && headOid && { headOid }), ...(reviews && { reviews }) } : null;
   const loaded = n && followed ? toPr(n, followed) : null;
   const branch = input.checkout?.branch ?? null;
   const place: PlaceState = {

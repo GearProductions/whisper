@@ -505,7 +505,9 @@ autre, dont la note est restée chez lui : « pas de note », sans reproche.
   La CI, c'est gh qui la dit (les checks du commit de tête de la PR, lus en fond ;
   pas encore de check : en cours) ; gh sans réponse : « La PR est ouverte : état de
   la CI inconnu », jamais verte, le parcours pas fini. `ci.md` ne sert plus qu'au
-  diagnostic d'un échec.
+  diagnostic d'un échec : le moteur ne lance *Diagnostiquer la CI* que sur un rouge
+  de gh, une fois par commit de tête de la PR ; au vert, la réponse finale, en cours
+  ou sans check, il attend, sans aucun modèle.
   La note qui a perdu son ✓ (sa conception a changé) passe avant la PR : « La note a
   changé : vérifiez-la, puis validez-la », sans bouton ; le moteur attend votre
   validation, les étapes faites le restent. Revalidée, tant que le changement n'est
@@ -642,9 +644,9 @@ dans les sorties de l'agent, jamais dans le projet.
 | Lancer les vérifications et la ponytail review | lecture, écriture des sorties | — (la ponytail review est lancée par l'appli, en même temps) | oui |
 | Appliquer la revue | lecture, écriture, édition | `git add`, `git commit --fixup`, `git commit -m` (le commit ordinaire de l'historique simple) | non |
 | Replier les fixups | lecture | `git rebase` | non |
-| Valider la feature (ouvrir la PR) | lecture, écriture des sorties | `git push` de la branche, `gh pr create` | non |
+| Valider la feature (ouvrir la PR) | aucun modèle : l'appli seule (direct) | `git push -u origin HEAD`, `gh pr create` | non |
 | Correctif express (sans bouton) | lecture, écriture, édition | `git switch -c`, `git add`, `git commit -m`, `git push -u origin HEAD`, `gh pr create` | non |
-| Diagnostiquer la CI | lecture, écriture des sorties | — | oui |
+| Diagnostiquer la CI (sur une CI rouge seulement) | lecture, écriture des sorties | — | oui |
 | PR mergée → revenir sur la base | — | `git switch`, `git pull` | non |
 | Charger la PR | écriture des sorties | — | oui |
 | Publier la revue | écriture des sorties | `gh pr review` | oui |
@@ -1087,8 +1089,9 @@ relire une PR (le relecteur, plus bas) :
    conversation (celle d'en tête cite toute la revue) : vous demandez alors à
    l'agent de les corriger, ou ce qu'il en pense. Les commentaires posés dans le
    code se lisent encore sur GitHub. Le moteur
-   ouvre la PR (*Valider la feature*), suit la CI jusqu'au vert (*Diagnostiquer la
-   CI*) ; la fusion est à vous (*PR mergée →
+   ouvre la PR (*Valider la feature*, sans modèle : l'appli pousse la branche et crée
+   la PR, titre et description tirés de la note), suit la CI jusqu'au vert
+   (*Diagnostiquer la CI*, seulement sur un rouge) ; la fusion est à vous (*PR mergée →
    revenir sur la base* : refusé s'il y a des modifications en cours ; sur
    le robot d'un worktree, *Retirer le worktree*, dans la vue des branches,
    à la place). L'étape est faite dès qu'une PR existe pour la branche :
@@ -1101,7 +1104,7 @@ les lance par la CLI) : *✓ Commiter*, *Charger* (une PR), *Publier la revue*, 
 mergée → revenir sur la base*, *Changer de branche*, *Aller sur la
 branche*, *Créer ici*, *Dans un nouveau worktree*, *Mettre de côté*,
 *Revenir sur la branche principale*, *Retirer le worktree*, *Pull*,
-*Rebase*, *Pousser*, *Actualiser*, *S'assigner la PR* et *Me retirer de la PR* ne sont
+*Rebase*, *Pousser*, *Actualiser*, *Valider la feature (ouvrir la PR)*, *S'assigner la PR* et *Me retirer de la PR* ne sont
 que des commandes connues : l'appli les lance elle-même (bouton « direct »,
 aucun jeton) — `git commit -F` du message affiché ; `gh pr view` puis `git
 fetch origin` de la branche de la PR et de sa base ; `gh pr review` du brouillon ; seulement
@@ -1110,7 +1113,10 @@ si la PR est fusionnée, `git switch`, `git pull --ff-only`, `git branch -d`
 suivi pour celle d'une PR de `git pull --ff-only origin <branche>` ;
 `git stash push -u`, et rien d'autre ; `git pull --ff-only --autostash`,
 `git rebase --autostash` (un conflit : `git rebase --abort` aussitôt),
-`git push --force-with-lease`, `git fetch origin`, `gh pr edit --add-assignee` / `--remove-assignee` ; la recette du projet (plus bas) pour
+`git push --force-with-lease`, `git fetch origin`, `git push -u origin HEAD` puis `gh pr view` et, sans PR ouverte de la
+branche, `gh pr create` (la PR, 0.16.0 : le titre de la note, sa description tirée de
+la note, refusée sur la base, avec des fixups non repliés ou des fichiers suivis
+modifiés), `gh pr edit --add-assignee` / `--remove-assignee` ; la recette du projet (plus bas) pour
 créer ou retirer un worktree. Le résultat s'affiche sous le bouton (✓ ou ✗,
 le détail à déplier ; sa place est réservée, rien ne se décale), chaque commande dans `direct.log` des sorties de
 l'agent ; git et `gh` passent par le préfixe des commandes (la box : les

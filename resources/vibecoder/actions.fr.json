@@ -193,8 +193,8 @@
     "kind": "send",
     "needs": "none",
     "label": "Valider la feature (ouvrir la PR)",
-    "hint": "Sans PR : pousse la branche et ouvre la PR, titre et description selon la convention du projet.",
-    "text": "/vibecoder:pr {{lang}} {{out}} base={{base}}"
+    "hint": "Sans PR : l'appli pousse la branche et ouvre la PR, sans modèle ; le titre et la description sont tirés de la note (git push -u origin HEAD, gh pr create). Refusée sur la base, avec des fixups non repliés ou des fichiers suivis modifiés.",
+    "text": "Valider la feature (ouvrir la PR) : seulement par l'appli (direct), jamais par l'agent."
   },
   {
     "id": "ci",
@@ -204,7 +204,7 @@
     "needs": "none",
     "reads": true,
     "label": "Diagnostiquer la CI",
-    "hint": "La PR ouverte : lit l'état de sa CI et, en cas d'échec, en donne la cause probable et le correctif ; ne corrige rien.",
+    "hint": "La PR ouverte, sa CI rouge : lit le journal de l'échec et en donne la cause probable et le correctif ; ne corrige rien. Lancée seulement sur un rouge, une fois par commit de tête.",
     "text": "/vibecoder:ci {{lang}} {{out}}"
   },
   {

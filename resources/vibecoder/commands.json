@@ -1166,6 +1166,17 @@
       }
     },
     {
+      "name": "pr",
+      "description": "Opens the PR of the branch without an agent: checks, then git push -u origin HEAD, then gh pr create (an open PR of the branch is taken as it is), then pr.json. The title and the body come from the note of the survey alone (its title, \"What it does\", the module blocks of the Shape, the \"→ invariant\" lines of \"What it must not do\", and a Closes #n line per issue of its Issues line). Run by the app itself, without an agent. Refused when there is no note or no title, when the branch is the base (or the base is unknown), when fixup commits are not folded (unless the project's history is simple), or when tracked files are modified. Fails when another direct action of this folder is running, when a run holds the folder, or when no survey of the folder is available.",
+      "kind": "write",
+      "agent": true,
+      "args": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "fetch",
       "description": "Refreshes the remote state of the repository (git fetch), the survey follows. Run by the app itself, without an agent. Fails when another direct action of this folder is running, when a run holds the folder, or when no survey of the folder is available.",
       "kind": "write",

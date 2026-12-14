@@ -1310,19 +1310,6 @@ describe('les droits d’une course', () => {
     expect(JSON.stringify(ci.options)).not.toContain('npm test');
   });
 
-  it('une course pr, l’agent en Auto : dontAsk, Bash en liste, git push et les gh du skill ouverts, git commit refusé', async () => {
-    configure('auto');
-    (await import('app/settings')).ensureVibeFiles();   // les skills livrés, tels qu'ils sont
-    const pr = await run('pr');
-    const deny = pr.options.disallowedTools as string[];
-    expect(pr.options.permissionMode).toBe('dontAsk');
-    expect(pr.options.allowedTools).toContain('Bash');
-    expect(deny).not.toContain('Bash(git push *)');
-    expect(deny).not.toContain('Bash(gh pr create *)');
-    expect(deny).toContain('Bash(git commit *)');
-    expect(deny).toContain('Bash(gh pr merge *)');
-  });
-
   it('la consigne d’outils : une course la reçoit en fin de prompt système, la conversation jamais', async () => {
     const { TOOL_RULE } = await import('core/agents');
     const { runVibeAction } = await open();

@@ -1,11 +1,14 @@
 // Les cas des actions qui passent par gh, servies par le faux gh : load-pr,
-// pr-here, pr-worktree, request-review, assign-pr, unassign-pr, publish —
+// pr-here, pr-worktree, request-review, assign-pr, unassign-pr, publish, pr —
 // chacune un succès et ses refus principaux (not-offered, invalid-args…),
 // chacun avec le code de la table.
 // Hors du banc, par construction : le succès de request-review (la liste des PR
 // ouvertes n'est relevée que par la page, setVibe({ prs })) et celui de
 // pr-worktree (le robot du worktree pose la question de confiance, une boîte
 // native que le banc ne peut pas fermer : l'action resterait en cours).
+// pr (la PR directe) : son succès passe par git push (l'origin local du banc) et
+// gh pr create (le faux gh, noPr : aucune PR de la branche), jusqu'à pr.json que
+// le relevé reprend ; son refus, sur la base (sans note) : refused.
 // Ne connaît pas : GitHub (jamais joint), l'état interne de l'appli (seules les
 // réponses des commandes sont lues ; le dépôt n'est que sali, puis nettoyé).
 // Utilisé par : tests/contract/run.mjs.
@@ -49,6 +52,8 @@ export async function ghActions(app) {
   // Sans pr, load-pr prend la PR du relevé : sur la branche du banc, sa propre PR (#1) ; sur main, aucune.
   await quietly('switch-branch', 'branch=main');
   await refused('load-pr', 'sur main, sans PR donnée ni suivie : invalid-args', [], 'invalid-args');
+  await refused('pr', 'sur la base, sans note : refused', [], 'refused');
+  await refused('pr', 'argument inconnu : invalid-args', ['junk=1'], 'invalid-args');
   await quietly('switch-branch', `branch=${BRANCH}`);
   await refused('load-pr', 'pr=0 : invalid-args', ['pr=0'], 'invalid-args');
   await refused('pr-here', 'aucune PR suivie : pas proposée', [], 'not-offered');
@@ -110,4 +115,19 @@ export async function ghActions(app) {
   await quietly('switch-branch', `branch=${BRANCH}`);
   const end = await run('status');
   check(null, 'banc remis en état : sur sa branche, créateur', end.json?.result?.branch === BRANCH && end.json.result.flow === 'create', said(end));
+
+  // pr : la branche du banc sans PR ; l'appli pousse (l'origin local), gh pr create répond l'adresse, pr.json est écrit
+  // et le relevé reprend la PR #1 (plus proposée). Remise en état : les fichiers de la PR ôtés, le faux gh comme avant.
+  setGh(app, { noPr: true });
+  await until('status', (s) => !s.pr);
+  await until('next', offered('pr'));
+  await succeeded('pr', 'pousse la branche et ouvre la PR');
+  await idle();
+  const opened = await until('status', (s) => s.pr?.number === 1);
+  check('pr', 'le relevé reprend la PR ouverte (#1)', opened?.pr?.number === 1, JSON.stringify(opened));
+  await refused('pr', 'la PR est ouverte : pas proposée', [], 'not-offered');
+  const out = path.join(app.data, 'vibecoder-out', 'a1');
+  for (const f of ['pr.json', 'pr-body.md']) fs.rmSync(path.join(out, f), { force: true });
+  setGh(app, {});
+  await until('status', (s) => s.pr?.number === 1);
 }

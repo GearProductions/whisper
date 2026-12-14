@@ -77,7 +77,7 @@ export type EngineInput = {
 };
 
 const WAIT: EngineMove = { kind: 'wait' };
-// gh répond avec jusqu'à 60 s de retard (controllers/vibecoder l'importe aussi) : un ci.md plus récent peut être en avance sur lui.
+// gh répond avec jusqu'à 60 s de retard (controllers/vibecoder l'importe).
 export const GH_MS = 60_000;
 const DENIED = /^\s*(?:Appels refusés|Calls denied)/;
 const OUTSIDE = /Failure outside the ticket|Échec hors du ticket/i;
@@ -109,6 +109,12 @@ export function engineMove(o: EngineInput): EngineMove {
     if (last.id === 'modules' && OUTSIDE.test(last.reply)) return wake('outside', `outside:${last.since}`, 'modules');
   }
 
+  // La CI d'après gh seul : ci.md ne vaut que pour le rouge qu'il diagnostique, sur le commit de tête que ci a jugé (memory.ciHead) ;
+  // sans commit de tête connu, le ci.md présent vaut.
+  const gh = view.pr?.ci?.state;
+  const head = view.pr?.headOid;
+  const judged = gh === 'ko' && (head === undefined ? !!out('ci.md') : memory.ciHead === head);
+
   const current = view.steps.find((s) => s.status === 'current')?.id ?? null;
   const modules = view.modules;
   const begun = modules.some((m) => m.started);
@@ -122,7 +128,7 @@ export function engineMove(o: EngineInput): EngineMove {
     'ponytail.md': !view.pr && (current === 'revue' || current === 'pr'),
     'checks.json': !view.pr && (current === 'revue' || current === 'pr'),
     'review.md': !view.pr && (current === 'revue' || current === 'pr'),
-    'ci.md': !!view.pr,
+    'ci.md': judged,
   };
   for (const name of Object.keys(relevant)) {
     const p = relevant[name] && points(name);
@@ -173,16 +179,17 @@ export function engineMove(o: EngineInput): EngineMove {
   if (last?.id === 'align' && unread) return start('read-invariants');
   if (last?.id === 'read-invariants' && unread) return wake('stuck', `stuck:read-invariants:${last.since}`, 'read-invariants');
 
-  // La PR ouverte : ci, puis attendre sa fin d'après gh, puis la réponse finale.
+  // La PR ouverte, d'après gh : vert, la réponse finale ; en cours ou sans réponse, attendre ; rouge, ci une fois par commit de tête.
   if (view.pr) {
     if ((view.pr.state ?? 'OPEN') !== 'OPEN') return WAIT;
+    if (gh === 'ok') return wake('final', `final:${view.pr.number}`, 'ci');
+    if (gh !== 'ko') return WAIT;
+    if (!judged) return start('ci');
     const ci = out('ci.md');
-    if (!ci) return last?.id === 'ci' ? wake('stuck', `stuck:ci:${last.since}`, 'ci') : start('ci');
+    if (!ci) return wake('stuck', `stuck:ci:${head}`, 'ci');
+    // un ci.md sans rien à trancher ([toi] est déjà passé) : attendre un autre commit de tête
     const state = ciState(ci.text);
-    if (state === 'ok') return wake('final', `final:${view.pr.number}`, 'ci');
-    if (state !== 'pending') return wake('settle', `settle:ci.md:${ci.time}`, 'ci.md');
-    const gh = view.pr.ci?.state;
-    return gh && gh !== 'pending' && view.time - ci.time >= GH_MS ? start('ci') : WAIT;
+    return state === 'ok' || state === 'pending' ? WAIT : wake('settle', `settle:ci.md:${ci.time}`, 'ci.md');
   }
 
   // L'action de l'étape en cours ; à une pause que le rythme ne tient pas, pas vibe (Reprendre) mais l'action d'après.
@@ -191,6 +198,9 @@ export function engineMove(o: EngineInput): EngineMove {
   if (action === 'note' || action === 'answers') return WAIT;   // la note est à l'utilisateur
   if (!action) return current === null ? WAIT : wake('stuck', `stuck:${current}`, current);
   if (last?.id === action) return wake('stuck', `stuck:${action}:${last.since}`, action);
+  // La PR directe refusée ou en échec depuis le départ du moteur : le modèle juge une fois, elle n'est pas relancée.
+  const direct = view.actions.find((a) => a.id === 'pr')?.direct?.last;
+  if (action === 'pr' && direct && !direct.ok && direct.time >= memory.since) return wake('failed', `failed:pr:${direct.time}`, direct.line);
   if (action === 'pr' && !memory.docs) return wake('docs', 'docs', 'pr');
   return start(action);
 }

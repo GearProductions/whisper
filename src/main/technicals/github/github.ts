@@ -132,10 +132,11 @@ export function githubReader(run: GhRun) {
     // La PR de cette branche (ouverte, sinon la dernière) et les checks de sa tête (ciOf), ou null.
     async prForBranch(branch: string): Promise<GhPr | null> {
       if (!okRef(branch)) return null;
-      const p = parse(await run(['pr', 'view', '--json', 'number,title,url,state,baseRefName,headRefName,statusCheckRollup,reviewDecision,reviews,comments', '--', branch])) as Record<string, unknown> | null;
+      const p = parse(await run(['pr', 'view', '--json', 'number,title,url,state,baseRefName,headRefName,statusCheckRollup,headRefOid,reviewDecision,reviews,comments', '--', branch])) as Record<string, unknown> | null;
       return p && okNumber(p.number) ? {
         number: p.number, title: String(p.title ?? ''), url: String(p.url ?? ''), state: String(p.state ?? ''),
         base: String(p.baseRefName ?? ''), head: String(p.headRefName ?? ''), ci: ciOf(p.statusCheckRollup), reviews: reviewsOf(p),
+        ...(typeof p.headRefOid === 'string' && /^[0-9a-f]{40,64}$/.test(p.headRefOid) ? { headOid: p.headRefOid } : {}),
       } : null;
     },
     // Les PR ouvertes du dépôt, en trois listes (gh pr list --author @me ; à relire ; sans filtre, --limit 100) ; une

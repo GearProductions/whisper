@@ -1435,8 +1435,7 @@ conversation ; note `0.9.0-actions-independantes.md`).
     `nohup`, les assignations de tête : `timeout 60 git push` est refusé ;
   - *ce que son skill en ouvre* : une règle `Bash(<commande>)` de son
     `allowed-tools` dont la commande (assignations `VAR=…` de tête ôtées)
-    commence mot pour mot par celle d'un refus la retire des refus (*Valider la
-    feature* : `git push`, `gh pr create` ; *Commiter* : `git add`, `git commit` ;
+    commence mot pour mot par celle d'un refus la retire des refus (*Commiter* : `git add`, `git commit` ;
     *Appliquer la revue* : `git add`, `git commit --fixup` et `git commit -m`
     (le commit ordinaire de l'historique simple) ; *Correctif express* :
     `git switch -c`, `git add`, `git commit -m`, `git push -u origin HEAD`,
@@ -2259,8 +2258,8 @@ créateur ; le relecteur, F-101) :
    chaque module a un commit hors du premier et que rien n'est à commiter (ce que
    le commit unique remplit), *Replier les fixups* est masquée sans commit
    `fixup!`, l'étape Revue se fait sans fixup. Les skills de commit
-   (`commiter-modules`, `commit-preparer`, `appliquer-revue`, `fixups`, `pr`) et
-   `vibe` suivent le mode : sans ces mots, tout comme avant. **Le code, à un seul endroit** (0.16.0, créateur). Le code et les tests se
+   (`commiter-modules`, `commit-preparer`, `appliquer-revue`, `fixups`) et
+   `vibe` suivent le mode ; la PR directe le lit elle-même (F-114) : sans ces mots, tout comme avant. **Le code, à un seul endroit** (0.16.0, créateur). Le code et les tests se
    lisent, ils ne se modifient plus à l'écran : ni éditeur, ni *Enregistrer* ni
    *Abandonner*, ni *Commenter* sur le code ; une correction se demande à l'agent.
    À gauche, l'arbre : les fichiers des modules rangés par dossier (un module de
@@ -2784,7 +2783,7 @@ une ligne, ou pas de réponse → refusé, rien ne bouge.
 - **Dans les issues GitHub** (note `0.16.0-a-faire-issues-github`) : la liste d'un projet est, au choix, `a-faire.md` ou les **issues ouvertes du dépôt**, même vue, mêmes gestes, même état déduit. **Le réglage** : la clé `"todo": "github"` de `.vibecoder/project.json` (propre à la machine), éditée à la main ou par l'agent, aucun bouton ; absente ou autre : `a-faire.md`, comme avant ; le fichier d'un projet passé aux issues reste sur le disque, intact, ni lu ni écrit ni migré.
   - **La liste** : `gh issue list --limit 100 --json number,title,body` (F-112), les issues dans l'ordre de GitHub, une liste par dépôt au plus toutes les 60 s, en fond, jamais attendue (sans réponse : aucun élément ; un échec de gh : la dernière liste reste). Un `- [ ] #n` (ou `- [x] #n`) dans le texte d'une issue en fait un **groupe** : ses sous-issues ouvertes à sa suite, dans l'ordre de ces lignes, une seule fois (sous le premier groupe qui la cite) ; un groupe dont plus aucune sous-issue n'est ouverte reste un groupe, grisé, jamais lancé comme une tâche. Une ligne `Dépend de : #n` attend l'issue `n` tant qu'elle est ouverte (*attend : #n titre*) ; sous un groupe, elle attend aussi ses sous-issues. La vue montre « #42 » devant le titre ; le lien *Ouvrir les issues* ouvre la page des issues du dépôt dans le navigateur ; aucune issue : « Aucune issue ouverte pour ce projet. ». Le texte d'une issue n'est jamais inséré comme du HTML (I-40).
   - **Lancer** : les mêmes gestes (rang, I-3 ; le champ relu et envoyé, I-2). Le champ est rempli de « #42 Titre » et de sa phrase, une ligne « - #13 Titre : phrase » par sous-issue libre ; un groupe dont la demande emporte toutes ses sous-issues ouvertes porte aussi son numéro. À *Créer*, l'appli écrit une ligne `#<n> → <branche>` par numéro (jamais celui du groupe) dans **`a-faire-issues.md`**, à côté de `a-faire.md` dans le dossier d'artefacts du projet, hors du panneau des artefacts, relu à cet instant et créé s'il manque (le dossier ou le fichier est un lien : rien d'écrit, I-37) ; le relevé y lit la branche de chaque issue, d'où son état déduit ; la ligne d'une issue qui a quitté la liste est retirée. À la fusion (*Revenir sur la base*, retrait du worktree), `a-faire.md` d'un projet sur GitHub n'est pas touché. Rien n'est écrit sur GitHub.
-  - **`Closes #n`** : le skill `note` garde ces numéros sur une ligne `Issues : #42, #13` sous le titre de la note ; le skill `pr` écrit un `Closes #n` par numéro dans la description de la PR : l'issue se ferme à la fusion, par GitHub.
+  - **`Closes #n`** : le skill `note` garde ces numéros sur une ligne `Issues : #42, #13` sous le titre de la note ; l'appli écrit un `Closes #n` par numéro dans la description de la PR (F-114) : l'issue se ferme à la fusion, par GitHub.
   - **Qui ajoute une issue** : l'agent, par `gh issue create` dans sa conversation et avec ses propres autorisations (sa consigne le dit pour un projet sur GitHub) ; l'appli n'écrit rien sur GitHub.
 - **Rappels, inchangés** (groupes et sous-tâches compris, issues comprises) : I-2 (rien n'est envoyé à un agent que le texte du champ, plus le gabarit de l'action ; le texte d'une issue aussi), I-3 (aucun canal qui lise ou copie un texte fourni par la page : un groupe, une sous-tâche ou une issue se désigne par son rang seulement), I-37 (jamais un fichier désigné par un chemin de la page, rien lu ni écrit hors du dossier d'artefacts de **son** projet), I-39 (le dépôt n'est modifié que par la liste fermée de commandes : la branche se crée par `new-here` et `new-worktree`, au clic), I-41 (un agent ne naît que sur la racine d'un worktree, après la question de confiance). Aucun canal ni commande de la CLI de plus.
 
@@ -3000,7 +2999,19 @@ réveillé (le gabarit de `vibe`, la situation et les avis gardés, par un messa
 la conversation) pour juger : une question `[toi]`, un échec, un refus durable, les
 `[agent]` à appliquer (ponytail, une vérification ou une CI rouge), « Échec hors du
 ticket », une course finie sans faire avancer le parcours, la doc avant la PR, la
-réponse finale. *Reprendre* et la première validation de la note ne réveillent
+réponse finale. **La PR et la CI sans modèle quand rien ne va mal** (0.16.0, note
+`0.16.0-ci-pr-sans-modele`) : la PR est une action directe (F-114), lancée par le
+moteur comme un clic, sans course ; refusée ou en échec depuis le départ du moteur,
+elle n'est pas relancée : le modèle est réveillé une fois, avec la ligne du
+résultat, et le moteur attend. La PR ouverte, le moteur lit la CI d'après gh seul
+(`view.pr.ci` et le commit de tête `view.pr.headOid`, lus avec la PR) : **verte**,
+la réponse finale, sans course ; en cours, sans réponse de gh ou sans aucun check (un
+dépôt sans CI compris), il attend, sans course et sans réveil ; **rouge**, il lance
+`ci`, qui lit le journal et écrit `ci.md` (l'appli ne l'écrit jamais), puis reprend
+ses rubriques `[agent]` / `[toi]`. `ci` n'est lancé qu'**une fois par commit de tête**
+jugé par gh (`memory.ciHead`) : jamais deux fois sur le même, quel que soit le commit
+local ; un autre commit de tête rouge le relance. Un `ci.md` ne vaut que tant que gh
+dit la CI rouge : ses rubriques ne comptent ni au vert ni en cours. *Reprendre* et la première validation de la note ne réveillent
 aucun modèle ; moteur en route, les avis de fin de course sont gardés (`runs`), puis
 joints au réveil suivant. À l'écran, plus de bouton *Vibe* : **un seul bouton**, à côté de la ligne
 d'état sous le fil d'Ariane (F-92), *Arrêter* pendant que le système enchaîne, *Reprendre* quand il est
@@ -3329,7 +3340,7 @@ box), au dossier de l'agent, 15 s au plus ; un échec n'est qu'une réponse
 absente (S-72).
 - Étape **PR** (créateur) : la PR de la branche (`gh pr view <branche>`, sauf
   sur la base) — numéro, titre, lien, état, base, branche ; une PR existe :
-  l'étape est faite. Sans réponse, `pr.json` (le skill `pr`) est encore lu.
+  l'étape est faite. Sans réponse, `pr.json` (écrit par l'appli, F-114) est encore lu.
 - La vue des branches (F-110) : les PR **ouvertes**
   du dépôt, en trois listes — *Mes PR* (`gh pr list --author @me`), *À
   relire* (`--search review-requested:@me`), *Toutes les PR* (sans filtre,
@@ -3372,7 +3383,7 @@ Le pseudo-code des lectures garde sa coloration écrite à la main
 (`highlight`) : ses étapes `given` / `when` / `then` ne sont pas un
 langage de CodeMirror.
 
-**F-114 Actions directes** (sans IA, au clic) : vingt et une actions ne sont que
+**F-114 Actions directes** (sans IA, au clic) : vingt-deux actions ne sont que
 des commandes connues d'avance ; l'appli les lance elle-même, sans agent, ni
 modèle, ni jeton, au clic de leur bouton (« direct » sur le bouton).
 À côté, un petit *via*, seul, sans modèle (son infobulle le donne, F-99), garde le chemin
@@ -3381,18 +3392,37 @@ sauf celles que l'appli fait seule : *Retirer le worktree* (l'agent
 n'emporterait pas le robot), *Mettre de côté*, *Revenir sur la branche
 principale*, les choix d'une nouvelle demande (et *Créer une branche*),
 *Aller sur la branche*, *Pull*, *Rebase*, *Pousser*, *Actualiser*, *Me
-demander en relecture*, *S'assigner la PR*, *Me retirer de la PR*, *Copier dans le projet* et la gestion des artefacts (le
+demander en relecture*, *Valider la feature (ouvrir la PR)* (0.16.0), *S'assigner la PR*, *Me retirer de la PR*, *Copier dans le projet* et la gestion des artefacts (le
 dépôt, le menu). Les
 `id` (`commit`, `publish`, `load-pr`, `base`, `pr-here`, `pr-worktree`,
 `remove-worktree`, `stash`, `unload-pr`, `new-here`, `new-worktree`,
 `switch-branch`, `pull`, `rebase`, `push`, `fetch`, `request-review`,
-`assign-pr`, `unassign-pr`, `copy-artifact`, `add-artifact`, `rename-artifact`, `new-artifact-file`,
+`assign-pr`, `unassign-pr`, `pr`, `copy-artifact`, `add-artifact`, `rename-artifact`, `new-artifact-file`,
 `new-artifact-folder`, `trash-artifacts`, `move-artifacts`, `copy-artifacts`,
 `duplicate-artifacts`) restent ceux d'`actions.<langue>.json` : leur gabarit est
 le *via* ; une entrée retirée retire les deux boutons.
 - *✓ Commiter* : `git commit -F <sorties>/commit.md` (rien d'ajouté à
   l'index : ce que *Préparer le commit* y a mis), puis `commit.md`
   supprimé ; en échec (un hook, rien d'indexé), il reste.
+- *Valider la feature (ouvrir la PR)* (`pr`, 0.16.0, sans aucun modèle) : seulement
+  si la note du relevé a un titre (sinon refusé tout de suite) et que, au clic ou à
+  l'appel de la commande, rien ne l'empêche — refusée, une ligne en anglais, rien ne
+  part : sur la branche de base (ou la base inconnue), des commits `fixup!` pas
+  repliés hors historique simple (les mots « Historique simple » de `AGENTS.md` ou
+  `CLAUDE.md` à `HEAD`, lus par git), des fichiers suivis modifiés
+  (`git status --porcelain --untracked-files=no`). Puis `git push -u origin HEAD`
+  (refusé : la PR s'arrête et dit pourquoi, rien n'est forcé ; *Pousser*, en
+  `--force-with-lease`, reste au clic), la PR ouverte de la branche reprise telle
+  quelle (`gh pr view`), sinon `gh pr create --base <base> --head <branche> --title
+  <titre> --body-file <sorties>/pr-body.md`, puis `pr.json` (`number`, `url`,
+  `title`). **Le titre** : la ligne `# ` de la note, son « <version> — » de tête
+  changé en « <version> : » (une note sans version : son titre tel quel). **Le
+  corps** : trois rubriques de la note recopiées telles quelles — « Ce que ça fait »,
+  les modules de la Forme, les lignes « → invariant » de « Ce que ça ne doit pas
+  faire » —, sans résumé, puis une ligne `Closes #n` par numéro de la ligne
+  `Issues : …` ; ni lien ni chemin vers la note (ignorée par git). `git push -u
+  origin HEAD` et `gh pr create` rejoignent la liste fermée (`DIRECT_GIT` garde `push`,
+  `DIRECT_GH` gagne `pr create`), rien d'autre (I-39).
 - *Publier la revue* : le brouillon (« - [cible] texte » par remarque) écrit
   par l'appli dans `<sorties>/pr-<n>-review-body.md`, puis `gh pr review <n>
   --approve|--comment|--request-changes --body-file <ce fichier>` ; publiée,
@@ -3571,7 +3601,7 @@ puis des commits ordinaires. **Le mode** se lit dans la convention de commit du
 projet : les mots « Historique simple » (« Simple history ») dans `AGENTS.md` ou
 `CLAUDE.md` (déjà dans le contexte de la course ; `AGENTS.md` n'est relu que s'il
 n'y est pas), que cherchent `commiter-modules`, `commit-preparer`, `appliquer-revue`,
-`fixups`, `pr` et `vibe` ; sans eux, tout comme avant.
+`fixups` et `vibe` ; sans eux, tout comme avant.
 **La note et la base** : les skills reçoivent, quand le gabarit les passe (F-97),
 `note=<chemin>` et `base=<réf>` après `{{out}}` et ne cherchent pas ; sinon
 ils cherchent comme avant (la note sous `docs/tickets/`, la base par
@@ -3645,7 +3675,7 @@ qui tournent dans la conversation de l'agent (`charger-pr`, `nouvelle-demande`,
 - *haiku* (effort faible) : `prs` (gardé, plus appelé par l'écran : F-112), `charger-pr`, `verifier`, `commit` (le
   message préparé, tel quel), `base`, `publier-revue` (`charger-pr`, `commit`, `base`, `publier-revue` : le
   *via* des actions directes, F-114), `nouvelle-demande` (F-110), `lancement` ;
-- *sonnet* : `commit-preparer` (faible) ; `pr`, `fixups`, `ci`, `ecran`,
+- *sonnet* : `commit-preparer` (faible) ; `fixups`, `ci`, `ecran`,
   `lire-invariants`, `commiter-modules` (moyen) ;
   `appliquer-revue` (élevé) ;
 - *opus · élevé* : `invariants`, `modules`, `module`, `conception`, `relire`,

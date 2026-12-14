@@ -27,12 +27,12 @@
 import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { actionPicks, agentLang, vibeLang, type Config } from 'core/config';
-import { buildMessage, engineMove, wakeText, type EngineMemory, type EngineMove } from 'core/vibecoder';
+import { buildMessage, DIRECT_ONLY, engineMove, wakeText, type EngineMemory, type EngineMove } from 'core/vibecoder';
 import { vibeActions, vibeOutDir } from 'app/settings';
 import { sendToAgent } from './agents';
 import { promptPrefix } from './processes';
 import { conversationBusy, engineMemory as memories, expressOn, expressPlusOn, peekNotices, releasedPause, takeNotices, vibeOn, wakeSent } from './runs';
-import { autoStart, validateVibe } from './vibecoder';
+import { autoStart, runDirect, validateVibe } from './vibecoder';
 
 // Le réveil du modèle : le gabarit de l'action vibe, la situation et les avis gardés (pris une fois l'envoi parti).
 function wakeUp(agent: AgentConfig, view: VibeView, cfg: Config, memory: EngineMemory, move: Extract<EngineMove, { kind: 'wake' }>): void {
@@ -67,8 +67,17 @@ export function engineStep(agent: AgentConfig, view: VibeView, cfg: Config): voi
   else if (move.kind === 'start') {
     const d = vibeActions(vibeLang(cfg)).find((a) => a.id === move.action);
     if (!d) return refused(move.action);
+    // Une action directe (la PR) : runDirect, jamais un modèle ; refusée (la base…) : le modèle réveillé une fois (memory.woke tient la
+    // clé), pas relancée au relevé suivant ; « grisée » ou une action directe en cours : retentée.
+    if (DIRECT_ONLY.includes(d.id)) {
+      if (memory.woke === `refused:${d.id}`) return;
+      const r = runDirect(agent, d, {}, view, cfg);
+      if (!r.ok && r.reason !== 'disabled' && r.reason !== 'busy') refused(d.id);
+      return;
+    }
     const { sent, held } = autoStart(agent, d, {}, view, cfg, new Set());
     if (!sent.ok && !held) { if (sent.reason !== 'disabled') refused(move.action); return; }
+    if (move.action === 'ci') memory.ciHead = view.pr?.headOid;
     if (move.green) memory.green.push(...move.green);
     if (move.action === 'align') memory.resumed = false;
   } else if (move.kind === 'wake') wakeUp(agent, view, cfg, memory, move);

@@ -85,6 +85,26 @@ describe('la PR d’une branche', () => {
     expect(calls[0].slice(-2)).toEqual(['--', 'feat/x']);
   });
 
+  it('headRefOid lu : headOid ; absent ou pas hexadécimal : absent', async () => {
+    const oid = '0123456789abcdef0123456789abcdef01234567';
+    const headOid = async (v?: unknown) => {
+      const pr = (await githubReader(answering(`{${card}${v === undefined ? '' : `,"headRefOid":${JSON.stringify(v)}`}}`)).prForBranch('feat/x'))!;
+      expect('headOid' in pr).toBe(pr.headOid !== undefined);   // absent : pas de clé du tout
+      return pr.headOid;
+    };
+    expect(await headOid(oid)).toBe(oid);
+    expect(await headOid()).toBeUndefined();
+    for (const bad of ['', 'xyz', 'abc123 ', `${oid}\n--force`, 'ABCDEF0123', 'abc', 42, null, {}, [oid]]) expect(await headOid(bad)).toBeUndefined();
+  });
+
+  it('un seul gh pr view pour la PR, ses checks et son commit de tête', async () => {
+    const calls: string[][] = [];
+    await githubReader(async (args) => { calls.push(args); return `{${card}}`; }).prForBranch('feat/x');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].slice(0, 2)).toEqual(['pr', 'view']);
+    expect(calls[0][calls[0].indexOf('--json') + 1].split(',')).toEqual(expect.arrayContaining(['headRefOid', 'statusCheckRollup']));
+  });
+
   it('sans rollup dans la réponse : ci pending, jamais ok', async () => {
     expect((await githubReader(answering(`{${card}}`)).prForBranch('feat/x'))!.ci).toEqual({ state: 'pending', failed: [] });
   });
