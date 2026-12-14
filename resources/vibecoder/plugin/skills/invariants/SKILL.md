@@ -15,7 +15,7 @@ allowed-tools: "Read, Glob, Grep, Write, Edit"
 ## Read first
 
 - The note: `note=` if given, else under `docs/tickets/` the file named like the branch (`git branch --show-current`; `<type>/<name>` → `docs/tickets/<type>/<name>.md`, on the disk even if git ignores it), else the one the branch adds or changes (`git diff --name-only <base>...HEAD -- docs/tickets`, base: `git symbolic-ref --short refs/remotes/origin/HEAD`, else `origin/main`, `origin/master`, `main` or `master`, the first that exists, `git rev-parse --verify -q <ref>`). Its « Ce que ça ne doit pas faire » lines marked `→ invariant` are the tests to write (one already covered by an existing test → skip it, say so). Its « Forme »: the names of the modules and what they do; the signatures to call are in the skeletons *Poser la forme* wrote in the code, and their headers.
-- `AGENTS.md`, if present, already in your context (re-read `AGENTS.md` only if it is not already in your context (the project's `CLAUDE.md` does not import it, or there is none)): where invariants live, how they are written (e.g. an « Écrire un invariant » section), the language of code and comments, the test commands, the protected folders.
+- What `AGENTS.md` (in your context; read it only if absent) says: where invariants live, how they are written (e.g. an « Écrire un invariant » section), the language of code and comments, the test commands, the protected folders.
 - The guide (`docs/dev_guide/*.html`) §3.1 to §3.6, if present.
 - Two or three existing invariant tests: their style, harness and helpers — reuse them.
 

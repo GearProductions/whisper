@@ -20,7 +20,7 @@ The code is written, its invariants proved (*Prove the invariants*, skill `prouv
 - The note (under `docs/tickets/`, named like the branch, on the disk even if git ignores it, else the one the branch adds or changes) and its « Forme »: each changed file belongs to the module one of whose paths is that file or contains it. Ignored (`git check-ignore -q <note>`, exit 0): it is never staged, not even forced (`git add -f`), never committed; the oldest commit of the branch is the one that stands for its commit.
 - Every module with changed files, in the Forme's order (pure → orchestration → UI → doc).
 - Nothing to commit → say so and stop. Changed files no module owns: leave them, and say so (simple history: see below).
-- History mode: in the project's commit convention (`AGENTS.md`, `CLAUDE.md`: already in your context; re-read `AGENTS.md` only if it is not already in your context (the project's `CLAUDE.md` does not import it, or there is none)), the words « Historique simple » (« Simple history » in an English project) mean **simple history**; without them, everything below applies as written (one commit per module, fixups).
+- History mode: in the project's commit convention (`AGENTS.md`, `CLAUDE.md`: in your context; read `AGENTS.md` only if absent), the words « Historique simple » (« Simple history » in an English project) mean **simple history**; without them, everything below applies as written (one commit per module, fixups).
 
 ## 2. One commit per module
 

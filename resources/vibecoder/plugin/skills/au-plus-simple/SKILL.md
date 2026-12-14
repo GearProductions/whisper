@@ -2,7 +2,6 @@
 name: au-plus-simple
 description: "The laziest solution that actually works: the simplest, shortest, most minimal code (YAGNI, standard library and native features before dependencies, one line before fifty). Preloaded by the developpeur agent, read by the invariants and conception skills. Use on any coding task: writing, refactoring, fixing, designing, choosing a dependency."
 argument-hint: "[lite|full|ultra]"
-disable-model-invocation: true
 license: MIT
 ---
 

@@ -962,7 +962,7 @@ relire une PR (le relecteur, plus bas) :
    invariants* (voir plus bas) puis *Commiter les modules*. Un fichier encore identique au squelette de la Forme est en retrait,
    « à générer » : on voit d'un coup d'œil ce qui reste à écrire. On génère tout (ou un module à la fois, avec *Générer ce module* :
    ses variants écrits d'abord et vus rouges, puis le code (TDD),
-   `ponytail`, typecheck et tests du module lancés, sans commit, avec la boucle de
+   `au-plus-simple`, typecheck et tests du module lancés, sans commit, avec la boucle de
    *Générer les modules* pour un seul : son diff relu, les défauts corrigés, les
    tests relancés jusqu'au vert, dans la même course ; seules les remarques
    `[toi]` remontent), on relit, on ajuste, et l'agent range les commits à la

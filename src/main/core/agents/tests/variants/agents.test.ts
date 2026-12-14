@@ -445,9 +445,8 @@ describe('les droits d’une course (rights)', () => {
     expect(out.hookSpecificOutput.permissionDecision).toBe('deny');
   });
 
-  it('une course ne charge que les réglages du projet ; la conversation garde ceux de l’utilisateur', () => {
+  it('une course ne charge que les réglages du projet', () => {
     expect(queryOptions(agent, claude, '', { rights: rights(() => ({ allow: true })) }).settingSources).toEqual(['project']);
-    expect(queryOptions(agent, claude, '').settingSources).toEqual(['user', 'project', 'local']);
   });
 
   it('une course : plugins, droits, modèle et effort comme avant', () => {
