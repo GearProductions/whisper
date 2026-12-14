@@ -312,7 +312,7 @@ import { START, type CommandError } from 'core/commands';
 import {
   acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTarget, hasComment, keepNote, noteDesign, parseQuestions, proofPasses, selfAnswers, selfChecks, selfDecides, selfValidates, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
   CHECKED, filesText, parseFiles, stepChecks, stepContents, validateStep, versionName, withdraw, withdrawn, type CheckedStep, type FileBlobs, type Marks, type StepContent, type StepFiles,
-  blockedBy, BRANCH_CHANGES, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
+  blockedBy, BRANCH_CHANGES, GH_MS, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
 } from 'core/vibecoder';
 import { draftText, isVerdict } from 'shared/review';
 import { findEditor } from 'technicals/editor';
@@ -341,7 +341,6 @@ const VIBE_MS = 4000;          // le relevé régulier, panneau visible
 const THROTTLE_MS = 1000;      // au plus un relevé par seconde
 const TARGET_MAX = 300;        // une remarque du brouillon de revue : sa cible…
 const REMARK_MAX = 5000;       // … et son texte
-const GH_MS = 60_000;          // une réponse de gh vaut 60 s
 
 const ERRORS: Record<VibeLang, Record<MessageError | 'agent' | 'action' | 'args' | 'noGit' | 'notRepo' | 'worktree' | 'socket' | 'heavyPieces' | 'noteOnBase', string>> = {
   fr: {

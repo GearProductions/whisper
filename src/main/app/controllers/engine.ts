@@ -9,10 +9,12 @@
  *    inchangée, I-66), puis le relevé suivant lance commit-modules ;
  *  - wake : un message à la conversation de l'agent (sendToAgent ; refusé, elle travaille : retenté au relevé suivant,
  *    rien de retenu) — le gabarit de l'action vibe (le skill de décision, buildMessage comme startAction) suivi de
- *    wakeText (la situation, les avis gardés : takeNotices de controllers/runs) ; parti : sa clé retenue (memory.woke),
+ *    wakeText (la situation, les avis gardés : peekNotices puis, l'envoi parti, takeNotices de controllers/runs) ; parti : sa clé retenue (memory.woke),
  *    pas deux réveils pour la même situation ;
- *  - wait : rien.
- *  La mémoire, par agent, en mémoire : posée quand le moteur passe en route (vibeOn, quel que soit le geste : Reprendre,
+ *  - un start ou un validate refusé autrement que « grisé » (ou une définition d'action introuvable) : le modèle est réveillé
+    une fois (why stuck, clé refused:<geste>), sinon le même geste serait retenté à chaque relevé sans rien dire ;
+  - wait : rien.
+ *  La mémoire, par agent, en mémoire (engineMemory de controllers/runs, oubliée avec l'agent) : posée quand le moteur passe en route (vibeOn, quel que soit le geste : Reprendre,
  *  la note validée, le passage en express à une pause), since à cet instant et resumed vrai ; resumed retombe une fois
  *  align parti ; green, docs et woke suivent les gestes joués ; oubliée quand le moteur n'est plus en route. Reprendre
  *  (l'action vibe) ne réveille aucun modèle : startAction n'envoie rien pour elle, le mode passe en route (vibeStart) et
@@ -23,14 +25,26 @@
 import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { actionPicks, agentLang, vibeLang, type Config } from 'core/config';
-import { buildMessage, engineMove, wakeText, type EngineMemory } from 'core/vibecoder';
+import { buildMessage, engineMove, wakeText, type EngineMemory, type EngineMove } from 'core/vibecoder';
 import { vibeActions, vibeOutDir } from 'app/settings';
 import { sendToAgent } from './agents';
 import { promptPrefix } from './processes';
-import { conversationBusy, expressOn, expressPlusOn, releasedPause, takeNotices, vibeOn, wakeSent } from './runs';
+import { conversationBusy, engineMemory as memories, expressOn, expressPlusOn, peekNotices, releasedPause, takeNotices, vibeOn, wakeSent } from './runs';
 import { autoStart, validateVibe } from './vibecoder';
 
-const memories = new Map<string, EngineMemory>();
+// Le réveil du modèle : le gabarit de l'action vibe, la situation et les avis gardés (pris une fois l'envoi parti).
+function wakeUp(agent: AgentConfig, view: VibeView, cfg: Config, memory: EngineMemory, move: Extract<EngineMove, { kind: 'wake' }>): void {
+  const d = vibeActions(vibeLang(cfg)).find((a) => a.id === 'vibe');
+  if (!d) return;
+  const message = buildMessage(d, actionPicks(cfg, 'vibe'), { view, out: vibeOutDir(agent.id), lang: agentLang(cfg), prefix: promptPrefix(agent, cfg) });
+  if ('error' in message) return;
+  const text = [message.text, wakeText(move, agentLang(cfg), peekNotices(agent.id))].join('\n');
+  if (!sendToAgent(agent, { text, images: [] }, cfg).ok) return;
+  takeNotices(agent.id);
+  wakeSent(agent.id);
+  memory.woke = move.key;
+  if (move.why === 'docs') memory.docs = true;
+}
 
 export function engineStep(agent: AgentConfig, view: VibeView, cfg: Config): void {
   const id = agent.id;
@@ -41,25 +55,19 @@ export function engineStep(agent: AgentConfig, view: VibeView, cfg: Config): voi
     view, mode: 'on', express: expressOn(id), expressPlus: expressPlusOn(id), released: releasedPause(id),
     busy: conversationBusy(id), memory,
   });
-  const lang = vibeLang(cfg);
-  const def = (action: string) => vibeActions(lang).find((a) => a.id === action);
-  if (move.kind === 'validate') validateVibe(agent, 'modules', 'ok');
+  // Un refus durable (autre que « grisé », retenté au relevé suivant) réveille le modèle, une fois : sinon le même geste serait
+  // retenté à chaque relevé sans rien faire ni dire.
+  const refused = (about: string) => {
+    const key = `refused:${about}`;
+    if (memory.woke !== key) wakeUp(agent, view, cfg, memory, { kind: 'wake', why: 'stuck', key, about });
+  };
+  if (move.kind === 'validate') { if (!validateVibe(agent, 'modules', 'ok').ok) refused('validate'); }
   else if (move.kind === 'start') {
-    const d = def(move.action);
-    if (!d) return;
+    const d = vibeActions(vibeLang(cfg)).find((a) => a.id === move.action);
+    if (!d) return refused(move.action);
     const { sent, held } = autoStart(agent, d, {}, view, cfg, new Set());
-    if (!sent.ok && !held) return;
+    if (!sent.ok && !held) { if (sent.reason !== 'disabled') refused(move.action); return; }
     if (move.green) memory.green.push(...move.green);
     if (move.action === 'align') memory.resumed = false;
-  } else if (move.kind === 'wake') {
-    const d = def('vibe');
-    if (!d) return;
-    const message = buildMessage(d, actionPicks(cfg, 'vibe'), { view, out: vibeOutDir(id), lang: agentLang(cfg), prefix: promptPrefix(agent, cfg) });
-    if ('error' in message) return;
-    const text = [message.text, wakeText(move, lang, takeNotices(id))].join('\n');
-    if (!sendToAgent(agent, { text, images: [] }, cfg).ok) return;
-    wakeSent(id);
-    memory.woke = move.key;
-    if (move.why === 'docs') memory.docs = true;
-  }
+  } else if (move.kind === 'wake') wakeUp(agent, view, cfg, memory, move);
 }

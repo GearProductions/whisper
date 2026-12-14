@@ -36,7 +36,7 @@
  *  modèle et l'effort d'une action.
  *  Utilisé par : app/controllers/engine (engineStep). */
 import type { VibeLang, VibePause, VibeRun, VibeView } from 'shared/bridge';
-import { selfAnswers } from 'shared/self-answers';
+import { MARK } from 'shared/self-answers';
 import { readCount } from 'shared/test-cases';
 import { holdsPause, type VibeMode } from './vibe-mode';
 import { ciState, proofOf, proofPasses, returnTags, stayedGreen } from './outputs';
@@ -71,13 +71,13 @@ export type EngineInput = {
 };
 
 const WAIT: EngineMove = { kind: 'wait' };
-// gh répond avec jusqu'à 60 s de retard (GH_MS de controllers/vibecoder) : un ci.md plus récent peut être en avance sur lui.
-const GH_MS = 60_000;
+// gh répond avec jusqu'à 60 s de retard (controllers/vibecoder l'importe aussi) : un ci.md plus récent peut être en avance sur lui.
+export const GH_MS = 60_000;
 const DENIED = /^\s*(?:Appels refusés|Calls denied)/;
 const OUTSIDE = /Failure outside the ticket|Échec hors du ticket/i;
 const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
 // La décision prise seule en Express+, telle que la note la marque (une seule marque : celle des réponses envoyées seules).
-const DECISION = (['fr', 'en'] as const).map((l) => selfAnswers([{ n: 1, text: '', options: ['x'], recommended: 0 }], l)![0].slice(1).trim());
+const DECISION = Object.values(MARK).map((m) => m.trim());
 
 export function engineMove(o: EngineInput): EngineMove {
   const { view, memory } = o;
@@ -133,12 +133,21 @@ export function engineMove(o: EngineInput): EngineMove {
   // crée (une fois par ligne), sinon la question.
   const modulesCheck = view.steps.find((s) => s.id === 'modules')?.check;
   if (!view.pr && modules.length > 0 && modules.every((m) => m.started ?? m.touched) && modulesCheck && !['ok', 'cascade'].includes(modulesCheck.state ?? '')) {
-    const lines = (view.note?.mustNot ?? []).filter((m) => m.mark === 'invariant').map((m) => m.text);
+    const mustNot = view.note?.mustNot ?? [];
+    const lines = mustNot.filter((m) => m.mark === 'invariant').map((m) => m.text);
+    // Une ligne « → invariant » décidée seule : la marque sur sa ligne, ou sur une sous-puce dessous (les éléments sans marque qui la suivent).
+    const decidedLines = new Set<string>();
+    mustNot.forEach((m, i) => {
+      if (m.mark !== 'invariant') return;
+      for (let j = i; j < mustNot.length && (j === i || mustNot[j].mark === null); j++) {
+        if (DECISION.some((d) => mustNot[j].text.includes(d))) { decidedLines.add(m.text); break; }
+      }
+    });
     const md = out('preuve.md')?.text ?? null;
     if (proofPasses(md, lines, false)) return { kind: 'validate' };
-    if (md !== null && proofOf(md, lines).state === 'blocked') {
-      const decided = (line: string) => o.expressPlus && DECISION.some((d) => line.includes(d));
-      const open = proofOf(md, lines).lines.filter((l) => !l.proved && !decided(l.line)).map((l) => l.line);
+    const proof = md === null ? null : proofOf(md, lines);
+    if (proof && proof.state === 'blocked') {
+      const open = proof.lines.filter((l) => !l.proved && !(o.expressPlus && decidedLines.has(l.line))).map((l) => l.line);
       if (o.expressPlus && proofPasses(md, lines, true) && !open.length) return { kind: 'validate' };
       const created = view.invariants.filter((f) => f.base === null).map((f) => f.path);
       const green = stayedGreen(md, created).map(norm);

@@ -90,8 +90,9 @@
  *  (onProgress : un TodoWrite ne change ni l'état ni les tâches), avec les tâches comme avant.
  *  L'appli enchaîne les étapes (note 0.16.0-appli-enchaine-etapes) : une course finie le moteur en route (vibeOn), que
  *  l'appli, le modèle ou un clic l'ait lancée, ne réveille pas la conversation : son avis de fin est gardé, jamais
- *  envoyé seul (deliver ne l'envoie pas), même une fois le moteur arrêté à une pause ; takeNotices(agentId): string[] —
- *  les avis gardés, dans l'ordre, rendus une fois et oubliés (controllers/engine les joint au prochain réveil). Une
+ *  envoyé seul (deliver ne l'envoie pas), même une fois le moteur arrêté à une pause ; peekNotices(agentId) /
+ *  takeNotices(agentId): string[] — les avis gardés, dans l'ordre, lus sans les effacer, puis rendus une fois et oubliés
+ *  (controllers/engine les joint au prochain réveil, et ne les prend qu'une fois l'envoi parti). engineMemory : la mémoire du moteur par agent (controllers/engine). Une
  *  course finie le moteur pas en route : son avis part comme avant (I-25). La fin d'une course relève l'agent
  *  (refreshVibe) : le moteur y prend la suite (controllers/engine) ; au repos, rest relève d'abord, le moteur encore en
  *  route, et la course qu'il vient de lancer garde le mode on. wakeSent(agentId) : un réveil du modèle vient de partir
@@ -113,7 +114,7 @@
  *  lectures, et elles ne le retiennent pas ; startRun reçoit sa définition déjà passée par roleDefs (controllers/vibecoder).
  *  Ne connaît pas : la page, les fenêtres.
  *  Utilisé par : controllers/vibecoder (releaseWaits), controllers/agents,
- *  controllers/module-code, controllers/commands (runOp, runEnd, queuedOf), controllers/engine (takeNotices, wakeSent,
+ *  controllers/module-code, controllers/commands (runOp, runEnd, queuedOf), controllers/engine (engineMemory, peekNotices, takeNotices, wakeSent,
  *  conversationBusy, vibeOn, expressOn, expressPlusOn, releasedPause), menus/agent-menus. */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -124,7 +125,7 @@ import type { PreparedImage } from 'core/conversation';
 import {
   cutCommands, cutLine, denialLine, endNotice, fileDecision, GRACE_MS, headField, holdsPause, isInvariantTest, listSkill, LOCKING,
   lockCode, lockText, nextVibeMode, ownRun, parseQuestions, roleDefs, runEnv, runKey, runRules, skillModel, tmpLine, touched, touchedLine, unreadLine,
-  noticedOnShow, remainingModules, runPhase, runSignal, runTasks, workState, type ActionDef, type Run, type RunState, type VibeMode, type WorkState,
+  noticedOnShow, remainingModules, runPhase, runSignal, runTasks, workState, type ActionDef, type EngineMemory, type Run, type RunState, type VibeMode, type WorkState,
 } from 'core/vibecoder';
 import { gitReader, gitRun } from 'technicals/git';
 import { loadConfig, vibeActions, vibeOutDir, vibePluginDir } from 'app/settings';
@@ -220,6 +221,7 @@ const waits = new Map<string, { id: string; args: VibeArgs; by: string; self?: t
 const ends = new Map<string, { action: string; resolve: (end: RunEnd | null) => void }[]>();   // par agent : ceux qui attendent une fin (runEnd)
 const notices = new Map<string, string[]>();                            // par agent : les avis pas encore envoyés
 const kept = new Map<string, string[]>();                               // par agent : les avis gardés le moteur en route (takeNotices)
+export const engineMemory = new Map<string, EngineMemory>();           // par agent : la mémoire du moteur (controllers/engine) ; oubliée avec l'agent (closeRuns)
 const wasBusy = new Set<string>();                                      // les conversations au travail au dernier changement
 const signals = new Map<string, RunSignal>();                           // par agent : le signal montré au dernier changement
 const modes = new Map<string, VibeMode>();                              // par agent : le mode Vibe (absent : off)
@@ -533,7 +535,11 @@ function deliver(agent: AgentConfig, cfg: Config) {
   else sending.add(agent.id);
 }
 
-// Les avis de fin gardés le moteur en route, dans l'ordre : rendus une fois, puis oubliés (le prochain réveil, controllers/engine).
+// Les avis de fin gardés le moteur en route, dans l'ordre, sans les effacer (le prochain réveil, controllers/engine : takeNotices
+// une fois l'envoi parti).
+export const peekNotices = (agentId: string): string[] => kept.get(agentId) ?? [];
+
+// Les mêmes, rendus une fois puis oubliés.
 export function takeNotices(agentId: string): string[] {
   const list = kept.get(agentId) ?? [];
   kept.delete(agentId);
@@ -704,7 +710,7 @@ export function viewLocks(view: VibeView, defs: ActionDef[]) {
 export function closeRuns(agent: Pick<AgentConfig, 'id'>) {
   for (const r of mine(agent.id)) { stopGrace(r); dropTmp(r); agents.forget(entryId(agent.id, r.key)); }
   for (const w of ends.get(agent.id) ?? []) w.resolve(null);
-  for (const m of [all, waits, ends, notices, kept, signals, modes, relaunched]) m.delete(agent.id);
+  for (const m of [all, waits, ends, notices, kept, engineMemory, signals, modes, relaunched]) m.delete(agent.id);
   express.delete(agent.id);
   noteStops.delete(agent.id);
   wasBusy.delete(agent.id);
