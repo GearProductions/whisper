@@ -3010,8 +3010,11 @@ dépôt sans CI compris), il attend, sans course et sans réveil ; **rouge**, il
 `ci`, qui lit le journal et écrit `ci.md` (l'appli ne l'écrit jamais), puis reprend
 ses rubriques `[agent]` / `[toi]`. `ci` n'est lancé qu'**une fois par commit de tête**
 jugé par gh (`memory.ciHead`) : jamais deux fois sur le même, quel que soit le commit
-local ; un autre commit de tête rouge le relance. Un `ci.md` ne vaut que tant que gh
-dit la CI rouge : ses rubriques ne comptent ni au vert ni en cours. *Reprendre* et la première validation de la note ne réveillent
+local ; un autre commit de tête rouge le relance (limite connue : ce commit ne vit que
+dans la mémoire du moteur, Vibe repris ou l'appli relancée sur une CI encore rouge,
+`ci` repart une fois). Un `ci.md` ne vaut que tant que gh dit la CI rouge, et que s'il
+est plus récent que le départ de la dernière course `ci` (une course finie sans le
+réécrire réveille le modèle) : ses rubriques ne comptent ni au vert ni en cours. *Reprendre* et la première validation de la note ne réveillent
 aucun modèle ; moteur en route, les avis de fin de course sont gardés (`runs`), puis
 joints au réveil suivant. À l'écran, plus de bouton *Vibe* : **un seul bouton**, à côté de la ligne
 d'état sous le fil d'Ariane (F-92), *Arrêter* pendant que le système enchaîne, *Reprendre* quand il est
