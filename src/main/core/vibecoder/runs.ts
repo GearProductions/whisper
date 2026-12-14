@@ -18,9 +18,7 @@
  *  qu'une course génère (runModule : Run.module) et pourquoi Voir le code est
  *  grisé (codeLock : un tour de la conversation, une course qui génère ce module ;
  *  sans module — la note, un test — n'importe quelle course qui retient).
- *  Les commandes d'arrière-plan coupées par la fin d'une course (cutCommands : les
- *  local_bash `stopped` de ses tâches) et la ligne qui le dit en tête de sa réponse
- *  (cutLine) ; de même ses refus (denialLine : chaque appel refusé, une seule liste ;
+ *  Les lignes en tête de la réponse d'une course : ses refus (denialLine : chaque appel refusé, une seule liste ;
  *  un refus ne fait pas échouer la course) et ses sous-agents finis sans qu'aucun tour ne relise leur
  *  réponse (unreadLine). Les courses à l'écran ne portent plus de demande
  *  d'autorisation : une course ne demande rien (runViews sans pending).

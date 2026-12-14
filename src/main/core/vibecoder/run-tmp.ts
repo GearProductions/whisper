@@ -2,8 +2,8 @@
  *  il est (runTmpDir : <sorties>/tmp/<clé de la course>, une fuite dit de quelle
  *  course elle vient), l'environnement que la course reçoit à son lancement
  *  (runEnv : celui du robot, sinon celui du processus, recopié — le SDK ne
- *  fusionne pas —, plus CLAUDE_CODE_TMPDIR ; un fork y ajoute
- *  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1), et la ligne en tête de la réponse
+ *  fusionne pas —, plus CLAUDE_CODE_TMPDIR quand le dossier existe ; sans lui,
+ *  la variable reste ce qu'elle était), et la ligne en tête de la réponse
  *  d'une course arrêtée parce que ce dossier a dépassé sa borne (tmpLine).
  *  Pur. Ne connaît pas : le disque (ni création, ni mesure, ni effacement), le
  *  SDK, la borne configurée (passée).
@@ -15,9 +15,9 @@ import type { VibeLang } from 'shared/bridge';
 export const runTmpDir = (out: string, key: string): string => join(out, 'tmp', key);
 
 // L'environnement d'une course : `base` (celui du robot, sinon process.env) recopié, plus
-// CLAUDE_CODE_TMPDIR = tmp ; forked : plus CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1. `base` intact.
-export function runEnv(base: NodeJS.ProcessEnv, o: { tmp: string; forked: boolean }): NodeJS.ProcessEnv {
-  return { ...base, CLAUDE_CODE_TMPDIR: o.tmp, ...(o.forked && { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' }) };
+// CLAUDE_CODE_TMPDIR = tmp ; tmp null (dossier pas créé) : la variable de `base`, telle quelle. `base` intact.
+export function runEnv(_base: NodeJS.ProcessEnv, _tmp: string | null): NodeJS.ProcessEnv {
+  throw new Error('not implemented');
 }
 
 const SIZE: Record<VibeLang, { go: string; mo: string; locale: string }> = {

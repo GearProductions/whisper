@@ -99,13 +99,12 @@
  *  (le tour commence après un await : il compte comme un tour jusque-là, comme un avis envoyé) ; conversationBusy(agentId) :
  *  la conversation travaille, ou un envoi vient de partir.
  *  Courses, avis, file, mode Vibe et rythme : en mémoire. closeRuns : l'agent oublié.
- *  Une course dont le skill a `context: fork` part sans tâches de fond (forked :
- *  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1, le fork attend ses commandes) ; si une
- *  commande d'arrière-plan a quand même été coupée à sa fin, elle finit en échec et
- *  sa réponse le dit en tête (cutCommands, cutLine). Une course part avec l'environnement
- *  de son robot (launchOptions : son jeton, jamais un autre), le fork y ajoutant sa variable.
+ *  Une course ne lit pas le `context` de son skill (note 0.16.0-sans-context-fork : elle est déjà une conversation
+ *  neuve, les skills d'étape ne forkent plus) : ses tâches de fond sont permises, elle les attend (runPhase), et une
+ *  commande de fond arrêtée ne la fait pas échouer. Une course part avec l'environnement
+ *  de son robot (launchOptions : son jeton, jamais un autre).
  *  Son dossier temporaire (décision du 13 novembre ; controllers/run-tmp, core/vibecoder run-tmp) : créé vide à son
- *  lancement et donné par CLAUDE_CODE_TMPDIR (runEnv, toujours un env désormais), surveillé tant qu'elle court ;
+ *  lancement et donné par CLAUDE_CODE_TMPDIR (runEnv ; pas pu le créer : la variable reste ce qu'elle était), surveillé tant qu'elle court ;
  *  au-delà de cfg.runTmpMax, elle est arrêtée comme par runOp stop (son processus et son verrou restent), sa
  *  réponse commence par tmpLine ; effacé à sa fin quelle qu'elle soit (finish, l'arrêt — garder ou annuler
  *  viennent après, plus rien à effacer —, closeRuns).
@@ -139,7 +138,7 @@ import { bigBlob, directLocks, lastView, refreshVibe, startAction, surveyAgent }
 export type RunEnd = { action: string; state: 'done' | 'failed' | 'stopped'; reply: string };
 
 // Une course, et ce que la règle et sa fin en retiennent : `reads` (elle lit seulement), `seen` (son tour a commencé),
-// `tasks` (ses tâches de fond comptées au dernier changement, runTasks), `forked` (son skill est en sous-contexte), `grace` (le minuteur du délai de grâce, s'il court),
+// `tasks` (ses tâches de fond comptées au dernier changement, runTasks), `grace` (le minuteur du délai de grâce, s'il court),
 // `noticed` (l'état où l'utilisateur l'a vue, null : jamais), `tmp` (son dossier temporaire et l'arrêt de sa surveillance, tant qu'il existe).
 // `head` (la course Commit) : le dossier de l'agent et son HEAD au départ, d'où se voit que le commit est passé.
 // `guard` (les courses align, express-fix et prove) : ce qu'elle ne doit pas changer, relevé à son départ ; `closing` : la comparaison de sa fin, en cours (sa fin et son arrêt l'attendent) ; `line` : la ligne
@@ -419,7 +418,7 @@ export function startRun(
     // env remplace celui du processus (le SDK ne fusionne pas) : celui du robot, sinon process.env recopié, plus le dossier
     // temporaire ; un fork qui lance une commande de fond la verrait tuée à sa réponse : il l'attend au premier plan.
     // Sans dossier temporaire (pas pu le créer) : la variable reste ce qu'elle était.
-    env: { ...runEnv(base, { tmp: tmp ?? '', forked }), ...(!tmp && { CLAUDE_CODE_TMPDIR: base.CLAUDE_CODE_TMPDIR }) },
+    env: runEnv(base, tmp),
     onChange: () => changed(agent.id, run),
     onSession: (id) => { run.sessionId = id; },
     onProgress: () => { if ((run.state === 'running' || run.state === 'asking') && followProgress(agent.id, run)) refreshVibe(); },   // un TodoWrite ne change ni l'état ni les tâches : l'étape se lit à chaque message
