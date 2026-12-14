@@ -370,6 +370,7 @@ describe('les actions directes', () => {
     ['switch-branch, pull, rebase, push, fetch, request-review', ['switch-branch', 'pull', 'rebase', 'push', 'fetch', 'request-review']],
     ['copy-artifact', ['copy-artifact']],
     ['add-artifact', ['add-artifact']],
+    ['pr (ouvrir la PR, sans modèle)', ['pr']],
     ['les sept actions de gestion des artefacts', ['rename-artifact', 'new-artifact-file', 'new-artifact-folder', 'trash-artifacts', 'move-artifacts',
       'copy-artifacts', 'duplicate-artifacts']],
   ])('%s : directes, et seulement par l\'appli', (_, ids) => {
@@ -377,6 +378,11 @@ describe('les actions directes', () => {
       expect(DIRECT_ACTIONS).toContain(id);
       expect(DIRECT_ONLY).toContain(id);
     }
+  });
+
+  it('ci reste une course : ni directe, ni seulement directe', () => {
+    expect(DIRECT_ACTIONS).not.toContain('ci');
+    expect(DIRECT_ONLY).not.toContain('ci');
   });
 
   it('chaque action seulement directe est une action directe', () => {
@@ -413,7 +419,7 @@ describe('les actions de resources/vibecoder (fr et en)', () => {
     'design-check': ['note'], forme: ['note'], invariants: ['note'], vibe: ['note'],
     modules: ['note', 'base'], prove: ['note', 'base'],
     module: ['base'], 'commit-modules': ['base'], align: ['base'], 'commit-prepare': ['base'], 'review-diff': ['base'],
-    ponytail: ['base'], fixups: ['base'], screen: ['base'], pr: ['base'], 'express-fix': ['base'],
+    ponytail: ['base'], fixups: ['base'], screen: ['base'], 'express-fix': ['base'],
   };
   for (const lang of ['fr', 'en']) {
     const all = load(lang);

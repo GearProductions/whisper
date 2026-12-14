@@ -12,7 +12,11 @@
  *  --force-with-lease, jamais --force), Actualiser (git fetch origin), Me
  *  demander en relecture (gh pr edit <n> --add-reviewer <identifiant>),
  *  S'assigner la PR et Me retirer de la PR (gh pr edit <n> --add-assignee
- *  / --remove-assignee <identifiant>).
+ *  / --remove-assignee <identifiant>), ouvrir la PR de la branche (openPr, note 0.16.0-ci-pr-sans-modele :
+ *  git push -u origin HEAD — refusé : l'échec, rien de forcé —, puis gh pr view --json number,url,title,state
+ *  -- <branche> ; une PR OPEN reprise telle quelle, sinon gh pr create --base <base> --head <branche> --title
+ *  <titre> --body-file <out>/pr-body.md ; puis <out>/pr.json : {"number","url","title"} ; titre et corps
+ *  donnés par l'appelant, le titre sur une ligne, base et branche des refs sûrs (okRef)).
  *  Une liste fermée de commandes (DIRECT_GIT, DIRECT_GH), aux arguments fixes ou
  *  vérifiés : une PR est un entier positif, un verdict l'un des trois, un
  *  identifiant GitHub ses seuls caractères (okLogin), une
@@ -34,9 +38,9 @@ import { isVerdict } from 'shared/review';
 import { okRef } from 'technicals/git';
 import { okLogin } from 'technicals/github';
 
-// Les seules commandes lancées : git <sous-commande>, gh pr review et gh pr edit (écrivent), gh pr view (lit).
+// Les seules commandes lancées : git <sous-commande>, gh pr review, pr edit et pr create (écrivent), gh pr view (lit).
 export const DIRECT_GIT = ['commit', 'fetch', 'switch', 'pull', 'branch', 'stash', 'rebase', 'push'] as const;
-export const DIRECT_GH = [['pr', 'review'], ['pr', 'view'], ['pr', 'edit']] as const;
+export const DIRECT_GH = [['pr', 'review'], ['pr', 'view'], ['pr', 'edit'], ['pr', 'create']] as const;
 
 // Lance argv (sans shell) au dossier `cwd` → son code de sortie (null : pas lancé, tué, trop long) et ses sorties.
 export type Launch = (argv: string[], cwd: string) => Promise<{ exit: number | null; stdout: string; stderr: string }>;
@@ -230,6 +234,32 @@ export function directRunner({ dir, out, prefix, launch = launchFile }: { dir: s
     // gh pr edit <n> --add-assignee / --remove-assignee <identifiant> : s'assigner la PR, s'en retirer
     assign: (n: unknown, login: unknown) => editPr(n, login, '--add-assignee', `${login} assigned to #${n}.`),
     unassign: (n: unknown, login: unknown) => editPr(n, login, '--remove-assignee', `${login} removed from #${n}.`),
+
+    // git push -u origin HEAD, puis la PR OPEN de `branch` reprise, sinon gh pr create ; <out>/pr.json écrit.
+    async openPr({ title, body, base, branch }: { title: string; body: string; base: unknown; branch: unknown }): Promise<DirectResult> {
+      if (typeof base !== 'string' || typeof branch !== 'string' || !okRef(base) || !okRef(branch) || !title.trim() || /[\r\n]/.test(title)) {
+        return result(false, 'Refused: base, branch or title missing or unsafe.');
+      }
+      const pushed = await run('git', ['push', '-u', 'origin', 'HEAD']);
+      if (pushed.exit !== 0) return result(false, first(pushed, 'git push failed.'));
+      fs.mkdirSync(out, { recursive: true });
+      const v = await run('gh', ['pr', 'view', '--json', 'number,url,title,state', '--', branch]);
+      const card = v.exit === 0 ? parse(v.stdout) : null;
+      let pr: { number: number; url: string; title: string };
+      if (card?.state === 'OPEN' && okNumber(card.number)) {
+        pr = { number: card.number, url: String(card.url ?? ''), title: String(card.title ?? '') };
+      } else {
+        const file = path.join(out, 'pr-body.md');
+        fs.writeFileSync(file, body);
+        const c = await run('gh', ['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body-file', file]);
+        if (c.exit !== 0) return result(false, first(c, 'gh pr create failed.'));
+        const link = /https?:\/\/\S+\/pull\/(\d+)/.exec(c.stdout);   // gh pr create rend l'adresse de la PR
+        if (!link) return result(false, 'gh pr create gave no PR link.');
+        pr = { number: Number(link[1]), url: link[0], title };
+      }
+      fs.writeFileSync(path.join(out, 'pr.json'), `${JSON.stringify(pr)}\n`);
+      return result(true, `#${pr.number} ${pr.url}`);
+    },
 
     // git fetch origin : tout le distant (Actualiser, au clic seulement).
     async fetchAll(): Promise<DirectResult> {

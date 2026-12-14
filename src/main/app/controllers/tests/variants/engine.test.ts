@@ -220,6 +220,89 @@ describe('l’appli lance elle-même la course suivante', () => {
   });
 });
 
+// La PR sans modèle (note 0.16.0-ci-pr-sans-modele) : engineStep joué sur un relevé que le test écrit (en retard sur la course qui
+// court), runDirect espionné (son corps n'est pas ce qui se teste ici : seulement qu'il est appelé, ou non).
+describe('la PR et la CI sans modèle', () => {
+  const ready = { ok: true } as const;
+  // Le moteur en route à l'étape PR : la Revue faite (docs déjà réveillé), plus de module ni de course.
+  async function atPr(runDirectResult: object = ready) {
+    await project();
+    await engineRunning(true);
+    const { lastView } = await import('app/controllers');
+    const vibecoder = await import('app/controllers/vibecoder');
+    const { engineMemory } = await import('app/controllers/runs');
+    const { engineStep } = await import('app/controllers/engine');
+    const { loadConfig } = await import('app/settings');
+    const { agentList } = await import('core/config');
+    const cfg = loadConfig();
+    const late = lastView('a1')!;
+    const base = { ...late, runs: [], queued: [], pause: undefined, modules: [], invariants: [] };
+    engineMemory.get('a1')!.docs = true;
+    const runDirect = vi.spyOn(vibecoder, 'runDirect').mockReturnValue(runDirectResult as ReturnType<typeof vibecoder.runDirect>);
+    const step = (v: object) => engineStep(agentList(cfg)[0], { ...base, ...v } as VibeView, cfg);
+    return { base, step, runDirect, memory: () => engineMemory.get('a1')! };
+  }
+  const prStep = { actions: [{ id: 'pr', primary: true, disabled: null }] };
+
+  it('start pr : runDirect, aucune course', async () => {
+    const { step, runDirect } = await atPr();
+    const before = claude.turns.length;
+
+    step(prStep);
+
+    expect(runDirect).toHaveBeenCalledTimes(1);
+    expect(runDirect.mock.calls[0][1].id).toBe('pr');
+    expect(claude.turns).toHaveLength(before);
+  });
+
+  it('start pr : aucun message à l’agent', async () => {
+    const { step } = await atPr();
+
+    step(prStep);
+    await settle();
+
+    expect(wakes()).toEqual([]);
+    expect(claude.turns.filter((t) => t.text.startsWith('/vibecoder'))).not.toContainEqual(expect.objectContaining({ skill: '/vibecoder:pr' }));
+  });
+
+  it('start ci : memory.ciHead posé', async () => {
+    const { step, memory } = await atPr();
+    const pr = { number: 7, title: 't', url: 'u', state: 'OPEN', base: 'master', head: BRANCH, headOid: 'a'.repeat(40), ci: { state: 'ko' } };
+
+    step({ pr, actions: [] });
+    await settle();
+
+    expect(memory().ciHead).toBe('a'.repeat(40));
+    expect(turns('/vibecoder:ci')).toHaveLength(1);
+  });
+
+  it('pr refusée : un réveil, pas relancée au relevé suivant', async () => {
+    const { step, runDirect } = await atPr({ ok: false, error: 'base', reason: 'action' });
+
+    step(prStep);
+    await settle();
+    expect(wakes()).toHaveLength(1);
+    wakes()[0].end(true);
+    await settle();
+    step(prStep);
+    await settle();
+
+    expect(runDirect).toHaveBeenCalledTimes(1);
+    expect(wakes()).toHaveLength(1);
+  });
+
+  it('pr refusée « grisée » : retentée au relevé suivant, aucun réveil', async () => {
+    const { step, runDirect } = await atPr({ ok: false, error: 'grisée', reason: 'disabled' });
+
+    step(prStep);
+    step(prStep);
+    await settle();
+
+    expect(runDirect).toHaveBeenCalledTimes(2);
+    expect(wakes()).toEqual([]);
+  });
+});
+
 describe('le modèle n’est réveillé que pour juger', () => {
   it('une course en échec : un réveil, le skill vibe, la situation et les avis gardés ; un seul, rendus une fois', async () => {
     await project();

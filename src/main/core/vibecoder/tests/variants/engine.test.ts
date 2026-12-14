@@ -132,6 +132,12 @@ const opened = (extra: Record<string, string>, last: VibeRun, over: Scene = {}):
   github: { pr: PR },
   ...over,
 });
+// Ce que gh dit de la CI de la PR (null : sans réponse) ; le commit de tête qu'il juge (headOid) et ce que le moteur retient de son dernier ci.
+const ghIs = (state: 'ok' | 'ko' | 'pending' | null): Scene => ({ github: { pr: { ...PR, ci: state ? { state, failed: state === 'ko' ? ['tests'] : [] } : undefined } } });
+const atHead = (headOid: string | undefined, memory: Partial<EngineMemory> = {}): Scene => ({
+  memory: { docs: true, ...memory },
+  patch: compose(modulesCheck('ok'), (v) => ({ ...v, pr: v.pr && { ...v.pr, headOid } })),
+});
 
 describe('attendre : rien ne part, aucun réveil', () => {
   it('moteur arrêté (halted) ou éteint (off) : attendre', () => {
@@ -405,33 +411,102 @@ describe('la revue faite, la PR, la CI', () => {
     expect(move({ ...noDocs, memory: { docs: true } })).toEqual(start('pr'));
   });
 
-  it('PR ouverte sans ci.md : ci', () => {
+  it('PR ouverte, gh rouge, aucun ci pour ce commit : ci', () => {
     expect(move(opened({}, run('pr', 'done')))).toEqual(start('ci'));
-    expect(move(opened({}, run('ci', 'done')))).toMatchObject({ kind: 'wake', why: 'stuck', about: 'ci' });
+    expect(move(opened({}, run('pr', 'done'), atHead('c1')))).toEqual(start('ci'));
+    // sans commit de tête connu (gh ne l’a pas donné) ni ci.md : ci aussi
+    expect(move(opened({}, run('pr', 'done'), atHead(undefined, { ciHead: 'c0' })))).toEqual(start('ci'));
   });
 
-  it('ci.md ⏳ : attendre ; ci de nouveau quand gh quitte pending', () => {
-    const pending = (gh: string, time: number) => opened({ 'ci.md': '[agent] ⏳ 1 en cours\n' }, run('ci', 'done'),
-      { time, github: { pr: { ...PR, ci: { state: gh, failed: [] } } } });
-    const long = NOW - 120_000;
-    expect(move(pending('pending', long))).toEqual({ kind: 'wait' });
-    expect(move(pending('ok', long))).toEqual(start('ci'));
-    expect(move(pending('ko', long))).toEqual(start('ci'));
-    // gh répond avec du retard : un ci.md d’il y a moins d’une minute n’est pas relancé
-    expect(move(pending('ok', NOW - 10_000))).toEqual({ kind: 'wait' });
-    // gh sans réponse : attendre
-    expect(move(opened({ 'ci.md': '⏳\n' }, run('ci', 'done'), { time: long, github: { pr: { ...PR, ci: undefined } } }))).toEqual({ kind: 'wait' });
+  it('ci lancé, ci.md jamais écrit pour ce commit : réveil « stuck », une fois', () => {
+    const noFile = opened({}, run('ci', 'done'), atHead('c1', { ciHead: 'c1' }));
+    const woke = move(noFile);
+    expect(woke).toMatchObject({ kind: 'wake', why: 'stuck', about: 'ci' });
+    expect(move({ ...noFile, memory: { docs: true, ciHead: 'c1', woke: (woke as { key: string }).key } })).toEqual({ kind: 'wait' });
   });
 
-  it('ci.md ✓ : réveil final, une fois', () => {
-    const green = opened({ 'ci.md': '[agent] ✓ 3/3 checks\n' }, run('ci', 'done'));
+  it('gh vert, sans ci.md : réveil final, une fois, aucune course', () => {
+    const green = opened({}, run('pr', 'done'), { ...ghIs('ok'), ...atHead('c1') });
     const woke = move(green);
-    expect(woke).toMatchObject({ kind: 'wake', why: 'final' });
+    expect(woke).toMatchObject({ kind: 'wake', why: 'final', about: 'ci' });
     expect(move({ ...green, memory: { docs: true, woke: (woke as { key: string }).key } })).toEqual({ kind: 'wait' });
+  });
+
+  it('gh vert : la réponse finale, quoi que dise ci.md', () => {
+    expect(move(opened({ 'ci.md': '[agent] ✓ 3/3 checks\n' }, run('ci', 'done'), ghIs('ok')))).toMatchObject({ kind: 'wake', why: 'final' });
+  });
+
+  it('gh en cours, sans réponse ou sans check : attendre, aucun réveil', () => {
+    for (const gh of ['pending', null] as const) {
+      expect(move(opened({}, run('pr', 'done'), ghIs(gh)))).toEqual({ kind: 'wait' });
+    }
+    // la PR vue par gh sans check : pending d’après ciOf (journey), donc la même attente
+    expect(move(opened({}, run('pr', 'done'), { github: { pr: { ...PR, ci: { state: 'pending', failed: [] } } } }))).toEqual({ kind: 'wait' });
+  });
+
+  it('gh rouge, ci déjà lancé pour ce commit de tête : pas de ci ; les rubriques de ci.md réveillent', () => {
+    const same = (text: string) => opened({ 'ci.md': text }, run('ci', 'done'), atHead('c1', { ciHead: 'c1' }));
+    expect(move(same('[agent] ✗ 1/2 checks\n\n## [toi] tests\n\nUn secret.\n'))).toMatchObject({ kind: 'wake', why: 'question', about: 'ci.md' });
+    expect(move(same('[agent] ✗ 1/2 checks\n\n## [agent] tests\n\nFlaky.\n'))).toMatchObject({ kind: 'wake', why: 'settle', about: 'ci.md' });
+    // rien à trancher : attendre un autre commit de tête, jamais un second ci sur celui-ci
+    expect(move(same('⏳ 1 en cours\n'))).toEqual({ kind: 'wait' });
+    expect(move(same('✓ 3/3 checks\n'))).toEqual({ kind: 'wait' });
+  });
+
+  it('gh rouge, un autre commit de tête que celui du dernier ci : ci relancé, le vieux ci.md ne compte plus', () => {
+    const stale = (text: string, memory: Partial<EngineMemory>) => opened({ 'ci.md': text }, run('ci', 'done'), atHead('c2', memory));
+    expect(move(stale('[agent] ✗ 1/2\n\n## [agent] tests\n\nFlaky.\n', { ciHead: 'c1' }))).toEqual(start('ci'));
+    expect(move(stale('[agent] ✗ 1/2\n\n## [toi] tests\n\nUn secret.\n', { ciHead: 'c1' }))).toEqual(start('ci'));
+    // jamais lancé par ce moteur (ciHead absent) mais un ci.md d’avant : un commit de tête connu, donc ci
+    expect(move(stale('[agent] ✗ 1/2\n\n## [toi] tests\n\nUn secret.\n', {}))).toEqual(start('ci'));
+  });
+
+  it('gh rouge sans commit de tête connu : le ci.md présent vaut (pas de boucle de ci)', () => {
+    expect(move(opened({ 'ci.md': '[agent] ✗ 1/2\n\n## [agent] tests\n\nFlaky.\n' }, run('ci', 'done'), atHead(undefined, { ciHead: 'c1' }))))
+      .toMatchObject({ kind: 'wake', why: 'settle' });
+    expect(move(opened({ 'ci.md': '⏳\n' }, run('ci', 'done'), atHead(undefined, { ciHead: 'c1' })))).toEqual({ kind: 'wait' });
+  });
+
+  it('ci.md avec [toi] ou [agent], gh vert ou en cours : ignoré', () => {
+    const toi = '[agent] ✗ 1/2 checks\n\n## [toi] tests\n\nUn secret.\n';
+    const agent = '[agent] ✗ 1/2 checks\n\n## [agent] tests\n\nFlaky.\n';
+    for (const text of [toi, agent]) {
+      expect(move(opened({ 'ci.md': text }, run('ci', 'done'), { ...ghIs('pending'), ...atHead('c1', { ciHead: 'c1' }) }))).toEqual({ kind: 'wait' });
+      expect(move(opened({ 'ci.md': text }, run('ci', 'done'), { ...ghIs('ok'), ...atHead('c1', { ciHead: 'c1' }) }))).toMatchObject({ kind: 'wake', why: 'final' });
+    }
   });
 
   it('la PR fusionnée ou fermée : attendre', () => {
     expect(move(opened({}, run('pr', 'done'), { github: { pr: { ...PR, state: 'MERGED' } } }))).toEqual({ kind: 'wait' });
+  });
+
+  it('ci en échec : réveil, pas relancé', () => {
+    expect(move(opened({}, run('ci', 'failed')))).toMatchObject({ kind: 'wake', why: 'failed', about: 'ci' });
+  });
+});
+
+describe('la PR directe refusée ou en échec depuis le départ du moteur', () => {
+  const failed = (line: string, time = AT, ok = false) => (v: VibeView): VibeView => ({
+    ...v, actions: v.actions.map((a) => (a.id === 'pr' ? { ...a, direct: { running: false, last: { ok, line, detail: '', time } } } : a)),
+  });
+  const noPr = (patch: (v: VibeView) => VibeView = (v) => v) => revue({}, { patch: compose(modulesCheck('ok'), patch) });
+
+  it('un réveil « failed » avec sa ligne, puis attendre ; jamais relancée', () => {
+    const scene = noPr(failed('Push refusé : non-fast-forward'));
+    expect(scene.memory?.docs).toBe(true);
+    const woke = move(scene);
+    expect(woke).toMatchObject({ kind: 'wake', why: 'failed', about: 'Push refusé : non-fast-forward' });
+    expect(move({ ...scene, memory: { docs: true, woke: (woke as { key: string }).key } })).toEqual({ kind: 'wait' });
+  });
+
+  it('un autre échec (une autre heure) : un autre réveil', () => {
+    const first = move(noPr(failed('Push refusé', AT))) as { key: string };
+    expect(move({ ...noPr(failed('Push refusé', AT + 1)), memory: { docs: true, woke: first.key } })).toMatchObject({ kind: 'wake', why: 'failed' });
+  });
+
+  it('un échec d’avant le départ du moteur, ou un résultat réussi : la PR est lancée', () => {
+    expect(move(noPr(failed('Push refusé', OLD)))).toEqual(start('pr'));
+    expect(move(noPr(failed('Fait', AT, true)))).toEqual(start('pr'));
   });
 });
 

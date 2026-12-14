@@ -2863,6 +2863,26 @@ describe('la ligne d\'état après la PR (0.16.0)', () => {
     });
   });
 
+  describe('pr.headOid : celui de gh, jamais d\'une fiche', () => {
+    const GH = { number: 31, title: 'G2-1', url: 'u', state: 'OPEN', base: 'main', head: 'feat/G2-1' };
+    const OID = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+    const view = (over: Partial<JourneyInput>) => vibeView(input({ note, repo: repo([], [FIRST]), ...over }));
+
+    it('la PR de gh avec headOid : view.pr.headOid ; sans headOid chez gh : absent', () => {
+      expect(view({ github: { pr: { ...GH, headOid: OID } } }).pr?.headOid).toBe(OID);
+      expect(view({ github: { pr: GH } }).pr).not.toHaveProperty('headOid');
+    });
+
+    it('la fiche pr.json seule : pas de headOid', () => {
+      const card = out(JSON.stringify({ number: 9, state: 'OPEN', headOid: OID }));
+      expect(view({ outputs: { 'pr.json': card }, github: { pr: null } }).pr).not.toHaveProperty('headOid');
+      const reviewed = vibeView(input({ flow: 'review', pr: 9, repo: repo([], [FIRST]), outputs: { 'pr-9.json': card } }));
+      expect([reviewed.pr?.headOid, reviewed.loaded?.headOid]).toEqual([undefined, undefined]);
+      // le relecteur ne lit pas la PR de la branche : le headOid de gh.pr ne lui est pas donné
+      expect(vibeView(input({ flow: 'review', pr: 9, outputs: { 'pr-9.json': card }, github: { pr: { ...GH, headOid: OID } } })).pr?.headOid).toBeUndefined();
+    });
+  });
+
   // Un module complet dès la Forme (T-47) : button.tsx, que seul son squelette décrit, resté tel que la Forme l'a laissé.
   describe('un module complet dès la Forme', () => {
     const WITH_SKELETONS = commit('a', 'Note, forme, invariants', [NOTE_PATH, TEST_PATH, HELLO_PATH, BUTTON_PATH]);

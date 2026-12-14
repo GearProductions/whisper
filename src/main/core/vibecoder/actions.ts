@@ -11,7 +11,7 @@
  *  l'action (l'agent lance des commandes avec ces valeurs, I-38). Et les
  *  actions que l'appli fait aussi elle-même (DIRECT_ACTIONS, F-114), dont
  *  celles qu'elle seule fait (DIRECT_ONLY : changer de branche, pull, rebase,
- *  pousser, fetch, les lieux, s'assigner la PR ou s'en retirer, copier un artefact dans le projet, déposer des
+ *  pousser, fetch, ouvrir la PR (pr, sans modèle : note 0.16.0-ci-pr-sans-modele), les lieux, s'assigner la PR ou s'en retirer, copier un artefact dans le projet, déposer des
  *  fichiers, renommer, créer, mettre à la corbeille, déplacer, coller et dupliquer des artefacts).
  *  {{ref}} : WORKTREE pour le créateur, HEAD pour le relecteur (la PR se charge dans le dossier de l'agent) ;
  *  le rôle (view.flow) est décidé par l'appli, jamais choisi. Si une
@@ -87,14 +87,14 @@ export const ARTIFACT_OPS = ['rename-artifact', 'new-artifact-file', 'new-artifa
   'copy-artifacts', 'duplicate-artifacts'];
 export const DIRECT_ACTIONS = ['commit', 'publish', 'load-pr', 'base', 'pr-here', 'pr-worktree', 'remove-worktree',
   'stash', 'unload-pr', 'new-here', 'new-worktree', 'switch-branch', 'pull', 'rebase', 'push', 'fetch', 'request-review',
-  'assign-pr', 'unassign-pr', 'copy-artifact', 'add-artifact', ...ARTIFACT_OPS];
+  'assign-pr', 'unassign-pr', 'copy-artifact', 'add-artifact', 'pr', ...ARTIFACT_OPS];
 // Celles que seule l'appli fait : pas de « via » (leur gabarit n'est jamais envoyé). Retirer le worktree :
 // l'agent ne retirerait pas son robot ; mettre de côté, changer de branche, ouvrir un worktree pour une
 // demande, pull, rebase, pousser, fetch, se demander en relecture, s'assigner la PR ou s'en retirer, copier un artefact dans le projet,
-// ajouter un artefact (le dépôt), et les sept actions de gestion des artefacts : l'appli seule, au clic.
+// ajouter un artefact (le dépôt), ouvrir la PR (pr : sans modèle), et les sept actions de gestion des artefacts : l'appli seule, au clic.
 export const DIRECT_ONLY = ['remove-worktree', 'stash', 'unload-pr', 'new-here', 'new-worktree',
   'switch-branch', 'pull', 'rebase', 'push', 'fetch', 'request-review', 'assign-pr', 'unassign-pr',
-  'copy-artifact', 'add-artifact', ...ARTIFACT_OPS];
+  'copy-artifact', 'add-artifact', 'pr', ...ARTIFACT_OPS];
 
 // Un numéro de PR : un entier positif, sinon null.
 export const prNumber = (v: unknown) => (Number.isInteger(v) && (v as number) > 0 ? v as number : null);

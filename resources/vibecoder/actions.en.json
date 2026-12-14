@@ -193,8 +193,8 @@
     "kind": "send",
     "needs": "none",
     "label": "Approve the feature (open the PR)",
-    "hint": "No PR yet: pushes the branch and opens the PR, title and description following the project's convention.",
-    "text": "/vibecoder:pr {{lang}} {{out}} base={{base}}"
+    "hint": "No PR yet: the app pushes the branch and opens the PR, with no model; the title and description are taken from the note (git push -u origin HEAD, gh pr create). Refused on the base, with unfolded fixups or modified tracked files.",
+    "text": "Approve the feature (open the PR): only by the app (direct), never by the agent."
   },
   {
     "id": "ci",
@@ -204,7 +204,7 @@
     "needs": "none",
     "reads": true,
     "label": "Diagnose the CI",
-    "hint": "PR open: reads the state of its CI and, on failure, gives the probable cause and the fix; fixes nothing.",
+    "hint": "PR open, its CI red: reads the failure log and gives the probable cause and the fix; fixes nothing. Started only on a red, once per head commit.",
     "text": "/vibecoder:ci {{lang}} {{out}}"
   },
   {

@@ -7,7 +7,8 @@
  *  arguments sont fixes, sauf une branche lue par git (okRef, après `--`) et
  *  un numéro de PR (un entier positif). La PR d'une branche (prForBranch) et
  *  l'état des checks de son commit de tête (ci : un champ de plus à son
- *  `gh pr view`, statusCheckRollup, lu par ciOf ; note 0.16.0-ligne-apres-pr) et la revue qu'elle a reçue (reviews : trois
+ *  `gh pr view`, statusCheckRollup, lu par ciOf ; note 0.16.0-ligne-apres-pr), le commit de tête que gh juge (headOid :
+ *  headRefOid au même `gh pr view`, une chaîne hexadécimale, sinon absent ; note 0.16.0-ci-pr-sans-modele) et la revue qu'elle a reçue (reviews : trois
  *  champs de plus au même `gh pr view`, reviewDecision, reviews, comments, lus par reviewsOf),
  *  les PR ouvertes du dépôt en trois listes (openPrs : les miennes, à relire,
  *  toutes), l'état d'une PR suivie (prState, inchangé : `--json state` seul),
@@ -38,9 +39,11 @@ export const GH_LOGIN = ['api', 'user', '--jq', '.login'] as const;
 // Lance gh (args[0..1] : la sous-commande) → sa sortie, ou null.
 export type GhRun = (args: string[]) => Promise<string | null>;
 
-// La fiche d'une PR, comme pr.json et pr-<n>.json ; ci : les checks de sa tête, posés par prForBranch seul (jamais
-// écrits dans une fiche : prCardText ne les garde pas).
-export type GhPr = { number: number; title: string; url: string; state: string; base: string; head: string; ci?: VibeCi; reviews?: VibeReviews };
+// La fiche d'une PR, comme pr.json et pr-<n>.json ; ci : les checks de sa tête, et headOid : le commit de tête qu'ils
+// jugent (headRefOid), posés par prForBranch seul (jamais écrits dans une fiche : prCardText ne les garde pas).
+export type GhPr = {
+  number: number; title: string; url: string; state: string; base: string; head: string; ci?: VibeCi; headOid?: string; reviews?: VibeReviews;
+};
 
 // Une PR de `gh pr list --author @me` (myPrs) : sa branche de tête, brouillon ou non, son conflit, ses checks, sa revue.
 export type GhMyPr = {
@@ -129,10 +132,11 @@ export function githubReader(run: GhRun) {
     // La PR de cette branche (ouverte, sinon la dernière) et les checks de sa tête (ciOf), ou null.
     async prForBranch(branch: string): Promise<GhPr | null> {
       if (!okRef(branch)) return null;
-      const p = parse(await run(['pr', 'view', '--json', 'number,title,url,state,baseRefName,headRefName,statusCheckRollup,reviewDecision,reviews,comments', '--', branch])) as Record<string, unknown> | null;
+      const p = parse(await run(['pr', 'view', '--json', 'number,title,url,state,baseRefName,headRefName,statusCheckRollup,headRefOid,reviewDecision,reviews,comments', '--', branch])) as Record<string, unknown> | null;
       return p && okNumber(p.number) ? {
         number: p.number, title: String(p.title ?? ''), url: String(p.url ?? ''), state: String(p.state ?? ''),
         base: String(p.baseRefName ?? ''), head: String(p.headRefName ?? ''), ci: ciOf(p.statusCheckRollup), reviews: reviewsOf(p),
+        ...(typeof p.headRefOid === 'string' && /^[0-9a-f]{40,64}$/.test(p.headRefOid) ? { headOid: p.headRefOid } : {}),
       } : null;
     },
     // Les PR ouvertes du dépôt, en trois listes (gh pr list --author @me ; à relire ; sans filtre, --limit 100) ; une

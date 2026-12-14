@@ -160,7 +160,8 @@
  *    montre plus), modulesView aussi.
  *  La ligne d'état après la PR (note 0.16.0-ligne-apres-pr), en créateur :
  *  - pr.ci : les checks de la tête de la PR, d'après github.pr seul (gh : technicals/github) ; jamais d'une fiche (pr.json,
- *    pr-<n>.json) ni de ci.md ; gh sans réponse : absent (inconnu) ;
+ *    pr-<n>.json) ni de ci.md ; gh sans réponse : absent (inconnu) ; pr.headOid, le commit de tête qu'ils jugent, de même
+ *    (note 0.16.0-ci-pr-sans-modele) ;
  *  - la note n'est faite que si son ✓ vaut pour sa conception d'aujourd'hui ('ok'), modules commencés compris : une note
  *    'changed' perd son étape et la pause 'note' revient dès que sa conception a changé, le moteur arrêté, Vibe masquée
  *    (unvalidated) jusqu'à la validation de l'utilisateur ; les cas d'invariants 'changed' comptent encore une fois un
@@ -543,7 +544,9 @@ export function vibeView(input: JourneyInput): VibeView {
   const ci = flow === 'create' ? gh.pr?.ci as VibeCi | null | undefined : undefined;
   // pr.reviews : la revue reçue, lue par le même gh, créateur seul ; gh sans réponse : absente (inconnue).
   const reviews = flow === 'create' ? gh.pr?.reviews as VibeReviews | null | undefined : undefined;
-  const pr = number ? { ...toPr(number, card), ...(ci && { ci }), ...(reviews && { reviews }) } : null;
+  // pr.headOid : le commit de tête que ces checks jugent, du même gh, créateur seul ; absent : inconnu.
+  const headOid = flow === 'create' ? gh.pr?.headOid : undefined;
+  const pr = number ? { ...toPr(number, card), ...(ci && { ci }), ...(typeof headOid === 'string' && headOid && { headOid }), ...(reviews && { reviews }) } : null;
   const loaded = n && followed ? toPr(n, followed) : null;
   const branch = input.checkout?.branch ?? null;
   const place: PlaceState = {

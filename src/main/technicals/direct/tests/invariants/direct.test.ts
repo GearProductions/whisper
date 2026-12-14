@@ -28,6 +28,11 @@
 //   ne doit pas faire » : « Lancer gh hors de la liste fermée des lectures
 //   (GH_READ : pr view, pr list, issue list) » : GH_READ gagne issue list,
 //   seule (accord du 4 déc.).
+//   Note 0.16.0 docs/tickets/feat/0.16.0-ci-pr-sans-modele.md, « Ce que ça ne
+//   doit pas faire » : « La liste des commandes directes gagne git push -u
+//   origin HEAD et gh pr create, et rien d'autre » : DIRECT_GH gagne pr
+//   create, DIRECT_GIT inchangé (push y est déjà) ; accord du 2026-12-14. Les
+//   arguments de openPr : open-pr.test.ts.
 // Un Launch qui relève ce qu'on lancerait, sans rien lancer ; et un faux
 // préfixe (node et un script) pour ce que gh recevrait vraiment.
 import fs from 'node:fs';
@@ -59,9 +64,9 @@ const CARD = JSON.stringify({ number: 7, title: 't', url: 'u', author: { login: 
 const commitMd = (text: string) => { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, 'commit.md'), text); };
 
 describe('seulement la liste fermée', () => {
-  it('DIRECT_GIT : commit, fetch, switch, pull, branch, stash, rebase, push ; DIRECT_GH : pr review, pr view, pr edit ; rien d’autre', () => {
+  it('DIRECT_GIT : commit, fetch, switch, pull, branch, stash, rebase, push ; DIRECT_GH : pr review, pr view, pr edit, pr create ; rien d’autre', () => {
     expect([...DIRECT_GIT]).toEqual(['commit', 'fetch', 'switch', 'pull', 'branch', 'stash', 'rebase', 'push']);
-    expect(DIRECT_GH.map((c) => c.join(' '))).toEqual(['pr review', 'pr view', 'pr edit']);
+    expect(DIRECT_GH.map((c) => c.join(' '))).toEqual(['pr review', 'pr view', 'pr edit', 'pr create']);
   });
 
   it('commit : <préfixe> git commit -F <sorties>/commit.md, rien d’autre (ni add, ni -a, ni --amend, ni --no-verify)', async () => {

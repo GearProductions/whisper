@@ -321,8 +321,7 @@ sinon.
 | `ponytail` | conversation | opus · high | `ponytail.md` |
 | `appliquer-revue` | conversation | sonnet · high | `ponytail-applied.json` (chaque remarque en fixup du commit qui possède le code ; historique simple : un commit ordinaire « revue : … », son droit `git commit -m` en plus) |
 | `fixups` | conversation | sonnet · medium | — (historique simple : « Rien à replier » sans commit `fixup!`, sinon le repli habituel ; `base=` reçu) |
-| `pr` | conversation | sonnet · medium | `pr.json` (historique simple : ne réclame aucun repli ; `base=` reçu) |
-| `ci` | conversation | sonnet · medium | `ci.md` |
+| `ci` | conversation | sonnet · medium | `ci.md` (lancé seulement sur une CI rouge de gh, une fois par commit de tête de la PR) |
 | `base` | conversation | haiku · low | — |
 | `charger-pr` | sous-contexte | haiku · low | `pr-<n>.json` |
 | `relire-note` | conversation | opus · high | `pr-<n>-note.md` |
@@ -339,12 +338,12 @@ sinon.
 
 **L'historique, choix du projet.** Par défaut (sans réglage) : un commit par module,
 les corrections en fixups du commit qui possède le code, repliés avant la PR. Les skills
-de commit (`commiter-modules`, `commit-preparer`, `appliquer-revue`, `fixups`, `pr`, `vibe`)
+de commit (`commiter-modules`, `commit-preparer`, `appliquer-revue`, `fixups`, `vibe`)
 cherchent dans la convention de commit du projet (`AGENTS.md`, `CLAUDE.md`, déjà dans leur contexte) les mots
 « Historique simple » (« Simple history » dans un projet en anglais) : ils passent alors à un
 seul commit pour le code de tous les modules, puis des commits ordinaires, jamais un fixup.
 Rien dans l'appli ni dans `.vibecoder/project.json` : le mot est dans le dépôt, partagé par
-l'équipe. Le parcours de l'écran convient aux deux.
+l'équipe. Le parcours de l'écran convient aux deux. La PR (*Valider la feature*, `pr`) n'a plus de skill : l'appli la fait seule, sans modèle, et lit ces mêmes mots (`AGENTS.md`, `CLAUDE.md` à `HEAD`) pour savoir si des fixups doivent être repliés.
 
 `<artefacts>` : `userData/vibecoder-artifacts/<projet>/`, **un seul dossier par
 projet** — le dépôt, ses worktrees et leurs robots y lisent et y écrivent les

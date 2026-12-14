@@ -9,8 +9,11 @@
  *    texte, ni modèle, ni effort : ceux de l'action ; green : l'align d'un test resté vert porte les lignes qu'il reprend) — forme, invariants, read-invariants, commit-prepare, commit,
  *    modules, prove, commit-modules, checks, fixups, pr, ci ; à une pause que le rythme ne tient pas (express, ou celle
  *    d'où l'utilisateur vient de reprendre), pas vibe, que le parcours y propose, mais l'action d'après : le premier
- *    commit après les invariants (commit si commit.md est là, sinon commit-prepare), checks après les modules ; la PR
- *    ouverte : ci, puis de nouveau quand la CI de gh (view.pr.ci) quitte pending après un ci.md ⏳ ; et les
+ *    commit après les invariants (commit si commit.md est là, sinon commit-prepare), checks après les modules ; pr, une
+ *    action directe (DIRECT_ONLY : l'appelant la joue par runDirect, sans modèle) ; la PR ouverte (note
+ *    0.16.0-ci-pr-sans-modele) : ci seulement quand gh dit sa CI rouge (view.pr.ci 'ko'), et jamais deux fois pour le
+ *    même commit de tête jugé par gh (view.pr.headOid, comparé à memory.ciHead, celui de la dernière course ci) ;
+ *    gh en cours, sans réponse ou sans check : wait ; et les
  *    enchaînements que tenait le skill vibe : repris (memory.resumed) la note modifiée depuis son commit (note.git
  *    'modified') et un module commencé, align d'abord ; un test d'invariant pas lu ou périmé après une course align :
  *    read-invariants ; un test resté vert dans un fichier que la branche crée (stayedGreen de outputs), une seule fois
@@ -20,12 +23,14 @@
  *    note écrit la décision, « décidé seul par l'agent (Express+) » sous sa ligne « → invariant » ; validés, la suite
  *    est commit-modules (start) ;
  *  - wake : le modèle réveillé pour juger, une fois par situation (key) : une rubrique [toi] d'un fichier de retour
- *    (returnTags : align.md, preuve.md hors des deux exceptions, ponytail.md, review.md, checks.json, ci.md) ; la
- *    dernière course en échec, ou dont la réponse commence par « Appels refusés » (« Calls denied ») ; des remarques
- *    [agent] de ponytail.md à trancher, une vérification rouge [agent], une CI rouge [agent] ; une ligne « Failure
+ *    (returnTags : align.md, preuve.md hors des deux exceptions, ponytail.md, review.md, checks.json, ci.md — ci.md
+ *    seulement tant que gh dit la CI rouge) ; la dernière course en échec, ou dont la réponse commence par « Appels
+ *    refusés » (« Calls denied ») ; la PR directe (pr) refusée ou en échec depuis le départ du moteur (son dernier
+ *    résultat au relevé, view.actions : failed, about porte sa ligne ; pas relancée) ; des remarques [agent] de
+ *    ponytail.md à trancher, une vérification rouge [agent], une CI rouge [agent] ; une ligne « Failure
  *    outside the ticket » dans la réponse de modules ; l'action à lancer est celle qui vient de finir sans faire
  *    avancer le parcours (stuck : pas relancée) ; la revue faite, avant pr, la documentation (docs, une fois :
- *    memory.docs) ; la CI au vert (final, une fois).
+ *    memory.docs) ; la CI au vert d'après gh (final, une fois, sans course).
  *  Une course finie avant memory.since (le départ du moteur) ne compte pas. align.md « Aligné. » ou sans [toi] : la
  *  suite, sans course de plus.
  *  wakeText(move, lang: VibeLang, notices: string[]): string — la situation jointe au gabarit du skill vibe (le skill de
@@ -58,6 +63,7 @@ export type EngineMemory = {
   green: string[];          // les lignes « → invariant » déjà reprises une fois après un test resté vert
   docs: boolean;            // le réveil de la documentation déjà fait
   woke: string | null;      // la clé du dernier réveil
+  ciHead?: string;          // le commit de tête jugé par gh (view.pr.headOid) quand ci a été lancé la dernière fois
 };
 
 export type EngineInput = {
@@ -71,8 +77,6 @@ export type EngineInput = {
 };
 
 const WAIT: EngineMove = { kind: 'wait' };
-// gh répond avec jusqu'à 60 s de retard (controllers/vibecoder l'importe aussi) : un ci.md plus récent peut être en avance sur lui.
-export const GH_MS = 60_000;
 const DENIED = /^\s*(?:Appels refusés|Calls denied)/;
 const OUTSIDE = /Failure outside the ticket|Échec hors du ticket/i;
 const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
@@ -88,7 +92,12 @@ export function engineMove(o: EngineInput): EngineMove {
 
   const start = (action: string, green?: string[]): EngineMove => ({ kind: 'start', action, ...(green && { green }) });
   const wake = (why: EngineWake, key: string, about: string): EngineMove => (memory.woke === key ? WAIT : { kind: 'wake', why, key, about });
-  const out = (name: string) => view.outputs[name];
+  // Un ci.md écrit avant le départ de la dernière course ci n'est pas le sien (elle a fini sans le réécrire) : absent.
+  const lastCi = runs.filter((r) => r.id === 'ci').sort((a, b) => b.since - a.since)[0];
+  const out = (name: string) => {
+    const f = view.outputs[name];
+    return name === 'ci.md' && f && lastCi && f.time < lastCi.since ? undefined : f;
+  };
   const points = (name: string) => { const f = out(name); return f && { ...returnTags(name, f.text), time: f.time }; };
 
   // La dernière course finie depuis le départ du moteur (la plus récente d'abord à fin égale).
@@ -103,6 +112,12 @@ export function engineMove(o: EngineInput): EngineMove {
     if (last.id === 'modules' && OUTSIDE.test(last.reply)) return wake('outside', `outside:${last.since}`, 'modules');
   }
 
+  // La CI d'après gh seul : ci.md ne vaut que pour le rouge qu'il diagnostique, sur le commit de tête que ci a jugé (memory.ciHead) ;
+  // sans commit de tête connu, le ci.md présent vaut.
+  const gh = view.pr?.ci?.state;
+  const head = view.pr?.headOid;
+  const judged = gh === 'ko' && (head === undefined ? !!out('ci.md') : memory.ciHead === head);
+
   const current = view.steps.find((s) => s.status === 'current')?.id ?? null;
   const modules = view.modules;
   const begun = modules.some((m) => m.started);
@@ -116,7 +131,7 @@ export function engineMove(o: EngineInput): EngineMove {
     'ponytail.md': !view.pr && (current === 'revue' || current === 'pr'),
     'checks.json': !view.pr && (current === 'revue' || current === 'pr'),
     'review.md': !view.pr && (current === 'revue' || current === 'pr'),
-    'ci.md': !!view.pr,
+    'ci.md': judged,
   };
   for (const name of Object.keys(relevant)) {
     const p = relevant[name] && points(name);
@@ -153,7 +168,7 @@ export function engineMove(o: EngineInput): EngineMove {
       const open = proof.lines.filter((l) => !l.proved && !(o.expressPlus && decidedLines.has(l.line))).map((l) => l.line);
       if (o.expressPlus && proofPasses(md, lines, true) && !open.length) return { kind: 'validate' };
       const created = view.invariants.filter((f) => f.base === null).map((f) => f.path);
-      const green = stayedGreen(md, created).map(norm);
+      const green = stayedGreen(md!, created).map(norm);
       const had = (l: string) => memory.green.some((g) => norm(g) === norm(l));
       if (open.length && open.every((l) => green.includes(norm(l)) && !had(l))) return start('align', open);
       // en chemin (align, puis read-invariants, puis prove) : la ligne a déjà été reprise
@@ -167,16 +182,17 @@ export function engineMove(o: EngineInput): EngineMove {
   if (last?.id === 'align' && unread) return start('read-invariants');
   if (last?.id === 'read-invariants' && unread) return wake('stuck', `stuck:read-invariants:${last.since}`, 'read-invariants');
 
-  // La PR ouverte : ci, puis attendre sa fin d'après gh, puis la réponse finale.
+  // La PR ouverte, d'après gh : vert, la réponse finale ; en cours ou sans réponse, attendre ; rouge, ci une fois par commit de tête.
   if (view.pr) {
     if ((view.pr.state ?? 'OPEN') !== 'OPEN') return WAIT;
+    if (gh === 'ok') return wake('final', `final:${view.pr.number}`, 'ci');
+    if (gh !== 'ko') return WAIT;
+    if (!judged) return start('ci');
     const ci = out('ci.md');
-    if (!ci) return last?.id === 'ci' ? wake('stuck', `stuck:ci:${last.since}`, 'ci') : start('ci');
+    if (!ci) return wake('stuck', `stuck:ci:${head}`, 'ci');
+    // un ci.md sans rien à trancher ([toi] est déjà passé) : attendre un autre commit de tête
     const state = ciState(ci.text);
-    if (state === 'ok') return wake('final', `final:${view.pr.number}`, 'ci');
-    if (state !== 'pending') return wake('settle', `settle:ci.md:${ci.time}`, 'ci.md');
-    const gh = view.pr.ci?.state;
-    return gh && gh !== 'pending' && view.time - ci.time >= GH_MS ? start('ci') : WAIT;
+    return state === 'ok' || state === 'pending' ? WAIT : wake('settle', `settle:ci.md:${ci.time}`, 'ci.md');
   }
 
   // L'action de l'étape en cours ; à une pause que le rythme ne tient pas, pas vibe (Reprendre) mais l'action d'après.
@@ -185,6 +201,9 @@ export function engineMove(o: EngineInput): EngineMove {
   if (action === 'note' || action === 'answers') return WAIT;   // la note est à l'utilisateur
   if (!action) return current === null ? WAIT : wake('stuck', `stuck:${current}`, current);
   if (last?.id === action) return wake('stuck', `stuck:${action}:${last.since}`, action);
+  // La PR directe refusée ou en échec depuis le départ du moteur : le modèle juge une fois, elle n'est pas relancée.
+  const direct = view.actions.find((a) => a.id === 'pr')?.direct?.last;
+  if (action === 'pr' && direct && !direct.ok && direct.time >= memory.since) return wake('failed', `failed:pr:${direct.time}`, direct.line);
   if (action === 'pr' && !memory.docs) return wake('docs', 'docs', 'pr');
   return start(action);
 }

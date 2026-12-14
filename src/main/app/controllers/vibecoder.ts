@@ -20,8 +20,11 @@
  *  DIRECT_ACTIONS (commit, publish, load-pr, base, pr-here, pr-worktree,
  *  remove-worktree, stash, unload-pr, switch-branch, new-here, new-worktree, pull, rebase, push,
  *  fetch, request-review, assign-pr, unassign-pr, copy-artifact, add-artifact, rename-artifact, new-artifact-file,
- *  new-artifact-folder, trash-artifacts, move-artifacts, copy-artifacts, duplicate-artifacts), au clic de « direct » : leurs
- *  commandes, lancées par l'appli, F-114 ; copy-artifact : des artefacts du
+ *  new-artifact-folder, trash-artifacts, move-artifacts, copy-artifacts, duplicate-artifacts, pr), au clic de « direct » : leurs
+ *  commandes, lancées par l'appli, F-114 ; pr (note 0.16.0-ci-pr-sans-modele) : la note du relevé, la base, les fixups
+ *  de view.commits, l'historique simple (AGENTS.md et CLAUDE.md lus par git à HEAD) et les fichiers suivis modifiés
+ *  (git status --porcelain --untracked-files=no) passés à prBlocker, puis prTitle et prBody (core/vibecoder) à
+ *  openPr (technicals/direct) ; sans note ou sans titre : refusée ; copy-artifact : des artefacts du
  *  dernier relevé (args.artifacts), copiés par controllers/artifacts, I-39, un id inconnu refusé
  *  (unknown-artifact) avant la boîte de dialogue ; les sept autres actions sur
  *  les artefacts (args.artifacts, args.folder, args.name, args.names, rien d'autre lu ; rename-artifact : un seul
@@ -312,7 +315,7 @@ import { START, type CommandError } from 'core/commands';
 import {
   acceptedTexts, addComment, artifactOf, caseBlocks, caseHashes, convertCaseMarks, setCaseMark, beforeOf, blobSha, buildMessage, designEnd, todoTarget, hasComment, keepNote, noteDesign, parseQuestions, proofPasses, selfAnswers, selfChecks, selfDecides, selfValidates, skeletonMarks, vibeMarks, ARTIFACT_OPS, DIRECT_ACTIONS, DIRECT_ONLY, editComment, locateNote, headField, ignoredText, isInvariantTest, isOutputName, isTest, itemCommit, itemPath, nextRef,
   CHECKED, filesText, parseFiles, stepChecks, stepContents, validateStep, versionName, withdraw, withdrawn, type CheckedStep, type FileBlobs, type Marks, type StepContent, type StepFiles,
-  blockedBy, BRANCH_CHANGES, GH_MS, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
+  blockedBy, BRANCH_CHANGES, prBlocker, prBody, prTitle, simpleHistory, READINGS, readEnd, roleDefs, lockCode, lockText, ELSEWHERE, json, newRequestCard, branchNoteKey, onBase, ownRun, prNumber, removeComment, runModule, runViews, safePath, setMark, skillModel, targetHash, vibeRole, vibeView, whoOf, type ActionDef, type MessageError, type NoteRef, type TodoTarget,
 } from 'core/vibecoder';
 import { draftText, isVerdict } from 'shared/review';
 import { findEditor } from 'technicals/editor';
@@ -431,6 +434,9 @@ let timer: ReturnType<typeof setInterval> | null = null;
 
 // Le dernier relevé envoyé au panneau pour cet agent : ce que la page désigne par ses ids.
 export const lastView = (agentId: string): VibeView | null => last.get(agentId) ?? null;
+
+// gh répond avec jusqu'à 60 s de retard.
+const GH_MS = 60_000;
 
 // gh : la dernière réponse à cette question (null : pas encore, ou échec) ;
 // plus vieille que 60 s, ou jamais posée : redemandée en fond, et `changed` si la
@@ -1570,6 +1576,22 @@ export function runDirect(agent: AgentConfig, def: ActionDef, args: VibeArgs, vi
       if (!r.ok || !pr || !parent) return { ...r, detail: '' };
       const d = await directRunner({ dir: parent.dir, out: vibeOutDir(parent.id), prefix: agentPrefix(parent, cfg) }).dropPrBranch(pr);
       return d.ok ? { ...r, detail: d.detail } : d;
+    };
+  } else if (id === 'pr') {
+    // La PR sans modèle : titre et corps de la note du relevé ; sans note ou sans titre, refusée tout de suite.
+    const text = view.note?.text;
+    const title = text ? prTitle(text) : '';
+    if (!text || !title) return fail(lang, 'note');
+    if (!view.repo) return fail(lang, 'repo');
+    const { branch } = view.repo;
+    const base = view.repo.base.replace(/^origin\//, '') || null;
+    job = async () => {
+      const git = gitRun(agent.dir);
+      // AGENTS.md et CLAUDE.md à HEAD (absent : vide) ; les fichiers suivis modifiés (pas de réponse : modifiés).
+      const conventions = (await Promise.all(['AGENTS.md', 'CLAUDE.md'].map((f) => git(['show', `HEAD:${f}`])))).join('\n');
+      const tracked = await git(['status', '--porcelain', '--untracked-files=no']);
+      const blocker = prBlocker({ branch, base, fixups: view.commits.filter((c) => c.fixup).length, simple: simpleHistory(conventions), dirty: tracked === null || !!tracked.trim() });
+      return blocker ? refused(blocker) : run.openPr({ title, body: prBody(text), base, branch });
     };
   } else {
     const branch = view.repo?.branch;
