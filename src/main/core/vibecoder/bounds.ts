@@ -1,6 +1,6 @@
 /** bounds — la décision du contrôle que l'appli donne au SDK avant chaque outil
- *  de fichiers d'une course et de ses sous-agents (crochet PreToolUse, appliqué
- *  avant les règles de l'utilisateur) : c'est sur elle que porte l'invariant du
+ *  de fichiers d'une course et de ses sous-agents (crochet PreToolUse ; une
+ *  course ne charge pas les règles de l'utilisateur) : c'est sur elle que porte l'invariant du
  *  disque. Lecture et exploration (Read, Glob, Grep) : dans le dossier du
  *  projet, les sorties de l'agent, le dossier du plugin de VibeCoder et le
  *  dossier d'artefacts du projet (artifacts ; absent : aucun pour la course).

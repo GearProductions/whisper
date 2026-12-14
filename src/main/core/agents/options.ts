@@ -1,6 +1,9 @@
 /** options — ce qu'on donne au SDK : un message, et les options
- *  d'un Claude Code lancé dans le dossier de l'agent (ses réglages, CLAUDE.md,
- *  skills), avec la consigne de l'appli dans le prompt système de NOS sessions
+ *  d'un Claude Code lancé dans le dossier de l'agent (CLAUDE.md, skills et
+ *  réglages : settingSources ; la conversation, sans rights, ceux de l'utilisateur,
+ *  du projet et locaux ; une course, ceux du projet seuls — ni les skills,
+ *  plugins, réglages et permissions de l'utilisateur, ni .claude/settings.local.json),
+ *  avec la consigne de l'appli dans le prompt système de NOS sessions
  *  seulement (I-24) ; et ce que l'appli y ajoute (plugins locaux, dossiers de
  *  travail : le plugin de VibeCoder, les sorties de l'agent ; le suivi des
  *  fichiers écrits, pour une action qui court à part : checkpoint ; l'environnement
