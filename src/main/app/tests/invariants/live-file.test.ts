@@ -3,8 +3,7 @@
 // l'appli (SPEC I-43 : rien de ce que l'appli a lancé ne survit à sa sortie) ;
 // live.json porte désormais le jeton extérieur quand le réglage « Autoriser les
 // agents extérieurs » est activé : à la sortie, ce jeton n'est plus nulle part
-// sur le disque. Le même comportement, réglage désactivé, en variant :
-// app/tests/variants/live-file.test.ts. Les jetons pendant que l'appli tourne :
+// sur le disque. Les jetons pendant que l'appli tourne :
 // app/controllers/tests/invariants/agent-tokens.test.ts.
 // Protégé : si un test échoue, corriger le code.
 //

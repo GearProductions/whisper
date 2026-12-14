@@ -7,7 +7,7 @@
 //     lirait pourrait répondre lui-même à ses demandes.
 // Le serveur (127.0.0.1, le jeton exigé, la connexion fermée) :
 // technicals/socket/tests/invariants/server.test.ts ; live.json supprimé à la
-// sortie : app/tests/variants/live-file.test.ts.
+// sortie : app/tests/invariants/live-file.test.ts.
 // Protégé : si un test échoue, corriger le code.
 //
 // Sur le vrai principal (écoute des canaux, contrôleurs, fenêtres, état,
