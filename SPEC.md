@@ -2220,8 +2220,8 @@ créateur ; le relecteur, F-101) :
    dépôt), sauf pour un fichier déjà généré à son départ ; un fichier qui en diffère
    est généré ; son numéro, son rang dans la Forme, l'ordre où les générer,
    « Ordre de génération : n sur N » au survol. **Le relecteur n'a plus cette étape** (0.16.0) : ni modules en lecture seule, ni vue IDE, ni cartes de commits ; la relecture du code se lit à l'arrêt « Publier » (F-101), et pour lire le code soi-même, *Ouvrir dans l'éditeur*. Les
-   modules sont validés par le système quand la preuve passe (l'orchestrateur, par
-   `step.validate`, F-116, refusé sans preuve qui passe) ; le badge de l'étape
+   modules sont validés par le système quand la preuve passe (le moteur de l'appli,
+   F-103, ou l'orchestrateur par `step.validate`, F-116, refusé sans preuve qui passe) ; le badge de l'étape
    porte leur ✓ (F-93), plus de bouton *Valider les modules* à l'écran. Générer ne commite
    pas : *Commiter* et *Commiter les modules* (skill `commiter-modules`, un
    commit par module selon la convention du projet — par défaut : voir **Deux
@@ -2988,7 +2988,26 @@ celui du mode, ne changent pas) : l'appli la lance seule quand l'utilisateur val
 la note, par ce geste et lui seul (la fin d'une vérification ne lance rien, F-100),
 et au passage en express à une pause ; elle ne repart jamais d'elle-même, ni après
 une pause, ni après un arrêt, ni après un redémarrage de l'appli : l'utilisateur la
-reprend. À l'écran, plus de bouton *Vibe* : **un seul bouton**, à côté de la ligne
+reprend. **L'appli enchaîne elle-même** (0.16.0, note
+`0.16.0-appli-enchaine-etapes`) : le moteur en route, à chaque relevé,
+`engineMove` (`core/vibecoder/engine`, pur) lit le parcours (l'action suivante de
+l'étape en cours, la pause, la preuve, les fichiers de retour par `outputs`) et rend
+un geste que `controllers/engine` joue : attendre, lancer l'action suivante comme un
+clic (le modèle et l'effort de toujours), valider les modules quand la preuve passe
+(I-66), ou réveiller le modèle, une fois par situation. À une pause que le rythme ne
+tient pas, l'action d'après : `commit-prepare` après les invariants, `checks` après
+les modules. Elle ne lance jamais rien pause tenue ni moteur arrêté, ni après une
+course en échec ou arrêtée, une réponse « Appels refusés », une rubrique `[toi]` —
+sauf les deux de `preuve.md` : un test resté vert dans un fichier que la branche
+crée (la ligne `vert : <fichier>`), repris une fois (`align`, `read-invariants`,
+`prove`), et en Express+ une rubrique dont la note écrit la décision. Le modèle est
+réveillé (le gabarit de `vibe`, la situation et les avis gardés, par un message à
+la conversation) pour juger : une question `[toi]`, un échec, un refus durable, les
+`[agent]` à appliquer (ponytail, une vérification ou une CI rouge), « Échec hors du
+ticket », une course finie sans faire avancer le parcours, la doc avant la PR, la
+réponse finale. *Reprendre* et la première validation de la note ne réveillent
+aucun modèle ; moteur en route, les avis de fin de course sont gardés (`runs`), puis
+joints au réveil suivant. À l'écran, plus de bouton *Vibe* : **un seul bouton**, à côté de la ligne
 d'état sous le fil d'Ariane (F-92), *Arrêter* pendant que le système enchaîne, *Reprendre* quand il est
 arrêté (une pause, un arrêt à la main, un redémarrage de l'appli). Arrêté à la main
 par *Arrêter*, l'orchestrateur ne lance ni n'arrête rien qu'on ne lui demande, et
@@ -3530,10 +3549,10 @@ Ils s'appuient sur les skills du projet et de l'utilisateur quand ils
 existent (`gear-prompt-specs-to-feature-note`, `gear-commit-message`,
 `gear-fix-up`, `ponytail`, `ponytail-review`) : ils en suivent les
 instructions, sinon le guide du dépôt (`docs/dev_guide/`), sinon les leurs.
-`vibe` est la consigne d'enchaînement de l'orchestrateur (F-103) : il ne
-fait plus la feature dans un seul tour, il lance les actions par le
-protocole d'`actions`, à partir de la forme ; il ne s'arrête que sur une ligne
-`[toi]`, une question de la note ou une pause de son rythme (F-103) : un refus
+`vibe` est le petit skill de décision du moteur (F-103, 0.16.0) : l'appli
+enchaîne les actions elle-même et ne l'appelle, dans la conversation, que sur un
+cas à juger (une question `[toi]`, un échec, les `[agent]` à appliquer, la doc
+avant la PR, la réponse finale) ; sa décision prise, l'appli reprend ; un refus
 `halted`, il dit où il en est et quoi regarder, puis rend la main. `conception` (*opus · élevé*, une passe,
 la lecture et `Write` pour `questions.md` seul) est la vérification de conception
 de la note (`design-check`, *Vérifier* à l'écran, à volonté, F-100) : elle n'écrit que

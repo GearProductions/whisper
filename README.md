@@ -654,7 +654,8 @@ dans les sorties de l'agent, jamais dans le projet.
 
 La conversation est l'**orchestrateur** : elle est prévenue de la fin de
 chaque action (une ligne dans le fil, pas pour une action que vous avez
-arrêtée) ; demandez-lui « où en sont les actions ? », ou de lancer ou
+arrêtée ; le moteur en route, ces avis sont gardés et joints à son réveil
+suivant) ; demandez-lui « où en sont les actions ? », ou de lancer ou
 d'arrêter l'une d'elles. Elle agit par la commande `vibecoder` (ci-dessous), pas
 par des fichiers. Une action qu'elle lance et qui doit attendre est mise en
 attente (la commande le répond aussitôt) et part d'elle-même dès que la voie est
@@ -1462,11 +1463,13 @@ possible à tout moment. En deux temps :
    changement de la note, il revérifie d'abord que les tests collent à la note ;
 2. le moteur, son bouton à côté de la ligne d'état (proposé une fois la
    note validée, à n'importe quelle étape ensuite : écrivez vos invariants
-   à la main, puis *Reprendre* pour le reste) : l'agent reprend à la première
-   étape pas faite et tient le rôle du développeur du guide jusqu'à la PR
-   et sa CI au vert en
-   **enchaînant lui-même les actions de
-   l'écran** — les mêmes que vous lanceriez, visibles et arrêtables dans
+   à la main, puis *Reprendre* pour le reste) : **l'appli enchaîne elle-même
+   les actions de l'écran** (0.16.0), de la première étape pas faite jusqu'à la PR
+   et sa CI au vert, et ne réveille l'agent (le petit skill de décision `vibe`) que
+   pour juger — une question `[toi]`, un échec ou un appel refusé, les remarques
+   `[agent]` de la revue à appliquer, une vérification ou une CI rouge, la doc avant
+   la PR, la réponse finale ; *Reprendre* ne réveille aucun modèle, et les avis de fin
+   des actions sont gardés puis joints au réveil suivant — les actions — les mêmes que vous lanceriez, visibles et arrêtables dans
    l'onglet *Actions* (modules confiés à un agent, ou au-delà de 4 modules de code à des agents Sonnet en parallèle, la
    preuve des invariants, puis les modules commités) —, ne choisit jamais *Garder* / *Annuler* à votre place. Une
    question qui bloque vous attend à l'étape Note, sans arrêter le moteur :
