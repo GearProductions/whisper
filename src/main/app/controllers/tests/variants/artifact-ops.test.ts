@@ -109,12 +109,6 @@ describe('créer', () => {
 });
 
 describe('supprimer', () => {
-  it('chaque élément confirmé part à la corbeille, avec son chemin', async () => {
-    const r = await ops.trashArtifacts(agent, [f('notes.md'), d('a')], ['notes.md', 'a'], trash);
-    expect(r.ok).toBe(true);
-    expect(trashed).toEqual([path.join(arts, 'notes.md'), path.join(arts, 'a')]);
-  });
-
   it('un dossier et un de ses fichiers : le dossier seul part', async () => {
     const r = await ops.trashArtifacts(agent, [d('a'), f('a/x.md')], ['a', 'a/x.md'], trash);
     expect(r.ok).toBe(true);
@@ -124,7 +118,7 @@ describe('supprimer', () => {
   it('une corbeille qui échoue sur un élément : les autres partent, le tout est en échec', async () => {
     const r = await ops.trashArtifacts(agent, [f('notes.md'), f('plan.md')], ['notes.md', 'plan.md'],
       async (file) => { if (file.endsWith('notes.md')) throw new Error('non'); trashed.push(file); });
-    expect(r.ok).toBe(false);
+    expect(r).toMatchObject({ ok: false, reason: 'refused' });
     expect(r.detail).toContain('notes.md');
     expect(trashed).toEqual([path.join(arts, 'plan.md')]);
   });
@@ -149,8 +143,8 @@ describe('déplacer', () => {
 
   it('un dossier dans lui-même ou dessous : refusé, rien ne change', async () => {
     const before = tree();
-    expect((await ops.moveArtifacts(agent, [d('a')], d('a'))).ok).toBe(false);
-    expect((await ops.moveArtifacts(agent, [d('a')], d('a/b'))).ok).toBe(false);
+    expect(await ops.moveArtifacts(agent, [d('a')], d('a'))).toMatchObject({ ok: false, reason: 'refused' });
+    expect(await ops.moveArtifacts(agent, [d('a')], d('a/b'))).toMatchObject({ ok: false, reason: 'refused' });
     expect(tree()).toEqual(before);
   });
 
@@ -243,13 +237,6 @@ describe('chaque refus avec sa clé', () => {
     expect(tree()).toEqual(before);
   });
 
-  it('déplacer un dossier dans lui-même ou dessous : refused', async () => {
-    const before = tree();
-    expect(await ops.moveArtifacts(agent, [d('a')], d('a'))).toMatchObject(refused);
-    expect(await ops.moveArtifacts(agent, [d('a')], d('a/b'))).toMatchObject(refused);
-    expect(tree()).toEqual(before);
-  });
-
   it('déplacer : un élément refusé n’arrête pas les autres, le tout est refused', async () => {
     const r = await ops.moveArtifacts(agent, [d('a'), f('notes.md')], d('a/b'));
     expect(r).toMatchObject(refused);
@@ -264,22 +251,11 @@ describe('chaque refus avec sa clé', () => {
     expect(await ops.renameArtifact(agent, id, 'n2.md')).toMatchObject(refused);
   });
 
-  it('copier un dossier dans lui-même : refused (un échec dans each)', async () => {
-    expect(await ops.copyArtifacts(agent, [d('a')], d('a/b'))).toMatchObject(refused);
-  });
-
   it('supprimer : des noms qui diffèrent, refused, rien ne part', async () => {
     expect(await ops.trashArtifacts(agent, [f('notes.md'), f('plan.md')], ['notes.md', 'autre.md'], trash)).toMatchObject(refused);
     expect(await ops.trashArtifacts(agent, [f('notes.md')], 'notes.md', trash)).toMatchObject(refused);
     expect(await ops.trashArtifacts(agent, [f('notes.md')], undefined, trash)).toMatchObject(refused);
     expect(trashed).toEqual([]);
-  });
-
-  it('supprimer : une corbeille qui lève sur un élément, refused, les autres partis', async () => {
-    const r = await ops.trashArtifacts(agent, [f('notes.md'), f('plan.md')], ['notes.md', 'plan.md'],
-      async (file) => { if (file.endsWith('notes.md')) throw new Error('non'); trashed.push(file); });
-    expect(r).toMatchObject(refused);
-    expect(trashed).toEqual([path.join(arts, 'plan.md')]);
   });
 });
 
@@ -291,7 +267,7 @@ describe('coller, dupliquer', () => {
 
   it('coller un dossier dans lui-même : en échec, sans boucle', async () => {
     const r = await ops.copyArtifacts(agent, [d('a')], d('a/b'));
-    expect(r.ok).toBe(false);
+    expect(r).toMatchObject({ ok: false, reason: 'refused' });
     expect(Object.keys(tree()).filter((n) => n.startsWith('a/b/a'))).toEqual([]);
   });
 

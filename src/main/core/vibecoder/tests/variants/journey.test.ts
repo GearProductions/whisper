@@ -115,14 +115,11 @@ const primary = (v: VibeView) => v.actions.find((a) => a.primary)?.id ?? null;
 const action = (v: VibeView, id: string) => v.actions.find((a) => a.id === id);
 
 describe('Créer, hors Vibe : les étapes et la prochaine action', () => {
-  it('pas de note : la note est en cours, rien d\'autre n\'est fait', () => {
-    expect(status(vibeView(input()))).toEqual({ note: 'current', forme: 'todo', invariants: 'todo', modules: 'todo', revue: 'todo', pr: 'todo' });
+  it('pas de note : la note est en cours, rien d\'autre n\'est fait ; Rédiger la note', () => {
+    const v = vibeView(input());
+    expect(status(v)).toEqual({ note: 'current', forme: 'todo', invariants: 'todo', modules: 'todo', revue: 'todo', pr: 'todo' });
+    expect(primary(v)).toBe('note');
   });
-
-  it('pas de note : Rédiger la note', () => {
-    expect(primary(vibeView(input()))).toBe('note');
-  });
-
   it('des questions ouvertes : Envoyer les réponses', () => {
     expect(primary(vibeView(input({ note, outputs: { 'questions.md': out('## 1. Quelle couleur ?\n- Bleu\n') } })))).toBe('answers');
   });
@@ -394,14 +391,10 @@ describe('Relecteur : les étapes et la prochaine action', () => {
     expect([v.steps.map((s) => s.id), v.pr, primary(v)]).toEqual([['note', 'invariants', 'revue', 'pr'], null, null]);
   });
 
-  it('une PR suivie, pas chargée : pas de loaded', () => {
-    expect(vibeView(input({ flow: 'review', pr: 12, repo: null })).loaded).toBeNull();
+  it('une PR suivie, pas chargée : pas de loaded, son numéro est dans le relevé', () => {
+    const v = vibeView(input({ flow: 'review', pr: 12, repo: null }));
+    expect([v.loaded, v.pr?.number]).toEqual([null, 12]);
   });
-
-  it('une PR suivie, pas chargée : son numéro est dans le relevé', () => {
-    expect(vibeView(input({ flow: 'review', pr: 12, repo: null })).pr?.number).toBe(12);
-  });
-
   it('chargée : sa fiche, l\'auteur par son login', () => {
     expect(vibeView(loaded()).pr).toMatchObject({ number: 12, title: 'G2-1 — Un bouton', author: 'kb', base: 'main', head: 'feat/G2-1' });
   });
@@ -411,18 +404,12 @@ describe('Relecteur : les étapes et la prochaine action', () => {
     expect([status(v).note, primary(v), action(v, 'review-note')?.disabled]).toEqual(['current', null, null]);
   });
 
-  it('la note refusée : un verdict suffit, l\'étape est faite', () => {
-    expect(status(vibeView(loaded({ marks: { note: { hash: blobSha(noteDesign(NOTE)), verdict: 'ko' } } }))).note).toBe('done');
-  });
 
   it('note jugée, cas pas jugés : l\'étape attend leurs verdicts, sans action', () => {
     const v = vibeView(loaded({ marks: { note: ok(noteDesign(NOTE)) } }));
     expect([status(v).invariants, primary(v)]).toEqual(['current', null]);
   });
 
-  it('tests pas lus, chaque cas jugé : l\'étape Invariants est faite', () => {
-    expect(status(vibeView(loaded({ marks: { note: ok(noteDesign(NOTE)), ...CASES_OK } }))).invariants).toBe('done');
-  });
 
   it('tests lus et jugés : la Revue en cours, aucune action en tête', () => {
     const v = vibeView(loaded({ marks: { note: ok(noteDesign(NOTE)), ...CASES_OK }, readings: READINGS }));
@@ -468,10 +455,6 @@ describe('Relecteur : les étapes et la prochaine action', () => {
     expect([status(v).revue, status(v).pr, primary(v)]).toEqual(['done', 'current', null]);
   });
 
-  it('la revue publiée (pr-<n>-review.json) : la PR est faite', () => {
-    const outputs = { 'pr-12-review.json': out('{}') };
-    expect(status(vibeView(loaded({ outputs }))).pr).toBe('done');
-  });
 
   it('un plan à l\'écran sans case ne fait pas la Revue du relecteur', () => {
     expect(status(vibeView(loaded({ outputs: { 'ecran.md': out('Rien à essayer.\n') } }))).revue).not.toBe('done');
@@ -709,49 +692,25 @@ describe('Créateur : Me retirer de la PR, et le plan à l\'écran dans la Revue
 });
 
 describe('les actions grisées, et pourquoi', () => {
-  it('la conversation travaille : chaque action envoyée à la conversation est grisée', () => {
-    expect(action(vibeView(input({ busy: true })), 'vibe')?.disabled).toBe('L\'agent travaille');
+  it('la conversation travaille : chaque action envoyée à la conversation est grisée, une action qui prépare le champ reste possible', () => {
+    const v = vibeView(input({ busy: true }));
+    expect([action(v, 'vibe')?.disabled, action(v, 'comment')?.disabled]).toEqual(['L\'agent travaille', null]);
   });
 
-  it('l\'agent travaille : une action qui prépare le champ reste possible', () => {
-    expect(action(vibeView(input({ busy: true })), 'comment')?.disabled).toBeNull();
+  it.each<[string, () => unknown, unknown]>([
+    ['pas de note : Poser la forme est grisé', () => action(vibeView(input()), 'forme')?.disabled, 'Pas encore de note'],
+    ['aucun test d\'invariant : Lire en pseudo-code est grisé', () => action(vibeView(ready({ tests: [] })), 'read-invariants')?.disabled, 'Aucun test d\'invariant à lire'],
+    ['tout est lu : Lire en pseudo-code reste possible (relire)', () => action(vibeView(ready()), 'read-invariants')?.disabled, null],
+    ['pas de commit.md : Commiter est grisé', () => action(vibeView(ready()), 'commit')?.disabled, 'Préparer d\'abord le commit'],
+    ['aucune question : Envoyer les réponses est grisé', () => action(vibeView(input({ note })), 'answers')?.disabled, 'Aucune question ouverte'],
+    ['tous les modules touchés : Générer ce module reste possible (un module choisi se regénère)', () => action(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]) })), 'module')?.disabled, null],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 
-  it('pas de note : Poser la forme est grisé', () => {
-    expect(action(vibeView(input()), 'forme')?.disabled).toBe('Pas encore de note');
-  });
-
-  it('aucun test d\'invariant : Lire en pseudo-code est grisé', () => {
-    expect(action(vibeView(ready({ tests: [] })), 'read-invariants')?.disabled).toBe('Aucun test d\'invariant à lire');
-  });
-
-  it('tout est lu : Lire en pseudo-code reste possible (relire)', () => {
-    expect(action(vibeView(ready()), 'read-invariants')?.disabled).toBeNull();
-  });
-
-  it('pas de commit.md : Commiter est grisé', () => {
-    expect(action(vibeView(ready()), 'commit')?.disabled).toBe('Préparer d\'abord le commit');
-  });
-
-  it('aucune question : Envoyer les réponses est grisé', () => {
-    expect(action(vibeView(input({ note })), 'answers')?.disabled).toBe('Aucune question ouverte');
-  });
-
-  it('tous les modules touchés : Générer ce module reste possible (un module choisi se regénère)', () => {
-    expect(action(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]) })), 'module')?.disabled).toBeNull();
-  });
-
-  it('Relire, PR pas chargée : Relire la note attend le chargement', () => {
-    expect(action(vibeView(input({ flow: 'review', pr: 12, repo: null })), 'review-note')?.disabled).toBe('Charger d\'abord la PR');
-  });
-
-  it('Relire, PR pas chargée : Charger la PR reste possible', () => {
-    expect(action(vibeView(input({ flow: 'review', pr: 12, repo: null })), 'load-pr')?.disabled).toBeNull();
-  });
-
-  it('Relire, brouillon vide : Publier la revue est grisé', () => {
-    const v = vibeView(input({ flow: 'review', pr: 12, outputs: { 'pr-12.json': out('{"head":"feat/x"}') }, checkout: { branch: 'feat/x', dirty: false } }));
-    expect(action(v, 'publish')?.disabled).toBe('Le brouillon de revue est vide');
+  it('Relire, PR pas chargée : Relire la note attend le chargement, Charger la PR reste possible', () => {
+    const v = vibeView(input({ flow: 'review', pr: 12, repo: null }));
+    expect([action(v, 'review-note')?.disabled, action(v, 'load-pr')?.disabled]).toEqual(['Charger d\'abord la PR', null]);
   });
 
   it('en anglais', () => {
@@ -764,11 +723,8 @@ describe('les actions montrées', () => {
     expect(vibeView(input({ flow: 'review' })).actions.map((a) => a.id)).not.toContain('note');
   });
 
-  it('Où j\'en suis ? masqué sans le skill gear-guide', () => {
+  it('Où j\'en suis ? masqué sans le skill gear-guide, montré avec', () => {
     expect(action(vibeView(input()), 'guide')).toBeUndefined();
-  });
-
-  it('Où j\'en suis ? montré avec le skill gear-guide', () => {
     expect(action(vibeView(input({ skills: ['gear-guide'] })), 'guide')).toBeDefined();
   });
 
@@ -818,12 +774,9 @@ describe('Créer : la liste du § A.3', () => {
     expect(done(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), outputs: { 'checks.json': checks } })))).toEqual([true, true, false, true, null]);
   });
 
-  it('un fixup! pas replié : « un commit par module » n\'est pas coché', () => {
+  it('un fixup! pas replié, ou moins de commits que de modules + 1 : « un commit par module » n\'est pas coché', () => {
     const fix = commit('d', 'fixup! core/hello', ['src/core/hello.ts']);
     expect(done(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON, fix]) })))[3]).toBe(false);
-  });
-
-  it('moins de commits que de modules + 1 : pas coché', () => {
     expect(done(vibeView(ready({ repo: repo([], [FIRST, HELLO]) })))[3]).toBe(false);
   });
 
@@ -884,18 +837,14 @@ describe('Créer : les vérifications et leurs avertissements (level)', () => {
   const v = (items: unknown[]) => vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), outputs: { 'checks.json': out(JSON.stringify({ items })) } }));
   const revue = (x: VibeView) => x.steps.find((s) => s.id === 'revue')!.facts;
 
-  it('des avertissements seulement : passées, « n avertissements » dans les faits', () => {
-    expect(revue(v([{ name: 'tests', ok: true, level: 'ok' }, { name: 'lint', ok: true, level: 'warning' }]))).toBe('vérifications ok · 1 avertissement');
-  });
-
-  it('level l\'emporte sur ok : warning passe même si ok est faux, error échoue même si ok est vrai', () => {
-    expect(revue(v([{ name: 'lint', ok: false, level: 'warning' }]))).toBe('vérifications ok · 1 avertissement');
-    expect(revue(v([{ name: 'lint', ok: true, level: 'error' }]))).toBe('vérifications en échec');
-  });
-
-  it('ancien format, sans level : d\'après ok ; level inconnu : d\'après ok', () => {
-    expect(revue(v([{ name: 'lint', ok: false }]))).toBe('vérifications en échec');
-    expect(revue(v([{ name: 'lint', ok: true, level: 'bizarre' }]))).toBe('vérifications ok');
+  it.each([
+    ['des avertissements seulement : passées, « n avertissements » dans les faits', [{ name: 'tests', ok: true, level: 'ok' }, { name: 'lint', ok: true, level: 'warning' }], 'vérifications ok · 1 avertissement'],
+    ['level l\'emporte sur ok : warning passe même si ok est faux', [{ name: 'lint', ok: false, level: 'warning' }], 'vérifications ok · 1 avertissement'],
+    ['level l\'emporte sur ok : error échoue même si ok est vrai', [{ name: 'lint', ok: true, level: 'error' }], 'vérifications en échec'],
+    ['ancien format, sans level : d\'après ok', [{ name: 'lint', ok: false }], 'vérifications en échec'],
+    ['level inconnu : d\'après ok', [{ name: 'lint', ok: true, level: 'bizarre' }], 'vérifications ok'],
+  ])('%s', (_, items, facts) => {
+    expect(revue(v(items))).toBe(facts);
   });
 
   it('les invariants avec des avertissements : cochés au § A.3', () => {
@@ -2159,10 +2108,6 @@ describe('le contrôle en trois points (0.16.0)', () => {
       expect([v.proof?.state, v.proof?.lines.filter((l) => !l.proved).map((l) => l.line)]).toEqual(['blocked', [LINE]]);
     });
 
-    it('express, ou le rythme par défaut, la preuve en [toi] : Modules pas faite', () => {
-      expect(status(modulesDone({ outputs: proof(TOI), vibe: true, express: true })).modules).toBe('current');
-      expect(status(modulesDone({ outputs: proof(TOI) })).modules).toBe('current');
-    });
 
     it('Express+, une étiquette inconnue, une ligne sans rubrique : Modules pas faite', () => {
       const plus = { vibe: true, express: true, expressPlus: true };

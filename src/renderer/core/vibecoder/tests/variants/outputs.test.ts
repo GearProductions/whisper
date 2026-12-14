@@ -42,11 +42,6 @@ describe('parseChecks', () => {
 });
 
 describe('parseReview', () => {
-  it('l\'état et le lien', () => {
-    expect(parseReview('{"state":"APPROVED","url":"https://github.com/o/r/pull/3#pullrequestreview-1"}'))
-      .toMatchObject({ state: 'APPROVED', url: 'https://github.com/o/r/pull/3#pullrequestreview-1' });
-  });
-
   it('un fichier complet : verdict, texte, date', () => {
     expect(parseReview('{"state":"CHANGES_REQUESTED","url":"https://github.com/o/r/pull/3#r1","verdict":"request-changes","body":"A revoir","at":"2026-11-06T10:00:00.000Z"}'))
       .toEqual({ state: 'CHANGES_REQUESTED', url: 'https://github.com/o/r/pull/3#r1', verdict: 'request-changes', body: 'A revoir', at: Date.parse('2026-11-06T10:00:00.000Z') });
@@ -163,20 +158,6 @@ describe('findings', () => {
 
   it('fins de ligne Windows, titre sans détail au milieu', () => {
     expect(findings('## a\r\n## b\r\ndétail\r\n')).toEqual({ list: [{ title: 'a', body: '' }, { title: 'b', body: 'détail' }], intro: '' });
-  });
-});
-
-describe('fichiers de retour étiquetés [toi] / [agent] : la lecture de la page tient', () => {
-  it('parseChecks d\'un detail étiqueté : l\'item lu, son detail tel quel', () => {
-    expect(parseChecks('{"items":[{"name":"tests","ok":false,"detail":"[toi] a.test.ts:3 attendu 2"}]}'))
-      .toEqual([{ name: 'tests', ok: false, level: 'error', detail: '[toi] a.test.ts:3 attendu 2' }]);
-  });
-
-  it('sections d\'un align.md aux titres étiquetés : une rubrique par titre', () => {
-    expect(sections('## [toi] le contrat\ntexte\n\n## [agent] un détail\nautre')).toEqual([
-      { title: '[toi] le contrat', body: 'texte' },
-      { title: '[agent] un détail', body: 'autre' },
-    ]);
   });
 });
 

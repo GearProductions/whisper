@@ -159,12 +159,12 @@ describe('statusLine', () => {
     expect(statusLine(view('modules'))).toEqual({ text: 'Le système est arrêté : reprenez', yours: true });
   });
 
-  it('la PR ouverte, la CI en cours (pr.ci pending) : la CI tourne, pas over', () => {
-    expect(statusLine(view('pr', { pr: pending }))).toEqual({ text: 'La PR est ouverte, la CI tourne', yours: false });
-  });
-
-  it('la PR ouverte, la CI en échec (pr.ci ko) : elle le dit, sans les noms (la vue de la PR les liste), à vous, pas over', () => {
-    expect(statusLine(view('pr', { pr: ko }))).toEqual({ text: 'La PR est ouverte, la CI est en échec', yours: true });
+  it.each([
+    ['la CI en cours (pr.ci pending) : la CI tourne, pas over', pending, { text: 'La PR est ouverte, la CI tourne', yours: false }],
+    ['la CI en échec (pr.ci ko) : elle le dit, sans les noms (la vue de la PR les liste), à vous, pas over', ko, { text: 'La PR est ouverte, la CI est en échec', yours: true }],
+    ['la PR verte (pr.ci ok) : à vous de la fusionner, à l\'utilisateur', ok, { text: 'La PR est verte : à vous de la fusionner', yours: true }],
+  ])('la PR ouverte, %s', (_name, p, want) => {
+    expect(statusLine(view('pr', { pr: p }))).toEqual(want);
   });
 
   it('la PR ouverte, la CI inconnue (pr.ci absent ou null, gh sans réponse) : elle le dit, ni verte ni over', () => {
@@ -172,10 +172,6 @@ describe('statusLine', () => {
       expect(statusLine(view('pr', { pr: p }))).toEqual({ text: 'La PR est ouverte : état de la CI inconnu', yours: false });
     }
     expect(statusLine(view('pr', { pr, lang: 'en' }))?.text).toBe('The PR is open: CI state unknown');
-  });
-
-  it('la PR verte (pr.ci ok) : à vous de la fusionner, à l\'utilisateur', () => {
-    expect(statusLine(view('pr', { pr: ok }))).toEqual({ text: 'La PR est verte : à vous de la fusionner', yours: true });
   });
 
   it('un ci.md ✓ sans pr.ci : jamais vert ; un ci.md ⏳ avec pr.ci ok : vert (gh seul fait foi)', () => {
@@ -305,10 +301,6 @@ describe('statusLine du correctif express', () => {
     expect(noNote({ runs: [run()] })?.text).toBe('Demandez la note à l\'agent, dans la conversation');
   });
 
-  it('le moteur en route, sans correctif : sa ligne, comme avant', () => {
-    expect(statusLine(view('modules', { vibe: true, runs: [run({ id: 'generate' })] }))?.text).toBe('Le système travaille : Générer');
-  });
-
   it('le relecteur : ses lignes, comme avant', () => {
     expect(statusLine(rview('note', { runs: [fix({ state: 'done' })] }))?.text).toBe('Lisez la note, puis jugez-la');
     expect(statusLine(rview('note', { runs: [fix()] }))?.text).toBe('Le système lit : Correctif express');
@@ -390,11 +382,6 @@ describe('statusLine du relecteur', () => {
     expect(en('revue', { screen: [{ text: 'a', done: false }] })).toBe('Try the app: 1 box to tick');
     expect(en('pr')).toBe('Publish the review');
     expect(en(null)).toBe('The review is published');
-  });
-
-  it('le créateur : ses lignes, comme avant', () => {
-    expect(statusLine(view('modules'))?.text).toBe('Le système est arrêté : reprenez');
-    expect(statusLine(view('note', { note: null }))?.text).toBe('Demandez la note à l\'agent, dans la conversation');
   });
 });
 

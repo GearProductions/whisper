@@ -3,126 +3,51 @@ import { describe, expect, it } from 'vitest';
 import { blobSha, caseBlocks, caseHeads, caseLines, caseReading, caseTitles, isInvariantTest, isTest } from 'core/vibecoder';
 
 describe('isTest : un fichier de test, quel que soit son langage', () => {
-  it('Vitest : *.test.ts', () => {
-    expect(isTest('src/main/core/x/tests/variants/x.test.ts')).toBe(true);
-  });
-
-  it('Jest : *.spec.tsx', () => {
-    expect(isTest('src/app/x.spec.tsx')).toBe(true);
-  });
-
-  it('module ES : *.test.mjs', () => {
-    expect(isTest('tests/x.test.mjs')).toBe(true);
-  });
-
-  it('pytest : test_*.py', () => {
-    expect(isTest('tests/test_upload.py')).toBe(true);
-  });
-
-  it('pytest : *_test.py', () => {
-    expect(isTest('app/upload_test.py')).toBe(true);
-  });
-
-  it('Go : *_test.go', () => {
-    expect(isTest('pkg/x/x_test.go')).toBe(true);
-  });
-
-  it('Rust : un .rs sous tests/', () => {
-    expect(isTest('backend/api-tests/tests/invariants/paths.rs')).toBe(true);
-  });
-
-  it('Rust : un .rs hors de tests/ n\'en est pas un', () => {
-    expect(isTest('backend/src/lib.rs')).toBe(false);
-  });
-
-  it('un script sous tests/ qui n\'est pas un test', () => {
-    expect(isTest('tests/main-diff/run.mjs')).toBe(false);
-  });
-
-  it('un module ordinaire', () => {
-    expect(isTest('src/main/core/vibecoder/note.ts')).toBe(false);
+  it.each([
+    ['Vitest : *.test.ts', 'src/main/core/x/tests/variants/x.test.ts', true],
+    ['Jest : *.spec.tsx', 'src/app/x.spec.tsx', true],
+    ['module ES : *.test.mjs', 'tests/x.test.mjs', true],
+    ['pytest : test_*.py', 'tests/test_upload.py', true],
+    ['pytest : *_test.py', 'app/upload_test.py', true],
+    ['Go : *_test.go', 'pkg/x/x_test.go', true],
+    ['Rust : un .rs sous tests/', 'backend/api-tests/tests/invariants/paths.rs', true],
+    ['Rust : un .rs hors de tests/ n\'en est pas un', 'backend/src/lib.rs', false],
+    ['un script sous tests/ qui n\'est pas un test', 'tests/main-diff/run.mjs', false],
+    ['un module ordinaire', 'src/main/core/vibecoder/note.ts', false],
+  ])('%s', (_, file, expected) => {
+    expect(isTest(file)).toBe(expected);
   });
 });
 
 describe('isInvariantTest : un test rangé sous tests/invariants/', () => {
-  it('dans le dossier d\'un module', () => {
-    expect(isInvariantTest('src/main/core/x/tests/invariants/x.test.ts')).toBe(true);
-  });
-
-  it('à la racine (invariants produit)', () => {
-    expect(isInvariantTest('tests/invariants/tenant.test.ts')).toBe(true);
-  });
-
-  it('un variant n\'en est pas un', () => {
-    expect(isInvariantTest('src/main/core/x/tests/variants/x.test.ts')).toBe(false);
-  });
-
-  it('un fichier d\'aide sous tests/invariants/ n\'en est pas un', () => {
-    expect(isInvariantTest('src/main/core/x/tests/invariants/helpers.ts')).toBe(false);
+  it.each([
+    ['dans le dossier d\'un module', 'src/main/core/x/tests/invariants/x.test.ts', true],
+    ['à la racine (invariants produit)', 'tests/invariants/tenant.test.ts', true],
+    ['un variant n\'en est pas un', 'src/main/core/x/tests/variants/x.test.ts', false],
+    ['un fichier d\'aide sous tests/invariants/ n\'en est pas un', 'src/main/core/x/tests/invariants/helpers.ts', false],
+  ])('%s', (_, file, expected) => {
+    expect(isInvariantTest(file)).toBe(expected);
   });
 });
 
-describe('caseTitles : TypeScript', () => {
-  it('it et test, guillemets simples, doubles et accents graves', () => {
-    expect(caseTitles('it(\'a\', () => {});\ntest("b", () => {});\nit(`c`, () => {});')).toEqual(['a', 'b', 'c']);
-  });
-
-  it('it.only, it.skip, test.concurrent', () => {
-    expect(caseTitles('it.only(\'a\', f);\nit.skip(\'b\', f);\ntest.concurrent(\'c\', f);')).toEqual(['a', 'b', 'c']);
-  });
-
-  it('it.each(tableau)(titre) : le titre, pas le tableau', () => {
-    expect(caseTitles('it.each([\n  [\'x\', 1],\n  [\'y\', 2],\n])(\'%s → %d\', (a, b) => {});')).toEqual(['%s → %d']);
-  });
-
-  it('test.each aussi', () => {
-    expect(caseTitles('test.each(CASES)(\'cas %s\', (c) => {});')).toEqual(['cas %s']);
-  });
-
-  it('un titre avec un guillemet échappé : tel qu\'il se lit', () => {
-    expect(caseTitles('it(\'l\\\'agent travaille\', f);')).toEqual(['l\'agent travaille']);
-  });
-
-  it('describe n\'est pas un cas', () => {
-    expect(caseTitles('describe(\'groupe\', () => { it(\'cas\', f); });')).toEqual(['cas']);
-  });
-
-  it('la méthode .test( d\'une expression régulière n\'est pas un cas', () => {
-    expect(caseTitles('expect(/x/.test(\'x\')).toBe(true);')).toEqual([]);
-  });
-});
-
-describe('caseTitles : Rust', () => {
-  it('#[test] fn nom', () => {
-    expect(caseTitles('#[test]\nfn reads_nothing_outside() {}')).toEqual(['reads_nothing_outside']);
-  });
-
-  it('#[tokio::test(…)] async fn nom', () => {
-    expect(caseTitles('#[tokio::test(flavor = "multi_thread")]\nasync fn serves_nothing() {}')).toEqual(['serves_nothing']);
-  });
-
-  it('un autre attribut entre #[test] et fn', () => {
-    expect(caseTitles('#[test]\n#[should_panic(expected = "x")]\npub fn panics() {}')).toEqual(['panics']);
-  });
-
-  it('#[cfg(test)] n\'est pas un cas', () => {
-    expect(caseTitles('#[cfg(test)]\nmod tests {\n    #[test]\n    fn one() {}\n}')).toEqual(['one']);
-  });
-});
-
-describe('caseTitles : Python', () => {
-  it('def test_… et async def test_…, dans une classe aussi', () => {
-    expect(caseTitles('def test_a():\n    pass\n\nclass T:\n    async def test_b(self):\n        pass\n')).toEqual(['test_a', 'test_b']);
-  });
-
-  it('une autre fonction n\'est pas un cas', () => {
-    expect(caseTitles('def helper():\n    pass\n')).toEqual([]);
-  });
-});
-
-describe('caseTitles : l\'ordre du fichier', () => {
-  it('dans l\'ordre où ils sont écrits', () => {
-    expect(caseTitles('it(\'premier\', f);\ntest.each(T)(\'deuxième\', f);\nit(\'troisième\', f);')).toEqual(['premier', 'deuxième', 'troisième']);
+describe('caseTitles', () => {
+  it.each([
+    ['TypeScript : it et test, guillemets simples, doubles et accents graves', 'it(\'a\', () => {});\ntest("b", () => {});\nit(`c`, () => {});', ['a', 'b', 'c']],
+    ['TypeScript : it.only, it.skip, test.concurrent', 'it.only(\'a\', f);\nit.skip(\'b\', f);\ntest.concurrent(\'c\', f);', ['a', 'b', 'c']],
+    ['TypeScript : it.each(tableau)(titre) : le titre, pas le tableau', 'it.each([\n  [\'x\', 1],\n  [\'y\', 2],\n])(\'%s → %d\', (a, b) => {});', ['%s → %d']],
+    ['TypeScript : test.each aussi', 'test.each(CASES)(\'cas %s\', (c) => {});', ['cas %s']],
+    ['TypeScript : un titre avec un guillemet échappé : tel qu\'il se lit', 'it(\'l\\\'agent travaille\', f);', ['l\'agent travaille']],
+    ['TypeScript : describe n\'est pas un cas', 'describe(\'groupe\', () => { it(\'cas\', f); });', ['cas']],
+    ['TypeScript : la méthode .test( d\'une expression régulière n\'est pas un cas', 'expect(/x/.test(\'x\')).toBe(true);', []],
+    ['Rust : #[test] fn nom', '#[test]\nfn reads_nothing_outside() {}', ['reads_nothing_outside']],
+    ['Rust : #[tokio::test(…)] async fn nom', '#[tokio::test(flavor = "multi_thread")]\nasync fn serves_nothing() {}', ['serves_nothing']],
+    ['Rust : un autre attribut entre #[test] et fn', '#[test]\n#[should_panic(expected = "x")]\npub fn panics() {}', ['panics']],
+    ['Rust : #[cfg(test)] n\'est pas un cas', '#[cfg(test)]\nmod tests {\n    #[test]\n    fn one() {}\n}', ['one']],
+    ['Python : def test_… et async def test_…, dans une classe aussi', 'def test_a():\n    pass\n\nclass T:\n    async def test_b(self):\n        pass\n', ['test_a', 'test_b']],
+    ['Python : une autre fonction n\'est pas un cas', 'def helper():\n    pass\n', []],
+    ['l\'ordre où ils sont écrits', 'it(\'premier\', f);\ntest.each(T)(\'deuxième\', f);\nit(\'troisième\', f);', ['premier', 'deuxième', 'troisième']],
+  ])('%s', (_, text, expected) => {
+    expect(caseTitles(text)).toEqual(expected);
   });
 });
 

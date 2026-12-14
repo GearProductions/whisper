@@ -75,11 +75,12 @@ it('la couleur du nom de chaque fichier, aucune sans mark', async () => {
   expect(row('a')!.dataset.mark).toBeUndefined();
 });
 
-it('le numéro de chaque fichier : le rang de son module + 1, aucun pour un fichier de la branche', async () => {
-  await draw([{ ...f('a/x.ts'), rank: 0 }, { ...f('z.ts'), rank: 2 }, { ...f('b.ts'), rank: null, state: null }]);
+it('le numéro de chaque fichier : le rang de son module + 1, aucun pour un fichier de la branche ni pour un test', async () => {
+  await draw([{ ...f('a/x.ts'), rank: 0 }, { ...f('z.ts'), rank: 2 }, { ...f('b.ts'), rank: null, state: null }, { ...f('t.test.ts'), rank: null, test: 3 }]);
   expect(row('a/x.ts')!.querySelector('.vc-tree-rank')!.textContent).toBe('1');
   expect(row('z.ts')!.querySelector('.vc-tree-rank')!.textContent).toBe('3');
   expect(row('b.ts')!.querySelector('.vc-tree-rank')).toBeNull();
+  expect(row('t.test.ts')!.querySelector('.vc-tree-rank')).toBeNull();   // un test : pas de numéro, même avec un rang de test
 });
 
 // Sous un KeptScope : la vue est démontée puis recréée, comme le panneau le fait à chaque changement d'agent.
@@ -146,12 +147,6 @@ it('un fichier dim : data-dim, son clic le choisit ; sans dim, rien', async () =
   await act(() => row('z.ts')!.click());
   await act(() => row('a/x.ts')!.click());
   expect(shown()).toBe('[a/x.ts]');
-});
-
-it('un test (rank null) : pas de numéro, même avec un rang de test', async () => {
-  await draw([{ ...f('t.test.ts'), rank: null, test: 3 }, { ...f('b.ts'), rank: 1 }]);
-  expect(row('t.test.ts')!.querySelector('.vc-tree-rank')).toBeNull();
-  expect(row('b.ts')!.querySelector('.vc-tree-rank')!.textContent).toBe('2');
 });
 
 // bar et empty : le menu de diff (note 0.15.0-ecran-statuts).

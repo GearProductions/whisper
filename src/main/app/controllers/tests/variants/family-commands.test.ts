@@ -94,14 +94,21 @@ afterEach(async () => {
 });
 
 describe.skipIf(process.platform === 'win32')('une même commande ne tourne qu’à un endroit dans une famille', () => {
-  it('le parent la fait tourner, l’enfant la lance depuis la page, Non : rien de plus', async () => {
-    await runningIn('a1');
-    // l'enfant propose bien la commande de la famille
-    expect(names('a2')).toContain('serveur');
+  // Non : la commande tourne déjà ailleurs dans la famille, l'appel de la page ne lance rien de plus.
+  it.each([
+    ['le parent la fait tourner, l’enfant la lance depuis la page', 'a1', 'a2', 'start'],
+    ['un enfant la fait tourner, le parent la lance depuis la page', 'a2', 'a1', 'start'],
+    ['un enfant la fait tourner, un autre enfant la lance depuis la page', 'a2', 'a3', 'start'],
+    ['le parent la fait tourner, l’enfant la relance depuis la page', 'a1', 'a2', 'restart'],
+  ] as const)('%s, Non : rien de plus', async (_name, runner, caller, op) => {
+    await runningIn(runner);
+    // le premier lance bien la commande de la famille, et l'appelant la propose
+    expect(seen()).toHaveLength(1);
+    expect(names(caller)).toContain('serveur');
 
     const before = seen().length;
 
-    await fromPage('a2', 'start');
+    await fromPage(caller, op);
     // un lancement de plus aurait eu le temps d'apparaître
     await until(() => seen().length > before, 3000);
 
@@ -124,57 +131,6 @@ describe.skipIf(process.platform === 'win32')('une même commande ne tourne qu�
     expect(Math.max(...seen().map((s) => s.alongside))).toBeLessThan(1);
     // le dernier lancement est celui de l'enfant, dans son dossier
     expect(seen().at(-1)?.dir).toBe(worktree);
-    // une seule instance vivante
-    expect(alive()).toBe(1);
-  }, 20000);
-
-  it('un enfant la fait tourner, le parent la lance depuis la page, Non : rien de plus', async () => {
-    await runningIn('a2');
-    // l'enfant fait bien tourner la commande de la famille
-    expect(seen()).toHaveLength(1);
-
-    const before = seen().length;
-
-    await fromPage('a1', 'start');
-    // un lancement de plus aurait eu le temps d'apparaître
-    await until(() => seen().length > before, 3000);
-
-    // aucun lancement de plus après l'appel
-    expect(seen()).toHaveLength(before);
-    // une seule instance vivante
-    expect(alive()).toBe(1);
-  }, 20000);
-
-  it('un enfant la fait tourner, un autre enfant la lance depuis la page, Non : rien de plus', async () => {
-    await runningIn('a2');
-    // l'autre enfant propose bien la commande de la famille
-    expect(names('a3')).toContain('serveur');
-
-    const before = seen().length;
-
-    await fromPage('a3', 'start');
-    // un lancement de plus aurait eu le temps d'apparaître
-    await until(() => seen().length > before, 3000);
-
-    // aucun lancement de plus après l'appel
-    expect(seen()).toHaveLength(before);
-    // une seule instance vivante
-    expect(alive()).toBe(1);
-  }, 20000);
-
-  it('le parent la fait tourner, l’enfant la relance depuis la page, Non : rien de plus', async () => {
-    await runningIn('a1');
-    // l'enfant propose bien la commande de la famille
-    expect(names('a2')).toContain('serveur');
-
-    const before = seen().length;
-
-    await fromPage('a2', 'restart');
-    // un lancement de plus aurait eu le temps d'apparaître
-    await until(() => seen().length > before, 3000);
-
-    // aucun lancement de plus après l'appel
-    expect(seen()).toHaveLength(before);
     // une seule instance vivante
     expect(alive()).toBe(1);
   }, 20000);

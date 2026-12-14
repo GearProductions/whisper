@@ -20,8 +20,7 @@
 // aussitôt, le profil, le socket, l'attente) ; local : le dépôt d'essai et son
 // origin, et gh (un faux préfixe : git passe au vrai git, gh répond la PR 7
 // ouverte). Le clic reste local : les cas du worktree lisent sa réponse.
-// Chaque chemin qui change de branche garde ici son témoin « propre » et un refus ; le refus des
-// modifications déjà au relevé de new-here et de switch-branch : variants/place-switch.test.ts.
+// Chaque chemin qui change de branche garde ici son témoin « propre » et un refus.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

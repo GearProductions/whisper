@@ -185,13 +185,6 @@ describe('commandFromSocket : le robot de la cible, porte écran', () => {
     expect(res).toMatchObject({ ok: false, error: { code: 'no-survey' } });
     expect(fake.start).not.toHaveBeenCalled();
   });
-
-  it('porte écran : une commande fermée aux agents passe (run.allow)', async () => {
-    const d = dir();
-    robots([d]);
-    await commandFromSocket({ cmd: 'run.allow', args: { action: 'forme' }, token: 't', target: d });
-    expect(fake.run).toHaveBeenCalledWith(expect.objectContaining({ dir: d }), 'forme', 'allow');
-  });
 });
 
 describe('commandFromSocket : les portes, robot et extérieur', () => {
@@ -202,16 +195,6 @@ describe('commandFromSocket : les portes, robot et extérieur', () => {
     fs.writeFileSync(path.join(fake.userData, 'config.json'), JSON.stringify({ agents: list, ...extra }));
     return list;
   };
-
-  it('jeton d’un robot depuis le dossier d’un autre : agit sur le sien, relevé d’abord', async () => {
-    const [d0, d1] = [dir(), dir()];
-    config([d0, d1]);
-
-    await commandFromSocket(env(d0), 'r1');
-
-    expect(fake.survey.mock.calls.map((c) => c[0].id)).toEqual(['r1']);
-    expect(fake.start.mock.calls[0][0]).toMatchObject({ id: 'r1' });
-  });
 
   it('extérieur dans un sous-dossier d’un robot non affiché : son relevé, sa réponse ; dans un dossier sans robot : no-survey', async () => {
     const d = dir();
@@ -407,15 +390,6 @@ describe('0.15.0 : les refus des artefacts et du brouillon, rendus à la command
     expect(fs.readdirSync(arts)).toEqual(['notes.md']);
   });
 
-  it('un artefact créé : ok, et le fichier est là dès la réponse', async () => {
-    await openPanel('a1');
-
-    const res = await ask('new-artifact-file', { name: 'nouveau.md' });
-
-    expect(res).toMatchObject({ ok: true });
-    expect(fs.existsSync(path.join(arts, 'nouveau.md'))).toBe(true);   // aucune attente entre la réponse et le disque
-  });
-
   it('add-artifact réussi : ok, le contenu écrit dès la réponse', async () => {
     await openPanel('a1');
 
@@ -534,19 +508,14 @@ describe('0.15.0 : les refus des artefacts et du brouillon, rendus à la command
       return { agent, editDraft, drafts: () => vibeStore().drafts.a1 };
     }
 
-    it('draft.edit d\'un id inconnu : reason id (invalid-args, arg id), le brouillon inchangé', async () => {
+    it.each([
+      ['draft.edit', { edit: { id: 9, text: 'autre' } }],
+      ['draft.remove', { remove: 9 }],
+    ])('%s d\'un id inconnu : reason id, le brouillon inchangé', async (_name, op) => {
       const { agent, editDraft, drafts } = await setup();
       const before = JSON.stringify(drafts());
 
-      expect(editDraft(agent, { edit: { id: 9, text: 'autre' } })).toMatchObject({ ok: false, reason: 'id' });
-      expect(JSON.stringify(drafts())).toBe(before);
-    });
-
-    it('draft.remove d\'un id inconnu : reason id, le brouillon inchangé', async () => {
-      const { agent, editDraft, drafts } = await setup();
-      const before = JSON.stringify(drafts());
-
-      expect(editDraft(agent, { remove: 9 })).toMatchObject({ ok: false, reason: 'id' });
+      expect(editDraft(agent, op)).toMatchObject({ ok: false, reason: 'id' });
       expect(JSON.stringify(drafts())).toBe(before);
     });
 

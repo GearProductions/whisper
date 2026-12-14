@@ -50,24 +50,14 @@ describe('onPr', () => {
 });
 
 describe('placeShown', () => {
-  it('sur la base, sans PR : aller sur une branche, créer une branche ici ou dans un worktree', () => {
-    expect(shown({})).toEqual(ALWAYS);
-  });
-
-  it('avec des modifications : mettre de côté, même sans PR ni demande', () => {
-    expect(shown({ dirty: true })).toEqual([...ALWAYS, 'stash']);
-  });
-
-  it('hors de la base, sans PR : revenir sur la base', () => {
-    expect(shown({ branch: 'feat/y', onBase: false })).toEqual(['unload-pr', ...ALWAYS]);
-  });
-
-  it('PR chargée, dossier propre hors de sa tête : changer de branche, un worktree, revenir sur la base', () => {
-    expect(shown({ head: 'feat/x' })).toEqual(['pr-here', 'pr-worktree', 'unload-pr', ...ALWAYS]);
-  });
-
-  it('avec des modifications : en plus mettre de côté', () => {
-    expect(shown({ head: 'feat/x', dirty: true })).toEqual(['pr-here', 'pr-worktree', 'unload-pr', ...ALWAYS, 'stash']);
+  it.each<[string, () => unknown, unknown]>([
+    ['sur la base, sans PR : aller sur une branche, créer une branche ici ou dans un worktree', () => shown({}), ALWAYS],
+    ['avec des modifications : mettre de côté, même sans PR ni demande', () => shown({ dirty: true }), [...ALWAYS, 'stash']],
+    ['hors de la base, sans PR : revenir sur la base', () => shown({ branch: 'feat/y', onBase: false }), ['unload-pr', ...ALWAYS]],
+    ['PR chargée, dossier propre hors de sa tête : changer de branche, un worktree, revenir sur la base', () => shown({ head: 'feat/x' }), ['pr-here', 'pr-worktree', 'unload-pr', ...ALWAYS]],
+    ['avec des modifications : en plus mettre de côté', () => shown({ head: 'feat/x', dirty: true }), ['pr-here', 'pr-worktree', 'unload-pr', ...ALWAYS, 'stash']],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
 
   it('pas de worktree sur un enfant, ni quand la PR a déjà le sien, propre ou pas', () => {

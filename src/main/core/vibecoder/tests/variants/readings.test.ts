@@ -58,20 +58,13 @@ describe('readEnd', () => {
 });
 
 describe('toPrepare', () => {
-  it('rien de lu : les cinq, dans l’ordre', () => {
-    expect(toPrepare(done({ marks: {}, outputs: [], unread: true }))).toEqual(READINGS);
-  });
-
-  it('tout lu à la tête d’aujourd’hui : aucune', () => {
-    expect(toPrepare(done())).toEqual([]);
-  });
-
-  it('un commit de plus sur la PR : les lectures marquées à l’ancienne tête, pas le pseudo-code des tests inchangés', () => {
-    expect(toPrepare(done({ head: H2 }))).toEqual(['review-note', 'align', 'review-commits', 'screen']);
-  });
-
-  it('un test changed depuis sa lecture : le pseudo-code à relancer', () => {
-    expect(toPrepare(done({ unread: true }))).toEqual(['read-invariants']);
+  it.each<[string, () => unknown, unknown]>([
+    ['rien de lu : les cinq, dans l’ordre', () => toPrepare(done({ marks: {}, outputs: [], unread: true })), READINGS],
+    ['tout lu à la tête d’aujourd’hui : aucune', () => toPrepare(done()), []],
+    ['un commit de plus sur la PR : les lectures marquées à l’ancienne tête, pas le pseudo-code des tests inchangés', () => toPrepare(done({ head: H2 })), ['review-note', 'align', 'review-commits', 'screen']],
+    ['un test changed depuis sa lecture : le pseudo-code à relancer', () => toPrepare(done({ unread: true })), ['read-invariants']],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
 
   it('une sortie là sans marque (la lecture a échoué) : à relancer', () => {
@@ -100,23 +93,13 @@ describe('toPrepare', () => {
       .toEqual(['review-note', 'review-commits']);
   });
 
-  it('une PR sans note : pas la relecture de la note', () => {
-    expect(toPrepare(done({ marks: {}, outputs: [], unread: true, note: false }))).toEqual(['read-invariants', 'align', 'review-commits', 'screen']);
-  });
-
-  it('une PR sans test d’invariant : pas le pseudo-code', () => {
-    expect(toPrepare(done({ marks: {}, outputs: [], unread: true, tests: 0 }))).toEqual(['review-note', 'align', 'review-commits', 'screen']);
-  });
-
-  it('une PR sans note ni test d’invariant : pas d’alignement non plus', () => {
-    expect(toPrepare(done({ marks: {}, outputs: [], unread: true, note: false, tests: 0 }))).toEqual(['review-commits', 'screen']);
-  });
-
-  it('pas de PR chargée : aucune', () => {
-    expect(toPrepare(done({ pr: null, marks: {}, outputs: [], unread: true }))).toEqual([]);
-  });
-
-  it('la tête inconnue : aucune marque ne la porte, les lectures sont à relancer', () => {
-    expect(toPrepare(done({ head: null }))).toEqual(['review-note', 'align', 'review-commits', 'screen']);
+  it.each<[string, () => unknown, unknown]>([
+    ['une PR sans note : pas la relecture de la note', () => toPrepare(done({ marks: {}, outputs: [], unread: true, note: false })), ['read-invariants', 'align', 'review-commits', 'screen']],
+    ['une PR sans test d’invariant : pas le pseudo-code', () => toPrepare(done({ marks: {}, outputs: [], unread: true, tests: 0 })), ['review-note', 'align', 'review-commits', 'screen']],
+    ['une PR sans note ni test d’invariant : pas d’alignement non plus', () => toPrepare(done({ marks: {}, outputs: [], unread: true, note: false, tests: 0 })), ['review-commits', 'screen']],
+    ['pas de PR chargée : aucune', () => toPrepare(done({ pr: null, marks: {}, outputs: [], unread: true })), []],
+    ['la tête inconnue : aucune marque ne la porte, les lectures sont à relancer', () => toPrepare(done({ head: null })), ['review-note', 'align', 'review-commits', 'screen']],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
 });

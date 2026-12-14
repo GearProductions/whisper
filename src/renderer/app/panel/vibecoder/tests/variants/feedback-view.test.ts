@@ -52,17 +52,8 @@ it('que des [toi] : rien de replié', async () => {
   expect(page.querySelectorAll('li')).toHaveLength(2);
 });
 
-it('un fichier « Aligné. » : rien du tout', async () => {
-  await draw('Aligné.');
-  expect(page.innerHTML).toBe('');
-  await draw('Aligné.\n');
-  expect(page.innerHTML).toBe('');
-  await draw('');
-  expect(page.innerHTML).toBe('');
-});
-
-it('les textes « tout va bien » connus, une ligne : rien du tout, même suivis de ce qui a été vérifié', async () => {
-  for (const md of ['Aligned.', 'Déjà sobre. On livre.', 'Lean already. Ship.', 'Aligné. 3 fichiers, 12 cas lus.']) {
+it('les textes « tout va bien » connus, une ligne, ou un fichier vide : rien du tout, même suivis de ce qui a été vérifié', async () => {
+  for (const md of ['Aligné.', 'Aligné.\n', '', 'Aligned.', 'Déjà sobre. On livre.', 'Lean already. Ship.', 'Aligné. 3 fichiers, 12 cas lus.']) {
     await draw(md);
     expect(page.innerHTML).toBe('');
   }

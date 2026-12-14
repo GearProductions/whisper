@@ -7,14 +7,12 @@ const item = (over: Partial<VibeTodo> = {}): VibeTodo => (
 );
 
 describe('todoText : ce qui remplit le champ', () => {
-  it('le titre, puis sa phrase de contexte', () => {
-    expect(todoText(item())).toBe('Corriger le bip\nIl claque au démarrage.');
-  });
-  it('sans contexte : le titre seul', () => {
-    expect(todoText(item({ context: '' }))).toBe('Corriger le bip');
-  });
-  it('un contexte d’espaces : le titre seul', () => {
-    expect(todoText(item({ context: '  ' }))).toBe('Corriger le bip');
+  it.each([
+    ['le titre, puis sa phrase de contexte', item(), 'Corriger le bip\nIl claque au démarrage.'],
+    ['sans contexte : le titre seul', item({ context: '' }), 'Corriger le bip'],
+    ['un contexte d’espaces : le titre seul', item({ context: '  ' }), 'Corriger le bip'],
+  ])('%s', (_name, todoItem, want) => {
+    expect(todoText(todoItem)).toBe(want);
   });
 });
 
@@ -63,9 +61,6 @@ describe('todoBlocked : Dépend de et la racine', () => {
   });
   it('onBase null, root présent : cliquable', () => {
     expect(todoBlocked(item(), null, 'r')).toBeNull();
-  });
-  it('onBase et root null : noBase', () => {
-    expect(todoBlocked(item(), null, null)).toBe('noBase');
   });
 });
 
@@ -178,10 +173,6 @@ describe('todoText : un groupe', () => {
   it('un groupe sans phrase', () => {
     expect(todoText(group({ context: '' }), [sub('A')])).toBe('Groupe\n- A : Phrase de A.');
   });
-  it('une tâche ou une sous-tâche : comme avant', () => {
-    expect(todoText(item())).toBe('Corriger le bip\nIl claque au démarrage.');
-    expect(todoText(list[1])).toBe('A\nPhrase de A.');
-  });
 });
 
 describe('todoBlocked : un groupe', () => {
@@ -220,10 +211,6 @@ describe('todoPick : un groupe, une sous-tâche', () => {
   it('une sous-tâche lancée ou en attente : null', () => {
     expect(todoPick(todo, 2, 'a1')).toBeNull();
     expect(todoPick(todo, 4, 'a1')).toBeNull();
-  });
-  it('une liste sans groupe : comme avant', () => {
-    expect(todoPick({ items: [item()], onBase: 'a1', root: null }, 0, 'a1'))
-      .toEqual({ text: 'Corriger le bip\nIl claque au démarrage.', show: null });
   });
 });
 

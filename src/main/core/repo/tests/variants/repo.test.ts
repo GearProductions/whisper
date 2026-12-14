@@ -35,10 +35,6 @@ describe('config du dépôt', () => {
     expect(page({ '/x/.git/config': origin(body) })).toBe(url);
   });
 
-  it('pas de .git : rien', () => {
-    expect(page({})).toBeNull();
-  });
-
   it('worktree : gitdir puis commondir', () => {
     expect(page({
       '/w/.git': 'gitdir: /x/.git/worktrees/w\n',

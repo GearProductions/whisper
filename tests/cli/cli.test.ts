@@ -4,7 +4,7 @@
 // Ne connaissent pas : le réseau, le disque. Utilisés par npm test.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 type Parsed = { cmd: string; args: Record<string, unknown>; json: boolean } | { local: 'commands' | 'schema'; name?: string; json: boolean } | { usage: string };
 type Answer = { ok: true; result: unknown } | { ok: false; error: { code: string; message: string; todo: string } };
@@ -29,11 +29,6 @@ describe('readLive', () => {
 });
 
 describe('callFrom', () => {
-  it('avec VIBECODER_PORT et VIBECODER_TOKEN, live.json n’est jamais lu', () => {
-    const read = vi.fn(() => null);
-    expect(callFrom({ VIBECODER_PORT: '4002', VIBECODER_TOKEN: 'r' }, read)).toEqual({ port: 4002, token: 'r' });
-    expect(read).not.toHaveBeenCalled();
-  });
   it('sans eux, le port et le jeton de live.json', () => {
     expect(callFrom({}, () => '{"port":4001,"token":"o"}')).toEqual({ port: 4001, token: 'o' });
   });

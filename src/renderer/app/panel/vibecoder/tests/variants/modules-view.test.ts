@@ -130,7 +130,8 @@ const diffs = { head: [], validated: { modules: [{ path: 'src/touche/a.ts' }] } 
 const changed = { check: { state: 'changed', now: 'h2' }, head: 'modifiée depuis la validation' };
 const since = () => page.querySelector<HTMLButtonElement>('.vc-step-head .vc-since')!;
 
-it('créateur, l\'étape modifiée depuis la validation : un clic sur l\'en-tête montre ce qui a changé depuis le ✓, un second revient à la base', async () => {
+it('créateur, l\'étape modifiée depuis la validation : un clic sur l\'en-tête montre ce qui a changé depuis le ✓, un second revient à la base ; aucune marque envoyée', async () => {
+  marks.length = 0;
   const at = { base: 'a\nb', head: 'a\nb', validations: { modules: 'a\nb\nc' } };
   await draw({ view: { diffs, files: [{ id: 'f9', path: 'src/zzz.ts' }] }, step: changed, code: code('src/touche/0', at, 'a\nz') });
   expect(side().join('|')).toMatch(/a\.ts.*zzz/);
@@ -143,6 +144,7 @@ it('créateur, l\'étape modifiée depuis la validation : un clic sur l\'en-têt
   await act(() => since().click());
   expect(side().join('|')).toMatch(/a\.ts.*zzz/);
   expect(beforeOf()).toBe('a\nb');
+  expect(marks).toEqual([]);   // « modifiée depuis la validation » ne valide ni ne retire rien
 });
 
 it('créateur, rien de modifié depuis la validation : le dit, à la place de l\'arbre', async () => {
@@ -204,13 +206,6 @@ it('créateur, sans module : les fichiers de la branche, sans interrupteur ni bo
   await draw({ view: { modules: [] } });
   expect(page.querySelector('.vc-ide')).toBeNull();
   expect(page.textContent).toContain('La Forme ne liste aucun module');
-});
-
-it('créateur : « modifiée depuis la validation » ne valide ni ne retire rien (aucune marque envoyée)', async () => {
-  marks.length = 0;
-  await draw({ view: { diffs }, step: changed });
-  await act(() => since().click());
-  expect(marks).toEqual([]);
 });
 
 // La revue essentielle : plus aucune carte de commit ni Relire les commits, dans aucun rôle ; le relecteur, s'il voit

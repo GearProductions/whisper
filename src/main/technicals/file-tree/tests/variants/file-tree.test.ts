@@ -191,19 +191,10 @@ describe('moveInto', () => {
     expect(fs.existsSync(path.join(tmp, 'lot'))).toBe(false);
   });
 
-  it('une racine dans la source : refusée, rien n’est effacé', async () => {
+  it.each([['dans la source', ['lot', 'sous']], ['qui est la source', ['lot']]])('une racine %s : refusée, rien n’est effacé', async (_name, rootPath) => {
     write(path.join(tmp, 'lot', 'a.md'), 'A');
 
-    const report = await moveInto(path.join(tmp, 'lot'), path.join(tmp, 'lot', 'sous'));
-
-    expect(report.failed).toHaveLength(1);
-    expect(read(path.join(tmp, 'lot', 'a.md'))).toBe('A');
-  });
-
-  it('une racine qui est la source : refusée', async () => {
-    write(path.join(tmp, 'lot', 'a.md'), 'A');
-
-    const report = await moveInto(path.join(tmp, 'lot'), path.join(tmp, 'lot'));
+    const report = await moveInto(path.join(tmp, 'lot'), path.join(tmp, ...rootPath));
 
     expect(report.failed).toHaveLength(1);
     expect(read(path.join(tmp, 'lot', 'a.md'))).toBe('A');
@@ -454,8 +445,10 @@ describe('moveContents : rien de perdu', () => {
 posix('moveContents : une copie qui échoue en route ne perd rien', () => {
   beforeEach(dirs);
 
-  it('l’échec est dans le rapport, la promesse ne rejette pas', async () => {
+  it('l’échec est dans le rapport, la promesse ne rejette pas, les fichiers suivants arrivent quand même', async () => {
+    write(path.join(from, 'a.md'), 'AVANT');
     write(path.join(from, 'sous', 'x.md'), 'BLOQUE');
+    write(path.join(from, 'z.md'), 'APRES');
     fs.mkdirSync(path.join(root, 'sous'), { recursive: true });
     lock(path.join(root, 'sous'));
 
@@ -463,17 +456,6 @@ posix('moveContents : une copie qui échoue en route ne perd rien', () => {
 
     // au moins un échec rapporté
     expect(report.failed.length).toBeGreaterThan(0);
-  });
-
-  it('les fichiers suivants arrivent quand même', async () => {
-    write(path.join(from, 'a.md'), 'AVANT');
-    write(path.join(from, 'sous', 'x.md'), 'BLOQUE');
-    write(path.join(from, 'z.md'), 'APRES');
-    fs.mkdirSync(path.join(root, 'sous'), { recursive: true });
-    lock(path.join(root, 'sous'));
-
-    await moveContents(from, root);
-
     // celui d'avant est arrivé
     expect(contents(root)).toContain('AVANT');
     // celui d'après aussi
@@ -504,17 +486,8 @@ posix('copyInto : une copie qui échoue en route ne perd rien', () => {
 describe('hasFiles : ne dit « plus rien » que s’il ne reste rien', () => {
   beforeEach(dirs);
 
-  it('un fichier dans un sous-dossier : il en reste', async () => {
-    write(path.join(from, 'a', 'b', 'x.md'), 'X');
-
-    const has = await hasFiles(from);
-
-    // il est vu
-    expect(has).toBe(true);
-  });
-
-  it('un fichier caché : il en reste', async () => {
-    write(path.join(from, '.env'), 'X');
+  it.each([['un fichier dans un sous-dossier', ['a', 'b', 'x.md']], ['un fichier caché', ['.env']]])('%s : il en reste', async (_name, file) => {
+    write(path.join(from, ...file), 'X');
 
     const has = await hasFiles(from);
 

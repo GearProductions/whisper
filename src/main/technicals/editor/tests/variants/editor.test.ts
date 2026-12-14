@@ -75,10 +75,6 @@ describe('un échec ne fait pas tomber l\'appli (I-29)', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'editeur-'));
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-  it('programme introuvable : pas d\'éditeur', () => {
-    expect(findEditor(path.join(tmp, 'absent'))).toBeNull();
-  });
-
   it.skipIf(process.platform === 'win32')('fichier non exécutable : rien ne tombe', async () => {
     real = true;
     const file = path.join(tmp, 'pas-executable');

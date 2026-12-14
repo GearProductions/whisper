@@ -3946,8 +3946,7 @@ et le vrai script `vibecoder.mjs`, deux serveurs d'essai) ; I-55, I-56 :
 `src/main/app/controllers/tests/invariants/agent-doors.test.ts` (sur le vrai
 principal, git réel sur deux dépôts, le vrai socket) ; la clause de I-43 sur
 `live.json`, le jeton extérieur compris :
-`src/main/app/tests/invariants/live-file.test.ts` (le même comportement,
-réglage désactivé : variant `src/main/app/tests/variants/live-file.test.ts`) ;
+`src/main/app/tests/invariants/live-file.test.ts` ;
 I-36 : `src/main/app/controllers/tests/invariants/action-fable.test.ts` (sur le vrai
 principal, SDK factice : un « fable » glissé à la main dans `actionModels` ne
 part pas chez l'agent).

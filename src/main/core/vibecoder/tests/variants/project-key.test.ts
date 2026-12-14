@@ -44,80 +44,31 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe('la clé d’un dépôt est le dossier git commun que voit git', () => {
-  it('sur le dépôt : la clé est celle de repoOf', async () => {
-    const expected = await commonOf(repo);
-
-    const actual = key(repo);
-
-    // la même que celle que git donne
-    expect(actual).toBe(expected);
+  it('sur le dépôt et sur son worktree : la clé est celle de repoOf, la même pour les deux (un seul projet)', async () => {
+    expect(key(repo)).toBe(await commonOf(repo));
+    expect(key(worktree)).toBe(await commonOf(worktree));
+    expect(key(worktree)).toBe(key(repo));
   });
 
-  it('sur son worktree : la clé est celle de repoOf, la même que celle du dépôt', async () => {
-    const expected = await commonOf(worktree);
-
-    const actual = key(worktree);
-
-    // la même que celle que git donne
-    expect(actual).toBe(expected);
-    // la même que celle du dépôt : le worktree et le dépôt sont un seul projet
-    expect(actual).toBe(key(repo));
-  });
-
-  it('dans un sous-dossier du dépôt : on remonte comme git', async () => {
-    const sub = path.join(repo, 'src', 'profond');
-    fs.mkdirSync(sub, { recursive: true });
-
-    const actual = key(sub);
-
-    // la même que celle que git donne
-    expect(actual).toBe(await commonOf(sub));
-  });
-
-  it('dans un sous-dossier du worktree : on remonte comme git', async () => {
-    const sub = path.join(worktree, 'src', 'profond');
-    fs.mkdirSync(sub, { recursive: true });
-
-    const actual = key(sub);
-
-    // la même que celle que git donne
-    expect(actual).toBe(await commonOf(sub));
-    // la même que celle du dépôt
-    expect(actual).toBe(key(repo));
+  it('dans un sous-dossier du dépôt ou du worktree : on remonte comme git', async () => {
+    for (const root of [repo, worktree]) {
+      const sub = path.join(root, 'src', 'profond');
+      fs.mkdirSync(sub, { recursive: true });
+      expect(key(sub)).toBe(await commonOf(sub));
+      expect(key(sub)).toBe(key(repo));
+    }
   });
 
   // /home est un lien vers /var/home ici : le même dépôt, sous deux chemins.
-  it('le dépôt atteint par un lien : la même clé', () => {
-    const linked = path.join(tmp, 'lien-projet');
-    fs.symlinkSync(repo, linked);
-
-    const actual = key(linked);
-
-    // la même qu'en passant par le vrai chemin
-    expect(actual).toBe(key(repo));
-  });
-
-  it('son worktree atteint par un lien : la même clé', () => {
-    const linked = path.join(tmp, 'lien-enfant');
-    fs.symlinkSync(worktree, linked);
-
-    const actual = key(linked);
-
-    // la même qu'en passant par le vrai chemin
-    expect(actual).toBe(key(repo));
-  });
-
   // Le lien mène au milieu du dépôt : remonter depuis le chemin du lien ne trouverait aucun .git.
-  it('un sous-dossier du dépôt atteint par un lien : la même clé', () => {
+  it('le dépôt, son worktree ou un sous-dossier du dépôt atteints par un lien : la même clé', () => {
     const sub = path.join(repo, 'src');
-    const linked = path.join(tmp, 'lien-src');
     fs.mkdirSync(sub);
-    fs.symlinkSync(sub, linked);
-
-    const actual = key(linked);
-
-    // la même qu'en passant par le vrai chemin
-    expect(actual).toBe(key(repo));
+    for (const [name, target] of [['lien-projet', repo], ['lien-enfant', worktree], ['lien-src', sub]]) {
+      const linked = path.join(tmp, name);
+      fs.symlinkSync(target, linked);
+      expect(key(linked)).toBe(key(repo));
+    }
   });
 
   // Un .git fichier, sans commondir : le sous-module est son propre dépôt.
@@ -139,10 +90,8 @@ describe('la clé d’un dépôt est le dossier git commun que voit git', () => 
     const other = path.join(tmp, 'autre');
     newRepo(other);
 
-    const actual = key(other);
-
     // aucun artefact partagé entre deux dépôts
-    expect(actual).not.toBe(key(repo));
+    expect(key(other)).not.toBe(key(repo));
   });
 });
 
@@ -160,70 +109,31 @@ describe('sans lancer git', () => {
 });
 
 describe('un dossier hors git est son propre projet', () => {
-  it('sa clé est celle de son dossier', () => {
-    const solo = path.join(tmp, 'seul');
-    fs.mkdirSync(solo);
-
-    const actual = key(solo);
-
-    // la clé de son dossier
-    expect(actual).toBe(folderKey(solo, realpath));
-  });
-
-  it('deux dossiers hors git : deux clés', () => {
-    const a = path.join(tmp, 'seul-a');
-    const b = path.join(tmp, 'seul-b');
-    fs.mkdirSync(a);
-    fs.mkdirSync(b);
-
-    const actual = key(a);
-
-    // aucun artefact partagé entre deux dossiers hors git
-    expect(actual).not.toBe(key(b));
-  });
-
-  it('un dossier hors git atteint par un lien : la même clé', () => {
+  it('sa clé est celle de son dossier, la même par un lien, une autre pour un autre dossier ; parti : pas de levée, la clé de son chemin', () => {
     const solo = path.join(tmp, 'seul');
     const linked = path.join(tmp, 'lien-seul');
+    const other = path.join(tmp, 'seul-b');
     fs.mkdirSync(solo);
+    fs.mkdirSync(other);
     fs.symlinkSync(solo, linked);
-
-    const actual = key(linked);
-
-    // la même qu'en passant par le vrai chemin
-    expect(actual).toBe(key(solo));
-  });
-
-  it('un dossier parti : pas de levée, sa clé est celle de son chemin', () => {
     const gone = path.join(tmp, 'parti');
 
-    const actual = key(gone);
-
+    expect(key(solo)).toBe(folderKey(solo, realpath));
+    expect(key(linked)).toBe(key(solo));
+    // aucun artefact partagé entre deux dossiers hors git
+    expect(key(other)).not.toBe(key(solo));
     // le dossier de ce chemin, pour le déplacement d'une entrée dont le dossier a disparu
-    expect(actual).toBe(folderKey(gone, realpath));
+    expect(key(gone)).toBe(folderKey(gone, realpath));
   });
 });
 
 describe('le dossier d’une clé', () => {
-  // Un nom de dossier : ni séparateur, ni `..`, aucun moyen d'écrire ailleurs que sous la racine.
-  it('une clé qui contient `..` et des séparateurs ne se retrouve pas dans le nom', () => {
-    const actual = projectFolder('/un/../chemin/.git');
-
-    // seulement des chiffres hexadécimaux
-    expect(actual).toMatch(/^[0-9a-f]+$/);
-  });
-
-  it('la même clé donne le même dossier', () => {
-    const actual = projectFolder(key(repo));
-
+  it('stable (la même clé, le même dossier), sans `..` ni séparateur dans le nom, un dossier par clé', () => {
+    // seulement des chiffres hexadécimaux : aucun moyen d'écrire ailleurs que sous la racine
+    expect(projectFolder('/un/../chemin/.git')).toMatch(/^[0-9a-f]+$/);
     // stable d'un démarrage à l'autre
-    expect(actual).toBe(projectFolder(key(worktree)));
-  });
-
-  it('deux clés : deux dossiers', () => {
-    const actual = projectFolder('/un/.git');
-
+    expect(projectFolder(key(repo))).toBe(projectFolder(key(worktree)));
     // aucun artefact partagé entre deux projets
-    expect(actual).not.toBe(projectFolder('/autre/.git'));
+    expect(projectFolder('/un/.git')).not.toBe(projectFolder('/autre/.git'));
   });
 });

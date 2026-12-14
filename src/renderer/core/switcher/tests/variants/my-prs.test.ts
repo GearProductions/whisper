@@ -6,16 +6,12 @@ const pr = (o: Partial<MyPr> = {}): MyPr => ({
   key: 'gear#1', repo: 'gear', number: 1, title: 't', ci: 'ok', conflict: false, color: '', review: 'none', ready: false, waiting: false, agentId: null, url: null, ...o,
 });
 
-it('prPick : un agent sur sa branche → le montrer (son id), même avec une adresse', () => {
-  expect(prPick(pr({ agentId: 'a1', url: 'https://github.com/o/r/pull/1' }))).toEqual({ show: 'a1' });
-});
-
-it('prPick : sans agent, une adresse → l\'ouvrir (celle du principal, telle quelle)', () => {
-  expect(prPick(pr({ url: 'https://github.com/o/r/pull/1' }))).toEqual({ open: 'https://github.com/o/r/pull/1' });
-});
-
-it('prPick : ni agent ni adresse → rien', () => {
-  expect(prPick(pr())).toBeNull();
+it.each([
+  ['un agent sur sa branche → le montrer (son id), même avec une adresse', { agentId: 'a1', url: 'https://github.com/o/r/pull/1' }, { show: 'a1' }],
+  ['sans agent, une adresse → l\'ouvrir (celle du principal, telle quelle)', { url: 'https://github.com/o/r/pull/1' }, { open: 'https://github.com/o/r/pull/1' }],
+  ['ni agent ni adresse → rien', {}, null],
+] as [string, Partial<MyPr>, unknown][])('prPick : %s', (_name, over, expected) => {
+  expect(prPick(pr(over))).toEqual(expected);
 });
 
 it('prsWaiting : le nombre de PR waiting ; absent ou vide : 0', () => {

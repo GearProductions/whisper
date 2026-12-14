@@ -81,16 +81,12 @@ describe('parseNote : modules en dossiers (style 0.8.0)', () => {
     expect(modules.map((m) => m.path)).not.toContain('main/core/vibecoder/');
   });
 
-  it('le contrat d\'un fichier du dossier réunit ses lignes de suite', () => {
-    expect(modules.find((m) => m.path === 'main/core/vibecoder/note.ts')?.contract).toBe('parseNote(md) → NoteFacts ;\nnoteKey(branch, version)');
-  });
-
-  it('un dossier sans fichiers indentés reste un module, avec son contrat', () => {
-    expect(modules.find((m) => m.path === 'main/technicals/git/')?.contract).toBe('gitRun(dir) : git en execFile\n· ne connaît pas : VibeCoder');
-  });
-
-  it('un chemin aligné sur le contrat du dossier en est la suite, pas un fichier', () => {
-    expect(modules.find((m) => m.path === 'resources/vibecoder/')?.contract).toBe('README.md, actions.fr.json,\nplugin/.claude-plugin/plugin.json');
+  it.each<[string, () => unknown, unknown]>([
+    ['le contrat d\'un fichier du dossier réunit ses lignes de suite', () => modules.find((m) => m.path === 'main/core/vibecoder/note.ts')?.contract, 'parseNote(md) → NoteFacts ;\nnoteKey(branch, version)'],
+    ['un dossier sans fichiers indentés reste un module, avec son contrat', () => modules.find((m) => m.path === 'main/technicals/git/')?.contract, 'gitRun(dir) : git en execFile\n· ne connaît pas : VibeCoder'],
+    ['un chemin aligné sur le contrat du dossier en est la suite, pas un fichier', () => modules.find((m) => m.path === 'resources/vibecoder/')?.contract, 'README.md, actions.fr.json,\nplugin/.claude-plugin/plugin.json'],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 
   it('un fichier sans dossier (package.json) est un module', () => {
@@ -234,44 +230,19 @@ describe('parseNote : modules en liste ou en texte', () => {
 const mustNot = (...lines: string[]) => parseNote(`# x\n\n## Ce que ça ne doit pas faire\n${lines.join('\n')}\n`).mustNot;
 
 describe('parseNote : la marque des lignes « ne doit pas »', () => {
-  it('→ invariant', () => {
-    expect(mustNot('- Lire un fichier désigné. → invariant')[0].mark).toBe('invariant');
-  });
-
-  it('→ variant suffit', () => {
-    expect(mustNot('- Bloquer le fil. → variant suffit')[0].mark).toBe('variant');
-  });
-
-  it('→ vu en review', () => {
-    expect(mustNot('- Changer la vue. → vu en review')[0].mark).toBe('review');
-  });
-
-  it('→ structure', () => {
-    expect(mustNot('- Un shell pour git. → structure')[0].mark).toBe('structure');
-  });
-
-  it('sans marque : null', () => {
-    expect(mustNot('- Planter.')[0].mark).toBeNull();
-  });
-
-  it('plusieurs marques : la première après la flèche', () => {
-    expect(mustNot('- Faire travailler l\'agent en douce. → variant suffit (le message), structure (sendToAgent)')[0].mark).toBe('variant');
-  });
-
-  it('une flèche dans le texte : la marque suit la dernière', () => {
-    expect(mustNot('- Changer A → B sans le dire. → invariant')[0].mark).toBe('invariant');
-  });
-
-  it('la marque sur une ligne de suite (guide § 7.1)', () => {
-    expect(mustNot('- Monter toutes les vignettes.', '                                         → vérifié en review')[0].mark).toBe('review');
-  });
-
-  it('une marque en préfixe entre crochets : [structure]', () => {
-    expect(mustNot('- [structure] Le picker ne connaît pas ComfyUI.')[0].mark).toBe('structure');
-  });
-
-  it('une marque en préfixe entre parenthèses : (review, sans test)', () => {
-    expect(mustNot('- (review, sans test) La capture montre l\'angle affiché.')[0].mark).toBe('review');
+  it.each<[string, () => unknown, unknown]>([
+    ['→ invariant', () => mustNot('- Lire un fichier désigné. → invariant')[0].mark, 'invariant'],
+    ['→ variant suffit', () => mustNot('- Bloquer le fil. → variant suffit')[0].mark, 'variant'],
+    ['→ vu en review', () => mustNot('- Changer la vue. → vu en review')[0].mark, 'review'],
+    ['→ structure', () => mustNot('- Un shell pour git. → structure')[0].mark, 'structure'],
+    ['sans marque : null', () => mustNot('- Planter.')[0].mark, null],
+    ['plusieurs marques : la première après la flèche', () => mustNot('- Faire travailler l\'agent en douce. → variant suffit (le message), structure (sendToAgent)')[0].mark, 'variant'],
+    ['une flèche dans le texte : la marque suit la dernière', () => mustNot('- Changer A → B sans le dire. → invariant')[0].mark, 'invariant'],
+    ['la marque sur une ligne de suite (guide § 7.1)', () => mustNot('- Monter toutes les vignettes.', '                                         → vérifié en review')[0].mark, 'review'],
+    ['une marque en préfixe entre crochets : [structure]', () => mustNot('- [structure] Le picker ne connaît pas ComfyUI.')[0].mark, 'structure'],
+    ['une marque en préfixe entre parenthèses : (review, sans test)', () => mustNot('- (review, sans test) La capture montre l\'angle affiché.')[0].mark, 'review'],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 
   it('une ligne en attente « (…) » du modèle de note est écartée', () => {
@@ -284,20 +255,13 @@ describe('parseNote : la marque des lignes « ne doit pas »', () => {
 });
 
 describe('parseNote : « Ce que ça fait » rédigée ou non', () => {
-  it('rubrique absente : non rédigée', () => {
-    expect(parseNote('# x\n\n## Forme\nlib/a.ts  pur\n').filled).toBe(false);
-  });
-
-  it('rubrique vide : non rédigée', () => {
-    expect(parseNote('# x\n\n## Ce que ça fait\n\n## Forme\n').filled).toBe(false);
-  });
-
-  it('rubrique qui ne contient qu\'un « (…) » : non rédigée', () => {
-    expect(parseNote('# x\n\n## Ce que ça fait\n- (à rédiger)\n').filled).toBe(false);
-  });
-
-  it('« What it does » (anglais) avec du texte : rédigée', () => {
-    expect(parseNote('# x\n\n## What it does\nA button.\n').filled).toBe(true);
+  it.each<[string, () => unknown, unknown]>([
+    ['rubrique absente : non rédigée', () => parseNote('# x\n\n## Forme\nlib/a.ts  pur\n').filled, false],
+    ['rubrique vide : non rédigée', () => parseNote('# x\n\n## Ce que ça fait\n\n## Forme\n').filled, false],
+    ['rubrique qui ne contient qu\'un « (…) » : non rédigée', () => parseNote('# x\n\n## Ce que ça fait\n- (à rédiger)\n').filled, false],
+    ['« What it does » (anglais) avec du texte : rédigée', () => parseNote('# x\n\n## What it does\nA button.\n').filled, true],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 
   it('un ## dans un bloc de code n\'ouvre pas de rubrique', () => {
@@ -306,54 +270,28 @@ describe('parseNote : « Ce que ça fait » rédigée ou non', () => {
 });
 
 describe('noteKey : la clé de la note d\'après la branche', () => {
-  it('un ticket G2-6675', () => {
-    expect(noteKey('feat/G2-6675-add-picker', '1.0.0')).toBe('G2-6675');
-  });
-
-  it('un ticket WT-14', () => {
-    expect(noteKey('WT-14-release-builder', null)).toBe('WT-14');
-  });
-
-  it('une version portée par la branche (0.8.0), « vibecoder-1 » n\'étant pas un ticket', () => {
-    expect(noteKey('feat/0.8.0-vibecoder-1-socle', '0.7.0')).toBe('0.8.0');
-  });
-
-  it('le ticket avant la version', () => {
-    expect(noteKey('feat/G2-6675-v1.2.3', null)).toBe('G2-6675');
-  });
-
-  it('ni ticket ni version dans la branche : la version donnée', () => {
-    expect(noteKey('feat/vibecoder', '0.7.0')).toBe('0.7.0');
-  });
-
-  it('rien du tout : null', () => {
-    expect(noteKey('main', null)).toBeNull();
+  it.each<[string, () => unknown, unknown]>([
+    ['un ticket G2-6675', () => noteKey('feat/G2-6675-add-picker', '1.0.0'), 'G2-6675'],
+    ['un ticket WT-14', () => noteKey('WT-14-release-builder', null), 'WT-14'],
+    ['une version portée par la branche (0.8.0), « vibecoder-1 » n\'étant pas un ticket', () => noteKey('feat/0.8.0-vibecoder-1-socle', '0.7.0'), '0.8.0'],
+    ['le ticket avant la version', () => noteKey('feat/G2-6675-v1.2.3', null), 'G2-6675'],
+    ['ni ticket ni version dans la branche : la version donnée', () => noteKey('feat/vibecoder', '0.7.0'), '0.7.0'],
+    ['rien du tout : null', () => noteKey('main', null), null],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 });
 
 describe('findNote : le .md de docs/tickets/ qui nomme la clé', () => {
-  it('le fichier dont le nom contient la clé', () => {
-    expect(findNote(['README.md', 'docs/tickets/feat/G2-6675-add-picker.md'], 'G2-6675')).toBe('docs/tickets/feat/G2-6675-add-picker.md');
-  });
-
-  it('sans tenir compte de la casse', () => {
-    expect(findNote(['docs/tickets/feat/g2-6675-x.md'], 'G2-6675')).toBe('docs/tickets/feat/g2-6675-x.md');
-  });
-
-  it('en mot entier : g2-66751 n\'est pas g2-6675', () => {
-    expect(findNote(['docs/tickets/feat/g2-66751-x.md'], 'G2-6675')).toBeNull();
-  });
-
-  it('en mot entier : 10.8.0 n\'est pas 0.8.0', () => {
-    expect(findNote(['docs/tickets/feat/10.8.0-x.md', 'docs/tickets/feat/0.8.0-vibecoder.md'], '0.8.0')).toBe('docs/tickets/feat/0.8.0-vibecoder.md');
-  });
-
-  it('seulement un .md sous docs/tickets/', () => {
-    expect(findNote(['notes/G2-6675.md', 'docs/tickets/feat/G2-6675.txt'], 'G2-6675')).toBeNull();
-  });
-
-  it('plusieurs : le premier dans l\'ordre des chemins', () => {
-    expect(findNote(['docs/tickets/refactor/0.7.0-processus.md', 'docs/tickets/feat/0.7.0-taches.md'], '0.7.0')).toBe('docs/tickets/feat/0.7.0-taches.md');
+  it.each<[string, () => unknown, unknown]>([
+    ['le fichier dont le nom contient la clé', () => findNote(['README.md', 'docs/tickets/feat/G2-6675-add-picker.md'], 'G2-6675'), 'docs/tickets/feat/G2-6675-add-picker.md'],
+    ['sans tenir compte de la casse', () => findNote(['docs/tickets/feat/g2-6675-x.md'], 'G2-6675'), 'docs/tickets/feat/g2-6675-x.md'],
+    ['en mot entier : g2-66751 n\'est pas g2-6675', () => findNote(['docs/tickets/feat/g2-66751-x.md'], 'G2-6675'), null],
+    ['en mot entier : 10.8.0 n\'est pas 0.8.0', () => findNote(['docs/tickets/feat/10.8.0-x.md', 'docs/tickets/feat/0.8.0-vibecoder.md'], '0.8.0'), 'docs/tickets/feat/0.8.0-vibecoder.md'],
+    ['seulement un .md sous docs/tickets/', () => findNote(['notes/G2-6675.md', 'docs/tickets/feat/G2-6675.txt'], 'G2-6675'), null],
+    ['plusieurs : le premier dans l\'ordre des chemins', () => findNote(['docs/tickets/refactor/0.7.0-processus.md', 'docs/tickets/feat/0.7.0-taches.md'], '0.7.0'), 'docs/tickets/feat/0.7.0-taches.md'],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 
   it('plusieurs, dont celle nommée comme la branche : celle-là, même si une autre vient avant', () => {
@@ -423,16 +361,12 @@ describe('parseNote : une entrée à plusieurs chemins (T-15)', () => {
     expect(modules).toHaveLength(4);
   });
 
-  it('un contrat qui commence par « + » après deux espaces : pas de chemin de plus', () => {
-    expect(modules[1]).toEqual({ path: 'main/core/reads.ts', paths: ['main/core/reads.ts'], contract: '+ artifactsOf(x) → liste' });
-  });
-
-  it('« SPEC.md + README.md  doc » : un module, deux chemins', () => {
-    expect(modules[2]).toEqual({ path: 'SPEC.md + README.md', paths: ['SPEC.md', 'README.md'], contract: 'doc' });
-  });
-
-  it('une entrée à un chemin : inchangée, paths d\'un élément', () => {
-    expect(modules[3]).toEqual({ path: 'main/core/solo.ts', paths: ['main/core/solo.ts'], contract: 'un seul chemin' });
+  it.each<[string, () => unknown, unknown]>([
+    ['un contrat qui commence par « + » après deux espaces : pas de chemin de plus', () => modules[1], { path: 'main/core/reads.ts', paths: ['main/core/reads.ts'], contract: '+ artifactsOf(x) → liste' }],
+    ['« SPEC.md + README.md  doc » : un module, deux chemins', () => modules[2], { path: 'SPEC.md + README.md', paths: ['SPEC.md', 'README.md'], contract: 'doc' }],
+    ['une entrée à un chemin : inchangée, paths d\'un élément', () => modules[3], { path: 'main/core/solo.ts', paths: ['main/core/solo.ts'], contract: 'un seul chemin' }],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
 });
 

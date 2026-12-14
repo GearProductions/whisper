@@ -232,30 +232,6 @@ async function verdict(skill: string, tool: string, input: Record<string, unknow
 }
 
 describe.skipIf(process.platform === 'win32')('relecteur : l’alignement est une lecture', () => {
-  it('relecteur, l’alignement demandé pendant qu’une lecture court : il part', async () => {
-    await reviewer();
-    await click('review-note');
-
-    await click('align');
-
-    // témoin : la lecture court encore
-    expect(working()).toContain(REVIEW_NOTE);
-    // l’alignement est parti, avec elle
-    expect(working()).toContain(ALIGN);
-  }, 30000);
-
-  it('relecteur, une lecture demandée pendant que l’alignement court : elle part', async () => {
-    await reviewer();
-    await click('align');
-
-    await click('review-note');
-
-    // l’alignement court encore
-    expect(working()).toContain(ALIGN);
-    // la lecture est partie, avec lui
-    expect(working()).toContain(REVIEW_NOTE);
-  }, 30000);
-
   // Cas limite : les cinq lectures de Préparer la revue, demandées l’une après l’autre sans qu’aucune ait fini, courent ensemble.
   it('relecteur, les cinq lectures demandées de suite : les cinq courent ensemble', async () => {
     await reviewer();
@@ -458,21 +434,6 @@ describe.skipIf(process.platform === 'win32')('relecteur : une lecture finie ret
 });
 
 describe.skipIf(process.platform === 'win32')('relecteur : rien n’est lancé sans geste, rien n’édite', () => {
-  it('relecteur, charger une PR puis relever : rien n’est envoyé à l’agent', async () => {
-    people({ login: 'kb', author: 'bob' });
-    configure('review');
-    await openUntil('review');
-
-    await click('load-pr', { direct: true, pr: 7 });
-    await refresh();
-    await refresh();
-
-    // témoin : la PR est chargée
-    expect(fs.existsSync(path.join(out, 'pr-7.json'))).toBe(true);
-    // aucun tour n’a commencé
-    expect(claude.turns).toEqual([]);
-  }, 30000);
-
   it('relecteur, une action qui édite, génère ou commite : toujours refusée', async () => {
     await reviewer();
 

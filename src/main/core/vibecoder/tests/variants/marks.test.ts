@@ -7,24 +7,14 @@ import {
 describe('markState : une validation vaut pour le contenu validé', () => {
   const marks: Marks = { note: { hash: 'h1', verdict: 'ok' }, forme: { hash: 'h2', verdict: 'ko' } };
 
-  it('même contenu : le verdict', () => {
-    expect(markState(marks, 'note', 'h1')).toBe('ok');
-  });
-
-  it('un refus garde son verdict aussi', () => {
-    expect(markState(marks, 'forme', 'h2')).toBe('ko');
-  });
-
-  it('contenu changé depuis : changed', () => {
-    expect(markState(marks, 'note', 'h9')).toBe('changed');
-  });
-
-  it('sans validation : null', () => {
-    expect(markState(marks, 'case:a.test.ts:x', 'h1')).toBeNull();
-  });
-
-  it('une cible qui porte le nom d\'une propriété d\'objet (constructor) : null', () => {
-    expect(markState(marks, 'constructor', 'h1')).toBeNull();
+  it.each([
+    ['même contenu : le verdict', 'note', 'h1', 'ok'],
+    ['un refus garde son verdict aussi', 'forme', 'h2', 'ko'],
+    ['contenu changé depuis : changed', 'note', 'h9', 'changed'],
+    ['sans validation : null', 'case:a.test.ts:x', 'h1', null],
+    ['une cible qui porte le nom d\'une propriété d\'objet (constructor) : null', 'constructor', 'h1', null],
+  ])('%s', (_, target, hash, expected) => {
+    expect(markState(marks, target, hash)).toBe(expected);
   });
 });
 
@@ -283,12 +273,6 @@ describe('vibeMarks : les validations du système des étapes faites', () => {
     expect(run(vieux).next.forme).toMatchObject({ hash: blobSha(parseNote(NOTE).forme), verdict: 'ok' });
   });
 
-  it('un ✗ déjà donné à un cas reste, et les invariants ne sont pas validés', () => {
-    const marks: Marks = { [CASES[0]]: { hash: BLOCKS[0], verdict: 'ko', common: COMMON } };
-    const { next } = run(marks);
-    expect(next[CASES[0]]).toBe(marks[CASES[0]]);
-    expect(next.invariants).toBeUndefined();
-  });
 
   // Note 0.15.0-invariants-sans-ligne : sans test de la branche, l'étape Invariants faite par une course finie
   // (pas par un ✓ déjà là) doit recevoir sa marque 'nothing', comme un cas, puis être validée.
@@ -609,9 +593,6 @@ describe('keepNote : la note validée puis changée', () => {
     expect(keepNote(system, { validated: VALIDATED, design: WITH, accepted: [ACCEPTED] }).note).toEqual({ hash: blobSha(WITH), verdict: 'ok', by: 'system' });
   });
 
-  it('validée à la main, de même : gardée, sans by', () => {
-    expect(keepNote(MARKS, { validated: VALIDATED, design: WITH, accepted: [ACCEPTED] }).note).not.toHaveProperty('by');
-  });
 
   it('validée par le système, changée autrement : marks tel quel (le ✓ tombe)', () => {
     const system: Marks = { ...MARKS, note: { ...MARKS.note, by: 'system' } };

@@ -49,32 +49,19 @@ const IMG = 'const v = <img src=x onerror=alert(1) />;';
 const FAR = Array.from({ length: 10 }, (_, i) => `const k${i} = ${i};`).join('\n');
 
 describe('le diff entier d’un test : une balise écrite dans une ligne reste du texte', () => {
+  // [cas, avant, après, mode, balise qui ne doit produire aucun élément, texte de la balise]
   // La ligne loin du changement, qu'un repli cacherait : affichée, en texte.
-  it('en ligne, <script> dans une ligne inchangée loin du changement', async () => {
-    const page = await wholeDiff(`${SCRIPT}\n${FAR}\nconst a = 1;`, `${SCRIPT}\n${FAR}\nconst a = 2;`, 'inline');
+  it.each([
+    ['en ligne, <script> dans une ligne inchangée loin du changement', `${SCRIPT}\n${FAR}\nconst a = 1;`, `${SCRIPT}\n${FAR}\nconst a = 2;`, 'inline', 'script', SCRIPT],
+    ['côte à côte, <img onerror> dans une ligne inchangée loin du changement', `${IMG}\n${FAR}\nconst a = 1;`, `${IMG}\n${FAR}\nconst a = 2;`, 'split', 'img', IMG],
+    ['en ligne, <img onerror> dans une ligne modifiée', `${FAR}\nconst a = 1;`, `${FAR}\n${IMG}`, 'inline', 'img', IMG],
+  ] as const)('%s', async (_cas, before, after, mode, tag, shownText) => {
+    const page = await wholeDiff(before, after, mode);
 
-    // aucun élément script produit
-    expect(page.querySelector('script')).toBeNull();
-    // témoin : la ligne loin du changement est bien affichée, en texte
-    expect(page.textContent).toContain(SCRIPT);
-  });
-
-  it('côte à côte, <img onerror> dans une ligne inchangée loin du changement', async () => {
-    const page = await wholeDiff(`${IMG}\n${FAR}\nconst a = 1;`, `${IMG}\n${FAR}\nconst a = 2;`, 'split');
-
-    // aucun élément img produit
-    expect(page.querySelector('img')).toBeNull();
-    // témoin : la ligne loin du changement est bien affichée, en texte
-    expect(page.textContent).toContain(IMG);
-  });
-
-  it('en ligne, <img onerror> dans une ligne modifiée', async () => {
-    const page = await wholeDiff(`${FAR}\nconst a = 1;`, `${FAR}\n${IMG}`, 'inline');
-
-    // aucun élément img produit
-    expect(page.querySelector('img')).toBeNull();
-    // témoin : la ligne modifiée est bien affichée, en texte
-    expect(page.textContent).toContain(IMG);
+    // aucun élément produit
+    expect(page.querySelector(tag)).toBeNull();
+    // témoin : la ligne est bien affichée, en texte
+    expect(page.textContent).toContain(shownText);
   });
 });
 

@@ -110,20 +110,13 @@ describe('noLinkPath : un chemin sans aucun lien', () => {
   const disk: Record<string, Stats> = { '/r': dir, '/r/a': dir, '/r/a/f.md': file, '/r/l': link, '/r/a/d': link, '/r/a/f.md/x': file };
   const lstat = (p: string) => disk[p.replace(/\\/g, '/')];   // Windows : path.join écrit des \
 
-  it('rel vide : root ; un fichier ou un dossier présent : son chemin', () => {
-    expect([noLinkPath('/r', '', lstat), noLinkPath('/r', 'a', lstat), noLinkPath('/r', 'a/f.md', lstat)]).toEqual(['/r', path.join('/r', 'a'), path.join('/r', 'a', 'f.md')]);
-  });
-
-  it('absent, lien (dernier ou au milieu), fichier pris pour un dossier : null', () => {
-    expect(['nope', 'l', 'l/x', 'a/d', 'a/f.md/x'].map((r) => noLinkPath('/r', r, lstat))).toEqual([null, null, null, null, null]);
-  });
-
-  it('.., absolu, NUL : null', () => {
-    expect(['..', 'a/../a', '/etc', 'a\0'].map((r) => noLinkPath('/r', r, lstat))).toEqual([null, null, null, null]);
-  });
-
-  it('root absent, pas un dossier ou un lien : null', () => {
-    expect([noLinkPath('/x', '', lstat), noLinkPath('/r/a/f.md', '', lstat), noLinkPath('/r/l', '', lstat)]).toEqual([null, null, null]);
+  it.each<[string, () => unknown, unknown]>([
+    ['rel vide : root ; un fichier ou un dossier présent : son chemin', () => [noLinkPath('/r', '', lstat), noLinkPath('/r', 'a', lstat), noLinkPath('/r', 'a/f.md', lstat)], ['/r', path.join('/r', 'a'), path.join('/r', 'a', 'f.md')]],
+    ['absent, lien (dernier ou au milieu), fichier pris pour un dossier : null', () => ['nope', 'l', 'l/x', 'a/d', 'a/f.md/x'].map((r) => noLinkPath('/r', r, lstat)), [null, null, null, null, null]],
+    ['.., absolu, NUL : null', () => ['..', 'a/../a', '/etc', 'a\0'].map((r) => noLinkPath('/r', r, lstat)), [null, null, null, null]],
+    ['root absent, pas un dossier ou un lien : null', () => [noLinkPath('/x', '', lstat), noLinkPath('/r/a/f.md', '', lstat), noLinkPath('/r/l', '', lstat)], [null, null, null]],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
 });
 
@@ -143,38 +136,20 @@ describe('noLinkPath : un chemin sans aucun lien', () => {
     commits: [], outputs: {}, checklist: [], actions: [], skills: [], pr: null, prs: null, draft: [], time: 0,
   };
 
-  describe('itemPath : un id du dernier relevé, jamais un chemin', () => {
-    it('un test d’invariant : son chemin dans le relevé', () => {
-      // l'id du test mène à son chemin
-      expect(itemPath(view, 't1')).toBe(view.invariants[0].path);
-    });
-
-    it('un variant : son chemin dans le relevé', () => {
-      // l'id du variant mène à son chemin
-      expect(itemPath(view, 'v1')).toBe(view.variants[0].path);
-    });
-
-    it('un module : le chemin de son fichier dans le relevé', () => {
-      // l'id du fichier du module mène à son chemin
-      expect(itemPath(view, 'm1')).toBe(view.modules[0].file!.path);
-    });
+  it.each([
+    ['un test d’invariant', 't1', view.invariants[0].path],
+    ['un variant', 'v1', view.variants[0].path],
+    ['un module : le chemin de son fichier', 'm1', view.modules[0].file!.path],
+  ])('itemPath : %s, son chemin dans le relevé', (_, id, p) => {
+    expect(itemPath(view, id)).toBe(p);
   });
 
-  describe('isOutputName : les noms connus des sorties, rien d’autre', () => {
-    it('ponytail.md : lu', () => {
-      // un nom fixe
-      expect(isOutputName('ponytail.md')).toBe(true);
-    });
-
-    it('pr-12-note.md : lu', () => {
-      // une sortie d'une PR
-      expect(isOutputName('pr-12-note.md')).toBe(true);
-    });
-
-    it('invariants/<empreinte de 40 caractères hexadécimaux>.md : lu', () => {
-      // une lecture d'un test, nommée par son empreinte
-      expect(isOutputName('invariants/3b18e512dba79e4c8300dd08aeb37f8e728b8dad.md')).toBe(true);
-    });
+  it.each([
+    ['ponytail.md', 'un nom fixe'],
+    ['pr-12-note.md', 'une sortie d\'une PR'],
+    ['invariants/3b18e512dba79e4c8300dd08aeb37f8e728b8dad.md', 'une lecture d\'un test, nommée par son empreinte'],
+  ])('isOutputName : %s : lu (%s)', (name) => {
+    expect(isOutputName(name)).toBe(true);
   });
 
   // Le même relevé, où la branche touche le premier module (deux fichiers, ids
@@ -193,49 +168,24 @@ describe('noLinkPath : un chemin sans aucun lien', () => {
 
   describe('codeFile : le fichier d’un module touché, ou en Créer la note et un test, par son id dans le dernier relevé, jamais par un chemin', () => {
     it('m0/0, d’un module touché : son module dans le relevé', () => {
-      // l'id mène au module qui porte ce fichier
       expect(codeFile(coded, 'm0/0')?.module?.path).toBe(coded.modules[0].path);
     });
 
-    it('le fichier d’un module que la branche ne touche pas : rien', () => {
-      // même porté par le relevé, un module pas touché ne donne aucun fichier
-      expect(codeFile(coded, 'm1/0')).toBeNull();
-    });
-
-    it('l’id du dossier d’un module (son fichier dans le relevé) : rien', () => {
-      // un module n'est pas un de ses fichiers
-      expect(codeFile(coded, 'm1')).toBeNull();
-    });
-
-    it('l’id de la note, en Créer : son chemin dans le relevé', () => {
-      // l'id de la note mène au chemin que le relevé lui donne
+    it('en Créer, l’id de la note et celui d’un test d’invariant : leur chemin dans le relevé', () => {
       expect(codeFile(coded, coded.note!.id)?.path).toBe(coded.note!.path);
-    });
-
-    it('l’id d’un test d’invariant, en Créer : son chemin dans le relevé', () => {
-      // l'id du test mène au chemin que le relevé lui donne
       expect(codeFile(coded, coded.invariants[0].id)?.path).toBe(coded.invariants[0].path);
     });
 
     // Relire : la PR d'un autre, ni sa note ni ses tests ne se lisent pour être modifiés.
-    it('l’id de la note, en Relire : rien', () => {
-      // la note d'une PR relue n'est pas un fichier à suivre
-      expect(codeFile(reviewed, reviewed.note!.id)).toBeNull();
-    });
-
-    it('l’id d’un test d’invariant, en Relire : rien', () => {
-      // un test d'une PR relue n'est pas un fichier à suivre
-      expect(codeFile(reviewed, reviewed.invariants[0].id)).toBeNull();
-    });
-
-    it('l’id du fichier d’un commit (c0/0) : rien', () => {
-      // le fichier d'un commit n'est pas un fichier de module, même s'il en a le chemin
-      expect(codeFile(coded, 'c0/0')).toBeNull();
-    });
-
-    it('un id inconnu (m0/9) : rien', () => {
-      // le module n'a pas de dixième fichier
-      expect(codeFile(coded, 'm0/9')).toBeNull();
+    it.each([
+      ['le fichier d’un module que la branche ne touche pas (même porté par le relevé)', coded, 'm1/0'],
+      ['l’id du dossier d’un module (un module n\'est pas un de ses fichiers)', coded, 'm1'],
+      ['l’id de la note, en Relire', reviewed, reviewed.note!.id],
+      ['l’id d’un test d’invariant, en Relire', reviewed, reviewed.invariants[0].id],
+      ['l’id du fichier d’un commit (c0/0, pas un fichier de module même au même chemin)', coded, 'c0/0'],
+      ['un id inconnu (m0/9)', coded, 'm0/9'],
+    ])('%s : rien', (_, v, id) => {
+      expect(codeFile(v, id)).toBeNull();
     });
   });
 }

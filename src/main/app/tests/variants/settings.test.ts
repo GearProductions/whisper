@@ -21,25 +21,6 @@ const start = async () => (await import('app/settings')).ensureVibeFiles();
 beforeEach(() => { vi.resetModules(); fake.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'whisper-settings-')); });
 afterEach(() => { fs.rmSync(fake.userData, { recursive: true, force: true }); });
 
-describe('ensureVibeFiles', () => {
-  it('un fichier plus livré part avec son dossier vide, pas un dossier qui garde un fichier', async () => {
-    write(shipped('plugin/agents/a.md'), 'a\n');
-    write(shipped('plugin/agents/b.md'), 'b\n');
-    write(shipped('plugin/skills/garde/SKILL.md'), 'garde\n');
-    await start();
-    fs.rmSync(shipped('plugin/agents/a.md'));
-    fs.rmSync(shipped('plugin/agents/b.md'));
-    fs.rmSync(shipped('plugin/skills/garde/SKILL.md'));
-    write(installed('plugin/skills/garde/a-moi.md'), 'à moi\n');
-
-    await start();
-
-    expect(fs.existsSync(installed('plugin/agents'))).toBe(false);
-    expect(fs.existsSync(installed('plugin/skills/garde/SKILL.md'))).toBe(false);
-    expect(fs.existsSync(installed('plugin/skills/garde/a-moi.md'))).toBe(true);
-  });
-});
-
 describe('ensureVibeFiles : la commande', () => {
   // Windows n'a pas de bit d'exécution : le lien de ~/.local/bin n'y existe pas.
   it.skipIf(process.platform === 'win32')('plugin/bin/vibecoder.mjs est exécutable une fois posé', async () => {

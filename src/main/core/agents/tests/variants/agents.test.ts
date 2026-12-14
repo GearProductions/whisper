@@ -171,15 +171,6 @@ describe('tours', () => {
     expect(rt.lastReply('a1')!.text).toContain('2 demande(s) d\'autorisation');
   });
 
-  it('phrase lue sans échec : aucune alerte', async () => {
-    const { rt, hooks } = runtime(async function* t() {
-      yield { type: 'user', message: { content: [{ type: 'tool_result', content: 'Tool permission request failed' }] } };
-      yield ok;
-    });
-    await rt.send(agent, { text: 'x' }, hooks);
-    expect(rt.lastReply('a1')!.text).toBe('ok');
-  });
-
   it('tour commencé par l’agent lui-même : réponse non lue, sans message envoyé', async () => {
     let notify = () => {};
     const notified = new Promise<void>((go) => { notify = go; });
@@ -298,16 +289,12 @@ describe('tours', () => {
     expect(queries[1]).not.toHaveProperty('env');
   });
 
-  it('la sonde sans processus : lancée avec le plugin et le dossier de sorties', async () => {
+  it('la sonde sans processus (sans droits) : lancée avec le plugin, le dossier de sorties et les réglages de l’utilisateur, du projet et locaux, comme la conversation', async () => {
     const { rt, queries } = runtime(async function* t() { yield ok; });
     await rt.probe(agent, { plugins: ['/u/vibecoder/plugin'], dirs: ['/u/vibecoder-out/a1'] });
-    expect(queries[0]).toMatchObject({ plugins: [{ type: 'local', path: '/u/vibecoder/plugin' }], additionalDirectories: ['/u/vibecoder-out/a1'] });
-  });
-
-  it('la sonde (sans droits) : les réglages de l’utilisateur, du projet et locaux, comme la conversation', async () => {
-    const { rt, queries } = runtime(async function* t() { yield ok; });
-    await rt.probe(agent);
-    expect(queries[0]).toMatchObject({ settingSources: ['user', 'project', 'local'] });
+    expect(queries[0]).toMatchObject({
+      plugins: [{ type: 'local', path: '/u/vibecoder/plugin' }], additionalDirectories: ['/u/vibecoder-out/a1'], settingSources: ['user', 'project', 'local'],
+    });
   });
 
   it('mode et modèle changés entre deux tours : appliqués au processus avant le message', async () => {

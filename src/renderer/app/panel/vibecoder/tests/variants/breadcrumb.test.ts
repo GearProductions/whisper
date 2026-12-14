@@ -128,13 +128,16 @@ it('une pause après les invariants, après les modules : Reprendre à côté de
   }
 });
 
-it('arrêté hors d\'une pause (à la main, l\'appli relancée) : la ligne « arrêté » et Reprendre ; un clic → onVibe', async () => {
-  calls.length = 0;
-  const m = await mount(creator(), [], [], { a: act1(), on: false }, () => {});
-  expect(lines(m.page).map((p) => p.textContent)).toEqual([s.statusLine.stopped]);
-  await act(() => runs(m.page)[0].click());
-  expect(calls).toEqual(['vibe']);
-  await m.unmount();
+it('arrêté hors d\'une pause (à la main, l\'appli relancée, ou la pause levée) : la ligne « arrêté » et Reprendre ; un clic → onVibe', async () => {
+  for (const view of [creator(), creator({ pause: null })]) {
+    calls.length = 0;
+    const m = await mount(view, [], [], { a: act1(), on: false }, () => {});
+    expect(lines(m.page).map((p) => p.textContent)).toEqual([s.statusLine.stopped]);
+    expect(runs(m.page).map((b) => b.textContent)).toEqual([act1().label]);
+    await act(() => runs(m.page)[0].click());
+    expect(calls).toEqual(['vibe']);
+    await m.unmount();
+  }
 });
 
 it('un ✓ d\'étape retiré, la note sans son ✓ : la ligne, sans bouton (l\'action est masquée)', async () => {
@@ -207,12 +210,6 @@ it('la note revalidée, pas commitée (note.git \'modified\') : « reprenez pour
   m = await mount(creator({ pause: 'note', note: { filled: true, mark: 'changed' } as never }), [], [], { a: act1(), on: false }, () => {});
   expect(lines(m.page).map((p) => p.textContent)).toEqual([s.pause.note]);
   expect(runs(m.page)).toHaveLength(0);
-  await m.unmount();
-});
-
-it('cette pause levée, l\'action de nouveau au relevé : Reprendre', async () => {
-  const m = await mount(creator({ pause: null }), [], [], { a: act1(), on: false }, () => {});
-  expect(runs(m.page).map((b) => b.textContent)).toEqual([act1().label]);
   await m.unmount();
 });
 

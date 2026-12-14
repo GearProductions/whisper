@@ -241,11 +241,6 @@ it('💬 sur un test, sous une règle comme dans les autres tests : son titre ci
   expect(prefills).toEqual([['comment', 'x'], ['comment', 'y']]);
 });
 
-it('sans l\'action 💬 au relevé : aucune bulle sur une règle non plus', async () => {
-  await draw({ mustNot: [inv(A)], comment: false });
-  expect(named('Citer cette règle dans le champ')).toEqual([]);
-});
-
 it('une lecture périmée (stale) : ni l\'ancien pseudo-code ni l\'ancien point d\'attention, « lecture périmée », Validé et À revoir grisés', async () => {
   const f = file('a', ['x'], [reading('x', A, { pseudo: 'test "x":\n  expect(vieux).toBe(1)', warning: 'ancien mock' })], { staleCases: ['x'] });
   await draw({ mustNot: [inv(A)], invariants: [f] });
@@ -262,8 +257,9 @@ it('une lecture périmée (stale) : ni l\'ancien pseudo-code ni l\'ancien point 
   expect(rules()[0].textContent).toContain('outdated reading');
 });
 
-it('sans l\'action 💬 au relevé : aucune bulle sur un test', async () => {
+it('sans l\'action 💬 au relevé : aucune bulle sur une règle ni sur un test', async () => {
   await draw({ mustNot: [inv(A)], invariants: [file('a', ['x'], [reading('x', A)])], comment: false });
+  expect(named('Citer cette règle dans le champ')).toEqual([]);
   expect(named('Citer ce test dans le champ')).toEqual([]);
 });
 

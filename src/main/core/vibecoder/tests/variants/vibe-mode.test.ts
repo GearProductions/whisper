@@ -121,16 +121,12 @@ describe('selfChecks : la vérification à lancer seule (Express+)', () => {
     expect(selfChecks({ ...o, last: 'd0' })).toBe(true);
   });
 
-  it('la conversation travaille : faux', () => {
-    expect(selfChecks({ ...o, busy: true })).toBe(false);
-  });
-
-  it('une course note, answers ou design-check, ou chain à lancer (writing) : faux', () => {
-    expect(selfChecks({ ...o, writing: true })).toBe(false);
-  });
-
-  it('une question ouverte : faux', () => {
-    expect(selfChecks({ ...o, questions: 1 })).toBe(false);
+  it.each<[string, () => unknown, unknown]>([
+    ['la conversation travaille : faux', () => selfChecks({ ...o, busy: true }), false],
+    ['une course note, answers ou design-check, ou chain à lancer (writing) : faux', () => selfChecks({ ...o, writing: true }), false],
+    ['une question ouverte : faux', () => selfChecks({ ...o, questions: 1 }), false],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 
   it('la note jamais validée, validée, ou sans étape : faux', () => {

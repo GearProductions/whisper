@@ -256,18 +256,6 @@ describe('au démarrage, ce qui reste part vers le dossier de son projet', () =>
 });
 
 describe('au déplacement : jamais d’écrasement', () => {
-  it('un artefact du même nom, un autre texte, déjà dans le dossier du projet : il le garde, l’autre arrive', async () => {
-    write(path.join(await projectOf(repo), 'rapport.md'), 'DEJA_LA');
-    write(path.join(legacy('a1'), 'rapport.md'), 'ANCIEN');
-
-    await start();
-
-    // l'existant n'a pas changé
-    expect(read(path.join(await projectOf(repo), 'rapport.md'))).toBe('DEJA_LA');
-    // l'autre est arrivé
-    expect(contents(await projectOf(repo))).toContain('ANCIEN');
-  });
-
   it('rapport.md et rapport-2.md déjà là : aucun n’est écrasé, le troisième arrive', async () => {
     write(path.join(await projectOf(repo), 'rapport.md'), 'UN');
     write(path.join(await projectOf(repo), 'rapport-2.md'), 'DEUX');

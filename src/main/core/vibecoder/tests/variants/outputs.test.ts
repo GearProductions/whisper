@@ -47,16 +47,12 @@ describe('parseReading : un fichier de test lu en pseudo-code', () => {
     expect(cases[0].edges).toEqual(['a/../../secret', 'un lien qui sort']);
   });
 
-  it('« Garantit : » donne ce qu\'il garantit', () => {
-    expect(cases[0].guarantees).toBe('I-34, la page ne fait pas lire un autre fichier');
-  });
-
-  it('« Attention : » donne le point d\'attention', () => {
-    expect(cases[0].warning).toBe('le realpath est simulé');
-  });
-
-  it('sans « Attention : », pas de point d\'attention', () => {
-    expect(cases[1].warning).toBeNull();
+  it.each<[string, () => unknown, unknown]>([
+    ['« Garantit : » donne ce qu\'il garantit', () => cases[0].guarantees, 'I-34, la page ne fait pas lire un autre fichier'],
+    ['« Attention : » donne le point d\'attention', () => cases[0].warning, 'le realpath est simulé'],
+    ['sans « Attention : », pas de point d\'attention', () => cases[1].warning, null],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 
   it('un ## dans le bloc de pseudo-code n\'ouvre pas de cas', () => {
@@ -130,16 +126,12 @@ describe('parseQuestions : questions.md', () => {
     expect(q.options[1]).toBe('Dans les données (recommandé: rien dans le projet)');
   });
 
-  it('« (recommended: reason) » en anglais : son rang', () => {
-    expect(parseQuestions('## 1. Where?\n- Here (recommended: simpler)\n- There\n')[0].recommended).toBe(0);
-  });
-
-  it('aucune réponse marquée : pas de recommended', () => {
-    expect('recommended' in parseQuestions('## 1. Où ?\n- a\n- b\n')[0]).toBe(false);
-  });
-
-  it('deux réponses marquées : pas de recommended', () => {
-    expect('recommended' in parseQuestions('## 1. Où ?\n- a (recommandé: x)\n- b (recommended: y)\n')[0]).toBe(false);
+  it.each<[string, () => unknown, unknown]>([
+    ['« (recommended: reason) » en anglais : son rang', () => parseQuestions('## 1. Where?\n- Here (recommended: simpler)\n- There\n')[0].recommended, 0],
+    ['aucune réponse marquée : pas de recommended', () => 'recommended' in parseQuestions('## 1. Où ?\n- a\n- b\n')[0], false],
+    ['deux réponses marquées : pas de recommended', () => 'recommended' in parseQuestions('## 1. Où ?\n- a (recommandé: x)\n- b (recommended: y)\n')[0], false],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 
   it('un « Accepter » marqué avant l\'endroit : son rang', () => {
@@ -152,16 +144,12 @@ describe('parseQuestions : questions.md', () => {
     expect('recommended' in parseQuestions(md)[0]).toBe(false);
   });
 
-  it('la marque dans le texte cité ne compte pas, celle d\'une autre réponse oui', () => {
-    expect(parseQuestions('## 1. Q ?\n- a : « (recommended » x\n- b (recommandé: y)\n')[0].recommended).toBe(1);
-  });
-
-  it('un guillemet « jamais fermé : le reste de la ligne est cité', () => {
-    expect('recommended' in parseQuestions('## 1. Q ?\n- a : « (recommandé: y)\n')[0]).toBe(false);
-  });
-
-  it('la marque est lue sans égard à la casse', () => {
-    expect(parseQuestions('## 1. Q ?\n- a\n- b (Recommandé : y)\n')[0].recommended).toBe(1);
+  it.each<[string, () => unknown, unknown]>([
+    ['la marque dans le texte cité ne compte pas, celle d\'une autre réponse oui', () => parseQuestions('## 1. Q ?\n- a : « (recommended » x\n- b (recommandé: y)\n')[0].recommended, 1],
+    ['un guillemet « jamais fermé : le reste de la ligne est cité', () => 'recommended' in parseQuestions('## 1. Q ?\n- a : « (recommandé: y)\n')[0], false],
+    ['la marque est lue sans égard à la casse', () => parseQuestions('## 1. Q ?\n- a\n- b (Recommandé : y)\n')[0].recommended, 1],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 
   it('chaque question a son propre rang', () => {
@@ -265,16 +253,12 @@ describe('parseProof : les rubriques de preuve.md', () => {
     ]);
   });
 
-  it('[proved], en anglais : de même', () => {
-    expect(parseProof(`## [proved] ${L1}\nMutant: reads it.\n`)).toEqual([{ line: L1, proved: true, detail: 'Mutant: reads it.' }]);
-  });
-
-  it('[toi] : la ligne, pas prouvée, sa raison en détail', () => {
-    expect(parseProof(`## [toi] ${L1}\n\nLe test reste vert.\n`)).toEqual([{ line: L1, proved: false, detail: 'Le test reste vert.' }]);
-  });
-
-  it('une étiquette inconnue, ou aucune : pas prouvée', () => {
-    expect(parseProof(`## [vert] ${L1}\nx\n## ${L2}\ny\n`).map((r) => [r.line, r.proved])).toEqual([[L1, false], [L2, false]]);
+  it.each<[string, () => unknown, unknown]>([
+    ['[proved], en anglais : de même', () => parseProof(`## [proved] ${L1}\nMutant: reads it.\n`), [{ line: L1, proved: true, detail: 'Mutant: reads it.' }]],
+    ['[toi] : la ligne, pas prouvée, sa raison en détail', () => parseProof(`## [toi] ${L1}\n\nLe test reste vert.\n`), [{ line: L1, proved: false, detail: 'Le test reste vert.' }]],
+    ['une étiquette inconnue, ou aucune : pas prouvée', () => parseProof(`## [vert] ${L1}\nx\n## ${L2}\ny\n`).map((r) => [r.line, r.proved]), [[L1, false], [L2, false]]],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
 
   it('les rubriques dans l’ordre ; le texte avant la première est ignoré ; sans rubrique : rien', () => {
@@ -311,24 +295,14 @@ describe('proofOf : l’état de la preuve pour les lignes de la note', () => {
     expect(proofOf(toi(L1), [L1])).toEqual({ state: 'blocked', lines: [{ line: L1, proved: false, detail: 'Raison.', found: true }] });
   });
 
-  it('chaque ligne de la note prouvée : la preuve passe', () => {
-    expect(proofOf(proved(L1) + proved(L2), [L1, L2]).state).toBe('ok');
-  });
-
-  it('une ligne manquante l’emporte sur une ligne [toi]', () => {
-    expect(proofOf(toi(L1), [L1, L2]).state).toBe('missing');
-  });
-
-  it('une rubrique d’une ligne qui n’est pas dans la note : ignorée', () => {
-    expect(proofOf(proved(L1) + proved('Autre. → invariant'), [L1]).state).toBe('ok');
-  });
-
-  it('la ligne se compare à l’espace près', () => {
-    expect(proofOf(proved(`  Lire   un autre fichier. → invariant `), [L1]).state).toBe('ok');
-  });
-
-  it('deux rubriques pour la même ligne, une [toi] : pas prouvée', () => {
-    expect(proofOf(proved(L1) + toi(L1), [L1]).state).toBe('blocked');
+  it.each<[string, () => unknown, unknown]>([
+    ['chaque ligne de la note prouvée : la preuve passe', () => proofOf(proved(L1) + proved(L2), [L1, L2]).state, 'ok'],
+    ['une ligne manquante l’emporte sur une ligne [toi]', () => proofOf(toi(L1), [L1, L2]).state, 'missing'],
+    ['une rubrique d’une ligne qui n’est pas dans la note : ignorée', () => proofOf(proved(L1) + proved('Autre. → invariant'), [L1]).state, 'ok'],
+    ['la ligne se compare à l’espace près', () => proofOf(proved(`  Lire   un autre fichier. → invariant `), [L1]).state, 'ok'],
+    ['deux rubriques pour la même ligne, une [toi] : pas prouvée', () => proofOf(proved(L1) + toi(L1), [L1]).state, 'blocked'],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 });
 
@@ -456,16 +430,12 @@ describe('stayedGreen : un test resté vert dans un fichier que la branche crée
     expect(stayedGreen(green('toi'), [])).toEqual([]);
   });
 
-  it('un [toi] sans ligne « vert : » (pas de test, aucun mutant) : rien', () => {
-    expect(stayedGreen(`## [toi] ${LINE}\n\nAucun mutant ne compte.\n`, [FILE])).toEqual([]);
-  });
-
-  it('« green: » en anglais : reconnu', () => {
-    expect(stayedGreen(green('toi').replace('vert :', 'green:'), [FILE])).toEqual([LINE]);
-  });
-
-  it('un [prouvé] avec cette ligne : rien (seule une rubrique [toi] compte)', () => {
-    expect(stayedGreen(green('prouvé'), [FILE])).toEqual([]);
+  it.each<[string, () => unknown, unknown]>([
+    ['un [toi] sans ligne « vert : » (pas de test, aucun mutant) : rien', () => stayedGreen(`## [toi] ${LINE}\n\nAucun mutant ne compte.\n`, [FILE]), []],
+    ['« green: » en anglais : reconnu', () => stayedGreen(green('toi').replace('vert :', 'green:'), [FILE]), [LINE]],
+    ['un [prouvé] avec cette ligne : rien (seule une rubrique [toi] compte)', () => stayedGreen(green('prouvé'), [FILE]), []],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
 
   it('le fichier entre accents graves, plusieurs lignes dont une seule verte', () => {

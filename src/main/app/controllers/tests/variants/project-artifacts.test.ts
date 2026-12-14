@@ -76,40 +76,28 @@ async function follow(id: unknown) {
 }
 
 describe('ce que le panneau montre du dossier du projet', () => {
-  it('un dossier caché écrit là : le panneau ne le liste pas', async () => {
+  it('un dossier caché écrit là, un ancien artefact pas encore parti : le panneau ne les montre pas', async () => {
     write(path.join(project, '.robot', 'interne.md'), 'CACHE');
-
-    await open('a1');
-
-    // témoin : le relevé liste bien les artefacts
-    expect(names()).toContain('notes.md');
-    // aucun de ses fichiers n'y est
-    expect(names().join()).not.toContain('interne.md');
-  });
-
-  it('un ancien artefact pas encore parti n’est pas dans le dossier du projet : il n’est pas montré', async () => {
     write(path.join(userData, 'vibecoder-out', 'a1', 'artifacts', 'ancien.md'), 'ANCIEN');
 
     await open('a1');
 
-    // témoin : l'artefact du projet est listé
+    // témoin : le relevé liste bien les artefacts du projet
     expect(names()).toContain('notes.md');
-    // l'ancien n'y est pas
+    // aucun fichier du dossier caché n'y est
+    expect(names().join()).not.toContain('interne.md');
+    // l'ancien artefact n'est pas dans le dossier du projet : il n'est pas montré
     expect(names()).not.toContain('ancien.md');
   });
-  it('le robot du worktree voit l’artefact du dépôt', async () => {
+
+  // Le @ écrit le chemin du dossier du projet : il doit être celui du projet de l'agent affiché.
+  it('le robot du worktree voit l’artefact du dépôt, et le relevé lui donne le dossier du projet', async () => {
     await open('a2');
 
     await follow(artifact('notes.md').id);
 
     // la page reçoit le texte de l'artefact du projet
     expect(texts()).toContain(MINE);
-  });
-
-  // Le @ écrit ce chemin : il doit être celui du projet de l'agent affiché.
-  it('le relevé donne à la page le dossier du projet de l’agent affiché', async () => {
-    await open('a2');
-
     // le dossier du projet
     expect(survey().artifactsDir).toBe(project);
     // pas celui d'un autre projet

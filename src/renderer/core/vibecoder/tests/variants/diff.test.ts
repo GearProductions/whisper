@@ -6,40 +6,19 @@ const added = (text: string): DiffLine => ({ kind: 'added', text });
 const removed = (text: string): DiffLine => ({ kind: 'removed', text });
 
 describe('lineDiff', () => {
-  it('textes égaux : toutes les lignes gardées', () => {
-    expect(lineDiff('a\nb', 'a\nb')).toEqual([same('a'), same('b')]);
-  });
-
-  it('ligne ajoutée : à sa place, le reste gardé', () => {
-    expect(lineDiff('a\nc', 'a\nb\nc')).toEqual([same('a'), added('b'), same('c')]);
-  });
-
-  it('ligne retirée : à sa place, le reste gardé', () => {
-    expect(lineDiff('a\nb\nc', 'a\nc')).toEqual([same('a'), removed('b'), same('c')]);
-  });
-
-  it('ligne changée : l\'ancienne retirée, puis la nouvelle ajoutée', () => {
-    expect(lineDiff('a\nb\nc', 'a\nB\nc')).toEqual([same('a'), removed('b'), added('B'), same('c')]);
-  });
-
-  it('changements épars : le plus de lignes gardées possible', () => {
-    expect(lineDiff('a\nb\nc\nd\ne', 'a\nc\nx\nd\ne\nf')).toEqual([same('a'), removed('b'), same('c'), added('x'), same('d'), same('e'), added('f')]);
-  });
-
-  it('avant vide : tout ajouté', () => {
-    expect(lineDiff('', 'a\nb')).toEqual([added('a'), added('b')]);
-  });
-
-  it('après vide : tout retiré', () => {
-    expect(lineDiff('a\nb', '')).toEqual([removed('a'), removed('b')]);
-  });
-
-  it('deux textes vides : rien', () => {
-    expect(lineDiff('', '')).toEqual([]);
-  });
-
-  it('CRLF d\'un côté, LF de l\'autre : les mêmes lignes', () => {
-    expect(lineDiff('a\r\nb', 'a\nb')).toEqual([same('a'), same('b')]);
+  it.each([
+    ['textes égaux : toutes les lignes gardées', 'a\nb', 'a\nb', [same('a'), same('b')]],
+    ['ligne ajoutée : à sa place, le reste gardé', 'a\nc', 'a\nb\nc', [same('a'), added('b'), same('c')]],
+    ['ligne retirée : à sa place, le reste gardé', 'a\nb\nc', 'a\nc', [same('a'), removed('b'), same('c')]],
+    ['ligne changée : l\'ancienne retirée, puis la nouvelle ajoutée', 'a\nb\nc', 'a\nB\nc', [same('a'), removed('b'), added('B'), same('c')]],
+    ['changements épars : le plus de lignes gardées possible', 'a\nb\nc\nd\ne', 'a\nc\nx\nd\ne\nf',
+      [same('a'), removed('b'), same('c'), added('x'), same('d'), same('e'), added('f')]],
+    ['avant vide : tout ajouté', '', 'a\nb', [added('a'), added('b')]],
+    ['après vide : tout retiré', 'a\nb', '', [removed('a'), removed('b')]],
+    ['deux textes vides : rien', '', '', []],
+    ['CRLF d\'un côté, LF de l\'autre : les mêmes lignes', 'a\r\nb', 'a\nb', [same('a'), same('b')]],
+  ])('%s', (_name, before, after, want) => {
+    expect(lineDiff(before, after)).toEqual(want);
   });
 
   it('les deux textes se relisent dans le diff', () => {

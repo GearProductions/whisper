@@ -122,46 +122,29 @@ describe('à l’ajout : copié dans le dossier du projet, l’original intact',
 });
 
 posix('à l’ajout : un lien n’est jamais suivi', () => {
-  it('un lien vers un fichier, seul : sa cible n’est pas copiée', async () => {
-    fs.symlinkSync(secret, path.join(drops, 'lien.md'));
-    const { addArtifacts } = await import('app/controllers');
-
-    const r = await addArtifacts(await agentOf('a1'), [path.join(drops, 'lien.md')]);
-
-    // refusé
-    expect(r.ok).toBe(false);
-    // la cible n'est pas dans le dossier du projet
-    expect(contents(arts('a1'))).not.toContain(SECRET);
-  });
-
-  it('un lien vers un dossier, seul : son contenu n’est pas copié', async () => {
-    fs.symlinkSync(outside, path.join(drops, 'lien'));
-    const { addArtifacts } = await import('app/controllers');
-
-    const r = await addArtifacts(await agentOf('a1'), [path.join(drops, 'lien')]);
-
-    // refusé
-    expect(r.ok).toBe(false);
-    // le contenu de la cible n'est pas dans le dossier du projet
-    expect(contents(arts('a1'))).not.toContain(SECRET);
-  });
-
   // lstat sur `lien/` suit le lien : ce / de fin ne doit pas le faire entrer.
-  it('un lien vers un dossier, avec un / de fin : son contenu n’est pas copié', async () => {
-    fs.symlinkSync(outside, path.join(drops, 'lien'));
+  it.each([
+    ['un lien vers un fichier, seul : sa cible n’est pas copiée', () => secret, () => path.join(drops, 'lien.md'), ''],
+    ['un lien vers un dossier, seul : son contenu n’est pas copié', () => outside, () => path.join(drops, 'lien'), ''],
+    ['un lien vers un dossier, avec un / de fin : son contenu n’est pas copié', () => outside, () => path.join(drops, 'lien'), path.sep],
+  ])('%s', async (_name, target, link, tail) => {
+    fs.symlinkSync(target(), link());
     const { addArtifacts } = await import('app/controllers');
 
-    const r = await addArtifacts(await agentOf('a1'), [`${path.join(drops, 'lien')}${path.sep}`]);
+    const r = await addArtifacts(await agentOf('a1'), [`${link()}${tail}`]);
 
     // refusé
     expect(r.ok).toBe(false);
-    // le contenu de la cible n'est pas dans le dossier du projet
+    // la cible n'est pas dans le dossier du projet
     expect(contents(arts('a1'))).not.toContain(SECRET);
   });
 
-  it('un lien vers un fichier, dans un dossier : passé, les autres fichiers arrivent', async () => {
+  it.each([
+    ['un lien vers un fichier, dans un dossier : passé, les autres fichiers arrivent', () => secret],
+    ['un lien vers un dossier, dans un dossier : on n’y entre pas', () => outside],
+  ])('%s', async (_name, target) => {
     write(path.join(drops, 'lot', 'a.md'), 'A');
-    fs.symlinkSync(secret, path.join(drops, 'lot', 'lien.md'));
+    fs.symlinkSync(target(), path.join(drops, 'lot', 'lien'));
     const { addArtifacts } = await import('app/controllers');
 
     await addArtifacts(await agentOf('a1'), [path.join(drops, 'lot')]);
@@ -169,19 +152,6 @@ posix('à l’ajout : un lien n’est jamais suivi', () => {
     // témoin : le fichier ordinaire est arrivé
     expect(contents(arts('a1'))).toContain('A');
     // la cible n'est pas dans le dossier du projet
-    expect(contents(arts('a1'))).not.toContain(SECRET);
-  });
-
-  it('un lien vers un dossier, dans un dossier : on n’y entre pas', async () => {
-    write(path.join(drops, 'lot', 'a.md'), 'A');
-    fs.symlinkSync(outside, path.join(drops, 'lot', 'lien'));
-    const { addArtifacts } = await import('app/controllers');
-
-    await addArtifacts(await agentOf('a1'), [path.join(drops, 'lot')]);
-
-    // témoin : le fichier ordinaire est arrivé
-    expect(contents(arts('a1'))).toContain('A');
-    // le contenu de la cible n'est pas dans le dossier du projet
     expect(contents(arts('a1'))).not.toContain(SECRET);
   });
 

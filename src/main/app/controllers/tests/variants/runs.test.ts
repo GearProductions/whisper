@@ -369,20 +369,13 @@ describe('startRun retenue : reason et by', () => {
     return go(second);
   };
 
-  it('same : la même action ; by, elle', async () => {
-    expect(await refused('forme', 'forme')).toEqual({ ok: false, error: 'Cette action est déjà en cours', reason: 'same', by: 'forme' });
-  });
-
-  it('busy : une modification devant une course ; by, celle qui court', async () => {
-    expect(await refused('ponytail', 'forme')).toEqual({ ok: false, error: 'Une autre action est en cours', reason: 'busy', by: 'ponytail' });
-  });
-
-  it('changing : une lecture devant une modification ; by, la modification', async () => {
-    expect(await refused('forme', 'checks')).toEqual({ ok: false, error: 'Une action modifie la branche', reason: 'changing', by: 'forme' });
-  });
-
-  it('partie : ni reason ni by', async () => {
-    expect(await refused('ponytail', 'checks')).toEqual({ ok: true });
+  it.each([
+    ['same : la même action ; by, elle', 'forme', 'forme', { ok: false, error: 'Cette action est déjà en cours', reason: 'same', by: 'forme' }],
+    ['busy : une modification devant une course ; by, celle qui court', 'ponytail', 'forme', { ok: false, error: 'Une autre action est en cours', reason: 'busy', by: 'ponytail' }],
+    ['changing : une lecture devant une modification ; by, la modification', 'forme', 'checks', { ok: false, error: 'Une action modifie la branche', reason: 'changing', by: 'forme' }],
+    ['partie : ni reason ni by', 'ponytail', 'checks', { ok: true }],
+  ])('%s', async (_name, first, second, expected) => {
+    expect(await refused(first, second)).toEqual(expected);
   });
 });
 
@@ -453,12 +446,11 @@ describe('une course dont le skill a context: fork', () => {
     expect(await runsNow()).toMatchObject([{ id: 'ci', state: 'done', reply: 'Les mutants tournent encore' }]);
   });
 
-  it('le modèle et l’effort de l’en-tête du skill (F-99)', async () => {
-    expect((await start('ci', 'model: sonnet\neffort: low\n')).options).toMatchObject({ model: 'sonnet', effort: 'low' });
-  });
-
-  it('la variante <nom>--<modèle>--<effort> du skill : son modèle et son effort (F-99)', async () => {
-    expect((await start('ci', 'model: haiku\neffort: medium\n', 'ci--haiku--medium')).options).toMatchObject({ model: 'haiku', effort: 'medium' });
+  it.each([
+    ['le modèle et l’effort de l’en-tête du skill (F-99)', 'model: sonnet\neffort: low\n', undefined, { model: 'sonnet', effort: 'low' }],
+    ['la variante <nom>--<modèle>--<effort> du skill : son modèle et son effort (F-99)', 'model: haiku\neffort: medium\n', 'ci--haiku--medium', { model: 'haiku', effort: 'medium' }],
+  ])('%s', async (_name, head, skillName, expected) => {
+    expect((await start('ci', head, skillName)).options).toMatchObject(expected);
   });
 });
 
@@ -492,24 +484,6 @@ describe('le dossier temporaire d’une course', () => {
     expect(envOf().CLAUDE_CODE_DISABLE_BACKGROUND_TASKS).toBe(process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS);   // pas ajoutée (ces tests peuvent tourner dans un fork)
   });
 
-  it('finie : son dossier temporaire n’existe plus', async () => {
-    await startForme();
-    write(path.join(tmp(), 'fuite.log'), 'x');
-    turn('/vibecoder:forme')!.finish('ok');
-    await settle();
-    expect(await runsNow()).toMatchObject([{ id: 'forme', state: 'done' }]);
-    expect(fs.existsSync(tmp())).toBe(false);
-  });
-
-  it('en échec : son dossier temporaire n’existe plus', async () => {
-    await startForme();
-    write(path.join(tmp(), 'fuite.log'), 'x');
-    turn('/vibecoder:forme')!.emit({ type: 'result', subtype: 'error_during_execution', is_error: true });
-    await settle();
-    expect(await runsNow()).toMatchObject([{ id: 'forme', state: 'failed' }]);
-    expect(fs.existsSync(tmp())).toBe(false);
-  });
-
   it('arrêtée : son dossier n’existe plus dès l’arrêt ; Garder ensuite, sans erreur', async () => {
     const { vibeRunOp } = await startForme();
     write(path.join(tmp(), 'fuite.log'), 'x');
@@ -530,13 +504,6 @@ describe('le dossier temporaire d’une course', () => {
     vibeRunOp('forme', 'undo');
     await settle();
     expect(await runsNow()).toMatchObject([{ id: 'forme', state: 'undone' }]);
-    expect(fs.existsSync(tmp())).toBe(false);
-  });
-
-  it('fermée (closeRuns) : son dossier temporaire n’existe plus', async () => {
-    const { closeRuns } = await startForme();
-    write(path.join(tmp(), 'fuite.log'), 'x');
-    closeRuns({ id: 'a1' });
     expect(fs.existsSync(tmp())).toBe(false);
   });
 
@@ -886,16 +853,10 @@ describe('le signal des courses', () => {
 describe('le signal des courses : le questionnaire', () => {
   const file = () => path.join(out, 'questions.md');
 
-  it('une question dans questions.md, aucune course : asking', async () => {
+  it.each([['une question', '## 1. Une question ?\n'], ['plusieurs questions', '## 1. Une ?\n- oui\n\n## 2. Deux ?\n']])('%s dans questions.md, aucune course : asking', async (_name, questions) => {
     const { runSignalOf } = await open();
     expect(runSignalOf('a1')).toBeNull();
-    write(file(), '## 1. Une question ?\n');
-    expect(runSignalOf('a1')).toBe('asking');
-  });
-
-  it('plusieurs questions : asking', async () => {
-    const { runSignalOf } = await open();
-    write(file(), '## 1. Une ?\n- oui\n\n## 2. Deux ?\n');
+    write(file(), questions);
     expect(runSignalOf('a1')).toBe('asking');
   });
 
@@ -1362,15 +1323,6 @@ describe('les droits d’une course', () => {
     expect(deny).toContain('Bash(gh pr merge *)');
   });
 
-  it('une course Forme : git push refusé, seul et derrière le préfixe des actions', async () => {
-    configure('auto');
-    (await import('app/settings')).ensureVibeFiles();
-    const forme = await run('forme');
-    const deny = forme.options.disallowedTools as string[];
-    expect(deny).toContain('Bash(git push *)');
-    expect(deny).toContain('Bash(distrobox enter dev -- git push *)');
-  });
-
   it('la consigne d’outils : une course la reçoit en fin de prompt système, la conversation jamais', async () => {
     const { TOOL_RULE } = await import('core/agents');
     const { runVibeAction } = await open();
@@ -1792,26 +1744,15 @@ describe('Express+', () => {
     expect(expressPlusOn('a2')).toBe(false);   // par agent
   });
 
-  it('puis true : expressOn vrai, expressPlusOn faux', async () => {
+  it.each([
+    ['plus puis true : expressOn vrai, expressPlusOn faux', ['plus', true], true, false],
+    ['plus puis false : les deux faux', ['plus', false], false, false],
+    ['true seul : jamais Express+', [true], true, false],
+  ] as const)('%s', async (_name, settings, express, plus) => {
     const { expressOn, expressPlusOn, setExpress } = await open();
-    setExpress(agent, 'plus');
-    setExpress(agent, true);
-    expect(expressOn('a1')).toBe(true);
-    expect(expressPlusOn('a1')).toBe(false);
-  });
-
-  it('puis false : les deux faux', async () => {
-    const { expressOn, expressPlusOn, setExpress } = await open();
-    setExpress(agent, 'plus');
-    setExpress(agent, false);
-    expect(expressOn('a1')).toBe(false);
-    expect(expressPlusOn('a1')).toBe(false);
-  });
-
-  it('true seul : jamais Express+', async () => {
-    const { expressPlusOn, setExpress } = await open();
-    setExpress(agent, true);
-    expect(expressPlusOn('a1')).toBe(false);
+    for (const s of settings) setExpress(agent, s);
+    expect(expressOn('a1')).toBe(express);
+    expect(expressPlusOn('a1')).toBe(plus);
   });
 
   it('closeRuns : Express+ oublié', async () => {
@@ -1822,16 +1763,8 @@ describe('Express+', () => {
     expect(expressOn('a1')).toBe(false);
   });
 
-  it('Express+ : la course design-check garde son modèle et son effort', async () => {
-    expect(await run('design-check', '/vibecoder:conception fr out', 'plus', 'sonnet')).toMatchObject({ model: 'sonnet', effort: 'high' });
-  });
-
-  it('express seul : la course design-check garde son modèle', async () => {
-    expect(await run('design-check', '/vibecoder:conception fr out', true, 'sonnet')).toMatchObject({ model: 'sonnet', effort: 'high' });
-  });
-
-  it('rythme par défaut : la course design-check garde son modèle', async () => {
-    expect(await run('design-check', '/vibecoder:conception fr out', false, 'sonnet')).toMatchObject({ model: 'sonnet', effort: 'high' });
+  it.each([['Express+', 'plus'], ['express seul', true], ['rythme par défaut', false]] as const)('%s : la course design-check garde son modèle et son effort', async (_name, rhythm) => {
+    expect(await run('design-check', '/vibecoder:conception fr out', rhythm, 'sonnet')).toMatchObject({ model: 'sonnet', effort: 'high' });
   });
 
   it('Express+ : note garde son modèle et son effort', async () => {

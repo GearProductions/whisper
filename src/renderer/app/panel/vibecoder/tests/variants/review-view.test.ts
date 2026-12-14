@@ -98,14 +98,6 @@ it('une remarque [toi] : en avant, sans bouton', async () => {
   expect(page.querySelector('button')).toBeNull();
 });
 
-it('quatre remarques [agent] : repliées, « 4 »', async () => {
-  const md = [1, 2, 3, 4].map((n) => `- \`a.ts:L${n}\` [agent] — remarque ${n}`).join('\n');
-  await draw({ outputs: { 'checks.json': checks(pass), 'ponytail.md': out(md) } });
-  const fold = page.querySelector('details')!;
-  expect(fold.querySelector('summary')!.textContent).toBe('4 pour l\'agent');
-  expect(fold.hasAttribute('open')).toBe(false);
-});
-
 it('des remarques [agent] déjà appliquées (ponytail-applied.json, pas plus vieux que ponytail.md) : retirées du compte', async () => {
   const md = [1, 2, 3, 4].map((n) => `- \`a.ts:L${n}\` [agent] — remarque ${n}`).join('\n');
   const applied = (list: string[], time: number) => out(JSON.stringify({ applied: list }), time);
@@ -115,6 +107,7 @@ it('des remarques [agent] déjà appliquées (ponytail-applied.json, pas plus vi
   // un fichier plus vieux que ponytail.md (une revue d'avant) : le compte entier
   await draw({ outputs: { 'checks.json': checks(pass), 'ponytail.md': out(md, 5), 'ponytail-applied.json': applied(['a.ts:L1', 'a.ts:L2'], 4) } });
   expect(page.querySelector('details summary')!.textContent).toBe('4 pour l\'agent');
+  expect(page.querySelector('details')!.hasAttribute('open')).toBe(false);   // repliées
   // tout appliqué : plus de repli
   await draw({ outputs: { 'checks.json': checks(pass), 'ponytail.md': out(md, 5), 'ponytail-applied.json': applied(['a.ts:L1', 'a.ts:L2', 'a.ts:L3', 'a.ts:L4'], 6) } });
   expect(page.querySelector('details')).toBeNull();

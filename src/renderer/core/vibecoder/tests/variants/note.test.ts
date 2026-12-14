@@ -6,6 +6,10 @@ const added = (text: string): DiffLine => ({ kind: 'added', text });
 const removed = (text: string): DiffLine => ({ kind: 'removed', text });
 
 describe('changedLines', () => {
+  it('avec des retraits : les numéros restent ceux du texte actuel, les lignes retirées ne comptent pas', () => {
+    expect([...changedLines(lineDiff('a\nx\ny\nb\nc', 'a\nb\nC\nd'))]).toEqual([2, 3]);
+  });
+
   it('ligne ajoutée ou changée : son numéro dans le texte actuel', () => {
     expect([...changedLines(lineDiff('a\nb\nc', 'a\nB\nc\nd'))]).toEqual([1, 3]);
   });
@@ -20,12 +24,6 @@ describe('changedLines', () => {
 
   it('avant vide : toutes les lignes non vides', () => {
     expect([...changedLines(lineDiff('', '# T\n\n- x'))]).toEqual([0, 2]);
-  });
-});
-
-describe('changedLines avec des retraits', () => {
-  it('les numéros restent ceux du texte actuel, les lignes retirées ne comptent pas', () => {
-    expect([...changedLines(lineDiff('a\nx\ny\nb\nc', 'a\nb\nC\nd'))]).toEqual([2, 3]);
   });
 });
 
@@ -47,12 +45,9 @@ describe('removedGroups', () => {
     expect(removedGroups(lineDiff(before, after))).toEqual(want);
   });
 
-  it('un groupe de lignes vides seules : ignoré (le suivant garde son at)', () => {
+  it('un groupe de lignes vides seules : ignoré (le suivant garde son at), en fin de texte aussi', () => {
     expect(removedGroups(lineDiff('a\n\nb\nx\nc', 'a\nb\nc'))).toEqual([{ at: 2, lines: ['x'] }]);
     expect(removedGroups([removed(''), removed('  '), same('a')])).toEqual([]);
-  });
-
-  it('un groupe de lignes vides seules en fin de texte : ignoré', () => {
     expect(removedGroups([same('a'), removed('')])).toEqual([]);
   });
 

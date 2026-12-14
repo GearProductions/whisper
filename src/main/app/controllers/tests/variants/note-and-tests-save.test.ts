@@ -1,10 +1,7 @@
 // Variants de la note et des tests d'invariants modifiables (note 0.11.0,
 // docs/tickets/feat/0.11.0-editer-invariants-et-note.md) : l'id d'un variant ne se lit pas
-// et n'est pas enregistrable (ni la note ni un test d'invariant) ; le test affiché n'est pas
-// enregistré pendant Ponytail review ni un tour de la conversation.
-// Déplacés tels quels de invariants/note-and-tests-save.test.ts (0.15.0), qui garde le verrou
-// de la note (Écrire la forme, Ponytail review, forme arrêtée, un tour) et celui d'un test
-// pendant Écrire les invariants.
+// et n'est pas enregistrable (ni la note ni un test d'invariant). Le verrou de l'enregistrement
+// pendant une course ou un tour : invariants/note-and-tests-save.test.ts.
 //
 // Sur le vrai principal, par le décor commun (app/tests/harness : Electron et le SDK de Claude
 // Code factices, git réel sur un dépôt d'essai). Ce que la page voit d'un fichier : les
@@ -13,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  click as press, closeAll, fakeClaude, fakeElectron, git, openPanel, profile, repo, repoResources, settle, write, writeConfig,
+  closeAll, fakeClaude, fakeElectron, git, openPanel, profile, repo, repoResources, settle, write, writeConfig,
 } from 'app/tests/harness';
 
 const electron = fakeElectron();
@@ -47,8 +44,6 @@ function testId(rel: string) {
   if (!f) throw new Error(`le relevé ne donne aucun id à ${rel}`);
   return f.id;
 }
-// Les skills (ou premiers mots) des tours en cours.
-const inProgress = () => claude.turns.filter((t) => !t.done).map((t) => t.skill);
 // Le texte d'un fichier du dépôt.
 const onDisk = (rel: string) => fs.readFileSync(path.join(dir, rel), 'utf8');
 
@@ -93,19 +88,6 @@ async function follow(id: unknown) {
   await settle();
 }
 
-// Un clic sur une action de l'écran (Écrire les invariants, Ponytail review…).
-async function click(id: string, args: object = {}) {
-  await press(id, args);
-  await settle();
-}
-
-// Un message envoyé à la conversation par le champ : un tour commence.
-async function ask(text: string) {
-  const { sendDraft } = await import('app/controllers');
-  sendDraft({ text });
-  await settle();
-}
-
 // Enregistrer (Ctrl+S ou le bouton), tel que la page l'envoie ; ce que la page apprend.
 async function save(id: unknown, text: unknown) {
   const { saveCode } = await import('app/controllers');
@@ -138,41 +120,5 @@ describe('un variant n’est ni lu ni enregistré par son id : ce n’est ni la 
     expect(onDisk(VAR)).toBe(VAR_TEXT);
     // la note sur le disque est inchangée
     expect(onDisk(NOTE)).toBe(NOTE_TEXT);
-  });
-});
-
-describe('pas d’enregistrement d’un test pendant une course de l’agent ou un tour : le principal recalcule le verrou, sans se fier à la page', () => {
-  it('un test, pendant Ponytail review (une lecture) : rien n’est écrit, Enregistrer est refusé', async () => {
-    await open();
-    await follow(testId(INV));
-    await click('ponytail');
-
-    const result = await save(testId(INV), 'TEST_ENREGISTRE');
-
-    // témoin : le test est bien affiché
-    expect(texts()).toContain(INV_TEXT);
-    // témoin : la revue travaille
-    expect(inProgress()).toContain('/vibecoder:ponytail');
-    // le test sur le disque est inchangé
-    expect(onDisk(INV)).toBe(INV_TEXT);
-    // la page apprend que rien n'a été enregistré
-    expect(result.ok).toBe(false);
-  });
-
-  it('un test, pendant un tour de la conversation : rien n’est écrit, Enregistrer est refusé', async () => {
-    await open();
-    await follow(testId(INV));
-    await ask('corrige le test');
-
-    const result = await save(testId(INV), 'TEST_ENREGISTRE');
-
-    // témoin : le test est bien affiché
-    expect(texts()).toContain(INV_TEXT);
-    // témoin : le tour de la conversation travaille
-    expect(inProgress()).toContain('corrige');
-    // le test sur le disque est inchangé
-    expect(onDisk(INV)).toBe(INV_TEXT);
-    // la page apprend que rien n'a été enregistré
-    expect(result.ok).toBe(false);
   });
 });

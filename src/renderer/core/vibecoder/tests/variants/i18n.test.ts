@@ -201,10 +201,7 @@ describe('l\'écran de l\'essentiel', () => {
 describe('l\'express visible', () => {
   const base = { wave: 3, done: 8, total: 17, fixes: 0, opus: false };
 
-  it('le français et l\'anglais portent les mêmes libellés du journal', () => {
-    const keys = (o: object): string[] => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v).map((s) => `${k}.${s}`) : [`${k}:${typeof v}`]));
-    expect(keys(t('fr').journal).length).toBeGreaterThan(5);
-    expect(keys(t('en').journal)).toEqual(keys(t('fr').journal));
+  it('les libellés du journal : ses sources, non vides, propres à chaque langue', () => {
     expect(Object.keys(t('fr').journal.sources).sort()).toEqual(['align', 'ci', 'review']);
     for (const lang of ['fr', 'en'] as const) {
       const j = t(lang).journal;

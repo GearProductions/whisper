@@ -5,23 +5,14 @@ const err = { tool_use_id: 'tu1', is_error: true };
 const use = (name: string, input: unknown = {}) => ({ name, input });
 
 describe('denialOf', () => {
-  it('mode qui ne demande jamais : refus', () => {
-    const text = "Permission to use Bash has been denied because Claude Code is running in don't ask mode.";
-    expect(denialOf(err, text, use('Bash', { command: 'rm x' }))).toEqual({ toolUseId: 'tu1', tool: 'Bash', target: 'rm x' });
-  });
-
-  it('règle qui refuse une commande : refus', () => {
-    expect(denialOf(err, 'Permission to use Bash with command x has been denied.', use('Bash', { command: 'x' }))).toMatchObject({ tool: 'Bash', target: 'x' });
-  });
-
-  it('règle de chemin sur Read : refus', () => {
-    const text = '<tool_use_error>File is in a directory that is denied by your permission settings.</tool_use_error>';
-    expect(denialOf(err, text, use('Read', { file_path: '/etc/passwd' }))).toEqual({ toolUseId: 'tu1', tool: 'Read', target: '/etc/passwd' });
-  });
-
-  it('crochet PreToolUse : refus', () => {
-    expect(denialOf(err, 'PreToolUse:Write hook error: hors du projet', use('Write', { file_path: '/x' }))).toMatchObject({ tool: 'Write' });
-    expect(denialOf(err, 'PreToolUse:Glob hook error: hors du projet', use('Glob', { pattern: '*' }))).toMatchObject({ tool: 'Glob', target: '*' });
+  it.each([
+    ['mode qui ne demande jamais', "Permission to use Bash has been denied because Claude Code is running in don't ask mode.", use('Bash', { command: 'rm x' }), { tool: 'Bash', target: 'rm x' }],
+    ['règle qui refuse une commande', 'Permission to use Bash with command x has been denied.', use('Bash', { command: 'x' }), { tool: 'Bash', target: 'x' }],
+    ['règle de chemin sur Read', '<tool_use_error>File is in a directory that is denied by your permission settings.</tool_use_error>', use('Read', { file_path: '/etc/passwd' }), { tool: 'Read', target: '/etc/passwd' }],
+    ['crochet PreToolUse (Write)', 'PreToolUse:Write hook error: hors du projet', use('Write', { file_path: '/x' }), { tool: 'Write', target: '/x' }],
+    ['crochet PreToolUse (Glob)', 'PreToolUse:Glob hook error: hors du projet', use('Glob', { pattern: '*' }), { tool: 'Glob', target: '*' }],
+  ])('%s : refus', (_, text, toolUse, expected) => {
+    expect(denialOf(err, text, toolUse)).toEqual({ toolUseId: 'tu1', ...expected });
   });
 
   it('une erreur qui n’est pas un refus, un résultat sans is_error : null', () => {

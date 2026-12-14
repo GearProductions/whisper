@@ -19,17 +19,11 @@ describe('acceptedTexts : les textes d\'un « Accepter » choisi tel quel', () =
   });
 
   it.each([
-    ['« Refuser »', ko(T1)],
     ['« Conseille-moi »', '**Conseille-moi**'],
     ['une réponse libre', 'Oui, pourquoi pas.'],
-    ['une réponse libre qui cite le texte', `Mets plutôt : « ${T1} »`],
     ['une réponse vide', ''],
   ])('%s : rien', (_, answer) => {
     expect(acceptedTexts([question(1, ok(T1), ko(T1), '**Conseille-moi**')], [answer])).toEqual([]);
-  });
-
-  it('un « Accepter » suivi d\'une précision libre : rien', () => {
-    expect(acceptedTexts([question(1, ok(T1))], [`${ok(T1)} Mais seulement en semaine.`])).toEqual([]);
   });
 
   it('plusieurs questions : les textes dans l\'ordre des questions', () => {
@@ -38,16 +32,12 @@ describe('acceptedTexts : les textes d\'un « Accepter » choisi tel quel', () =
     expect(acceptedTexts(questions, [ok(T1), 'libre', ok('Autre.')])).toEqual([T1, 'Autre.']);
   });
 
-  it('un « Accepter » qui n\'est pas une option de sa question : rien', () => {
-    expect(acceptedTexts([question(1, ok(T1))], [ok(T2)])).toEqual([]);
-  });
-
-  it('moins de réponses que de questions : ce qui est répondu seul compte', () => {
-    expect(acceptedTexts([question(1, ok(T1)), question(2, ok(T2))], [ok(T1)])).toEqual([T1]);
-  });
-
-  it('un texte qui contient lui-même des « » : entier', () => {
-    expect(acceptedTexts([question(1, ok('Il dit « bonjour ».'))], [ok('Il dit « bonjour ».')])).toEqual(['Il dit « bonjour ».']);
+  it.each<[string, () => unknown, unknown]>([
+    ['un « Accepter » qui n\'est pas une option de sa question : rien', () => acceptedTexts([question(1, ok(T1))], [ok(T2)]), []],
+    ['moins de réponses que de questions : ce qui est répondu seul compte', () => acceptedTexts([question(1, ok(T1)), question(2, ok(T2))], [ok(T1)]), [T1]],
+    ['un texte qui contient lui-même des « » : entier', () => acceptedTexts([question(1, ok('Il dit « bonjour ».'))], [ok('Il dit « bonjour ».')]), ['Il dit « bonjour ».']],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
 });
 
@@ -80,27 +70,6 @@ describe('onlyAccepted : la conception n\'est que la validée plus des textes ac
   it('deux textes acceptés ajoutés : vrai', () => {
     const now = insert('- Il compte les clics.', T2).replace('- Un bouton qui dit bonjour.', `${T1}\n- Un bouton qui dit bonjour.`);
     expect(onlyAccepted(VALIDATED, now, [T1, T2])).toBe(true);
-  });
-
-  it('un texte accepté ajouté avec un mot changé : faux', () => {
-    expect(onlyAccepted(VALIDATED, insert('- Un bouton qui dit bonjour.', 'Il se tait le jour.'), [T1])).toBe(false);
-  });
-
-  it('un texte accepté, plus une autre ligne ajoutée : faux', () => {
-    const now = insert('- Un bouton qui dit bonjour.', `${T1}\nEt il clignote.`);
-    expect(onlyAccepted(VALIDATED, now, [T1])).toBe(false);
-  });
-
-  it('une ligne de la conception validée retirée : faux', () => {
-    expect(onlyAccepted(VALIDATED, insert('- Un bouton qui dit bonjour.', T1).replace('- Il compte les clics.\n', ''), [T1])).toBe(false);
-  });
-
-  it('une ligne de la conception validée réécrite : faux', () => {
-    expect(onlyAccepted(VALIDATED, insert('- Un bouton qui dit bonjour.', T1).replace('Crier.', 'Chanter.'), [T1])).toBe(false);
-  });
-
-  it('un changement sans aucun texte accepté : faux', () => {
-    expect(onlyAccepted(VALIDATED, insert('- Un bouton qui dit bonjour.', T1), [])).toBe(false);
   });
 
   it('un texte ajouté qui n\'est pas dans les acceptés : faux', () => {

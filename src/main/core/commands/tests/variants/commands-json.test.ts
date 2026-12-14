@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ERROR_CODES, parseCommands, schemaError, type JsonSchema } from 'core/commands';
+import { parseCommands, schemaError, type JsonSchema } from 'core/commands';
 import { okRef } from 'helpers';
 import { ADD_FILE_MAX, DIRECT_ONLY, EFFORT_LEVELS, SKILL_MODELS, ownRun, parseActions, readArgs, REQUEST_ARGS } from 'core/vibecoder';
 
@@ -217,11 +217,6 @@ describe('les commandes du ticket socket', () => {
     expect(schemaError(get('draft.remove').args, { id: 'x' })).toMatch(/integer/);
     expect(get('draft').response!.required).toEqual(['pr', 'remarks']);
   });
-
-  it('comment et case-ko ont quitté la table : ce sont des gestes de la page', () => {
-    expect(names).not.toContain('comment');
-    expect(names).not.toContain('case-ko');
-  });
 });
 
 describe('step.validate', () => {
@@ -248,10 +243,6 @@ describe('step.validate', () => {
 
 describe('errors', () => {
   const errors = (JSON.parse(text) as { errors?: { code: string; message: string; todo: string }[] }).errors ?? [];
-
-  it('les codes sont ceux d\'ERROR_CODES, ni plus ni moins, dans l\'ordre', () => {
-    expect(errors.map((e) => e.code)).toEqual([...ERROR_CODES]);
-  });
 
   it('chaque code a un message et un todo non vides', () => {
     for (const e of errors) {

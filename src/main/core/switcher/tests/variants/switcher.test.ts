@@ -130,15 +130,6 @@ describe('switcherAgents', () => {
     const en = switcherAgents(c, { state: (id) => sts[id], step: () => null, branch: () => null, question: () => null, view: () => view({ lang: 'en', note: null, questions: [] }) });
     expect(en.map((v) => v.detail)).toEqual(['The agent is done: read its reply', 'The conversation hit an error']);
   });
-
-  it('la question répondue : plus waiting, le détail repart', () => {
-    const c = { agents: [agent('a')] } as unknown as Config;
-    let state = st('asking');
-    const r = { state: () => state, step: () => null, branch: () => null, question: () => 'q ?' };
-    expect(switcherAgents(c, r)[0]).toMatchObject({ activity: 'waiting', detail: 'q ?' });
-    state = st();
-    expect(switcherAgents(c, r)[0]).toMatchObject({ activity: 'idle', detail: null });
-  });
 });
 
 const v = (id: string, activity: AgentView['activity'], detail: string | null = null): AgentView =>
@@ -148,6 +139,7 @@ describe('agentEvents', () => {
   it('un autre agent passe en attente : un événement, sa phrase', () => {
     expect(agentEvents([v('a', 'working')], [v('a', 'waiting', 'q ?')], 's')).toEqual([{ agentId: 'a', detail: 'q ?' }]);
     expect(agentEvents([v('a', 'idle')], [v('a', 'waiting', 'x')], null)).toHaveLength(1);
+    expect(agentEvents([v('a', 'working')], [v('a', 'waiting', 'q')], 's', true)).toHaveLength(1);   // un autre que l'affiché, fenêtre au focus
   });
   it('déjà en attente, une autre phrase : aucun', () => {
     expect(agentEvents([v('a', 'waiting', 'q1')], [v('a', 'waiting', 'q2')], 's')).toEqual([]);
@@ -158,9 +150,6 @@ describe('agentEvents', () => {
     expect(agentEvents(before, after, 's')).toEqual([]);
     expect(agentEvents(before, after, 's', false)).toEqual([{ agentId: 's', detail: 'q' }]);
     expect(agentEvents([v('s', 'waiting', 'q')], after, 's', false)).toEqual([]);
-  });
-  it('un autre agent, fenêtre au focus : un', () => {
-    expect(agentEvents([v('a', 'working')], [v('a', 'waiting', 'q')], 's', true)).toHaveLength(1);
   });
   it('un agent nouveau qui attend : un ; nouveau qui ne fait que travailler : aucun', () => {
     expect(agentEvents([], [v('n', 'waiting', 'ok ?'), v('m', 'working')], 's')).toEqual([{ agentId: 'n', detail: 'ok ?' }]);

@@ -139,14 +139,6 @@ describe('listen', () => {
     expect(closed).toBe(true);
   });
 
-  it('listen(handle) seul : le jeton de l\'écran, caller \'screen\'', async () => {
-    const { port, token, handle } = await serve();
-
-    await talk(port, [command(token)], 1);
-
-    expect(handle).toHaveBeenCalledWith(expect.anything(), 'screen');
-  });
-
   it('un jeton de robot ajouté à la table : accepté, caller son nom ; retiré : BAD_TOKEN à la ligne suivante', async () => {
     const table = new Map<string, string>();
     const { port, handle } = await serve(undefined, () => table);

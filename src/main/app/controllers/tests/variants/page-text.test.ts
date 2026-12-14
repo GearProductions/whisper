@@ -81,21 +81,14 @@ describe('la transcription est rendue à la page, telle que whisper l’a rendue
 });
 
 describe('pas de whisper sur du silence (I-10)', () => {
-  it('un enregistrement muet n’est pas donné à whisper', async () => {
+  it.each([
+    ['muet', mute],
+    ['trop court', tooShort],
+  ])('un enregistrement %s n’est pas donné à whisper', async (_name, audio) => {
     fake.whisperSays = 'texte inventé sur du silence';
     const { transcribe } = await import('app/controllers');
 
-    await transcribe(mute());
-
-    // whisper n'a reçu aucun audio.
-    expect(fake.whisperRuns).toEqual([]);
-  });
-
-  it('un enregistrement trop court n’est pas donné à whisper', async () => {
-    fake.whisperSays = 'texte inventé sur du silence';
-    const { transcribe } = await import('app/controllers');
-
-    await transcribe(tooShort());
+    await transcribe(audio());
 
     // whisper n'a reçu aucun audio.
     expect(fake.whisperRuns).toEqual([]);
