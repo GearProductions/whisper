@@ -88,6 +88,13 @@
  *  Son avancement : Run.progress dès que le fil dit une étape (stage de runProgress : Test, Code, Vérifications, PR),
  *  plus seulement pour l'action modules (total 0 hors modules ; sans étape, aucun) ; relu à chaque message du fil
  *  (onProgress : un TodoWrite ne change ni l'état ni les tâches), avec les tâches comme avant.
+ *  L'appli enchaîne les étapes (note 0.16.0-appli-enchaine-etapes) : une course finie le moteur en route (vibeOn), que
+ *  l'appli, le modèle ou un clic l'ait lancée, ne réveille pas la conversation : son avis de fin est gardé, jamais
+ *  envoyé seul (deliver ne l'envoie pas), même une fois le moteur arrêté à une pause ; takeNotices(agentId): string[] —
+ *  les avis gardés, dans l'ordre, rendus une fois et oubliés (controllers/engine les joint au prochain réveil). Une
+ *  course finie le moteur pas en route : son avis part comme avant (I-25). La fin d'une course relève l'agent
+ *  (refreshVibe) : le moteur y prend la suite (controllers/engine) ; au repos, rest relève d'abord, le moteur encore en
+ *  route, et la course qu'il vient de lancer garde le mode on.
  *  Courses, avis, file, mode Vibe et rythme : en mémoire. closeRuns : l'agent oublié.
  *  Une course dont le skill a `context: fork` part sans tâches de fond (forked :
  *  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1, le fork attend ses commandes) ; si une
@@ -104,7 +111,8 @@
  *  lectures, et elles ne le retiennent pas ; startRun reçoit sa définition déjà passée par roleDefs (controllers/vibecoder).
  *  Ne connaît pas : la page, les fenêtres.
  *  Utilisé par : controllers/vibecoder (releaseWaits), controllers/agents,
- *  controllers/module-code, controllers/commands (runOp, runEnd, queuedOf), menus/agent-menus. */
+ *  controllers/module-code, controllers/commands (runOp, runEnd, queuedOf), controllers/engine (takeNotices, vibeOn,
+ *  expressOn, expressPlusOn, releasedPause), menus/agent-menus. */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { RunSignal, SendResult, VibeArgs, VibePause, VibeRunOp, VibeView } from 'shared/bridge';
@@ -515,6 +523,11 @@ function deliver(agent: AgentConfig, cfg: Config) {
   notices.delete(agent.id);
   if (!sendToAgent(agent, { text: queued.join('\n'), images: [] }, cfg).ok) notices.set(agent.id, queued);
   else sending.add(agent.id);
+}
+
+// Les avis de fin gardés le moteur en route, dans l'ordre : rendus une fois, puis oubliés (le prochain réveil, controllers/engine).
+export function takeNotices(_agentId: string): string[] {
+  throw new Error('not implemented');
 }
 
 // Le mode Vibe de l'agent est en cours (le relevé, la bannière) ; arrêté (halted) : non.

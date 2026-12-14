@@ -27,9 +27,21 @@
  *  d'une question (recommended) : la seule de ses réponses proposées marquée « (recommandé » ou « (recommended »
  *  hors du texte cité « … » (`- <réponse> (recommandé: <raison>)`, skill note ; `- **Accepter** (recommandé: <raison>)
  *  — *<où>* : « … »`, skill conception) ; aucune ou plusieurs : pas de recommended ; la réponse garde son texte.
+ *  L'appli enchaîne les étapes (note 0.16.0-appli-enchaine-etapes) : la lecture des fichiers de retour, pour engine.
+ *  returnTags(name: string, text: string): { toi: number; agent: number } — les points étiquetés `[toi]` et `[agent]`
+ *  d'un fichier de retour : align.md, preuve.md, ponytail.md, review.md (chaque titre `##` ou ligne de liste qui commence
+ *  par son étiquette, après sa marque) ; ci.md (ses titres `##` seuls, un par check en échec : la première ligne est
+ *  l'état, ciState) ; checks.json (le detail de chaque contrôle en erreur seulement : un ok ou un avertissement porte
+ *  aussi [agent], il ne compte pas) ; un nom inconnu ou un JSON illisible : { toi: 0, agent: 0 }.
+ *  stayedGreen(md: string, created: string[]): string[] — les lignes « → invariant » (le texte de leur rubrique) dont la
+ *  rubrique [toi] de preuve.md dit qu'un test est resté vert dans un fichier que la branche crée : sa ligne fixe
+ *  `vert : <fichier>` (`en` : `green: <file>`, skill prouver), le fichier parmi created ; un autre [toi] (pas de test,
+ *  rouge sur la copie intacte, aucun mutant qui compte, un fichier d'avant la branche) : absent.
+ *  ciState(md: string): 'ok' | 'ko' | 'pending' | null — l'état que dit la première ligne de ci.md (✓, ✗, ⏳, après son
+ *  étiquette) ; aucun des trois : null.
  *  Ne connaît pas : le disque (textes passés), git, les skills.
- *  Utilisé par : core/vibecoder (journey : proofOf, proofPasses ; self-answers), app/controllers (vibecoder : proofPasses,
- *  worktrees, agents). */
+ *  Utilisé par : core/vibecoder (journey : proofOf, proofPasses ; self-answers ; engine : returnTags, stayedGreen,
+ *  ciState), app/controllers (vibecoder : proofPasses, worktrees, agents). */
 import path from 'node:path';
 import { okRef } from 'helpers';
 import type { ReadingCase, VibeCheck, VibeProof, VibeProofLine, VibeQuestion } from 'shared/bridge';
@@ -200,4 +212,19 @@ export function proofPasses(md: string | null, lines: string[], expressPlus: boo
     const mine = all.filter((r) => norm(r.line) === norm(line));
     return mine.length > 0 && mine.every((r) => ['prouvé', 'proved', 'toi'].includes(r.label ?? ''));
   });
+}
+
+// Les points [toi] et [agent] d'un fichier de retour : voir l'en-tête.
+export function returnTags(_name: string, _text: string): { toi: number; agent: number } {
+  throw new Error('not implemented');
+}
+
+// Les lignes « → invariant » dont un test est resté vert dans un fichier que la branche crée (preuve.md) : voir l'en-tête.
+export function stayedGreen(_md: string, _created: string[]): string[] {
+  throw new Error('not implemented');
+}
+
+// L'état de la CI que dit la première ligne de ci.md : voir l'en-tête.
+export function ciState(_md: string): 'ok' | 'ko' | 'pending' | null {
+  throw new Error('not implemented');
 }

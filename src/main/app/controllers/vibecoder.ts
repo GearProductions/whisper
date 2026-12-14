@@ -288,9 +288,14 @@
  *  modules : la porte de la preuve est proofPasses de core/vibecoder (preuve.md et les lignes « → invariant » du dernier
  *  relevé) ; en Express+ une rubrique [toi] passe, jamais une rubrique absente ni une étiquette inconnue ; hors
  *  d'Express+, 'ok' ou 'none' seulement, comme avant.
+ *  L'appli enchaîne les étapes (note 0.16.0-appli-enchaine-etapes), en créateur : chaque relevé, après pauseVibe, donne
+ *  la main au moteur (engineStep de controllers/engine) ; Reprendre (l'action vibe), quel que soit le geste (l'écran,
+ *  la CLI, la file, drive à la validation de la note) : aucun message à la conversation, startAction rend ok et le mode
+ *  passe en route (vibeStart), le relevé qui suit lance la course suivante ; son gabarit ne part plus qu'avec un réveil
+ *  (controllers/engine). autoStart, le départ commun des lancements seuls, est exporté pour le moteur.
  *  Ne connaît pas : la page (seulement ses canaux), la fenêtre, le jeton du socket.
  *  Utilisé par : app/ipc (runVibeAction, vibeRunOp, draftVibe, dropOnArtifacts), app/menus, controllers/conversation,
- *  controllers/runs, controllers/agents et controllers/module-code
+ *  controllers/engine (autoStart, startAction, validateVibe), controllers/runs, controllers/agents et controllers/module-code
  *  (lastView), controllers/artifacts et controllers/artifact-ops (lastView),
  *  controllers/commands (startAction, runDirect, editDraft, surveyAgent), controllers/agents (surveyQuiet),
  *  controllers/my-prs (fromGh). */
@@ -1052,7 +1057,7 @@ function chain(agent: AgentConfig, view: VibeView, cfg: Config) {
 
 // Le départ commun des trois lancements seuls (chain, decide, drive) : l'action lancée comme un clic, retenue par une course : en
 // file (self : l'envoi seul d'Express+) ; la demande `pending` est effacée si elle est partie, retenue ou refusée autrement que « grisée ».
-function autoStart(agent: AgentConfig, def: ActionDef, args: VibeArgs, view: VibeView, cfg: Config, pending: Set<string>, self?: true) {
+export function autoStart(agent: AgentConfig, def: ActionDef, args: VibeArgs, view: VibeView, cfg: Config, pending: Set<string>, self?: true) {
   const sent = startAction(agent, def, args, view, cfg);
   const held = (sent.reason === 'busy' || sent.reason === 'changing') && sent.by;
   if (held) queueStart(agent, def.id, args, held, self);
