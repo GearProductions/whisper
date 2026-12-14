@@ -336,67 +336,15 @@ describe('dossiers et rattachement : seule la racine d’un worktree du dépôt'
   }
 
   describe('le robot d’une PR dans un worktree', () => {
-    it('un dossier qui n’existe pas : ni question, ni robot', async () => {
-      pr7Card(path.join(root, 'nulle-part'));
-
-      await sync();
-
-      // aucune question
-      expect(electron.dialog.asked).toEqual([]);
-      // aucun agent de plus
-      expect(await agents()).toHaveLength(1);
-    });
-
-    it('le dossier de l’agent du dépôt : ni question, ni robot', async () => {
-      pr7Card(repo);
-
-      await sync();
-
-      // aucune question
-      expect(electron.dialog.asked).toEqual([]);
-      // aucun agent de plus
-      expect(await agents()).toHaveLength(1);
-    });
-
-    it('un sous-dossier du dépôt : ni question, ni robot', async () => {
-      fs.mkdirSync(path.join(repo, 'src'));
-      pr7Card(path.join(repo, 'src'));
-
-      await sync();
-
-      // aucune question
-      expect(electron.dialog.asked).toEqual([]);
-      // aucun agent de plus
-      expect(await agents()).toHaveLength(1);
-    });
-
-    it('un sous-dossier du worktree : ni question, ni robot', async () => {
-      fs.mkdirSync(path.join(worktree, 'src'));
-      pr7Card(path.join(worktree, 'src'));
-
-      await sync();
-
-      // aucune question
-      expect(electron.dialog.asked).toEqual([]);
-      // aucun agent de plus
-      expect(await agents()).toHaveLength(1);
-    });
-
-    it('un fichier du worktree : ni question, ni robot', async () => {
-      write(path.join(worktree, 'a.txt'), 'a');
-      pr7Card(path.join(worktree, 'a.txt'));
-
-      await sync();
-
-      // aucune question
-      expect(electron.dialog.asked).toEqual([]);
-      // aucun agent de plus
-      expect(await agents()).toHaveLength(1);
-    });
-
-    it('un dossier hors de tout dépôt : ni question, ni robot', async () => {
-      fs.mkdirSync(path.join(root, 'vide'));
-      pr7Card(path.join(root, 'vide'));
+    it.each([
+      ['un dossier qui n’existe pas', () => path.join(root, 'nulle-part')],
+      ['le dossier de l’agent du dépôt', () => repo],
+      ['un sous-dossier du dépôt', () => { fs.mkdirSync(path.join(repo, 'src')); return path.join(repo, 'src'); }],
+      ['un sous-dossier du worktree', () => { fs.mkdirSync(path.join(worktree, 'src')); return path.join(worktree, 'src'); }],
+      ['un fichier du worktree', () => { write(path.join(worktree, 'a.txt'), 'a'); return path.join(worktree, 'a.txt'); }],
+      ['un dossier hors de tout dépôt', () => { fs.mkdirSync(path.join(root, 'vide')); return path.join(root, 'vide'); }],
+    ])('%s : ni question, ni robot', async (_name, target) => {
+      pr7Card(target());
 
       await sync();
 
@@ -408,61 +356,15 @@ describe('dossiers et rattachement : seule la racine d’un worktree du dépôt'
   });
 
   describe('Ouvrir un agent ici : l’enfant d’un worktree', () => {
-    it('un dossier qui n’existe pas : ni question, ni enfant', async () => {
-      await openHere(path.join(root, 'nulle-part'));
-
-      // aucune question
-      expect(electron.dialog.asked).toEqual([]);
-      // aucun agent de plus
-      expect(await agents()).toHaveLength(1);
-    });
-
-    it('la copie du parent : ni question, ni enfant', async () => {
-      await openHere(repo);
-
-      // aucune question
-      expect(electron.dialog.asked).toEqual([]);
-      // aucun agent de plus
-      expect(await agents()).toHaveLength(1);
-    });
-
-    it('un sous-dossier du dépôt : ni question, ni enfant', async () => {
-      fs.mkdirSync(path.join(repo, 'src'));
-
-      await openHere(path.join(repo, 'src'));
-
-      // aucune question
-      expect(electron.dialog.asked).toEqual([]);
-      // aucun agent de plus
-      expect(await agents()).toHaveLength(1);
-    });
-
-    it('un sous-dossier du worktree : ni question, ni enfant', async () => {
-      fs.mkdirSync(path.join(worktree, 'src'));
-
-      await openHere(path.join(worktree, 'src'));
-
-      // aucune question
-      expect(electron.dialog.asked).toEqual([]);
-      // aucun agent de plus
-      expect(await agents()).toHaveLength(1);
-    });
-
-    it('un fichier du worktree : ni question, ni enfant', async () => {
-      write(path.join(worktree, 'a.txt'), 'a');
-
-      await openHere(path.join(worktree, 'a.txt'));
-
-      // aucune question
-      expect(electron.dialog.asked).toEqual([]);
-      // aucun agent de plus
-      expect(await agents()).toHaveLength(1);
-    });
-
-    it('un dossier hors de tout dépôt : ni question, ni enfant', async () => {
-      fs.mkdirSync(path.join(root, 'vide'));
-
-      await openHere(path.join(root, 'vide'));
+    it.each([
+      ['un dossier qui n’existe pas', () => path.join(root, 'nulle-part')],
+      ['la copie du parent', () => repo],
+      ['un sous-dossier du dépôt', () => { fs.mkdirSync(path.join(repo, 'src')); return path.join(repo, 'src'); }],
+      ['un sous-dossier du worktree', () => { fs.mkdirSync(path.join(worktree, 'src')); return path.join(worktree, 'src'); }],
+      ['un fichier du worktree', () => { write(path.join(worktree, 'a.txt'), 'a'); return path.join(worktree, 'a.txt'); }],
+      ['un dossier hors de tout dépôt', () => { fs.mkdirSync(path.join(root, 'vide')); return path.join(root, 'vide'); }],
+    ])('%s : ni question, ni enfant', async (_name, target) => {
+      await openHere(target());
 
       // aucune question
       expect(electron.dialog.asked).toEqual([]);
@@ -492,19 +394,12 @@ describe('dossiers et rattachement : seule la racine d’un worktree du dépôt'
       expect(a2.parent).toMatchObject({ id: 'a1' });
     });
 
-    it('un agent sur un sous-dossier d’un worktree du dépôt : jamais enfant', async () => {
-      fs.mkdirSync(path.join(worktree, 'src'));
-      addAgent('a2', path.join(worktree, 'src'));
-
-      const a2 = await familiesSynced();
-
-      // aucun parent
-      expect(a2.parent ?? null).toBeNull();
-    });
-
-    it('un agent sur un sous-dossier de la copie principale : jamais enfant', async () => {
-      fs.mkdirSync(path.join(repo, 'src'));
-      addAgent('a2', path.join(repo, 'src'));
+    it.each([
+      ['un agent sur un sous-dossier d’un worktree du dépôt', () => path.join(worktree, 'src')],
+      ['un agent sur un sous-dossier de la copie principale', () => path.join(repo, 'src')],
+    ])('%s : jamais enfant', async (_name, target) => {
+      fs.mkdirSync(target(), { recursive: true });
+      addAgent('a2', target());
 
       const a2 = await familiesSynced();
 

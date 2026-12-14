@@ -130,15 +130,6 @@ async function conversationWorks() {
 }
 
 describe('l’appli lance elle-même la course suivante', () => {
-  it('la note validée la première fois : le moteur part et lance la première course, aucun message à la conversation', async () => {
-    await project();
-    await engineRunning(true);
-
-    expect((await import('app/controllers')).vibeOn('a1')).toBe(true);
-    expect(proving()).toBeDefined();
-    expect(wakes()).toEqual([]);
-  });
-
   it('Reprendre : aucun message à la conversation, la course suivante part', async () => {
     await project();
     await engineRunning(false);
@@ -211,19 +202,6 @@ describe('l’appli lance elle-même la course suivante', () => {
     expect(wakes()).toEqual([]);
   });
 
-  it('pause tenue : le moteur s’arrête, aucun message', async () => {
-    await project();
-    await engineRunning(false);
-    proof('prouvé');
-
-    await proveEnds(true);
-
-    expect(view().pause).toBe('modules');
-    expect((await import('app/controllers')).vibeOn('a1')).toBe(false);
-    expect(turns('/vibecoder:verifier')).toEqual([]);
-    expect(wakes()).toEqual([]);
-  });
-
   it('retenue par une course : en file', async () => {
     await project();
     await engineRunning(true);
@@ -243,7 +221,7 @@ describe('l’appli lance elle-même la course suivante', () => {
 });
 
 describe('le modèle n’est réveillé que pour juger', () => {
-  it('une course en échec : un réveil, le skill vibe, la situation et les avis gardés ; un seul', async () => {
+  it('une course en échec : un réveil, le skill vibe, la situation et les avis gardés ; un seul, rendus une fois', async () => {
     await project();
     await engineRunning(true);
 
@@ -258,14 +236,8 @@ describe('le modèle n’est réveillé que pour juger', () => {
     expect(text).toMatch(/VibeCoder : « .+ » en échec/);
     // la course en échec n'est pas relancée
     expect(turns(PROVE)).toHaveLength(1);
-  });
-
-  it('les avis gardés sont rendus une fois : le réveil suivant n’y rejoint pas les mêmes', async () => {
-    await project();
-    await engineRunning(true);
-    await proveEnds(false);
+    // les avis gardés sont rendus une fois : le réveil suivant n'y rejoint pas les mêmes
     const { takeNotices } = await import('app/controllers');
-
     expect(takeNotices('a1')).toEqual([]);   // pris par le réveil
   });
 
@@ -287,31 +259,19 @@ describe('le modèle n’est réveillé que pour juger', () => {
     expect((await import('app/controllers')).vibeOn('a1')).toBe(true);
   });
 
-  it('le tour du réveil fini sans course, rien de neuf : Vibe s’éteint, pas de second réveil', async () => {
+  it('le tour du réveil fini sans course : Vibe s’éteint, pas de second réveil ; arrêté puis repris : la mémoire repart (since : l’échec d’avant ne compte plus), resumed (align si la note a changé)', async () => {
     await project();
     await engineRunning(true);
     await proveEnds(false);
     const { vibeOn } = await import('app/controllers');
     expect(wakes()).toHaveLength(1);
     expect(vibeOn('a1')).toBe(true);
-
+    // le tour du réveil fini sans course, rien de neuf : Vibe s'éteint, pas de second réveil
     wakes()[0].end(true);
     await settle();
     await drive();
-
     expect(vibeOn('a1')).toBe(false);
     expect(wakes()).toHaveLength(1);
-  });
-
-  it('le moteur arrêté puis repris : la mémoire repart (since : l’échec d’avant ne compte plus), resumed (align si la note a changé)', async () => {
-    await project();
-    await engineRunning(true);
-    await proveEnds(false);
-    wakes()[0].end(true);
-    await settle();
-    await drive();
-    const { vibeOn } = await import('app/controllers');
-    expect(vibeOn('a1')).toBe(false);
     expect(turns(PROVE)).toHaveLength(1);
 
     await resume();

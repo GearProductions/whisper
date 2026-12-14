@@ -154,7 +154,7 @@ describe('un fichier d’un commit ne se suit qu’en Relire, par son id c<rang>
 });
 
 describe('les versions d’un fichier d’un commit ne se lisent que par git, jamais sur le disque (I-37)', () => {
-  it('son texte au parent du commit et au commit : ceux que git donne', async () => {
+  it('son texte au parent du commit et au commit, à la base de la PR et à sa tête : ceux que git donne', async () => {
     review();
     await open();
 
@@ -164,14 +164,6 @@ describe('les versions d’un fichier d’un commit ne se lisent que par git, ja
     expect(lastCode(commitId('c2', HELLO))?.at?.commit?.before).toBe(gitText(`${c2}^`, HELLO));
     // après : le texte que git donne au commit
     expect(lastCode(commitId('c2', HELLO))?.at?.commit?.after).toBe(gitText(c2, HELLO));
-  });
-
-  it('son texte à la base de la PR et à sa tête : ceux que git donne', async () => {
-    review();
-    await open();
-
-    await follow(commitId('c2', HELLO));
-
     // à la base : le texte que git donne au point de départ de la PR
     expect(lastCode(commitId('c2', HELLO))?.at?.base).toBe(gitText(forkPoint(), HELLO));
     // à la tête : le texte que git donne au dernier commit de la PR

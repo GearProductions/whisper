@@ -130,16 +130,13 @@ describe('actions, runs, procs, logs', () => {
 });
 
 describe('artifacts, draft', () => {
-  it("artifacts : le dossier, fichiers et dossiers par id, sans url ni id du robot", () => {
+  it("artifacts : le dossier, fichiers et dossiers par id, sans url ni id du robot ; relevé vide, un dossier sans chemin et des listes vides", () => {
     expect(artifactsOf(view)).toEqual({
       dir: '/home/u/.config/app/vibecoder-artifacts/k1',
       files: [{ id: 'a0', name: 'doc/spec.md', kind: 'markdown', size: 120, time: 5 }, { id: 'a1', name: 'maquette.png', kind: 'media', size: 9000, time: 6 }],
       folders: [{ id: 'd0', name: 'doc' }, { id: 'd1', name: 'vide' }],
     });
     expect(JSON.stringify(artifactsOf(view))).not.toMatch(/url|truncated|robot-42/);
-  });
-
-  it('artifacts : relevé vide, un dossier sans chemin et des listes vides', () => {
     expect(artifactsOf(empty)).toEqual({ dir: '', files: [], folders: [] });
   });
 
@@ -165,11 +162,8 @@ describe('artifacts, draft', () => {
     expect(invariantsOf(view)).toEqual([]);
   });
 
-  it('draft : la PR suivie et ses remarques', () => {
+  it('draft : la PR suivie et ses remarques ; sans PR, pr null et remarques vides (même si le relevé en garde)', () => {
     expect(draftOf(view)).toEqual({ pr: 7, remarks: [{ id: 1, target: 'src/a.ts:3', text: 'Renomme ça' }, { id: 2, target: 'src/b.ts', text: 'Un test ?' }] });
-  });
-
-  it('draft : sans PR, pr null et remarques vides (même si le relevé en garde)', () => {
     expect(draftOf({ ...view, pr: null })).toEqual({ pr: null, remarks: [] });
     expect(draftOf(empty)).toEqual({ pr: null, remarks: [] });
   });

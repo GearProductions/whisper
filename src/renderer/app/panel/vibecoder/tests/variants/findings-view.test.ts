@@ -79,22 +79,15 @@ it('Ajouter sans rien changer : le constat tel quel, sur sa cible', async () => 
   expect(drafts.at(-1)).toEqual({ add: remark(findingTarget('Nom trompeur'), findingDraft(list[2])) });
 });
 
-it('Annuler, ou aucun clic sur la bulle : rien n\'est ajouté au brouillon', async () => {
+it.each([
+  ['Annuler', () => click(t('fr').commentCancel)],
+  ['la bulle recliquée', () => act(() => { bubbles()[0].click(); })],
+])('%s : la zone se referme, rien n\'est ajouté au brouillon', async (_cas, close) => {
   await fresh();
   await draw();
   const before = drafts.length;
   await act(() => { bubbles()[0].click(); });
-  await click(t('fr').commentCancel);
-  expect(page.querySelector('textarea')).toBeNull();
-  expect(drafts.length).toBe(before);
-});
-
-it('la bulle recliquée : la zone se referme, rien n\'est ajouté', async () => {
-  await fresh();
-  await draw();
-  const before = drafts.length;
-  await act(() => { bubbles()[0].click(); });
-  await act(() => { bubbles()[0].click(); });
+  await close();
   expect(page.querySelector('textarea')).toBeNull();
   expect(drafts.length).toBe(before);
 });

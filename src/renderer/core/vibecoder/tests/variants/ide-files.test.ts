@@ -11,37 +11,20 @@ const wip = mod('b.ts', { touched: true, files: [f('m1/0', 'b.ts')], locked: 'mo
 const todo = mod('c.ts');
 const modules = [done, wip, todo];
 
-describe('moduleState', () => {
-  it('commits : done ; touché : wip ; sinon todo', () => {
-    expect(moduleState(done)).toBe('done');
-    expect(moduleState(wip)).toBe('wip');
-    expect(moduleState(todo)).toBe('todo');
-  });
-});
-
 describe('moduleCounts (note 0.16.0-ecran-essentiel)', () => {
   const committed = (p: string) => mod(p, { touched: true, commits: ['h'], uncommitted: false });
-  it('seize modules commités : seize, seize, seize', () => {
-    const sixteen = Array.from({ length: 16 }, (_, i) => committed(`m${i}.ts`));
-    expect(moduleCounts(sixteen)).toEqual({ total: 16, written: 16, committed: 16 });
-  });
-  it('un module encore au squelette : pas écrit', () => {
-    expect(moduleCounts([mod('a.ts', { touched: true, skeleton: true })])).toEqual({ total: 1, written: 0, committed: 0 });
-    expect(moduleCounts([mod('a.ts')])).toEqual({ total: 1, written: 0, committed: 0 });
-  });
-  it('un module écrit, pas commité : écrit, pas commité', () => {
-    expect(moduleCounts([mod('a.ts', { touched: true, uncommitted: true })])).toEqual({ total: 1, written: 1, committed: 0 });
-    expect(moduleCounts([mod('a.ts', { touched: true })])).toEqual({ total: 1, written: 1, committed: 0 });
-  });
-  it('un module commité puis retouché : écrit, pas commité', () => {
-    expect(moduleCounts([mod('a.ts', { touched: true, commits: ['h'], uncommitted: true })])).toEqual({ total: 1, written: 1, committed: 0 });
-  });
-  it('aucun module : zéro partout', () => {
-    expect(moduleCounts([])).toEqual({ total: 0, written: 0, committed: 0 });
-  });
-  it('un mélange : chacun compté une fois', () => {
-    const mixed = [committed('a.ts'), mod('b.ts', { touched: true }), mod('c.ts'), mod('d.ts', { touched: true, commits: ['h'], uncommitted: true })];
-    expect(moduleCounts(mixed)).toEqual({ total: 4, written: 3, committed: 1 });
+  it.each([
+    ['seize modules commités : seize, seize, seize', Array.from({ length: 16 }, (_, i) => committed(`m${i}.ts`)), { total: 16, written: 16, committed: 16 }],
+    ['un module encore au squelette : pas écrit', [mod('a.ts', { touched: true, skeleton: true })], { total: 1, written: 0, committed: 0 }],
+    ['un module pas touché : pas écrit', [mod('a.ts')], { total: 1, written: 0, committed: 0 }],
+    ['un module écrit, pas commité : écrit, pas commité', [mod('a.ts', { touched: true, uncommitted: true })], { total: 1, written: 1, committed: 0 }],
+    ['un module écrit, uncommitted absent : écrit, pas commité', [mod('a.ts', { touched: true })], { total: 1, written: 1, committed: 0 }],
+    ['un module commité puis retouché : écrit, pas commité', [mod('a.ts', { touched: true, commits: ['h'], uncommitted: true })], { total: 1, written: 1, committed: 0 }],
+    ['aucun module : zéro partout', [], { total: 0, written: 0, committed: 0 }],
+    ['un mélange : chacun compté une fois',
+      [committed('a.ts'), mod('b.ts', { touched: true }), mod('c.ts'), mod('d.ts', { touched: true, commits: ['h'], uncommitted: true })], { total: 4, written: 3, committed: 1 }],
+  ])('%s', (_name, mods, want) => {
+    expect(moduleCounts(mods)).toEqual(want);
   });
 });
 

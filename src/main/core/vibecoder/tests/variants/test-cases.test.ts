@@ -4,25 +4,15 @@ import { blockTexts, caseBlock, caseKeys } from 'shared/test-cases';
 const lines = (text: string) => text.split('\n');
 
 describe('caseKeys : la clé de chaque cas', () => {
-  it('des titres uniques sont pris tels quels', () => {
-    expect(caseKeys(['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
-  });
-
-  it('un double : le premier tel quel, puis « titre n° 2 », « titre n° 3 »', () => {
-    expect(caseKeys(['t', 'u', 't', 't'])).toEqual(['t', 'u', 't n° 2', 't n° 3']);
-  });
-
-  it('chaque titre a son propre compte', () => {
-    expect(caseKeys(['a', 'b', 'a', 'b'])).toEqual(['a', 'b', 'a n° 2', 'b n° 2']);
-  });
-
-  it('un vrai titre « t n° 2 » ne prend pas la clé d\'un double : jamais deux clés égales', () => {
-    expect(caseKeys(['t', 't', 't n° 2'])).toEqual(['t', 't n° 2', 't n° 2 n° 2']);
-    expect(caseKeys(['t n° 2', 't', 't'])).toEqual(['t n° 2', 't', 't n° 3']);
-  });
-
-  it('aucun titre : aucune clé', () => {
-    expect(caseKeys([])).toEqual([]);
+  it.each([
+    ['des titres uniques sont pris tels quels', ['a', 'b', 'c'], ['a', 'b', 'c']],
+    ['un double : le premier tel quel, puis « titre n° 2 », « titre n° 3 »', ['t', 'u', 't', 't'], ['t', 'u', 't n° 2', 't n° 3']],
+    ['chaque titre a son propre compte', ['a', 'b', 'a', 'b'], ['a', 'b', 'a n° 2', 'b n° 2']],
+    ['un vrai titre « t n° 2 » après un double ne prend pas sa clé : jamais deux clés égales', ['t', 't', 't n° 2'], ['t', 't n° 2', 't n° 2 n° 2']],
+    ['un vrai titre « t n° 2 » avant un double ne prend pas sa clé : jamais deux clés égales', ['t n° 2', 't', 't'], ['t n° 2', 't', 't n° 3']],
+    ['aucun titre : aucune clé', [], []],
+  ])('%s', (_, titles, keys) => {
+    expect(caseKeys(titles)).toEqual(keys);
   });
 });
 

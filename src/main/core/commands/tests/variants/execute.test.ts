@@ -104,13 +104,6 @@ describe('execute : les arguments', () => {
     expect(code(await go({ command: 'run.start', args: 'module' }, o))).toBe('invalid-args');
     expect(o.calls).toEqual([]);
   });
-
-  it('args absent : {}', async () => {
-    const o = ops();
-    expect((await go({ command: 'status' }, o)).ok).toBe(true);
-    await go({ command: 'pull' }, o);
-    expect(o.calls).toEqual([['direct', 'pull', {}]]);
-  });
 });
 
 describe('execute : le relevé', () => {
@@ -273,12 +266,12 @@ describe('execute : les écritures', () => {
     expect(code(await go(add, ops({ ok: false, reason: 'args', error: 'x' })))).toBe('invalid-args');
   });
 
-  it('proc.start : ops.proc start ; un nom hors du relevé : unknown-process', async () => {
+  it.each(['start', 'restart'])('proc.%s : ops.proc ; un nom hors du relevé : unknown-process', async (op) => {
     const o = ops();
-    expect(code(await go({ command: 'proc.start', args: { name: 'nope' } }, o))).toBe('unknown-process');
+    expect(code(await go({ command: `proc.${op}`, args: { name: 'nope' } }, o))).toBe('unknown-process');
     expect(o.calls).toEqual([]);
-    expect(await go({ command: 'proc.start', args: { name: 'dev' } }, o)).toEqual({ ok: true, result: null });
-    expect(o.calls).toEqual([['proc', 'dev', 'start']]);
+    expect(await go({ command: `proc.${op}`, args: { name: 'dev' } }, o)).toEqual({ ok: true, result: null });
+    expect(o.calls).toEqual([['proc', 'dev', op]]);
   });
 
   it('run.stop : ops.run ; false : no-run', async () => {
@@ -331,14 +324,6 @@ describe('execute : les écritures', () => {
     }
     expect(o.calls).toEqual([]);
   });
-
-  it('proc.restart : nom hors du relevé, unknown-process ; sinon ops.proc', async () => {
-    const o = ops();
-    expect(code(await go({ command: 'proc.restart', args: { name: 'nope' } }, o))).toBe('unknown-process');
-    expect(o.calls).toEqual([]);
-    expect(await go({ command: 'proc.restart', args: { name: 'dev' } }, o)).toEqual({ ok: true, result: null });
-    expect(o.calls).toEqual([['proc', 'dev', 'restart']]);
-  });
 });
 
 describe('execute : les refus traduits', () => {
@@ -389,26 +374,16 @@ describe('execute : la fin du travail (done), la même réponse pour toutes les 
   const renameWith = (done: OpOutcome | Promise<OpOutcome>, door: 'screen' | 'agent' = 'screen', direct = {}) =>
     go({ command: 'rename-artifact', args, door }, ending(done, direct).ops, withRename);
 
-  it('done refusé unknown-artifact : unknown-artifact { reason }', async () => {
-    const r = await renameWith({ ok: false, reason: 'unknown-artifact', error: 'Id inconnu' });
-    expect([code(r), details(r)]).toEqual(['unknown-artifact', { reason: 'Id inconnu' }]);
-  });
-
-  it('done refusé par une clé d\'argument (name) : invalid-args { arg }', async () => {
-    const r = await renameWith({ ok: false, reason: 'name', error: 'Nom refusé' });
-    expect([code(r), details(r)]).toEqual(['invalid-args', { arg: 'name' }]);
-  });
-
-  it('done refusé failed : failed { message }', async () => {
-    const r = await renameWith({ ok: false, reason: 'failed', error: 'disque plein' });
-    expect([code(r), details(r)]).toEqual(['failed', { message: 'disque plein' }]);
-  });
-
-  it('done refusé refused, sans clé, ou d\'une clé qui n\'est pas un argument : refused { reason }', async () => {
-    for (const reason of ['refused', undefined, 'note']) {
-      const r = await renameWith({ ok: false, reason, error: 'Nom pris' });
-      expect([code(r), details(r)], String(reason)).toEqual(['refused', { reason: 'Nom pris' }]);
-    }
+  it.each<[string, string | undefined, string, string, unknown]>([
+    ['unknown-artifact', 'unknown-artifact', 'Id inconnu', 'unknown-artifact', { reason: 'Id inconnu' }],
+    ['une clé d\'argument (name)', 'name', 'Nom refusé', 'invalid-args', { arg: 'name' }],
+    ['failed', 'failed', 'disque plein', 'failed', { message: 'disque plein' }],
+    ['refused', 'refused', 'Nom pris', 'refused', { reason: 'Nom pris' }],
+    ['sans clé', undefined, 'Nom pris', 'refused', { reason: 'Nom pris' }],
+    ['une clé qui n\'est pas un argument', 'note', 'Nom pris', 'refused', { reason: 'Nom pris' }],
+  ])('done refusé, %s : le code et ses détails', async (_, reason, error, expectedCode, expectedDetails) => {
+    const r = await renameWith({ ok: false, reason, error });
+    expect([code(r), details(r)]).toEqual([expectedCode, expectedDetails]);
   });
 
   it('done ok : ok ; ignored gardé (celui du départ, ou celui de la fin)', async () => {

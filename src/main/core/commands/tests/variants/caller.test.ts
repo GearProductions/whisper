@@ -30,23 +30,15 @@ describe('robotAt', () => {
 });
 
 describe('callerRobot', () => {
-  it('screen : le robot du dossier, porte écran', () => {
-    expect(callerRobot('screen', P('/p2/x'), robots, 'a1', false)).toEqual({ robot: 'a2', door: 'screen' });
-  });
-  it('outside, réglage activé : le robot du dossier, porte agent', () => {
-    expect(callerRobot('outside', P('/p2'), robots, 'a1', true)).toEqual({ robot: 'a2', door: 'agent' });
-  });
-  it('outside, aucun robot ici : robot null', () => {
-    expect(callerRobot('outside', P('/autre'), robots, 'a1', true)).toEqual({ robot: null, door: 'agent' });
-  });
-  it('outside, réglage désactivé : null', () => {
-    expect(callerRobot('outside', P('/p'), robots, 'a1', false)).toBeNull();
-  });
-  it('un robot : lui, même si target désigne un autre robot', () => {
-    expect(callerRobot('a2', P('/p'), robots, 'a1', false)).toEqual({ robot: 'a2', door: 'agent' });
-  });
-  it('un robot retiré : null', () => {
-    expect(callerRobot('a9', P('/p'), robots, 'a1', true)).toBeNull();
+  it.each<[string, string, string, string, boolean, unknown]>([
+    ['screen : le robot du dossier, porte écran', 'screen', '/p2/x', 'a1', false, { robot: 'a2', door: 'screen' }],
+    ['outside, réglage activé : le robot du dossier, porte agent', 'outside', '/p2', 'a1', true, { robot: 'a2', door: 'agent' }],
+    ['outside, aucun robot ici : robot null', 'outside', '/autre', 'a1', true, { robot: null, door: 'agent' }],
+    ['outside, réglage désactivé : null', 'outside', '/p', 'a1', false, null],
+    ['un robot : lui, même si target désigne un autre robot', 'a2', '/p', 'a1', false, { robot: 'a2', door: 'agent' }],
+    ['un robot retiré : null', 'a9', '/p', 'a1', true, null],
+  ])('%s', (_, caller, dir, shown, outside, expected) => {
+    expect(callerRobot(caller, P(dir), robots, shown, outside)).toEqual(expected);
   });
 });
 

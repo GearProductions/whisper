@@ -3,18 +3,14 @@ import { fileParts, filesByDir, moduleCommits } from 'core/vibecoder';
 import type { VibeCommit, VibeModule } from 'technicals/bridge';
 
 describe('fileParts', () => {
-  it('un fichier : son dossier (avec « / ») et son nom', () => {
-    expect(fileParts('main/core/vibecoder/journey.ts')).toEqual({ dir: 'main/core/vibecoder/', name: 'journey.ts' });
-  });
-
-  it('un dossier : son nom garde le « / »', () => {
-    expect(fileParts('main/technicals/git/')).toEqual({ dir: 'main/technicals/', name: 'git/' });
-  });
-
-  it('à la racine : pas de dossier ; espaces du bord retirés', () => {
-    expect(fileParts(' package.json ')).toEqual({ dir: '', name: 'package.json' });
-    expect(fileParts('resources/')).toEqual({ dir: '', name: 'resources/' });
-    expect(fileParts('')).toEqual({ dir: '', name: '' });
+  it.each([
+    ['un fichier : son dossier (avec « / ») et son nom', 'main/core/vibecoder/journey.ts', { dir: 'main/core/vibecoder/', name: 'journey.ts' }],
+    ['un dossier : son nom garde le « / »', 'main/technicals/git/', { dir: 'main/technicals/', name: 'git/' }],
+    ['à la racine : pas de dossier ; espaces du bord retirés', ' package.json ', { dir: '', name: 'package.json' }],
+    ['un dossier à la racine : pas de dossier', 'resources/', { dir: '', name: 'resources/' }],
+    ['vide : rien', '', { dir: '', name: '' }],
+  ])('%s', (_name, path, want) => {
+    expect(fileParts(path)).toEqual(want);
   });
 });
 

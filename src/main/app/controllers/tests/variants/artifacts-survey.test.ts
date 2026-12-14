@@ -48,7 +48,7 @@ afterEach(closeAll);
 const open = () => openPanel('a1');
 
 describe('afficher un artefact : par son id dans le dernier relevé, rien hors du dossier du projet (I-37)', () => {
-  it('le relevé liste les artefacts sans leur texte', async () => {
+  it('le relevé liste les artefacts sans leur texte ; un fichier des sorties n’est pas un artefact', async () => {
     await open();
 
     const sent = JSON.stringify(survey());
@@ -57,13 +57,6 @@ describe('afficher un artefact : par son id dans le dernier relevé, rien hors d
     expect(names()).toContain('notes.md');
     // son texte n'y est pas
     expect(sent).not.toContain(NOTES);
-  });
-
-  it('un fichier des sorties n’est pas un artefact', async () => {
-    await open();
-
-    // témoin : les artefacts sont bien listés
-    expect(names()).toContain('notes.md');
     // le fichier des sorties n'y est pas
     expect(names()).not.toContain('commit.md');
   });

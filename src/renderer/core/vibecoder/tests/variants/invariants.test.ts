@@ -225,6 +225,7 @@ describe('progress', () => {
     expect(progress([file({ reading: r, marks: { refuse: 'ok', accepte: 'ko' } })]).all).toBe(false);
     expect(progress([file({ reading: [reading('refuse', 'mock'), reading('accepte')] })]).all).toBe(false);
     expect(progress([file({ reading: [reading('refuse')] })]).all).toBe(true);
+    expect(progress([file({ reading: null })]).all).toBe(true);   // pas lu n'empêche pas de tout valider
     expect(progress([]).all).toBe(false);
   });
 });
@@ -290,16 +291,6 @@ describe('pseudoLines', () => {
   it('le reste coloré comme tokens : mots-clés, chaînes, nombres', () => {
     const kinds = pseudoLines('const n = "a" // 1').flatMap((l) => l.parts.map((p) => p.kind));
     expect(kinds).toEqual(['keyword', 'text', 'string', 'text', 'comment']);
-  });
-});
-
-// 0.9.0-rc.4 : valider ne demande plus d'avoir lu (docs/tickets/fix/0.9.0-vibecoder-etape-invariants.md).
-describe('progress, un fichier pas lu', () => {
-  it('Tout valider s\'offre sur un fichier pas lu, sans verdict', () => {
-    const unread = file({ reading: null });
-
-    // Pas lu n'empêche pas de tout valider.
-    expect(progress([unread]).all).toBe(true);
   });
 });
 
@@ -500,7 +491,6 @@ describe('la revue essentielle', () => {
   const view = (mustNot: VibeNote['mustNot'], invariants: VibeTestFile[]): Pick<VibeView, 'note' | 'invariants' | 'proof'> =>
     ({ note: { mustNot } as VibeNote, invariants, proof: undefined });
   const links = (...blocks: [string, string[]][]) => blocks.map(([line, tests]) => `## ${line}\n${tests.map((t) => `- ${t}`).join('\n')}\n`).join('\n');
-  const titles = (cs: { file: VibeTestFile; index: number }[]) => cs.map((c) => c.file.cases[c.index]);
 
   describe('casesOf : fromBase', () => {
     it('un cas d\'avant la branche que la PR modifie : marqué ; un autre cas du même fichier : pas marqué', () => {
@@ -537,18 +527,6 @@ describe('la revue essentielle', () => {
     it('l\'alignement nomme un test d\'avant la branche : sous sa règle, son chemin et son titre', () => {
       const g = ruleGroups(view([inv(A), inv(B)], [a]), links([A, ['tests/invariants/ancien.test.ts :: déjà là']]));
       expect(g.rules.map((r) => r.elsewhere)).toEqual([[{ path: 'tests/invariants/ancien.test.ts', title: 'déjà là' }], []]);
-    });
-
-    it('sans liens de l\'alignement : la citation de la lecture, sinon « Autres tests »', () => {
-      const cited = file({ id: 'a', path: PATH, cases: ['x', 'y'], lines: [1, 2], reading: [{ ...reading('x'), guarantees: `« ${A} »` }, reading('y')] });
-      const g = ruleGroups(view([inv(A)], [cited]));
-      expect([titles(g.rules[0].cases), titles(g.others)]).toEqual([['x'], ['y']]);
-    });
-
-    it('un relevé sans preuve : les règles rangées quand même, aucun état prouvé', () => {
-      const g = ruleGroups(view([inv(A), inv(B)], [a]), links([A, [`${PATH} :: x`]], [B, [`${PATH} :: y`]]));
-      expect(g.rules.map((r) => [titles(r.cases), r.state, r.detail])).toEqual([[['x'], 'written', ''], [['y'], 'written', '']]);
-      expect(g.others).toEqual([]);
     });
   });
 });

@@ -2,20 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { numberedName } from 'helpers';
 
 describe('numberedName', () => {
-  it('n = 1 : le nom tel quel', () => {
-    expect(numberedName('rapport.md', 1)).toBe('rapport.md');
-    expect(numberedName('.env', 1)).toBe('.env');
-  });
-  it('n ≥ 2 : le numéro avant l’extension', () => {
-    expect(numberedName('rapport.md', 2)).toBe('rapport-2.md');
-    expect(numberedName('rapport.md', 10)).toBe('rapport-10.md');
-    expect(numberedName('a', 2)).toBe('a-2');
-  });
-  it('un fichier caché garde tout son nom : .env-2', () => {
-    expect(numberedName('.env', 2)).toBe('.env-2');
-    expect(numberedName('.env.local', 3)).toBe('.env-3.local');
-  });
-  it('plusieurs points : la dernière extension seule', () => {
-    expect(numberedName('archive.tar.gz', 2)).toBe('archive.tar-2.gz');
+  it.each([
+    // n = 1 : le nom tel quel
+    ['rapport.md', 1, 'rapport.md'],
+    ['.env', 1, '.env'],
+    // n ≥ 2 : le numéro avant l’extension
+    ['rapport.md', 2, 'rapport-2.md'],
+    ['rapport.md', 10, 'rapport-10.md'],
+    ['a', 2, 'a-2'],
+    // un fichier caché garde tout son nom : .env-2
+    ['.env', 2, '.env-2'],
+    ['.env.local', 3, '.env-3.local'],
+    // plusieurs points : la dernière extension seule
+    ['archive.tar.gz', 2, 'archive.tar-2.gz'],
+  ])('%s, n = %i : %s', (name, n, expected) => {
+    expect(numberedName(name, n)).toBe(expected);
   });
 });

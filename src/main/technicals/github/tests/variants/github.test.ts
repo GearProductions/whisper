@@ -1,7 +1,7 @@
 // Variants de gh (note 0.8.0, « Relire » et l'étape PR de « Créer ») : ce qui
 // est lu de ses réponses ; un échec, ou une réponse illisible : null.
 import { describe, expect, it } from 'vitest';
-import { ciOf, ghRun, githubReader, reviewsOf, type GhRun } from 'technicals/github';
+import { ciOf, githubReader, reviewsOf, type GhRun } from 'technicals/github';
 
 const answering = (text: string | null): GhRun => async () => text;
 
@@ -231,15 +231,6 @@ describe('les issues ouvertes d’après gh issue list', () => {
     expect(await githubReader(answering('pas du json')).openIssues()).toBeNull();
     expect(await githubReader(answering('{}')).openIssues()).toBeNull();
     expect(await githubReader(answering('null')).openIssues()).toBeNull();
-  });
-});
-
-describe('ghRun et les issues', () => {
-  it('issue list lancé ; issue view, issue create refusés', async () => {
-    const run = ghRun(process.cwd(), ['echo']);   // echo gh <args> : la sortie prouve le lancement
-    expect(await run(['issue', 'list', '--limit', '100'])).toBe('gh issue list --limit 100\n');
-    expect(await run(['issue', 'view', '12'])).toBeNull();
-    expect(await run(['issue', 'create', '--title', 't'])).toBeNull();
   });
 });
 

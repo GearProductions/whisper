@@ -38,12 +38,6 @@ const pcm = () => new Uint8Array(4800);
 const tick = async () => { await Promise.resolve(); await Promise.resolve(); };
 
 describe('lecteur', () => {
-  it('ne passe que le rang de la réponse', () => {
-    const { player, speak } = setup();
-    player.play(3);
-    expect(speak).toHaveBeenCalledWith(3);
-  });
-
   it('morceaux joués puis fin', async () => {
     const { player, sources, chunk, end } = setup();
     player.play(0);

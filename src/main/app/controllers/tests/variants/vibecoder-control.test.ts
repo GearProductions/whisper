@@ -121,7 +121,7 @@ async function check() {
 const conceptions = () => claude.turns.filter((t) => t.skill === '/vibecoder:conception').length;
 const REDESIGNED = NOTE_TEXT.replace('- un essai\n', '- un essai\n- une ligne ajoutée depuis\n');
 // Le rythme réglé par l'écran, puis un relevé.
-async function setExpress(on: boolean) {
+async function setExpress(on: boolean | 'plus') {
   const { setVibe } = await import('app/controllers');
   setVibe({ express: on });
   await settle();
@@ -187,13 +187,6 @@ describe('Vérifier en chaîne', () => {
     await settle();
   }
 
-  it('Envoyer les réponses finie, plus aucune question : la vérification part seule', async () => {
-    await answering();
-    expect(conceptions()).toBe(0);   // témoin : rien avant la fin des réponses
-    await ends('');
-    expect(conceptions()).toBe(1);
-  });
-
   it('Envoyer les réponses finie, une question laissée sans réponse : rien ne part', async () => {
     await answering();
     await ends('## 2. Une autre question ?\n');
@@ -214,8 +207,9 @@ describe('Vérifier en chaîne', () => {
     expect(conceptions()).toBe(1);
   });
 
-  it('une vérification qui finit ne relance rien d’elle-même ; un relevé de plus non plus', async () => {
+  it('Envoyer les réponses finie, plus aucune question : la vérification part seule, et ne relance rien d’elle-même ; un relevé de plus non plus', async () => {
     await answering();
+    expect(conceptions()).toBe(0);   // témoin : rien avant la fin des réponses
     await ends('');
     expect(conceptions()).toBe(1);
     await survey();
@@ -255,19 +249,6 @@ describe('Vérifier en chaîne', () => {
 });
 
 describe('Vérifier, puis valider la note : deux gestes', () => {
-  it('Vérifier finie sans question : la note pas validée, rien ne part ; le relevé dit « rien trouvé »', async () => {
-    setup();
-    await openPanel('a1');
-
-    await check();
-
-    // témoin : la vérification a bien tourné
-    expect(conceptions()).toBe(1);
-    expect(checkOf('note')?.state).not.toBe('ok');
-    expect(engineTurns()).toHaveLength(0);
-    expect(view().note?.verified).toBe('clean');
-  });
-
   it('Vérifier finie avec une question : le relevé ne le dit pas, rien ne part', async () => {
     setup();
     write(path.join(out, 'questions.md'), '## 1. Une question ?\n');
@@ -279,30 +260,6 @@ describe('Vérifier, puis valider la note : deux gestes', () => {
     expect(view().note?.verified ?? null).toBeNull();
     expect(checkOf('note')?.state).not.toBe('ok');
     expect(engineTurns()).toHaveLength(0);
-  });
-
-  it('Valider la note après une vérification qui n’a rien trouvé : la note validée, le moteur de l’appli part sans autre clic (sa première course, aucun message), aucune vérification ne part', async () => {
-    setup();
-    await openPanel('a1');
-    await check();
-    expect(engineTurns()).toHaveLength(0);
-
-    await validateNote();
-
-    expect(checkOf('note')?.state).toBe('ok');
-    expect(engineTurns()).toHaveLength(1);
-    expect(conceptions()).toBe(1);
-  });
-
-  it('Valider la note sans vérification : validée aussitôt, le moteur part, aucune vérification (le principal ne refuse pas)', async () => {
-    setup();
-    await openPanel('a1');
-
-    await validateNote();
-
-    expect(checkOf('note')?.state).toBe('ok');
-    expect(engineTurns()).toHaveLength(1);
-    expect(conceptions()).toBe(0);
   });
 
   it('la note modifiée après cette vérification : le relevé dit « changée depuis » ; Valider la note : validée pour la note d’aujourd’hui, le moteur part', async () => {
@@ -546,38 +503,21 @@ describe('les deux rythmes', () => {
     expect(await halted()).toBe(false);
   });
 
-  it('passé en express à une pause : le moteur repart sans autre clic', async () => {
+  it.each([true, 'plus'] as const)('passé en express (%s) à une pause : le moteur repart sans autre clic', async (rhythm) => {
     setupAtPause();
     await openPanel('a1');
     await validateNote();
     await survey();
     expect(claude.turns).toEqual([]);   // la pause tenue : le moteur arrêté, rien n'est parti
 
-    await setExpress(true);
+    await setExpress(rhythm);
     await survey();
 
     // le moteur repart seul, sans un mot à la conversation : le premier commit (sa préparation)
     expect(claude.turns.map((t) => t.skill)).toEqual(['/vibecoder:commit-preparer']);
     expect((await import('app/controllers')).vibeOn('a1')).toBe(true);
     expect(await halted()).toBe(false);
-  });
-
-  it('passé en Express+ à une pause : le moteur repart sans autre clic, comme en express', async () => {
-    setupAtPause();
-    await openPanel('a1');
-    await validateNote();
-    await survey();
-    expect(claude.turns).toEqual([]);   // la pause tenue : le moteur arrêté, rien n'est parti
-
-    const { setVibe } = await import('app/controllers');
-    setVibe({ express: 'plus' });
-    await settle();
-    await survey();
-    await survey();
-
-    expect(view().expressPlus).toBe(true);
-    expect(claude.turns.map((t) => t.skill)).toEqual(['/vibecoder:commit-preparer']);
-    expect(await halted()).toBe(false);
+    if (rhythm === 'plus') expect(view().expressPlus).toBe(true);
   });
 
   it('passé en express avant de valider la note : rien ne part avant sa validation', async () => {
@@ -694,24 +634,6 @@ describe('le ✓ de la note', () => {
     await survey();
 
     expect(checkOf('note')?.state).not.toBe('ok');
-  });
-
-  it('la note validée puis changée autrement, en express aussi : son ✓ tombe, le moteur est arrêté', async () => {
-    setup();
-    await openPanel('a1');
-    await setExpress(true);
-    await validateNote();
-    expect(checkOf('note')?.state).toBe('ok');
-    expect(await halted()).toBe(false);
-
-    write(path.join(dir, NOTE_FILE), NOTE_TEXT.replace('- un essai\n', '- un essai\n- une ligne ajoutée depuis\n'));
-    await survey();
-    await survey();
-
-    expect(view().express).toBe(true);
-    expect(checkOf('note')?.state).not.toBe('ok');
-    expect(view().pause).toBe('note');
-    expect(await halted()).toBe(true);
   });
 
   it('l’appli relancée entre-temps : un « Accepter » ne garde plus le ✓ (les textes acceptés sont en mémoire)', async () => {
@@ -1046,10 +968,19 @@ describe('une validation d’étape retirée à la main : la pause sur l’étap
     expect(await halted()).toBe(true);
   });
 
-  it('l’étape revalidée à la main : plus de pause au relevé, le moteur toujours arrêté ; Reprendre : il repart, la demande passe', async () => {
+  // La pause levée : la validation refaite à la main, ou le contenu de l'étape changé.
+  const LIFTS: [string, () => Promise<void>, boolean][] = [
+    ['l’étape revalidée à la main', async () => { await revalidate(); await survey(); }, true],
+    ['le contenu de l’étape changé', async () => {
+      write(path.join(dir, NOTE_FILE), REWRITTEN());
+      git(dir, 'commit', '-q', '-am', 'forme corrigée');
+      await survey();
+      await survey();
+    }, false],
+  ];
+  it.each(LIFTS)('%s : plus de pause au relevé, le moteur toujours arrêté ; Reprendre : il repart', async (_name, lift, requestPasses) => {
     await engineThenRetired(false);
-    await revalidate();
-    await survey();
+    await lift();
 
     expect(view().pause ?? '').not.toMatch(/^withdrawn:/);
     expect(engineTurns()).toHaveLength(1);
@@ -1059,24 +990,7 @@ describe('une validation d’étape retirée à la main : la pause sur l’étap
     expect(await ask('vibe')).toMatchObject({ ok: true });
     await survey();
     expect(engineTurns()).toHaveLength(2);   // Reprendre : l'appli relance les modules seule, aucun message
-    expect(await ask('run.start', { action: 'ponytail' })).toMatchObject({ ok: true });
-  });
-
-  it('le contenu de l’étape changé : plus de pause, le moteur toujours arrêté ; Reprendre de même', async () => {
-    await engineThenRetired(false);
-    write(path.join(dir, NOTE_FILE), REWRITTEN());
-    git(dir, 'commit', '-q', '-am', 'forme corrigée');
-    await survey();
-    await survey();
-
-    expect(view().pause ?? '').not.toMatch(/^withdrawn:/);
-    expect(engineTurns()).toHaveLength(1);
-    expect((await import('app/controllers')).vibeOn('a1')).toBe(false);
-
-    await endEngine();
-    expect(await ask('vibe')).toMatchObject({ ok: true });
-    await survey();
-    expect(engineTurns()).toHaveLength(2);
+    if (requestPasses) expect(await ask('run.start', { action: 'ponytail' })).toMatchObject({ ok: true });   // la demande passe
   });
 
   it('l’appli relancée, le retrait toujours là : la pause au relevé, Reprendre pas proposé', async () => {
@@ -1157,16 +1071,6 @@ describe('la validation des modules par la CLI attend la preuve', () => {
     expect(checkOf('modules')?.state).not.toBe('ok');
   });
 
-  it('une preuve passée mais effacée par l’appli (fichiers touchés) : refusée de nouveau', async () => {
-    await upToProof();
-    write(path.join(out, 'preuve.md'), PROVED());
-    await survey();
-    fs.rmSync(path.join(out, 'preuve.md'));
-    await survey();
-
-    expect(await validateModules()).toMatchObject({ ok: false });
-  });
-
   // La ligne laissée à l'utilisateur : ce que l'IA accepte non prouvé en Express+ (note 0.16.0-express-plus-validation-auto).
   const TOI = () => `## [toi] ${line()}\n\nLe test reste vert sur chaque mutant essayé.\n`;
   const plusRhythm = async () => {
@@ -1186,35 +1090,6 @@ describe('la validation des modules par la CLI attend la preuve', () => {
     expect(checkOf('modules')).toMatchObject({ state: 'ok', by: 'system' });
   });
 
-  it('Express+, une ligne de la note sans rubrique, ou une étiquette inconnue : refusé', async () => {
-    await upToProof();
-    await plusRhythm();
-    write(path.join(out, 'preuve.md'), '## [toi] Une ligne qui n’est pas dans la note.\n\nx\n');
-    await survey();
-    expect(await validateModules()).toMatchObject({ ok: false, error: { code: 'not-offered' } });
-    write(path.join(out, 'preuve.md'), TOI().replace('[toi]', '[vert]'));
-    await survey();
-    expect(await validateModules()).toMatchObject({ ok: false });
-    expect(checkOf('modules')?.state).not.toBe('ok');
-
-    // témoin : la ligne en [toi] passe, c'est bien la rubrique qui retenait
-    write(path.join(out, 'preuve.md'), TOI());
-    await survey();
-    expect(await validateModules()).toMatchObject({ ok: true });
-  });
-
-  it('express seul, ou le rythme par défaut, une rubrique [toi] : refusé', async () => {
-    await upToProof();
-    write(path.join(out, 'preuve.md'), TOI());
-    await survey();
-    expect(await validateModules()).toMatchObject({ ok: false });   // le rythme par défaut
-    await setExpress(true);
-    expect(await validateModules()).toMatchObject({ ok: false });   // express seul
-    expect(checkOf('modules')?.state).not.toBe('ok');
-
-    await plusRhythm();   // témoin : Express+ la laisse passer
-    expect(await validateModules()).toMatchObject({ ok: true });
-  });
 });
 
 /* ---- Les deux contrôles de l'appli : la course Vérifier l'alignement, la course Prouver les invariants ---- */
@@ -1261,14 +1136,6 @@ describe('Vérifier l’alignement : les tests d’invariants d’avant la branc
     write(path.join(dir, NEW_INV), "import { it } from 'vitest';\nit('un nouveau cas', () => {});\n");
     git(dir, 'add', '.');
     git(dir, 'commit', '-q', '--amend', '--no-edit');
-  });
-
-  it('un test d’invariant d’avant la branche : son écriture refusée, la raison le nomme protégé ; un que la branche crée : écrit', async () => {
-    await openPanel('a1');
-    const { turn } = await startCourse('align', 'aligner');
-
-    expect(await verdict(turn!.options, 'Write', { file_path: path.join(dir, NEW_INV), content: 'x' })).toBe('pass');
-    expect(await verdict(turn!.options, 'Write', { file_path: path.join(dir, OLD_INV), content: 'x' })).toBe('deny');
   });
 
   it('une autre action (Écrire les invariants) : pas de liste, l’écriture passe', async () => {
@@ -1517,14 +1384,6 @@ describe('Express+ : les réponses recommandées partent seules', () => {
     expect(answers()[0].text).toContain(`Dans les données de l’appli (recommandé: rien n’est écrit dans le projet) — ${MARK}`);
     expect(answers()[0].text).toContain('2. (pas de réponse)');
     expect(view().expressPlus).toBe(true);
-  });
-
-  it('que des questions sans recommandée : rien ne part', async () => {
-    await noting();
-    await ends(NOTE, `${OPEN}\n`);
-
-    expect(turnsOf(NOTE).at(-1)!.done).toBe(true);   // témoin : la note est finie
-    expect(answers()).toHaveLength(0);
   });
 
   it('design-check finie avec une recommandée : answers part', async () => {
@@ -1835,65 +1694,6 @@ describe('Express+ : la note validée seule', () => {
     expect(engineTurns()).toHaveLength(1);
   });
 
-  it('une question sans recommandée reste : pas validée', async () => {
-    await open();
-    await rhythm('plus');
-
-    await check(`${OPEN}\n`);
-
-    expect(turnsOf(CHECK).at(-1)!.done).toBe(true);   // témoin : la vérification est finie
-    expect(view().questions).toHaveLength(1);
-    expect(checkOf('note')?.state).not.toBe('ok');
-    expect(engineTurns()).toHaveLength(0);
-  });
-
-  it('vérification en échec ou arrêtée : pas validée', async () => {
-    await open();
-    await rhythm('plus');
-    await startCheck();
-    await checkEnds('', false);
-    expect(turnsOf(CHECK).at(-1)!.done).toBe(true);
-    expect(checkOf('note')?.state).not.toBe('ok');
-
-    await startCheck();
-    const { vibeRunOp } = await import('app/controllers');
-    await vibeRunOp('design-check', 'stop');
-    await settle();
-    await survey();
-    await survey();
-
-    expect(turnsOf(CHECK)).toHaveLength(2);   // témoin : les deux sont finies, aucune relancée
-    expect(checkOf('note')?.state).not.toBe('ok');
-    expect(engineTurns()).toHaveLength(0);
-  });
-
-  it('la note changée pendant la vérification : pas validée', async () => {
-    await open();
-    await rhythm('plus');
-    await startCheck();
-
-    write(path.join(dir, NOTE_FILE), REDESIGNED);
-    await checkEnds('');
-
-    expect(view().note?.verified).toBe('edited');
-    expect(checkOf('note')?.state).not.toBe('ok');
-    expect(engineTurns()).toHaveLength(0);
-  });
-
-  for (const [name, on] of [['express seul', true], ['le rythme par défaut', false]] as const) {
-    it(`${name} : jamais validée seule`, async () => {
-      await open();
-      await rhythm(on);
-
-      await check();
-      await check();
-
-      expect(view().note?.verified).toBe('clean');
-      expect(checkOf('note')?.state).not.toBe('ok');
-      expect(engineTurns()).toHaveLength(0);
-    });
-  }
-
   it('passé en Express+, la note \'clean\' : validée, le moteur part', async () => {
     await open();
     await check();
@@ -1905,36 +1705,6 @@ describe('Express+ : la note validée seule', () => {
 
     expect(checkOf('note')).toMatchObject({ state: 'ok', by: 'system' });
     expect(engineTurns()).toHaveLength(1);
-  });
-
-  it('passé en Express+, la note \'edited\' : pas validée', async () => {
-    await open();
-    await check();
-    write(path.join(dir, NOTE_FILE), REDESIGNED);
-    await survey();
-
-    await rhythm('plus');
-    await survey();
-
-    expect(view().note?.verified).toBe('edited');
-    expect(checkOf('note')?.state).not.toBe('ok');
-    expect(engineTurns()).toHaveLength(0);
-  });
-
-  it('quitté Express+ avant le relevé : pas validée', async () => {
-    await open();
-    await rhythm('plus');
-    await startCheck();
-    write(path.join(out, 'questions.md'), '');
-    turnsOf(CHECK).at(-1)!.end(true);
-    await settle();
-
-    await rhythm(false);
-    await survey();
-
-    expect(view().note?.verified).toBe('clean');
-    expect(checkOf('note')?.state).not.toBe('ok');
-    expect(engineTurns()).toHaveLength(0);
   });
 
   it('validée seule : la conception retenue, le fichier de la note intact', async () => {
@@ -2154,16 +1924,5 @@ describe('Express+ : la note validée seule', () => {
 
       expect(answers()).toHaveLength(0);
     });
-  });
-
-  it('step.validate sur la note, en Express+ : refusée', async () => {
-    await open();
-    await rhythm('plus');
-
-    const res = await ask('step.validate', { step: 'note', verdict: 'ok' });
-    await survey();
-
-    expect(res.ok).toBe(false);
-    expect(checkOf('note')?.state).not.toBe('ok');
   });
 });

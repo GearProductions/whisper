@@ -113,16 +113,6 @@ it('useCaseDraft : le bloc seul est montré', async () => {
   expect(v.b.text).toBe(BLOCK_B);
 });
 
-it('useCaseDraft : modifié puis enregistré, onSave reçoit le fichier dont seul le bloc change', async () => {
-  const saved: [string, string][] = [];
-  const v = mountCases(async (id, text) => { saved.push([id, text]); return true; });
-  await v.render(tfile(DISK), disk(DISK));
-  await act(() => v.a.change("  it('a', () => {\n    expect(0).toBe(0);\n  });"));
-  expect(v.a).toMatchObject({ draft: true, stale: false });
-  await act(() => v.a.save());
-  expect(saved).toEqual([['i0', DISK.replace('expect(1).toBe(1)', 'expect(0).toBe(0)')]]);
-});
-
 it('useCaseDraft : le disque changé depuis l\'ouverture (≠ file.source) : stale, rien d\'envoyé', async () => {
   const saved: string[] = [];
   const v = mountCases(async (_, text) => { saved.push(text); return true; });

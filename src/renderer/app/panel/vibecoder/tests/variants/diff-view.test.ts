@@ -21,40 +21,19 @@ async function shown(before: string, after: string) {
 const SCRIPT = "const s = '<script>alert(1)</script>';";
 const IMG = 'const v = <img src=x onerror=alert(1) />;';
 
-it('<script> dans une ligne ajoutée', async () => {
-  const page = await shown('const a = 1;', `const a = 1;\n${SCRIPT}`);
+// [cas, avant, après, balise qui ne doit produire aucun élément, texte de la balise]
+it.each([
+  ['<script> dans une ligne ajoutée', 'const a = 1;', `const a = 1;\n${SCRIPT}`, 'script', SCRIPT],
+  ['<img onerror> dans une ligne retirée', `const a = 1;\n${IMG}`, 'const a = 1;', 'img', IMG],
+  // Une ligne inchangée, gardée autour d'un changement.
+  ['<script> dans une ligne gardée autour d’un changement', `${SCRIPT}\nconst a = 1;`, `${SCRIPT}\nconst a = 2;`, 'script', SCRIPT],
+  // Un fichier absent à la référence (at.base ou at.head null) : tout le texte est ajouté.
+  ['<img onerror> dans un fichier absent à la référence', '', IMG, 'img', IMG],
+])('%s', async (_cas, before, after, tag, shownText) => {
+  const page = await shown(before, after);
 
-  // aucun élément script produit
-  expect(page.querySelector('script')).toBeNull();
-  // témoin : la ligne ajoutée est bien affichée, en texte
-  expect(page.textContent).toContain(SCRIPT);
-});
-
-it('<img onerror> dans une ligne retirée', async () => {
-  const page = await shown(`const a = 1;\n${IMG}`, 'const a = 1;');
-
-  // aucun élément img produit
-  expect(page.querySelector('img')).toBeNull();
-  // témoin : la ligne retirée est bien affichée, en texte
-  expect(page.textContent).toContain(IMG);
-});
-
-// Une ligne inchangée, gardée autour d'un changement.
-it('<script> dans une ligne gardée autour d’un changement', async () => {
-  const page = await shown(`${SCRIPT}\nconst a = 1;`, `${SCRIPT}\nconst a = 2;`);
-
-  // aucun élément script produit
-  expect(page.querySelector('script')).toBeNull();
-  // témoin : la ligne gardée est bien affichée, en texte
-  expect(page.textContent).toContain(SCRIPT);
-});
-
-// Un fichier absent à la référence (at.base ou at.head null) : tout le texte est ajouté.
-it('<img onerror> dans un fichier absent à la référence', async () => {
-  const page = await shown('', IMG);
-
-  // aucun élément img produit
-  expect(page.querySelector('img')).toBeNull();
+  // aucun élément produit
+  expect(page.querySelector(tag)).toBeNull();
   // témoin : la ligne est bien affichée, en texte
-  expect(page.textContent).toContain(IMG);
+  expect(page.textContent).toContain(shownText);
 });

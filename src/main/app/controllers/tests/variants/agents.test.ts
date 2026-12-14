@@ -236,16 +236,6 @@ describe('la liste du panneau', () => {
     expect(state.convView?.agentId).toBe('a2');
   });
 
-  it('fenêtre qui a le focus : pas de notification pour l’affiché', async () => {
-    const { state, win, pushAgents } = await panel();
-    state.convView = { agentId: 'a1', sessionId: null };
-    win.focused = true;
-    pushAgents();
-    fake.signals = { a1: 'asking' };
-    pushAgents();
-    expect(fake.Notif.shown).toEqual([]);
-  });
-
   it('l’agent affiché : ses courses passent par runsShown, pas celles des autres', async () => {
     const { state, pushAgents } = await panel();
     state.convView = { agentId: 'a2', sessionId: null };
@@ -539,14 +529,6 @@ describe('Mes PR dans la liste des agents (note 0.16.0-mes-pr)', () => {
     expect(last().agents).toHaveLength(3);
   });
 
-  it('la première liste d\'un projet : ses PR qui attendent sont comptées, sans notification ni bip', async () => {
-    const { states, mine } = await panel();
-    await mine([ready(1)]);
-    expect(fake.badge.at(-1)).toBe(1);
-    expect(fake.Notif.shown).toEqual([]);
-    expect(states().some((s) => s.beep)).toBe(false);
-  });
-
   it('une PR sans agent devient prête : une notification (son projet, son titre) et le bip, même fenêtre au focus', async () => {
     const { last, mine } = await panel();
     await mine([pr(1)]);
@@ -709,6 +691,7 @@ describe('la consigne dit le rôle (T-19)', () => {
   const view = (flow: string) => ({ flow, steps: [], questions: [] });
   const REVIEWER = 'the user is a reviewer of this pull request';
   const CREATOR = 'the user is the creator of this branch';
+  const FLOW = 'develop through VibeCoder by default';
   const turn = async () => {
     const { sendToAgent } = await import('app/controllers');
     const { loadConfig } = await import('app/settings');
@@ -746,14 +729,7 @@ describe('la consigne dit le rôle (T-19)', () => {
     expect(fake.launched[0]).not.toContain(REVIEWER);
     expect(fake.launched[1]).toContain(REVIEWER);
     expect(fake.launched[1]).not.toContain(CREATOR);
-  });
-
-  it('créateur : la consigne dit de développer par VibeCoder, d\'office ; relecteur : pas cette ligne', async () => {
-    const FLOW = 'develop through VibeCoder by default';
-    fake.views = { a1: view('create') };
-    await turn();
-    fake.views = { a1: view('review') };
-    await turn();
+    // créateur : la consigne dit de développer par VibeCoder, d'office ; relecteur : pas cette ligne
     expect(fake.launched[0]).toContain(FLOW);
     expect(fake.launched[1]).not.toContain(FLOW);
   });

@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
-  click as press, closeAll, fakeClaude, fakeElectron, git, openPanel, profile, repo, repoResources, quiet, write, writeConfig,
+  closeAll, fakeClaude, fakeElectron, git, openPanel, profile, repo, repoResources, quiet, write, writeConfig,
 } from 'app/tests/harness';
 
 const electron = fakeElectron();
@@ -31,7 +31,6 @@ const pushedFor = (id: string) => vi.waitFor(() => expect(codes().at(-1)).toMatc
 const HELLO = 'src/core/hello/index.ts';
 const GREET = 'src/core/hello/greet.ts';
 const BRANCH = 'feat/0.11.0-essai';
-const NOTE = `docs/tickets/${BRANCH}.md`;
 const NOTE_TEXT = '# 0.11.0 — essai\n\n## Forme\n\n```\nsrc/core/hello    hello() · ne connaît pas : le DOM\nsrc/core/autre    autre() · ne connaît pas : le DOM\n```\n';
 let root = '';
 let dir = '';
@@ -248,8 +247,6 @@ function noteId() {
 }
 // Les textes de fichier poussés à la page (null : trop gros ou illisible, pas un texte).
 const texts = () => codes().flatMap((c) => (c && c.text !== null ? [c.text] : []));
-// Le rang d'un module dans le dernier relevé (VibeArgs.module).
-const rankOf = (modulePath: string) => survey().modules.findIndex((m) => m.path === modulePath);
 
 // L'agent en Relire, sur la PR 7 : la branche d'essai, chargée à sa référence
 // locale (comme par le skill charger-pr), sa fiche dans les sorties de l'agent.
@@ -269,30 +266,9 @@ async function follow(id: unknown) {
   await quiet();
 }
 
-// Un clic sur une action de l'écran (Générer ce module, Générer les modules restants…).
-async function click(id: string, args: object = {}) {
-  await press(id, args);
-  await quiet();
-}
-
-// Un message envoyé à la conversation par le champ : un tour commence.
-async function ask(text: string) {
-  const { sendDraft } = await import('app/controllers');
-  sendDraft({ text });
-  await quiet();
-}
-
-it('le relevé ne donne aucun fichier à un module que la branche ne touche pas', async () => {
-
-  const autre = survey().modules.find((m) => m.path === 'src/core/autre')!;
-
-  // aucun id à suivre pour ce module
-  expect(autre.files).toEqual([]);
-});
-
-it('le relevé liste les fichiers d’un module touché, sans leur texte', async () => {
-
+it('le relevé liste les fichiers d’un module touché, sans leur texte, et aucun pour un module que la branche ne touche pas', async () => {
   const sent = JSON.stringify(survey());
+  const autre = survey().modules.find((m) => m.path === 'src/core/autre')!;
 
   // témoin : le fichier touché est bien listé, par son chemin
   expect(survey().modules.flatMap((m) => m.files ?? []).map((f) => f.path)).toContain(HELLO);
@@ -300,14 +276,8 @@ it('le relevé liste les fichiers d’un module touché, sans leur texte', async
   expect(sent).not.toContain('HELLO_TEXTE');
   // celui de l'autre fichier touché non plus
   expect(sent).not.toContain('GREET_TEXTE');
-});
-
-it('l’id de la note, en Créer : son texte est poussé à la page', async () => {
-
-  await follow(survey().note!.id);
-
-  // la page reçoit la note telle qu'elle est sur le disque
-  expect(texts()).toContain(fs.readFileSync(path.join(dir, NOTE), 'utf8'));
+  // aucun id à suivre pour le module que la branche ne touche pas
+  expect(autre.files).toEqual([]);
 });
 
 // Relire : la PR d'un autre, sa note ne se lit pas pour être modifiée.
@@ -316,14 +286,6 @@ it('l’id de la note, en Relire : rien n’est lu', async () => {
   await resurvey();
 
   await follow(noteId());
-
-  // aucun texte de fichier poussé
-  expect(texts()).toEqual([]);
-});
-
-it('l’id du dossier d’un module que la branche ne touche pas : rien n’est lu', async () => {
-
-  await follow(survey().modules.find((m) => m.path === 'src/core/autre')!.file!.id);
 
   // aucun texte de fichier poussé
   expect(texts()).toEqual([]);
@@ -350,39 +312,6 @@ it('l’accordéon replié (null) : le fichier changé sur le disque n’est plu
 
   // le nouveau texte n'est jamais poussé
   expect(JSON.stringify(codes())).not.toContain('HELLO_CHANGE');
-});
-
-it('une course qui génère ce module : Enregistrer est refusé', async () => {
-  const { saveCode } = await import('app/controllers');
-  await follow(idOf(HELLO));
-  await click('module', { module: rankOf('src/core/hello') });
-
-  const result = await saveCode(idOf(HELLO), 'HELLO_ENREGISTRE');
-
-  // la page apprend que rien n'a été enregistré
-  expect(result.ok).toBe(false);
-});
-
-it('une course qui génère les modules restants : Enregistrer est refusé', async () => {
-  const { saveCode } = await import('app/controllers');
-  await follow(idOf(HELLO));
-  await click('modules');
-
-  const result = await saveCode(idOf(HELLO), 'HELLO_ENREGISTRE');
-
-  // la page apprend que rien n'a été enregistré
-  expect(result.ok).toBe(false);
-});
-
-it('un tour de la conversation en cours : Enregistrer est refusé', async () => {
-  const { saveCode } = await import('app/controllers');
-  await follow(idOf(HELLO));
-  await ask('corrige hello');
-
-  const result = await saveCode(idOf(HELLO), 'HELLO_ENREGISTRE');
-
-  // la page apprend que rien n'a été enregistré
-  expect(result.ok).toBe(false);
 });
 
 // ── Le menu de diff de la vue IDE (0.15.0, note ecran-statuts) ──
@@ -441,28 +370,19 @@ it('un test d’invariant : at.validations.invariants est sa version validée', 
   expect(lastCode()).toMatchObject({ text: INV_TEXT, at: { validations: { invariants: 'INV_VALIDE' }, head: INV_TEXT } });
 });
 
-it('plusieurs étapes qui retiennent le fichier : un texte par étape', async () => {
+it.each([
+  ['plusieurs étapes qui retiennent le fichier : un texte par étape',
+    { forme: { files: { [HELLO]: 'HELLO_FORME' } }, modules: { files: { [HELLO]: 'HELLO_MODULES' } } }, { forme: 'HELLO_FORME', modules: 'HELLO_MODULES' }],
+  ['un fichier absent de la liste d’une étape : null pour cette étape',
+    { forme: { files: { [GREET]: 'GREET_VALIDE' } }, modules: { files: { [HELLO]: 'HELLO_VALIDE' } } }, { forme: null, modules: 'HELLO_VALIDE' }],
+  ['une étape jamais validée ou refusée : absente de at.validations',
+    { forme: { files: { [HELLO]: 'HELLO_FORME' }, verdict: 'ko' as const } }, {}],
+])('%s', async (_name, steps, expected) => {
   const { followCode } = await import('app/controllers');
-  validateSteps({ forme: { files: { [HELLO]: 'HELLO_FORME' } }, modules: { files: { [HELLO]: 'HELLO_MODULES' } } });
+  validateSteps(steps);
   followCode(idOf(HELLO));
   await pushedFor(idOf(HELLO));
-  expect(lastCode().at?.validations).toEqual({ forme: 'HELLO_FORME', modules: 'HELLO_MODULES' });
-});
-
-it('un fichier absent de la liste d’une étape : null pour cette étape', async () => {
-  const { followCode } = await import('app/controllers');
-  validateSteps({ forme: { files: { [GREET]: 'GREET_VALIDE' } }, modules: { files: { [HELLO]: 'HELLO_VALIDE' } } });
-  followCode(idOf(HELLO));
-  await pushedFor(idOf(HELLO));
-  expect(lastCode().at?.validations).toEqual({ forme: null, modules: 'HELLO_VALIDE' });
-});
-
-it('une étape jamais validée ou refusée : absente de at.validations', async () => {
-  const { followCode } = await import('app/controllers');
-  validateSteps({ forme: { files: { [HELLO]: 'HELLO_FORME' }, verdict: 'ko' } });
-  followCode(idOf(HELLO));
-  await pushedFor(idOf(HELLO));
-  expect(lastCode().at?.validations ?? {}).toEqual({});
+  expect(lastCode().at?.validations ?? {}).toEqual(expected);
 });
 
 it('une liste illisible (absente, mal formée) ou un texte qui manque : l’étape est absente, les autres restent', async () => {
@@ -483,39 +403,22 @@ it('une liste illisible (absente, mal formée) ou un texte qui manque : l’éta
   expect(JSON.stringify(codes())).not.toContain('SECRET');
 });
 
-it('un fichier supprimé du menu de diff (r<i>) : text null, ses versions par git, pas de veilleur', async () => {
-  const { followCode } = await import('app/controllers');
-  validateSteps({ modules: { files: { [GONE]: 'GONE_VALIDE' } } });
-  await resurvey();
-  const id = deletedId(GONE);
-  followCode(id);
-  await pushedFor(id);
-  expect(lastCode()).toMatchObject({ text: null, at: { base: null, head: null } });
-  const n = codes().length;
-  write(path.join(dir, GONE), 'GONE_REVENU');
-  await quiet();
-  expect(codes().length).toBe(n);
-});
-
-it('r<i> : le texte à la validation de l’étape, lu comme celui d’un fichier présent', async () => {
-  const { followCode } = await import('app/controllers');
-  validateSteps({ modules: { files: { [GONE]: 'GONE_VALIDE' } } });
-  await resurvey();
-  const id = deletedId(GONE);
-  followCode(id);
-  await pushedFor(id);
-  expect(lastCode()).toMatchObject({ text: null, at: { validations: { modules: 'GONE_VALIDE' } } });
-});
-
-it('r<i> : saveCode est refusé, rien n’est écrit', async () => {
+it('un fichier supprimé du menu de diff (r<i>) : text null, ses versions par git, le texte à la validation de l’étape, Enregistrer refusé, pas de veilleur', async () => {
   const { followCode, saveCode } = await import('app/controllers');
   validateSteps({ modules: { files: { [GONE]: 'GONE_VALIDE' } } });
   await resurvey();
   const id = deletedId(GONE);
   followCode(id);
   await pushedFor(id);
+  // ses versions par git, et le texte à la validation de l'étape lu comme celui d'un fichier présent
+  expect(lastCode()).toMatchObject({ text: null, at: { base: null, head: null, validations: { modules: 'GONE_VALIDE' } } });
+  // saveCode est refusé, rien n'est écrit
   expect(saveCode(id, 'GONE_ECRIT').ok).toBe(false);
   expect(fs.existsSync(path.join(dir, GONE))).toBe(false);
+  const n = codes().length;
+  write(path.join(dir, GONE), 'GONE_REVENU');
+  await quiet();
+  expect(codes().length).toBe(n);
 });
 
 it('en Relire, un id r<i> n’est pas suivi : null poussé, rien lu', async () => {

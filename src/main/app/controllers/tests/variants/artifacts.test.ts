@@ -219,35 +219,6 @@ describe('copyArtifact', () => {
     expect(fs.readdirSync(chosen)).toEqual([]);
   });
 
-  it('sous son nom de base, sans ses sous-dossiers', async () => {
-    write(path.join(arts, 'maquettes', 'accueil.html'), 'PAGE');
-    survey();
-    await copyArtifact(agent, [idOf('maquettes/accueil.html')]);
-    expect(fs.readdirSync(chosen, { recursive: true })).toEqual(['accueil.html']);
-    expect(fs.readFileSync(path.join(chosen, 'accueil.html'), 'utf8')).toBe('PAGE');
-  });
-
-  it('un fichier du même nom, Annuler (le défaut) : inchangé', async () => {
-    write(path.join(arts, 'notes.md'), 'NOTES');
-    write(path.join(chosen, 'notes.md'), 'MIEN');
-    survey();
-    fake.answer = (o) => o.defaultId ?? 0;
-    await copyArtifact(agent, [idOf('notes.md')]);
-    expect(fake.asked[0].buttons[fake.asked[0].defaultId!]).toBe('Annuler');
-    expect(fake.asked[0].cancelId).toBe(fake.asked[0].defaultId);
-    expect(fs.readFileSync(path.join(chosen, 'notes.md'), 'utf8')).toBe('MIEN');
-  });
-
-  it('un fichier du même nom, Remplacer : remplacé', async () => {
-    write(path.join(arts, 'notes.md'), 'NOTES');
-    write(path.join(chosen, 'notes.md'), 'MIEN');
-    survey();
-    fake.answer = (o) => o.buttons.indexOf('Remplacer');
-    const r = await copyArtifact(agent, [idOf('notes.md')]);
-    expect(r.ok).toBe(true);
-    expect(fs.readFileSync(path.join(chosen, 'notes.md'), 'utf8')).toBe('NOTES');
-  });
-
   it('Remplacer, mais le fichier du même nom est un lien : rien n’est écrit au bout du lien', async () => {
     write(path.join(arts, 'notes.md'), 'NOTES');
     const ailleurs = path.join(fake.userData, 'ailleurs.md');

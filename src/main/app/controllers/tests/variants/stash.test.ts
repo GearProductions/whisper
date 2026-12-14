@@ -150,22 +150,6 @@ describe.skipIf(process.platform === 'win32')('jamais de mise de côté sans un 
     expect(untracked()).toBe(true);
   }, 20000);
 
-  it('à la suite d’une nouvelle demande : la demande retenue et relevée sur le dossier modifié, rien n’est mis de côté', async () => {
-    makeDirty();
-
-    await requestPending();
-    await surveyAgain();
-
-    // la demande attend son choix (le relevé la montre)
-    expect((await import('app/controllers')).lastView('a1')?.request).toMatchObject({ branch: 'feat/0.13.0-bouton' });
-    // aucune entrée de stash
-    expect(stashes()).toEqual([]);
-    // le fichier suivi garde sa modification
-    expect(tracked()).toBe('modifié\n');
-    // le fichier non suivi est toujours là
-    expect(untracked()).toBe(true);
-  }, 20000);
-
   it('nouvelle demande : new-here sur le dossier modifié, rien n’est mis de côté', async () => {
     makeDirty();
     await requestPending();

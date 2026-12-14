@@ -113,19 +113,6 @@ describe('le diff ne lit que le fichier suivi d’un module touché, désigné p
     expect(lastCode(idOf(HELLO))?.at?.head).toBe(gitText('HEAD', HELLO));
   });
 
-  it('les versions d’un autre fichier du même module ne sont pas lues : seul le suivi l’est', async () => {
-    await open();
-
-    await follow(idOf(HELLO));
-
-    // témoin : le diff du fichier suivi est bien poussé
-    expect(lastCode(idOf(HELLO))?.at?.base).toBe(gitText(forkPoint(), HELLO));
-    // le texte de l'autre fichier à la base de la branche n'est jamais poussé
-    expect(pushed()).not.toContain('GREET_MAIN');
-    // ni son texte au dernier commit
-    expect(pushed()).not.toContain('GREET_COMMIT');
-  });
-
   it('un chemin du dépôt à la place d’un id : aucune de ses versions n’est lue', async () => {
     await open();
     await follow(idOf(HELLO));

@@ -32,35 +32,42 @@ const ctx: MessageContext = { view, out: '/u/vibecoder-out/a1', lang: 'fr', pref
 const review: MessageContext = { ...ctx, view: { ...view, flow: 'review', pr: { number: 12, title: 't', url: '', author: '', base: 'main', head: 'x', body: '', state: 'OPEN' } } };
 const action = (text: string, needs: ActionDef['needs'] = 'none'): ActionDef => (
   { id: 'essai', flow: 'both', step: null, kind: 'send', needs, label: 'Essai', hint: '', text });
-const build = (text: string, args = {}, c = ctx, needs: ActionDef['needs'] = 'none') => buildMessage(action(text, needs), args, c);
+type Args = Parameters<typeof buildMessage>[1];
+const build = (text: string, args: Args = {}, c = ctx, needs: ActionDef['needs'] = 'none') => buildMessage(action(text, needs), args, c);
 
 describe('buildMessage : chaque variable', () => {
-  it('{{text}} : le champ, sans ses blancs autour', () => {
-    expect(build('{{text}}', { text: '  une demande \n' })).toEqual({ text: 'une demande' });
-  });
-
-  it('{{out}} et {{lang}} : le dossier de sorties et la langue', () => {
-    expect(build('{{out}} {{lang}}')).toEqual({ text: '/u/vibecoder-out/a1 fr' });
-  });
-
-  it('{{branch}} et {{base}} : du relevé', () => {
-    expect(build('{{branch}}...{{base}}')).toEqual({ text: 'feat/G2-1-x...origin/main' });
-  });
-
-  it('{{note}} : le chemin de la note', () => {
-    expect(build('{{note}}')).toEqual({ text: 'docs/tickets/feat/G2-1-x.md' });
-  });
-
-  it('{{ref}} en Créer : WORKTREE', () => {
-    expect(build('{{ref}}')).toEqual({ text: 'WORKTREE' });
-  });
-
-  it('{{ref}} en Relire : HEAD, la PR chargée dans le dossier', () => {
-    expect(build('{{ref}}', {}, review)).toEqual({ text: 'HEAD' });
-  });
-
-  it('{{files}} : les tests d\'invariants pas encore lus, chemin@blob', () => {
-    expect(build('{{files}}')).toEqual({ text: `src/core/tests/invariants/a.test.ts@${BLOB}` });
+  const { prefix: _, ...noPrefix } = ctx;
+  const multi = { ...view, modules: [{ path: 'src/core/c.ts', paths: ['src/core/c.ts'], contract: 'c()\nne connaît pas : a\n- un cas', file: null, touched: false, commits: [] }] };
+  const verifier = '/vibecoder:verifier {{lang}} {{out}} {{prefix}}';
+  it.each<[string, string, Args, MessageContext, unknown]>([
+    ['{{text}} : le champ, sans ses blancs autour', '{{text}}', { text: '  une demande \n' }, ctx, { text: 'une demande' }],
+    ['{{out}} et {{lang}} : le dossier de sorties et la langue', '{{out}} {{lang}}', {}, ctx, { text: '/u/vibecoder-out/a1 fr' }],
+    ['{{branch}} et {{base}} : du relevé', '{{branch}}...{{base}}', {}, ctx, { text: 'feat/G2-1-x...origin/main' }],
+    ['{{note}} : le chemin de la note', '{{note}}', {}, ctx, { text: 'docs/tickets/feat/G2-1-x.md' }],
+    ['{{ref}} en Créer : WORKTREE', '{{ref}}', {}, ctx, { text: 'WORKTREE' }],
+    ['{{ref}} en Relire : HEAD, la PR chargée dans le dossier', '{{ref}}', {}, review, { text: 'HEAD' }],
+    ['{{files}} : les tests d\'invariants pas encore lus, chemin@blob', '{{files}}', {}, ctx, { text: `src/core/tests/invariants/a.test.ts@${BLOB}` }],
+    ['{{module}} sans rang : le premier module non touché, avec son contrat', '{{module}}', {}, ctx, { text: 'src/core/b.ts — b() · ne connaît pas : a' }],
+    ['{{module}} : un contrat sur plusieurs lignes part sur une seule (aucun caractère de contrôle dans le message)', '{{module}}', {},
+      { ...ctx, view: multi }, { text: 'src/core/c.ts — c() ne connaît pas : a - un cas' }],
+    ['{{module}} avec un rang : ce module du relevé', '{{module}}', { module: 0 }, ctx, { text: 'src/core/a.ts — a()' }],
+    ['{{commit}} sans commit : WORKTREE', '{{commit}}', {}, ctx, { text: 'WORKTREE' }],
+    ['{{commit}} : un commit du relevé', '{{commit}}', { commit: C1 }, ctx, { text: C1 }],
+    ['{{pr}} : le numéro donné', '{{pr}}', { pr: 7 }, ctx, { text: '7' }],
+    ['{{pr}} sans numéro : la PR du relevé', '{{pr}}', {}, review, { text: '12' }],
+    ['{{answers}} : une réponse par ligne, numérotée ; une vide dit qu\'il n\'y en a pas', '{{answers}}', { answers: ['Une', ' '] }, ctx,
+      { text: '1. Une\n2. (pas de réponse)' }],
+    ['{{answers}} en anglais', '{{answers}}', { answers: [''] }, { ...ctx, lang: 'en' }, { text: '1. (no answer)' }],
+    ['{{verdict}} : approve, comment ou request-changes', '{{verdict}}', { verdict: 'request-changes' }, ctx, { text: 'request-changes' }],
+    ['{{draft}} : une ligne « - [cible] texte » par remarque', '{{draft}}', {}, ctx, { text: '- [note] Trop vague\n- [commit 9fceb02] Hors périmètre' }],
+    ['{{prefix}} : le préfixe donné, en fin de message', verifier, {}, { ...ctx, prefix: 'distrobox enter dev --' },
+      { text: `/vibecoder:verifier fr ${ctx.out} distrobox enter dev --` }],
+    ['{{prefix}} : vide permis', verifier, {}, ctx, { text: `/vibecoder:verifier fr ${ctx.out} ` }],
+    ['{{prefix}} sans préfixe dans le contexte : vide', '[{{prefix}}]', {}, noPrefix, { text: '[]' }],
+    ['{{prefix}} avec un caractère de contrôle : variable', '{{prefix}}', {}, { ...ctx, prefix: 'distrobox\nrm -rf ~' }, { error: 'variable' }],
+    ['{{ lang }} avec des blancs : la même variable', '{{ lang }}', {}, ctx, { text: 'fr' }],
+  ])('%s', (_, template, args, c, expected) => {
+    expect(build(template, args, c)).toEqual(expected);
   });
 
   it('targetModule sans rang : passe les commencés, prend le premier qui n\'a que son squelette', () => {
@@ -69,139 +76,38 @@ describe('buildMessage : chaque variable', () => {
     expect(targetModule({}, [mod('a', true, true), mod('b', true, false), mod('c', false, false)])?.path).toBe('b');
     expect(targetModule({}, [mod('a', true, true)])).toBeUndefined();
   });
-
-  it('{{module}} sans rang : le premier module non touché, avec son contrat', () => {
-    expect(build('{{module}}')).toEqual({ text: 'src/core/b.ts — b() · ne connaît pas : a' });
-  });
-
-  it('{{module}} : un contrat sur plusieurs lignes part sur une seule (aucun caractère de contrôle dans le message)', () => {
-    const multi = { ...view, modules: [{ path: 'src/core/c.ts', paths: ['src/core/c.ts'], contract: 'c()\nne connaît pas : a\n- un cas', file: null, touched: false, commits: [] }] };
-    expect(build('{{module}}', {}, { ...ctx, view: multi })).toEqual({ text: 'src/core/c.ts — c() ne connaît pas : a - un cas' });
-  });
-
-  it('{{module}} avec un rang : ce module du relevé', () => {
-    expect(build('{{module}}', { module: 0 })).toEqual({ text: 'src/core/a.ts — a()' });
-  });
-
-  it('{{commit}} sans commit : WORKTREE', () => {
-    expect(build('{{commit}}')).toEqual({ text: 'WORKTREE' });
-  });
-
-  it('{{commit}} : un commit du relevé', () => {
-    expect(build('{{commit}}', { commit: C1 })).toEqual({ text: C1 });
-  });
-
-  it('{{pr}} : le numéro donné', () => {
-    expect(build('{{pr}}', { pr: 7 })).toEqual({ text: '7' });
-  });
-
-  it('{{pr}} sans numéro : la PR du relevé', () => {
-    expect(build('{{pr}}', {}, review)).toEqual({ text: '12' });
-  });
-
-  it('{{answers}} : une réponse par ligne, numérotée ; une vide dit qu\'il n\'y en a pas', () => {
-    expect(build('{{answers}}', { answers: ['Une', ' '] })).toEqual({ text: '1. Une\n2. (pas de réponse)' });
-  });
-
-  it('{{answers}} en anglais', () => {
-    expect(build('{{answers}}', { answers: [''] }, { ...ctx, lang: 'en' })).toEqual({ text: '1. (no answer)' });
-  });
-
-  it('{{verdict}} : approve, comment ou request-changes', () => {
-    expect(build('{{verdict}}', { verdict: 'request-changes' })).toEqual({ text: 'request-changes' });
-  });
-
-  it('{{draft}} : une ligne « - [cible] texte » par remarque', () => {
-    expect(build('{{draft}}')).toEqual({ text: '- [note] Trop vague\n- [commit 9fceb02] Hors périmètre' });
-  });
-
-  it('{{prefix}} : le préfixe donné, en fin de message ; vide permis', () => {
-    const verifier = '/vibecoder:verifier {{lang}} {{out}} {{prefix}}';
-    expect(build(verifier, {}, { ...ctx, prefix: 'distrobox enter dev --' })).toEqual({ text: `/vibecoder:verifier fr ${ctx.out} distrobox enter dev --` });
-    expect(build(verifier)).toEqual({ text: `/vibecoder:verifier fr ${ctx.out} ` });
-  });
-
-  it('{{prefix}} sans préfixe dans le contexte : vide', () => {
-    const { prefix: _, ...sans } = ctx;
-    expect(build('[{{prefix}}]', {}, sans)).toEqual({ text: '[]' });
-  });
-
-  it('{{prefix}} avec un caractère de contrôle : variable', () => {
-    expect(build('{{prefix}}', {}, { ...ctx, prefix: 'distrobox\nrm -rf ~' })).toEqual({ error: 'variable' });
-  });
-
-  it('{{ lang }} avec des blancs : la même variable', () => {
-    expect(build('{{ lang }}')).toEqual({ text: 'fr' });
-  });
 });
 
 describe('buildMessage : ce qui manque refuse l\'action', () => {
-  it('needs text et champ vide : text', () => {
-    expect(build('{{text}}', { text: '   ' }, ctx, 'text')).toEqual({ error: 'text' });
-  });
-
-  it('un champ de plus de 20 000 caractères : text', () => {
-    expect(build('{{text}}', { text: 'x'.repeat(20001) })).toEqual({ error: 'text' });
-  });
-
-  it('{{branch}} sans dépôt : repo', () => {
-    expect(build('{{branch}}', {}, { ...ctx, view: { ...view, repo: null } })).toEqual({ error: 'repo' });
-  });
-
-  it('{{note}} sans note : note', () => {
-    expect(build('{{note}}', {}, { ...ctx, view: { ...view, note: null } })).toEqual({ error: 'note' });
-  });
-
-  it('{{files}} : un test lu dont la lecture est périmée est relu (le moteur le lance sans fichier)', () => {
-    const stale = { ...view, invariants: [{ ...view.invariants[1], stale: true, staleCases: ['y'] }] };
-    expect(build('{{files}}', {}, { ...ctx, view: stale })).toEqual({ text: `src/core/tests/invariants/b.test.ts@${'b'.repeat(40)}` });
-  });
-
-  it('{{files}} : un test lu dont un cas est sauté par la lecture est relu (la lecture à la bonne empreinte, un cas sans ligne)', () => {
-    const skipped = { ...view, invariants: [{ ...view.invariants[1], cases: ['cas a', 'cas b'], reading: [{ title: 'cas a', pseudo: 'p', edges: [], guarantees: 'g', warning: null }] }] };
-    expect(build('{{files}}', {}, { ...ctx, view: skipped })).toEqual({ text: `src/core/tests/invariants/b.test.ts@${'b'.repeat(40)}` });
-  });
-
-  it('{{files}} : un cas périmé (staleCases) est relu, même si stale manque', () => {
-    const stale = { ...view, invariants: [{ ...view.invariants[1], cases: ['cas a'], staleCases: ['cas a'], reading: [{ title: 'cas a', pseudo: 'p', edges: [], guarantees: 'g', warning: null }] }] };
-    expect(build('{{files}}', {}, { ...ctx, view: stale })).toEqual({ text: `src/core/tests/invariants/b.test.ts@${'b'.repeat(40)}` });
-  });
-
-  it('{{files}} quand tout est lu : files', () => {
-    expect(build('{{files}}', {}, { ...ctx, view: { ...view, invariants: view.invariants.slice(1) } })).toEqual({ error: 'files' });
-  });
-
-  it('{{module}} quand tous sont touchés : module', () => {
-    expect(build('{{module}}', {}, { ...ctx, view: { ...view, modules: view.modules.slice(0, 1) } })).toEqual({ error: 'module' });
-  });
-
-  it('{{ref}} en Relire sans PR : pr', () => {
-    expect(build('{{ref}}', {}, { ...review, view: { ...review.view, pr: null } })).toEqual({ error: 'pr' });
-  });
-
-  it('{{pr}} ni donné ni dans le relevé : pr', () => {
-    expect(build('{{pr}}')).toEqual({ error: 'pr' });
-  });
-
-  it('{{answers}} absent : answers', () => {
-    expect(build('{{answers}}')).toEqual({ error: 'answers' });
-  });
-
-  it('{{answers}} : plus de 50 réponses, ou une de plus de 2 000 caractères : answers', () => {
-    expect([build('{{answers}}', { answers: Array(51).fill('a') }), build('{{answers}}', { answers: ['x'.repeat(2001)] })])
-      .toEqual([{ error: 'answers' }, { error: 'answers' }]);
-  });
-
-  it('{{verdict}} inconnu : verdict', () => {
-    expect(build('{{verdict}}', { verdict: 'merge' as never })).toEqual({ error: 'verdict' });
-  });
-
-  it('{{draft}} vide : draft', () => {
-    expect(build('{{draft}}', {}, { ...ctx, view: { ...view, draft: [] } })).toEqual({ error: 'draft' });
-  });
-
-  it('{{quote}} dans un message envoyé : variable', () => {
-    expect(build('À propos de « {{quote}} »')).toEqual({ error: 'variable' });
+  const ABC = 'b'.repeat(40);
+  const ONE_READ = { text: `src/core/tests/invariants/b.test.ts@${ABC}` };
+  const READ = (inv: object) => ({ ...ctx, view: { ...view, invariants: [{ ...view.invariants[1], ...inv }] } });
+  const noPr = { ...review, view: { ...review.view, pr: null } };
+  const withView = (over: object) => ({ ...ctx, view: { ...view, ...over } });
+  const reading = (title: string) => [{ title, pseudo: 'p', edges: [], guarantees: 'g', warning: null }];
+  it.each<[string, string, Args, MessageContext, unknown, ActionDef['needs']?]>([
+    ['needs text et champ vide : text', '{{text}}', { text: '   ' }, ctx, { error: 'text' }, 'text'],
+    ['un champ de plus de 20 000 caractères : text', '{{text}}', { text: 'x'.repeat(20001) }, ctx, { error: 'text' }],
+    ['{{branch}} sans dépôt : repo', '{{branch}}', {}, withView({ repo: null }), { error: 'repo' }],
+    ['{{note}} sans note : note', '{{note}}', {}, withView({ note: null }), { error: 'note' }],
+    ['{{files}} : un test lu dont la lecture est périmée est relu (le moteur le lance sans fichier)', '{{files}}', {},
+      READ({ stale: true, staleCases: ['y'] }), ONE_READ],
+    ['{{files}} : un test lu dont un cas est sauté par la lecture est relu (la lecture à la bonne empreinte, un cas sans ligne)', '{{files}}', {},
+      READ({ cases: ['cas a', 'cas b'], reading: reading('cas a') }), ONE_READ],
+    ['{{files}} : un cas périmé (staleCases) est relu, même si stale manque', '{{files}}', {},
+      READ({ cases: ['cas a'], staleCases: ['cas a'], reading: reading('cas a') }), ONE_READ],
+    ['{{files}} quand tout est lu : files', '{{files}}', {}, withView({ invariants: view.invariants.slice(1) }), { error: 'files' }],
+    ['{{module}} quand tous sont touchés : module', '{{module}}', {}, withView({ modules: view.modules.slice(0, 1) }), { error: 'module' }],
+    ['{{ref}} en Relire sans PR : pr', '{{ref}}', {}, noPr, { error: 'pr' }],
+    ['{{pr}} ni donné ni dans le relevé : pr', '{{pr}}', {}, ctx, { error: 'pr' }],
+    ['{{answers}} absent : answers', '{{answers}}', {}, ctx, { error: 'answers' }],
+    ['{{answers}} : plus de 50 réponses : answers', '{{answers}}', { answers: Array(51).fill('a') }, ctx, { error: 'answers' }],
+    ['{{answers}} : une réponse de plus de 2 000 caractères : answers', '{{answers}}', { answers: ['x'.repeat(2001)] }, ctx, { error: 'answers' }],
+    ['{{verdict}} inconnu : verdict', '{{verdict}}', { verdict: 'merge' as never }, ctx, { error: 'verdict' }],
+    ['{{draft}} vide : draft', '{{draft}}', {}, withView({ draft: [] }), { error: 'draft' }],
+    ['{{quote}} dans un message envoyé : variable', 'À propos de « {{quote}} »', {}, ctx, { error: 'variable' }],
+  ])('%s', (_, template, args, c, expected, needs) => {
+    expect(build(template, args, c, needs)).toEqual(expected);
   });
 });
 
@@ -214,44 +120,22 @@ describe('parseActions : seulement les entrées valides', () => {
     expect(parseActions([entry()])).toEqual([entry()]);
   });
 
-  it('pas un tableau : aucune action', () => {
-    expect(parseActions({ actions: [entry()] })).toEqual([]);
-  });
-
-  it('une étape inconnue : écartée', () => {
-    expect(parseActions([entry({ step: 'deploy' })])).toEqual([]);
-  });
-
-  it('un flow inconnu : écarté', () => {
-    expect(parseActions([entry({ flow: 'all' })])).toEqual([]);
-  });
-
-  it('un kind inconnu : écarté', () => {
-    expect(parseActions([entry({ kind: 'run' })])).toEqual([]);
-  });
-
-  it('un needs inconnu : écarté', () => {
-    expect(parseActions([entry({ needs: 'pr' })])).toEqual([]);
-  });
-
-  it('sans libellé : écartée', () => {
-    expect(parseActions([entry({ label: '' })])).toEqual([]);
-  });
-
-  it('sans gabarit : écartée', () => {
-    expect(parseActions([entry({ text: 42 })])).toEqual([]);
-  });
-
-  it('pas un objet : écartée', () => {
-    expect(parseActions(['note', null])).toEqual([]);
+  it.each([
+    ['pas un tableau', { actions: [entry()] }],
+    ['une étape inconnue', [entry({ step: 'deploy' })]],
+    ['un flow inconnu', [entry({ flow: 'all' })]],
+    ['un kind inconnu', [entry({ kind: 'run' })]],
+    ['un needs inconnu', [entry({ needs: 'pr' })]],
+    ['sans libellé', [entry({ label: '' })]],
+    ['sans gabarit', [entry({ text: 42 })]],
+    ['pas un objet', ['note', null]],
+    ['un « prefill » avec une autre variable que {{quote}}', [entry({ kind: 'prefill', text: 'Voir {{quote}} sur {{branch}}' })]],
+  ])('%s : écarté', (_, input) => {
+    expect(parseActions(input)).toEqual([]);
   });
 
   it('un id déjà vu : la seconde est écartée', () => {
     expect(parseActions([entry(), entry({ label: 'Autre' })]).map((a) => a.label)).toEqual(['Rédiger la note']);
-  });
-
-  it('un « prefill » avec une autre variable que {{quote}} : écarté', () => {
-    expect(parseActions([entry({ kind: 'prefill', text: 'Voir {{quote}} sur {{branch}}' })])).toEqual([]);
   });
 
   it('un « prefill » avec {{quote}} : gardé', () => {
@@ -309,40 +193,18 @@ describe('parseActions sur les actions livrées', () => {
 const skill = (head: string) => `---\nname: x\ndescription: "y"\n${head}\n---\n\n# x\n`;
 
 describe('whoOf : qui travaille, d\'après l\'en-tête du skill', () => {
-  it('haiku, effort faible : le modèle seul', () => {
-    expect(whoOf(skill('context: fork\nmodel: haiku\neffort: low'), 'fr')).toBe('haiku');
-  });
-
-  it('sonnet, effort moyen', () => {
-    expect(whoOf(skill('model: sonnet\neffort: medium'), 'fr')).toBe('sonnet · moyen');
-  });
-
-  it('opus, effort élevé', () => {
-    expect(whoOf(skill('model: opus\neffort: high'), 'fr')).toBe('opus · élevé');
-  });
-
-  it('opus, effort élevé, en anglais', () => {
-    expect(whoOf(skill('model: opus\neffort: high'), 'en')).toBe('opus · high');
-  });
-
-  it('effort max', () => {
-    expect(whoOf(skill('model: opus\neffort: max'), 'fr')).toBe('opus · max');
-  });
-
-  it('un modèle entre guillemets', () => {
-    expect(whoOf(skill('model: "sonnet"'), 'fr')).toBe('sonnet');
-  });
-
-  it('sans modèle : l\'agent', () => {
-    expect(whoOf(skill('disable-model-invocation: true'), 'fr')).toBe('agent');
-  });
-
-  it('sans skill : l\'agent', () => {
-    expect(whoOf(null, 'en')).toBe('agent');
-  });
-
-  it('un model: hors de l\'en-tête ne compte pas', () => {
-    expect(whoOf('# x\n\nmodel: opus\n', 'fr')).toBe('agent');
+  it.each([
+    ['haiku, effort faible : le modèle seul', skill('context: fork\nmodel: haiku\neffort: low'), 'fr', 'haiku'],
+    ['sonnet, effort moyen', skill('model: sonnet\neffort: medium'), 'fr', 'sonnet · moyen'],
+    ['opus, effort élevé', skill('model: opus\neffort: high'), 'fr', 'opus · élevé'],
+    ['opus, effort élevé, en anglais', skill('model: opus\neffort: high'), 'en', 'opus · high'],
+    ['effort max', skill('model: opus\neffort: max'), 'fr', 'opus · max'],
+    ['un modèle entre guillemets', skill('model: "sonnet"'), 'fr', 'sonnet'],
+    ['sans modèle : l\'agent', skill('disable-model-invocation: true'), 'fr', 'agent'],
+    ['sans skill : l\'agent', null, 'en', 'agent'],
+    ['un model: hors de l\'en-tête ne compte pas', '# x\n\nmodel: opus\n', 'fr', 'agent'],
+  ])('%s', (_, md, lang, expected) => {
+    expect(whoOf(md, lang as 'fr' | 'en')).toBe(expected);
   });
 });
 
@@ -400,28 +262,19 @@ describe('buildMessage : un autre modèle que le conseillé', () => {
   const withAction = (models = SKILL_MODELS, model: string | null = 'opus') => ({ ...ctx, view: { ...view, actions: [shown(models, model)] } });
   const RELIRE = '/vibecoder:relire {{lang}} {{out}} {{commit}}';
 
-  it('un autre modèle proposé : la variante du skill', () => {
-    expect(build(RELIRE, { model: 'haiku' }, withAction())).toEqual({ text: '/vibecoder:relire--haiku fr /u/vibecoder-out/a1 WORKTREE' });
-  });
-
-  it('le modèle conseillé : le skill tel quel', () => {
-    expect(build(RELIRE, { model: 'opus' }, withAction())).toEqual({ text: '/vibecoder:relire fr /u/vibecoder-out/a1 WORKTREE' });
-  });
-
-  it('un modèle hors de ceux proposés (fable) : ignoré, le skill tel quel', () => {
-    expect(build(RELIRE, { model: 'fable' }, withAction())).toEqual({ text: '/vibecoder:relire fr /u/vibecoder-out/a1 WORKTREE', ignored: ['model'] });
-  });
-
-  it('une action sans choix de modèle (dans la conversation) : ignoré', () => {
-    expect(build(RELIRE, { model: 'haiku' }, withAction([], null))).toEqual({ text: '/vibecoder:relire fr /u/vibecoder-out/a1 WORKTREE', ignored: ['model'] });
-  });
-
-  it('un modèle qui n\'est pas un texte : ignoré', () => {
-    expect(build(RELIRE, { model: ['haiku'] as never }, withAction())).toEqual({ text: '/vibecoder:relire fr /u/vibecoder-out/a1 WORKTREE', ignored: ['model'] });
-  });
-
-  it('un autre modèle proposé, gabarit sans skill : ignoré', () => {
-    expect(build('{{lang}}', { model: 'haiku' }, withAction())).toEqual({ text: 'fr', ignored: ['model'] });
+  const OUT = '/u/vibecoder-out/a1';
+  it.each([
+    ['un autre modèle proposé : la variante du skill', RELIRE, { model: 'haiku' }, withAction(), { text: `/vibecoder:relire--haiku fr ${OUT} WORKTREE` }],
+    ['le modèle conseillé : le skill tel quel', RELIRE, { model: 'opus' }, withAction(), { text: `/vibecoder:relire fr ${OUT} WORKTREE` }],
+    ['un modèle hors de ceux proposés (fable) : ignoré, le skill tel quel', RELIRE, { model: 'fable' }, withAction(),
+      { text: `/vibecoder:relire fr ${OUT} WORKTREE`, ignored: ['model'] }],
+    ['une action sans choix de modèle (dans la conversation) : ignoré', RELIRE, { model: 'haiku' }, withAction([], null),
+      { text: `/vibecoder:relire fr ${OUT} WORKTREE`, ignored: ['model'] }],
+    ['un modèle qui n\'est pas un texte : ignoré', RELIRE, { model: ['haiku'] as never }, withAction(),
+      { text: `/vibecoder:relire fr ${OUT} WORKTREE`, ignored: ['model'] }],
+    ['un autre modèle proposé, gabarit sans skill : ignoré', '{{lang}}', { model: 'haiku' }, withAction(), { text: 'fr', ignored: ['model'] }],
+  ])('%s', (_, template, args, c, expected) => {
+    expect(build(template, args, c)).toEqual(expected);
   });
 });
 
@@ -433,20 +286,13 @@ describe('buildMessage : l\'effort', () => {
   const withAction = (efforts = EFFORT_LEVELS, model: string | null = 'opus') => ({ ...ctx, view: { ...view, actions: [shown(efforts, model)] } });
   const RELIRE = '/vibecoder:relire {{lang}}';
 
-  it('EFFORT_LEVELS : la liste du menu de l\'agent, sans « par défaut »', () => {
-    expect(EFFORT_LEVELS).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
-  });
-
-  it('un effort proposé : <skill>--<modèle conseillé>--<effort>', () => {
-    expect(build(RELIRE, { effort: 'max' }, withAction())).toEqual({ text: '/vibecoder:relire--opus--max fr' });
-  });
-
-  it('un effort et un autre modèle : <skill>--<modèle choisi>--<effort>', () => {
-    expect(build(RELIRE, { model: 'haiku', effort: 'xhigh' }, withAction())).toEqual({ text: '/vibecoder:relire--haiku--xhigh fr' });
-  });
-
-  it('un effort et un modèle hors des choix : le modèle ignoré, l\'effort sur le conseillé', () => {
-    expect(build(RELIRE, { model: 'fable', effort: 'low' }, withAction())).toEqual({ text: '/vibecoder:relire--opus--low fr', ignored: ['model'] });
+  it.each<[string, () => unknown, unknown]>([
+    ['EFFORT_LEVELS : la liste du menu de l\'agent, sans « par défaut »', () => EFFORT_LEVELS, ['low', 'medium', 'high', 'xhigh', 'max']],
+    ['un effort proposé : <skill>--<modèle conseillé>--<effort>', () => build(RELIRE, { effort: 'max' }, withAction()), { text: '/vibecoder:relire--opus--max fr' }],
+    ['un effort et un autre modèle : <skill>--<modèle choisi>--<effort>', () => build(RELIRE, { model: 'haiku', effort: 'xhigh' }, withAction()), { text: '/vibecoder:relire--haiku--xhigh fr' }],
+    ['un effort et un modèle hors des choix : le modèle ignoré, l\'effort sur le conseillé', () => build(RELIRE, { model: 'fable', effort: 'low' }, withAction()), { text: '/vibecoder:relire--opus--low fr', ignored: ['model'] }],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
 
   it('pas d\'effort : le nom d\'aujourd\'hui', () => {
@@ -500,16 +346,12 @@ describe('buildMessage : {{check}}', () => {
   const checks = (items: unknown) => ({ ...ctx, view: { ...view, outputs: { 'checks.json': { text: JSON.stringify({ items }), time: 1 } } } });
   const two = checks([{ name: 'invariants', ok: false }, { name: 'tests', ok: true }]);
 
-  it('absent : toutes', () => {
-    expect(build('{{check}}', {}, two)).toEqual({ text: '*' });
-  });
-
-  it('le rang d\'un élément de checks.json', () => {
-    expect(build('{{check}}', { check: 1 }, two)).toEqual({ text: '1' });
-  });
-
-  it('hors de la liste, négatif, pas entier, pas un nombre : check', () => {
-    expect([2, -1, 0.5, '0' as never].map((check) => build('{{check}}', { check }, two))).toEqual(Array(4).fill({ error: 'check' }));
+  it.each<[string, () => unknown, unknown]>([
+    ['absent : toutes', () => build('{{check}}', {}, two), { text: '*' }],
+    ['le rang d\'un élément de checks.json', () => build('{{check}}', { check: 1 }, two), { text: '1' }],
+    ['hors de la liste, négatif, pas entier, pas un nombre : check', () => [2, -1, 0.5, '0' as never].map((check) => build('{{check}}', { check }, two)), Array(4).fill({ error: 'check' })],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
 
   it('sans checks.json, ou illisible : check', () => {
@@ -520,28 +362,18 @@ describe('buildMessage : {{check}}', () => {
 });
 
 describe('les actions directes', () => {
-  it('stash, unload-pr, new-here, new-worktree : directes, et seulement par l\'appli', () => {
-    const ids = ['stash', 'unload-pr', 'new-here', 'new-worktree'];
-    expect(ids.every((id) => DIRECT_ACTIONS.includes(id) && DIRECT_ONLY.includes(id))).toBe(true);
-  });
-
-  it('switch-branch, pull, rebase, push, fetch, request-review : directes, et seulement par l\'appli', () => {
-    const ids = ['switch-branch', 'pull', 'rebase', 'push', 'fetch', 'request-review'];
-    expect(ids.every((id) => DIRECT_ACTIONS.includes(id) && DIRECT_ONLY.includes(id))).toBe(true);
-  });
-
-  it('copy-artifact : directe, et seulement par l\'appli', () => {
-    expect(DIRECT_ACTIONS.includes('copy-artifact') && DIRECT_ONLY.includes('copy-artifact')).toBe(true);
-  });
-
-  it('add-artifact : directe, et seulement par l\'appli', () => {
-    expect(DIRECT_ACTIONS.includes('add-artifact') && DIRECT_ONLY.includes('add-artifact')).toBe(true);
-  });
-
-  it('les sept actions de gestion des artefacts : directes, et seulement par l\'appli', () => {
-    const ids = ['rename-artifact', 'new-artifact-file', 'new-artifact-folder', 'trash-artifacts', 'move-artifacts',
-      'copy-artifacts', 'duplicate-artifacts'];
-    expect(ids.every((id) => DIRECT_ACTIONS.includes(id) && DIRECT_ONLY.includes(id))).toBe(true);
+  it.each([
+    ['stash, unload-pr, new-here, new-worktree', ['stash', 'unload-pr', 'new-here', 'new-worktree']],
+    ['switch-branch, pull, rebase, push, fetch, request-review', ['switch-branch', 'pull', 'rebase', 'push', 'fetch', 'request-review']],
+    ['copy-artifact', ['copy-artifact']],
+    ['add-artifact', ['add-artifact']],
+    ['les sept actions de gestion des artefacts', ['rename-artifact', 'new-artifact-file', 'new-artifact-folder', 'trash-artifacts', 'move-artifacts',
+      'copy-artifacts', 'duplicate-artifacts']],
+  ])('%s : directes, et seulement par l\'appli', (_, ids) => {
+    for (const id of ids) {
+      expect(DIRECT_ACTIONS).toContain(id);
+      expect(DIRECT_ONLY).toContain(id);
+    }
   });
 
   it('chaque action seulement directe est une action directe', () => {

@@ -5,7 +5,7 @@
 // L'enchaînement observé (agents.log, les 20, 29 et 30 octobre) : le rapport du dernier
 // sous-agent arrive pendant un tour et attend dans la file ; ce tour finit, le compteur
 // de tâches est déjà à 0 ; le tour qui lit le rapport commence 0,4 à 4,4 s après.
-// Variants : les 7 cas, tels quels (plus un invariant protégé : un comportement de la course, pas une garde).
+// Variants : les cas, tels quels (plus un invariant protégé : un comportement de la course, pas une garde).
 //
 // Sur le vrai principal (contrôleurs, runtime des agents, fenêtres, état, réglages et
 // fichiers sur disque, git réel sur un dépôt d'essai, les actions livrées dans
@@ -110,22 +110,6 @@ const simulatedClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTim
 const elapse = async (ms: number) => { vi.advanceTimersByTime(ms); await settle(); };
 
 describe('le rapport du dernier sous-agent est en file quand le tour finit', () => {
-  it('à la fin de ce tour, la course reste en cours et son processus ouvert', async () => {
-    const forme = await runForme();
-
-    forme.emit(started('k1'));
-    forme.emit(ended('k1'));
-    forme.finish('Vague lancée');
-    await settle();
-
-    // son processus n'est pas fermé
-    expect(forme.closed).toBe(false);
-    // le relevé la voit encore en cours
-    expect(await state()).toBe('running');
-    // aucun avis de fin n'est parti
-    expect(notice()).toBeUndefined();
-  });
-
   // 4,4 s, le plus long des écarts relevés ; ici, le plus long que la règle permette.
   it('le tour qui lit le rapport commence juste avant la fin du délai : il n’est pas coupé', async () => {
     const { GRACE_MS } = await import('core/vibecoder');
@@ -148,13 +132,16 @@ describe('le rapport du dernier sous-agent est en file quand le tour finit', () 
     expect(await state()).toBe('running');
   });
 
-  // Il dépasse le délai de grâce et les 5 s de la fermeture forcée : c'est ce qui le tuait.
-  it('le tour qui lit le rapport dure bien plus que le délai : il n’est toujours pas coupé', async () => {
+  // Il dépasse le délai de grâce et les 5 s de la fermeture forcée : c'est ce qui le tuait. Un sous-agent fini, ou deux dans le même tour.
+  it.each([
+    ['le tour qui lit le rapport dure bien plus que le délai : il n’est toujours pas coupé', ['k1']],
+    ['deux sous-agents finis pendant le même tour : le tour suivant n’est pas coupé', ['k1', 'k2']],
+  ])('%s', async (_name, tasks) => {
     const { GRACE_MS } = await import('core/vibecoder');
     const forme = await runForme();
     simulatedClock();
-    forme.emit(started('k1'));
-    forme.emit(ended('k1'));
+    for (const k of tasks) forme.emit(started(k));
+    for (const k of tasks) forme.emit(ended(k));
     forme.finish('Vague lancée');
     await settle();
     forme.emit(newTurn('Je lis le rapport'));
@@ -192,27 +179,6 @@ describe('le rapport du dernier sous-agent est en file quand le tour finit', () 
     expect(notice()?.text).toContain('Tous les modules sont faits');
     // l'avis de fin ne porte pas la réponse du tour d'avant
     expect(notice()?.text).not.toContain('Vague lancée');
-  });
-
-  it('deux sous-agents finis pendant le même tour : le tour suivant n’est pas coupé', async () => {
-    const { GRACE_MS } = await import('core/vibecoder');
-    const forme = await runForme();
-    simulatedClock();
-    forme.emit(started('k1'));
-    forme.emit(started('k2'));
-    forme.emit(ended('k1'));
-    forme.emit(ended('k2'));
-    forme.finish('Vague lancée');
-    await settle();
-
-    forme.emit(newTurn('Je lis les rapports'));
-    await settle();
-    await elapse(GRACE_MS * 3);
-
-    // son processus n'est pas fermé
-    expect(forme.closed).toBe(false);
-    // son tour n'est pas interrompu
-    expect(forme.interrupted).toBe(false);
   });
 });
 

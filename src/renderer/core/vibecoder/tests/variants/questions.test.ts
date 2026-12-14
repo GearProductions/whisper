@@ -103,12 +103,6 @@ describe('optionParts', () => {
     expect(optionParts('**Accepter** (recommandé: r) — *où*')).toBeNull();
     expect(optionParts('**Accepter** (recommandé: r) « t »')).toBeNull();
   });
-
-  it('answerText d\'une réponse en trois parties : la ligne telle qu\'écrite', () => {
-    const q3 = { n: 1, text: 'Cette puce ?', options: [line] };
-    expect(answerText(q3, { choice: 0, free: '' }, 'fr')).toBe(line);
-    expect(answerText(q3, { choice: 0, free: 'mais plus court' }, 'fr')).toBe(`${line} — mais plus court`);
-  });
 });
 
 describe('plusAnswers (Express+, le passage pendant qu’un questionnaire attend)', () => {

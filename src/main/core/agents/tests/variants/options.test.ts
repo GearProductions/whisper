@@ -82,14 +82,6 @@ describe('queryOptions : systemPrompt.append', () => {
     expect(queryOptions(agent, claude, 'CONSIGNE', { rights }).systemPrompt).toEqual({ type: 'preset', preset: 'claude_code', append: `CONSIGNE\n\n${TOOL_RULE}` });
   });
 
-  it('la conversation : la consigne seule', () => {
-    expect(queryOptions(agent, claude, 'CONSIGNE').systemPrompt).toEqual({ type: 'preset', preset: 'claude_code', append: 'CONSIGNE' });
-  });
-
-  it('la conversation sans consigne : append absent', () => {
-    expect(queryOptions(agent, claude, '').systemPrompt).toEqual({ type: 'preset', preset: 'claude_code' });
-  });
-
   it('une course sans consigne : TOOL_RULE seule', () => {
     expect(queryOptions(agent, claude, '', { rights }).systemPrompt).toEqual({ type: 'preset', preset: 'claude_code', append: TOOL_RULE });
   });

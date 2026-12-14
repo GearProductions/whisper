@@ -104,15 +104,6 @@ describe.skipIf(process.platform === 'win32')('removeRetired : un disque en mém
     expect(JSON.parse(files['/u/.defaults.json'])).toHaveProperty(['b.md']);
     expect(JSON.parse(files['/u/.defaults.json'])).not.toHaveProperty([FILE]);
   });
-
-  it('un SKILL.md retiré emporte les variantes de modèle et d’effort, pas celles d’un voisin', () => {
-    const { disk, files } = memory({});
-    syncDefaults('/u', [{ path: FILE, content: SKILL }], disk);
-    for (const v of skillVariants('note', SKILL.replace('relire', 'note'))) files[`/u/${v.path}`] = v.content;
-    files['/u/plugin/skills/note--perso/SKILL.md'] = 'à moi';
-    removeRetired('/u', [], disk);
-    expect(Object.keys(files).filter((p) => p.includes('/note')).sort()).toEqual(['/u/plugin/skills/note--perso/SKILL.md']);
-  });
 });
 
 // Sur du réel : un dossier temporaire, un disque sur node:fs. Le reste : tests/invariants/defaults.

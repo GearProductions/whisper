@@ -28,47 +28,13 @@ const created = {
 // Le même relevé, en Relire.
 const reviewed = { ...created, flow: 'review' as const };
 
-describe('codeFile, en Créer : un fichier de la branche par son id b<i> dans le dernier relevé, jamais par un chemin', () => {
-  it('b-1 : rien', () => {
-    // un rang négatif ne compte pas depuis la fin de la liste
-    expect(codeFile(created, 'b-1')).toBeNull();
-  });
-
-  it('b01 : rien', () => {
-    // un zéro devant ne fait pas de b01 l'id b1
-    expect(codeFile(created, 'b01')).toBeNull();
-  });
-});
-
-describe('codeFile, en Relire : un fichier de la branche par son id b<i> dans le dernier relevé, jamais par un chemin', () => {
-  it('b9, hors des fichiers de la branche : rien', () => {
-    // la branche ne change pas de dixième fichier
-    expect(codeFile(reviewed, 'b9')).toBeNull();
-  });
-
-  it('le chemin d’un fichier de la branche : rien', () => {
-    // même le chemin d'un fichier du relevé n'est pas un id
-    expect(codeFile(reviewed, reviewed.files[0].path)).toBeNull();
-  });
-
-  // Un id qui commence par b sans être b<i> exact.
-  it('b../../etc/passwd : rien', () => {
-    // un id forgé n'est jamais lu comme un chemin relatif
-    expect(codeFile(reviewed, 'b../../etc/passwd')).toBeNull();
-  });
-
-  it('b/etc/passwd : rien', () => {
-    // un id forgé n'est jamais lu comme un chemin absolu
-    expect(codeFile(reviewed, 'b/etc/passwd')).toBeNull();
-  });
-
-  it('b-1 : rien', () => {
-    // un rang négatif ne compte pas depuis la fin de la liste
-    expect(codeFile(reviewed, 'b-1')).toBeNull();
-  });
-
-  it('b01 : rien', () => {
-    // un zéro devant ne fait pas de b01 l'id b1
-    expect(codeFile(reviewed, 'b01')).toBeNull();
+describe('codeFile : un fichier de la branche par son id b<i> dans le dernier relevé, jamais par un chemin', () => {
+  // Les formes d'id forgées (un rang négatif ne compte pas depuis la fin, un zéro devant ne fait pas b01 de b1, un hors liste, le chemin), en Créer et en Relire.
+  it.each([
+    ['créer', created, 'b-1'], ['créer', created, 'b01'],
+    ['relire', reviewed, 'b9'], ['relire', reviewed, reviewed.files[0].path], ['relire', reviewed, 'b../../etc/passwd'],
+    ['relire', reviewed, 'b/etc/passwd'], ['relire', reviewed, 'b-1'], ['relire', reviewed, 'b01'],
+  ] as const)('en %s, %s : rien', (_, view, id) => {
+    expect(codeFile(view, id)).toBeNull();
   });
 });

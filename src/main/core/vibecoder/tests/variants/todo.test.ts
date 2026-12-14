@@ -265,14 +265,12 @@ describe('todoTarget', () => {
     '## Vide', '',
   ].join('\n'));
   const at = (title: string) => items.findIndex((i) => i.title === title);
-  it('une tâche libre : groupe null et son titre', () => {
-    expect(todoTarget(items, at('Libre'))).toEqual({ group: null, titles: ['Libre'] });
-  });
-  it('une sous-tâche libre : son groupe et son titre', () => {
-    expect(todoTarget(items, at('S1'))).toEqual({ group: 'G', titles: ['S1'] });
-  });
-  it('un groupe : ses sous-tâches libres seulement (ni lancées ni en attente)', () => {
-    expect(todoTarget(items, at('G'))).toEqual({ group: 'G', titles: ['S1', 'S4'] });
+  it.each<[string, () => unknown, unknown]>([
+    ['une tâche libre : groupe null et son titre', () => todoTarget(items, at('Libre')), { group: null, titles: ['Libre'] }],
+    ['une sous-tâche libre : son groupe et son titre', () => todoTarget(items, at('S1')), { group: 'G', titles: ['S1'] }],
+    ['un groupe : ses sous-tâches libres seulement (ni lancées ni en attente)', () => todoTarget(items, at('G')), { group: 'G', titles: ['S1', 'S4'] }],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
   it('un groupe sans sous-tâche libre, ou qui attend : null', () => {
     expect(todoTarget(items, at('Tout lancé'))).toBeNull();
@@ -301,14 +299,12 @@ describe('todoTarget : issues', () => {
     it0('Tout lancé', 30, { kind: 'group' }), it0('L1', 31, { kind: 'sub', branch: 'b3' }),
   ];
   const at = (title: string) => items.findIndex((i) => i.title === title);
-  it('une issue libre : issues, son numéro', () => {
-    expect(todoTarget(items, at('Libre'))).toEqual({ group: null, titles: ['Libre'], issues: [12] });
-  });
-  it('une sous-issue choisie directement : son groupe, son numéro', () => {
-    expect(todoTarget(items, at('S1'))).toEqual({ group: 'Groupe', titles: ['S1'], issues: [21] });
-  });
-  it('un groupe d’issues : les numéros de ses sous-issues libres, pas le sien', () => {
-    expect(todoTarget(items, at('Groupe'))).toEqual({ group: 'Groupe', titles: ['S1', 'S4'], issues: [21, 24] });
+  it.each<[string, () => unknown, unknown]>([
+    ['une issue libre : issues, son numéro', () => todoTarget(items, at('Libre')), { group: null, titles: ['Libre'], issues: [12] }],
+    ['une sous-issue choisie directement : son groupe, son numéro', () => todoTarget(items, at('S1')), { group: 'Groupe', titles: ['S1'], issues: [21] }],
+    ['un groupe d’issues : les numéros de ses sous-issues libres, pas le sien', () => todoTarget(items, at('Groupe')), { group: 'Groupe', titles: ['S1', 'S4'], issues: [21, 24] }],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
   it('un groupe dont toutes les sous-issues attendent ou sont lancées : null, comme avant', () => {
     expect(todoTarget(items, at('Tout lancé'))).toBeNull();
@@ -367,14 +363,12 @@ describe('withoutBranch : groupes', () => {
     const t = '## G\n### A\nBranche : b\n### B\n';
     expect(withoutBranch(t, 'b')).toBe('## G\n### B\n');
   });
-  it('un groupe sans sous-tâche de la branche : null ; la branche d’un groupe n’existe pas', () => {
-    expect(withoutBranch('## G\n### A\nBranche : b\n', 'c')).toBeNull();
-  });
-  it('CRLF : le groupe vidé part avec ses fins de ligne', () => {
-    expect(withoutBranch('## G\r\n### A\r\nBranche : b\r\n\r\n## T\r\n', 'b')).toBe('## T\r\n');
-  });
-  it('le texte d’avant le groupe est gardé', () => {
-    expect(withoutBranch('Intro\n\n## G\n### A\nBranche : b\n', 'b')).toBe('Intro\n');
+  it.each<[string, () => unknown, unknown]>([
+    ['un groupe sans sous-tâche de la branche : null ; la branche d’un groupe n’existe pas', () => withoutBranch('## G\n### A\nBranche : b\n', 'c'), null],
+    ['CRLF : le groupe vidé part avec ses fins de ligne', () => withoutBranch('## G\r\n### A\r\nBranche : b\r\n\r\n## T\r\n', 'b'), '## T\r\n'],
+    ['le texte d’avant le groupe est gardé', () => withoutBranch('Intro\n\n## G\n### A\nBranche : b\n', 'b'), 'Intro\n'],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 });
 

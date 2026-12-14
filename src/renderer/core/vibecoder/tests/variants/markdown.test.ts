@@ -21,10 +21,6 @@ describe('titres', () => {
     ]);
   });
 
-  it('#mot sans espace, ####### : pas un titre', () => {
-    expect(kinds('#mot\n\n####### sept')).toEqual(['paragraph', 'paragraph']);
-  });
-
   it('# Titre ## : les # de fin retirés, ceux de C# gardés', () => {
     expect(firstInline('# Titre ##')).toEqual([t('Titre')]);
     expect(firstInline('# C#')).toEqual([t('C#')]);
@@ -100,14 +96,6 @@ describe('listes', () => {
     expect(parseMarkdown('- a\n\n- b')).toEqual([{ kind: 'list', ordered: false, line: 0, items: [item('a', 0), item('b', 2)] }]);
   });
 
-  it('ligne vide puis texte non indenté : la liste s\'arrête', () => {
-    expect(kinds('- a\n\ntexte')).toEqual(['list', 'paragraph']);
-  });
-
-  it('liste juste après un paragraphe, sans ligne vide : elle commence', () => {
-    expect(kinds('Les étapes :\n1. a\n2. b')).toEqual(['paragraph', 'list']);
-  });
-
   it('ordonnée puis non ordonnée : deux listes', () => {
     expect(parseMarkdown('1. a\n- b').map((b) => b.kind === 'list' && b.ordered)).toEqual([true, false]);
   });
@@ -145,10 +133,6 @@ describe('tableaux', () => {
     }]);
   });
 
-  it('sans | aux bords : un tableau aussi', () => {
-    expect(kinds('a | b\n--|--\n1 | 2')).toEqual(['table']);
-  });
-
   it('\\| : une barre dans la cellule, même dans du code', () => {
     expect(parseMarkdown('| a \\| b | c |\n|---|---|\n| `x\\|y` | z |')).toEqual([{ kind: 'table', line: 0,
       head: [[t('a | b')], [t('c')]],
@@ -156,13 +140,6 @@ describe('tableaux', () => {
     }]);
   });
 
-  it('séparateur d\'un autre nombre de colonnes : pas un tableau', () => {
-    expect(kinds('a | b\n---')).toEqual(['paragraph', 'rule']);
-  });
-
-  it('ligne sans | : le tableau s\'arrête', () => {
-    expect(kinds('| a |\n|---|\n| 1 |\nTotal')).toEqual(['table', 'paragraph']);
-  });
 });
 
 describe('citations', () => {
@@ -188,6 +165,19 @@ describe('citations', () => {
 describe('filets', () => {
   it('---, ***, ___, - - - : un filet', () => {
     expect(parseMarkdown('---\n\n***\n\n___\n\n- - -')).toEqual([0, 2, 4, 6].map((line) => ({ kind: 'rule', line })));
+  });
+});
+
+describe('frontières des blocs : les sortes de blocs obtenues', () => {
+  it.each([
+    ['#mot sans espace, ####### : pas un titre', '#mot\n\n####### sept', ['paragraph', 'paragraph']],
+    ['liste, ligne vide puis texte non indenté : la liste s\'arrête', '- a\n\ntexte', ['list', 'paragraph']],
+    ['liste juste après un paragraphe, sans ligne vide : elle commence', 'Les étapes :\n1. a\n2. b', ['paragraph', 'list']],
+    ['tableau sans | aux bords : un tableau aussi', 'a | b\n--|--\n1 | 2', ['table']],
+    ['séparateur d\'un autre nombre de colonnes : pas un tableau', 'a | b\n---', ['paragraph', 'rule']],
+    ['tableau, ligne sans | : le tableau s\'arrête', '| a |\n|---|\n| 1 |\nTotal', ['table', 'paragraph']],
+  ])('%s', (_name, md, want) => {
+    expect(kinds(md)).toEqual(want);
   });
 });
 

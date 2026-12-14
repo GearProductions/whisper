@@ -110,11 +110,8 @@ describe('le préfixe des commandes (processus, gh)', () => {
 });
 
 describe('la fin d’un journal', () => {
-  it('les dernières lignes, sans couleurs, une barre de progression à son dernier état', () => {
+  it('les dernières lignes, sans couleurs, une barre de progression à son dernier état ; un journal vide : rien', () => {
     expect(logTail('a\nb\n\x1b[32mvert\x1b[0m\n10%\r50%\r100%\n', 3)).toBe('b\nvert\n100%');
-  });
-
-  it('un journal vide : rien', () => {
     expect(logTail('', 5)).toBe('');
   });
 });

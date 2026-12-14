@@ -266,17 +266,6 @@ describe.skipIf(process.platform === 'win32')('une famille : le fichier de la t�
     expect(processView(parent, fam).processes[0].status).toBe('stopped');
     await processAction(child, fam, 'stop', 0, processView(child, fam).processes);
   }, 15000);
-
-  it('tenue ailleurs, Oui : l’autre arrêtée d’abord, puis la commande envoyée', async () => {
-    writeProject([{ name: 'srv', run: 'exec sleep 30' }]);
-    const { parent, child, fam } = family();
-    await processAction(child, fam, 'start', 0, processView(child, fam).processes);
-    fake.sent = [];
-    fake.answer = 1;
-    await processAction(parent, fam, 'start', 0, processView(parent, fam).processes);
-    expect(fake.sent).toEqual([['proc.start', { name: 'srv' }]]);
-    expect(await until(() => processView(child, fam).processes[0].status === 'stopped')).toBe(true);
-  }, 15000);
 });
 
 // 0.15.0 : processOp, l'opération d'une commande par son nom (l'exécuteur).

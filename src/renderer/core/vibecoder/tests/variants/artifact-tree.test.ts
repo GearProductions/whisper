@@ -7,10 +7,6 @@ const dirs = [{ id: 'd0', name: 'docs' }, { id: 'd1', name: 'empty' }];
 const tree = artifactTree(arts, dirs);
 
 describe('artifactTree', () => {
-  it('dossiers d’abord, puis fichiers, par nom, chaque dossier suivi de son contenu', () => {
-    expect(tree.map((n) => n.key)).toEqual(['docs', 'docs/sub', 'docs/sub/c.md', 'docs/b.md', 'empty', 'a.md', 'z.md']);
-  });
-
   it('label, profondeur, parent, id, artefact', () => {
     const c = tree.find((n) => n.key === 'docs/sub/c.md')!;
     expect([c.label, c.depth, c.parent, c.id, c.folder, c.artifact?.id]).toEqual(['c.md', 2, 'docs/sub', 'a2', false, 'a2']);

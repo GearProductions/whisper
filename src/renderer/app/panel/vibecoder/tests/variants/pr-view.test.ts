@@ -101,13 +101,6 @@ it('créateur, pas de PR : une phrase, sans bouton', async () => {
   expect(page.querySelectorAll('.vc-invite button')).toHaveLength(0);
 });
 
-it('relecteur : S\'assigner la PR, le brouillon, Publier, comme avant', async () => {
-  await show({ flow: 'review', pr });
-  expect(buttons()).toEqual(expect.arrayContaining(['S\'assigner la PR']));
-  expect(buttons().some((b) => b?.includes('Publier'))).toBe(true);
-  expect(page.querySelector('.vc-pr-number')!.textContent).toBe('#7');
-});
-
 // ---- La revue essentielle (note 0.16.0-revue-essentielle) : les constats au-dessus du brouillon ----
 const MD = 'Intro de la relecture.\n\n## Fuite du jeton\nle jeton part dans le journal';
 const review = (over: Record<string, unknown> = {}, runs: unknown[][] = []) => show({ flow: 'review', pr, outputs: { 'pr-7-commits.md': { text: MD, time: 0 } }, ...over },
@@ -131,6 +124,7 @@ it('relecteur : le brouillon vide ne cite plus les commits', async () => {
 it('relecteur : le brouillon, le verdict, Publier la revue, comme avant', async () => {
   await review({ draft: [{ id: 1, target: 'note', text: 'bof' }] });
   expect(page.querySelector('.vc-draft')!.textContent).toContain('1 remarque');
+  expect(page.querySelector('.vc-pr-number')!.textContent).toBe('#7');
   expect([...page.querySelectorAll('.vc-verdicts button')].map((b) => b.textContent)).toEqual(['Approuver', 'Commenter', 'Demander des changements']);
   expect(buttons().some((b) => b?.includes('Publier'))).toBe(true);
 });

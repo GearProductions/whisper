@@ -9,16 +9,12 @@ const MARK_FR = " — décidé seul par l'agent (Express+)";
 const MARK_EN = ' — decided by the agent alone (Express+)';
 
 describe('selfAnswers', () => {
-  it('deux questions recommandées : leurs réponses marquées, dans l’ordre', () => {
-    expect(selfAnswers([q(1, ['A', 'B'], 1), q(2, ['C', 'D'], 0)], 'fr')).toEqual([`B${MARK_FR}`, `C${MARK_FR}`]);
-  });
-
-  it('une recommandée, une sans : la marquée puis \'\'', () => {
-    expect(selfAnswers([q(1, ['A', 'B'], 0), q(2, ['C', 'D'])], 'fr')).toEqual([`A${MARK_FR}`, '']);
-  });
-
-  it('une sans puis une recommandée : \'\' puis la marquée (l’ordre des questions est gardé)', () => {
-    expect(selfAnswers([q(1, ['A', 'B']), q(2, ['C', 'D'], 1)], 'fr')).toEqual(['', `D${MARK_FR}`]);
+  it.each<[string, () => unknown, unknown]>([
+    ['deux questions recommandées : leurs réponses marquées, dans l’ordre', () => selfAnswers([q(1, ['A', 'B'], 1), q(2, ['C', 'D'], 0)], 'fr'), [`B${MARK_FR}`, `C${MARK_FR}`]],
+    ['une recommandée, une sans : la marquée puis \'\'', () => selfAnswers([q(1, ['A', 'B'], 0), q(2, ['C', 'D'])], 'fr'), [`A${MARK_FR}`, '']],
+    ['une sans puis une recommandée : \'\' puis la marquée (l’ordre des questions est gardé)', () => selfAnswers([q(1, ['A', 'B']), q(2, ['C', 'D'], 1)], 'fr'), ['', `D${MARK_FR}`]],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toEqual(expected);
   });
 
   it('aucune recommandée : null', () => {

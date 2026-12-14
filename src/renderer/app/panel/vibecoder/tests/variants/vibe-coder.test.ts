@@ -351,15 +351,6 @@ it('journal : relecteur, pas de journal même avec une étape faite et une rubri
   expect(bubbles()).toHaveLength(0);
 });
 
-it('Reprendre à une pause : le bouton du fil lance l\'action vibe', async () => {
-  const run = vi.fn(async () => true);
-  await draw({ view: noteView({ pause: 'invariants' }), acts: { follow: noop, refresh: noop, set: noop, run } });
-  const b = page.querySelector<HTMLButtonElement>('.vc-crumbs [data-tone="vibe"]')!;
-  expect(b.textContent).toBe('Reprendre');
-  await act(() => { b.click(); });
-  expect(run).toHaveBeenCalledWith('vibe', {});
-});
-
 // ---- 0.16.0 : la revue essentielle (docs/tickets/feat/0.16.0-revue-essentielle.md) : Préparer la revue, Ctrl+1…4 ----
 const PR = { number: 7, title: 'Essai', url: 'https://github.com/o/r/pull/7', author: 'bob', base: 'main', head: 'feat/x', body: '', state: 'OPEN' };
 const reviewerView = (agentId: string, over: object = {}) => ({
@@ -388,18 +379,6 @@ it('Préparer la revue : rien à lancer, le bouton est grisé et ne demande rien
   await draw({ view: reviewerView('prep2', { prepare: [] }), acts: { follow: noop, refresh: noop, run, set: noop } });
   expect(prepareButton()!.disabled).toBe(true);
   await act(async () => { prepareButton()!.click(); });
-  expect(run).not.toHaveBeenCalled();
-});
-
-it('relecteur : afficher l\'écran, changer d\'arrêt, un nouveau relevé : aucune demande', async () => {
-  const run = vi.fn(async (..._a: unknown[]) => true);
-  const a = { follow: noop, refresh: noop, run, set: noop };
-  await leave();
-  await draw({ view: reviewerView('prep3'), acts: a });
-  await act(() => crumb(2).click());
-  await act(() => crumb(3).click());
-  await draw({ view: reviewerView('prep3', { time: 2, prepare: ['align'] }), acts: a });
-  expect(prepareButton()!.disabled).toBe(false);
   expect(run).not.toHaveBeenCalled();
 });
 

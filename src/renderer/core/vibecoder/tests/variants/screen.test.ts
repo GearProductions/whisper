@@ -3,21 +3,14 @@ import { convWidth, runningRuns } from 'core/vibecoder';
 import type { VibeRun } from 'technicals/bridge';
 
 describe('convWidth', () => {
-  it('dans les bornes : telle quelle, arrondie', () => {
-    expect(convWidth(420.4, 1280)).toBe(420);
-  });
-
-  it('300 px au moins', () => {
-    expect(convWidth(120, 1280)).toBe(300);
-    expect(convWidth(-50, 1280)).toBe(300);
-  });
-
-  it('60 % de l\'écran au plus', () => {
-    expect(convWidth(1000, 1280)).toBe(768);
-  });
-
-  it('écran trop étroit pour les deux bornes : 300 px', () => {
-    expect(convWidth(400, 400)).toBe(300);
+  it.each([
+    ['dans les bornes : telle quelle, arrondie', 420.4, 1280, 420],
+    ['300 px au moins', 120, 1280, 300],
+    ['300 px au moins, négative', -50, 1280, 300],
+    ['60 % de l\'écran au plus', 1000, 1280, 768],
+    ['écran trop étroit pour les deux bornes : 300 px', 400, 400, 300],
+  ])('%s', (_name, width, screen, want) => {
+    expect(convWidth(width, screen)).toBe(want);
   });
 });
 

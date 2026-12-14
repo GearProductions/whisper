@@ -104,16 +104,10 @@ const create = async (id: 'note' | 'forme' | 'invariants' | 'modules', check: un
 };
 const badge = () => page.querySelector<HTMLElement>('.vc-badge')!;
 
-it('créateur, une étape avec des actions au relevé : aucun bouton d\'action', async () => {
-  for (const id of ['forme', 'invariants', 'modules'] as const) {
-    await create(id, { state: 'ok', now: 'h' });
-    expect(page.querySelector('.vc-step-acts, .vc-run')).toBeNull();
-  }
-});
-
-it('créateur, la Forme validée : « faite ✓ », un clic retire le ✓ de la Forme, rien d\'autre n\'est appelé', async () => {
+it('créateur, une étape validée avec des actions au relevé : aucun bouton d\'action ; « faite ✓ », un clic retire le ✓, rien d\'autre n\'est appelé', async () => {
   for (const id of ['forme', 'invariants', 'modules'] as const) {
     const act = await create(id, { state: 'ok', now: 'h' });
+    expect(page.querySelector('.vc-step-acts, .vc-run')).toBeNull();
     expect(badge().tagName).toBe('BUTTON');
     expect(badge().textContent).toBe('faite ✓');
     await act_(() => { badge().click(); });

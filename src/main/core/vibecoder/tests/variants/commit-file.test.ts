@@ -40,34 +40,14 @@ describe('commitFile : en Relire seulement, le fichier d’un commit par son id 
     expect(commitFile(reviewed, 'c1/0')?.hash).toBe(reviewed.commits[1].hash);
   });
 
-  // Créer : sa propre branche, ses commits ne se suivent pas dans le panneau.
-  it('c0/0, en Créer : rien', () => {
-    // hors de Relire, aucun fichier d'un commit n'est suivi
-    expect(commitFile(created, 'c0/0')).toBeNull();
-  });
-
-  it('un rang de commit inconnu (c9/0) : rien', () => {
-    // le relevé n'a pas de dixième commit
-    expect(commitFile(reviewed, 'c9/0')).toBeNull();
-  });
-
-  it('un fichier inconnu d’un commit connu (c0/9) : rien', () => {
-    // le premier commit n'a pas de dixième fichier
-    expect(commitFile(reviewed, 'c0/9')).toBeNull();
-  });
-
-  it('l’id d’un commit seul (c0), sans fichier : rien', () => {
-    // un commit n'est pas un de ses fichiers
-    expect(commitFile(reviewed, 'c0')).toBeNull();
-  });
-
-  it('l’id d’un fichier de module (m0/0), en Relire : rien', () => {
-    // un fichier de module n'est pas le fichier d'un commit, même au même chemin
-    expect(commitFile(reviewed, 'm0/0')).toBeNull();
-  });
-
-  it('l’id de la note, en Relire : rien', () => {
-    // la note n'est pas le fichier d'un commit
-    expect(commitFile(reviewed, reviewed.note!.id)).toBeNull();
+  it.each([
+    ['c0/0, en Créer : hors de Relire, aucun fichier d\'un commit n\'est suivi', created, 'c0/0'],
+    ['un rang de commit inconnu (c9/0) : le relevé n\'a pas de dixième commit', reviewed, 'c9/0'],
+    ['un fichier inconnu d’un commit connu (c0/9) : le premier commit n\'a pas de dixième fichier', reviewed, 'c0/9'],
+    ['l’id d’un commit seul (c0), sans fichier : un commit n\'est pas un de ses fichiers', reviewed, 'c0'],
+    ['l’id d’un fichier de module (m0/0), en Relire : pas le fichier d\'un commit, même au même chemin', reviewed, 'm0/0'],
+    ['l’id de la note, en Relire : la note n\'est pas le fichier d\'un commit', reviewed, 'n1'],
+  ])('%s : rien', (_, view, id) => {
+    expect(commitFile(view, id)).toBeNull();
   });
 });

@@ -58,22 +58,12 @@ describe('un enregistrement commencé est toujours terminé', () => {
     closed(calls);
   });
 
-  it('silence', async () => {
-    const { d, calls } = setup({ rec: silence });
-    await d.start();
-    await d.stop();
-    closed(calls);
-  });
-
-  it('parole transcrite', async () => {
-    const { d, calls } = setup();
-    await d.start();
-    await d.stop();
-    closed(calls);
-  });
-
-  it('transcription en échec', async () => {
-    const { d, calls } = setup({ transcribe: () => Promise.reject(new Error('x')) });
+  it.each([
+    ['silence', () => ({ rec: silence })],
+    ['parole transcrite', () => ({})],
+    ['transcription en échec', () => ({ transcribe: () => Promise.reject(new Error('x')) })],
+  ] as [string, () => Parameters<typeof setup>[0]][])('%s', async (_name, opts) => {
+    const { d, calls } = setup(opts());
     await d.start();
     await d.stop();
     closed(calls);

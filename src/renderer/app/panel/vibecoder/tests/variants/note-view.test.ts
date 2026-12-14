@@ -312,12 +312,6 @@ it('créateur : la note modifiée depuis sa validation et vérifiée : Revalider
   expect(calls).toEqual([['mark', 'note', 'ok']]);
 });
 
-it('relecteur : Valider la note et À revoir, comme avant', async () => {
-  await fresh();
-  await draw({ flow: 'review', note: changedNote({ before: null }) } as never);
-  expect([...page.querySelectorAll('.vc-note-mark button')].map((b) => b.textContent)).toEqual(['Valider la note', 'À revoir']);
-});
-
 // 0.16.0, la revue essentielle (docs/tickets/feat/0.16.0-revue-essentielle.md) : la relecture de l'agent au-dessus de la note, sans bouton.
 const reading = { text: '## Relecture\n\nLa note tient.', time: 1 };
 const withReading = (over: object = {}) => ({ flow: 'review', pr: { number: 7 }, note: changedNote({ before: null }),

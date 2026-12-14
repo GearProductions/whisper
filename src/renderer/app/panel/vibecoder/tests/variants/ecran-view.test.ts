@@ -60,12 +60,6 @@ it('créateur, un plan : ses cases, cocher valide, décocher refuse, Tout cocher
   expect(buttons()).not.toContain('Tout cocher');
 });
 
-it('créateur, un plan sans case : la carte dit que le plan est vide, toujours sans Relancer', async () => {
-  await draw('create', true, { screen: [] });
-  expect(page.querySelector('.vc-plan-empty')!.textContent).toBe('Le plan ne contient aucune case.');
-  expect(buttons().join('|')).not.toMatch(/Relancer/);
-});
-
 it('relecteur, pas de plan : une phrase qui renvoie à Préparer la revue, aucun bouton, en français et en anglais', async () => {
   calls.length = 0;
   await draw('review', false);
@@ -106,8 +100,9 @@ it('relecteur, Tout cocher : chaque case pas cochée validée, aucune autre, auc
   expect(buttons()).not.toContain('Tout cocher');
 });
 
-it('relecteur, un plan sans case : la carte le dit, sans Tout cocher ni Relancer', async () => {
-  await draw('review', true, { screen: [] });
+it.each(['create', 'review'])('%s, un plan sans case : la carte dit que le plan est vide, sans Tout cocher ni Relancer', async (flow) => {
+  await draw(flow, true, { screen: [] });
   expect(page.querySelector('.vc-plan-empty')!.textContent).toBe('Le plan ne contient aucune case.');
+  expect(buttons().join('|')).not.toMatch(/Relancer/);
   expect(page.querySelector('button')).toBeNull();
 });

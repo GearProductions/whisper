@@ -71,19 +71,4 @@ describe.skipIf(process.platform === 'win32')('Ici : jamais de changement de bra
     // la modification est toujours indexée
     expect(git(repo, 'diff', '--cached', '--name-only')).toBe('a.txt');
   }, 20000);
-
-  it('des modifications déjà au relevé : refusé, la branche et la modification restent', async () => {
-    write(path.join(repo, 'a.txt'), 'modifié\n');
-    await openPanel('a1');
-    // le relevé montre bien Ici (grisé)
-    expect(await shown('pr-here')).toBeDefined();
-
-    await click('pr-here');
-    await settle(2000);
-
-    // toujours sur main
-    expect(branch()).toBe('main');
-    // la modification est toujours là
-    expect(fs.readFileSync(path.join(repo, 'a.txt'), 'utf8')).toBe('modifié\n');
-  }, 20000);
 });

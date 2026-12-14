@@ -62,23 +62,13 @@ describe('nextRef : une référence', () => {
 });
 
 describe('beforeOf', () => {
-  it('sans ref : null', () => {
-    expect(beforeOf(null, a)).toBeNull();
-  });
-
-  it('même texte : null', () => {
-    expect(beforeOf({ path: 'a.md', text: 'A1' }, a)).toBeNull();
-  });
-
-  it('autre fichier : null, même au texte différent', () => {
-    expect(beforeOf({ path: 'b.md', text: 'autre' }, a)).toBeNull();
-  });
-
-  it('ref sans chemin : null (pas encore adoptée)', () => {
-    expect(beforeOf({ path: null, text: '' }, a)).toBeNull();
-  });
-
-  it('changée : le texte de la ref', () => {
-    expect(beforeOf({ path: 'a.md', text: 'avant' }, a)).toBe('avant');
+  it.each<[string, () => unknown, unknown]>([
+    ['sans ref : null', () => beforeOf(null, a), null],
+    ['même texte : null', () => beforeOf({ path: 'a.md', text: 'A1' }, a), null],
+    ['autre fichier : null, même au texte différent', () => beforeOf({ path: 'b.md', text: 'autre' }, a), null],
+    ['ref sans chemin : null (pas encore adoptée)', () => beforeOf({ path: null, text: '' }, a), null],
+    ['changée : le texte de la ref', () => beforeOf({ path: 'a.md', text: 'avant' }, a), 'avant'],
+  ])('%s', (_, actual, expected) => {
+    expect(actual()).toBe(expected);
   });
 });

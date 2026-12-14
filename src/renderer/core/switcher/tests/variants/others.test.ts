@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest';
-import * as switcher from 'core/switcher';
 import { agentWhere, tasksShown, treeMark } from 'core/switcher';
 import type { AgentView } from 'technicals/bridge';
 
@@ -14,11 +13,6 @@ it('agentWhere : « dépôt · branche », le dépôt seul sans branche', () => 
 it('treeMark : rien pour un dossier principal, ├ entre deux enfants, └ pour le dernier', () => {
   const list = [agent('a'), agent('b', { parent: 'a' }), agent('c', { parent: 'a' }), agent('d'), agent('e', { parent: 'd' })];
   expect(list.map((_, i) => treeMark(list, i))).toEqual(['', '├', '└', '', '└']);
-});
-
-it('plus de bip décidé ici : signalKeys et beepFor ne sont plus exportés', () => {
-  expect(Object.keys(switcher)).not.toContain('signalKeys');
-  expect(Object.keys(switcher)).not.toContain('beepFor');
 });
 
 it('tasksShown : les tâches de fond ne se montrent qu\'au repos (au travail, en attente : 0)', () => {

@@ -26,9 +26,9 @@ it('une capture PNG : redessinée, rendue en PNG', async () => {
   expect(drawn).toHaveLength(1);
 });
 
-it('un JPEG ou un WebP part tel quel, sans être redessiné (réencodé en PNG, il pèserait 5 à 10 fois plus)', async () => {
+it('un JPEG, un WebP ou un GIF (peut-être animé) part tel quel, sans être redessiné (réencodé en PNG, un JPEG pèserait 5 à 10 fois plus)', async () => {
   const drawn = browser();
-  for (const type of ['image/jpeg', 'image/webp']) {
+  for (const type of ['image/jpeg', 'image/webp', 'image/gif']) {
     const out = await imagePng(file(type, [5, 6]));
     expect([out.type, [...new Uint8Array(out.data)]]).toEqual([type, [5, 6]]);
   }
@@ -45,13 +45,6 @@ it('un PNG obtenu pile à la borne est gardé', async () => {
   const exact = new ArrayBuffer(50 * 1024 * 1024);
   browser(true, exact);
   expect((await imagePng(file('image/png', [8]))).data).toBe(exact);
-});
-
-it('un GIF (peut-être animé) part tel quel, sans être redessiné', async () => {
-  const drawn = browser();
-  const out = await imagePng(file('image/gif', [7, 7]));
-  expect([out.type, [...new Uint8Array(out.data)]]).toEqual(['image/gif', [7, 7]]);
-  expect(drawn).toHaveLength(0);
 });
 
 it('le navigateur ne la lit pas : l’originale, telle quelle', async () => {

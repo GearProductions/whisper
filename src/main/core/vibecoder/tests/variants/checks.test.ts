@@ -76,24 +76,12 @@ describe('un checks.json antérieur au départ de la course checks est ignoré p
   // Le même relevé, sans checks.json du tout.
   const none = () => vibeView(input({ runs: [run('checks', CHECKS_START)], outputs: { 'ponytail.md': PONYTAIL } }));
 
-  it('la prochaine action est la même que sans checks.json', () => {
+  it('la prochaine action, l’étape Revue et la liste de contrôle sont les mêmes que sans checks.json', () => {
     const v = stale();
 
-    // l'ancien vert ne fait pas passer à la suite de la revue
+    // l'ancien vert ne fait pas passer à la suite de la revue, ni ne coche « Les invariants passent », ni ne change ce que dit l'étape
     expect(primary(v)).toEqual(primary(none()));
-  });
-
-  it('l’étape Revue est la même que sans checks.json', () => {
-    const v = stale();
-
-    // ni son état ni ce qu'elle dit ne tiennent compte de l'ancien vert
     expect(revue(v)).toEqual(revue(none()));
-  });
-
-  it('la liste de contrôle est la même que sans checks.json', () => {
-    const v = stale();
-
-    // « Les invariants passent » n'est pas coché d'après l'ancien vert
     expect(ticks(v)).toEqual(ticks(none()));
   });
 });

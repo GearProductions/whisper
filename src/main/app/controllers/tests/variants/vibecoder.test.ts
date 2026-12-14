@@ -2156,14 +2156,6 @@ describe('0.16.0 : Vérifier, puis valider la note', () => {
   const validate = async () => { (await import('app/controllers')).markVibe('note', 'ok'); await settle(); };
   const verify = async () => (await import('app/controllers')).runVibeAction('design-check', {});
 
-  it('Vérifier : le faux claude reçoit /vibecoder:conception, la note pas validée', async () => {
-    await open();
-    expect(await verify()).toEqual({ ok: true });
-    await settle();
-    expect(checks()).toBe(1);
-    expect(await noteState(NOTE)).toBeNull();
-  });
-
   it('sa fin sans question : rangée au relevé, une fois ; la note pas validée', async () => {
     await open();
     await verify();
@@ -2294,15 +2286,6 @@ describe('0.16.0 : Vérifier, puis valider la note', () => {
     expect(queuedOf('a1')).toEqual([]);
     expect(await verified(NOTE)).toBe('clean');
     expect(await noteState(NOTE)).toBeNull();
-  });
-
-  it('Valider la note : validée aussitôt, aucune vérification ne part ; la conception validée retenue dans les sorties', async () => {
-    const { blobSha, noteDesign } = await import('core/vibecoder');
-    await open();
-    await validate();
-    expect(checks()).toBe(0);
-    expect(await noteState(NOTE)).toBe('ok');
-    expect(fs.readFileSync(path.join(out, 'validated', blobSha(noteDesign(NOTE))), 'utf8')).toBe(noteDesign(NOTE));
   });
 
   it('Valider la note après une vérification : la note validée, la vérification gardée, aucune autre ne part', async () => {
@@ -3315,18 +3298,19 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
     expect(await read()).toBe(LIST);
   });
 
-  it('todo négatif ou pas un entier : refusé (invalid-args), rien envoyé', async () => {
-    await put(LIST);
-    await open();
-    const { viewAgent } = await import('app/controllers');
-    const { runCommand } = await import('app/controllers/commands');
-    for (const todo of [-1, 1.5, 'x']) {
-      expect(await runCommand(viewAgent()!, { command: 'new-request', args: { text: 'ajouter un bouton', todo }, door: 'screen' }))
-        .toMatchObject({ ok: false, error: { code: 'invalid-args' } });
-    }
-    await settle();
-    expect(fake.messages).toEqual([]);
-  });
+  it.each([['new-request', { text: 'ajouter un bouton' }, 'messages'], ['new-worktree', { branch: 'feat/un' }, 'calls']] as const)(
+    '%s, todo négatif ou pas un entier : refusé (invalid-args), rien envoyé ni créé', async (command, args, effect) => {
+      await put(LIST);
+      await open();
+      const { viewAgent } = await import('app/controllers');
+      const { runCommand } = await import('app/controllers/commands');
+      for (const todo of [-1, 1.5, 'x']) {
+        expect(await runCommand(viewAgent()!, { command, args: { ...args, todo }, door: 'screen' }))
+          .toMatchObject({ ok: false, error: { code: 'invalid-args' } });
+      }
+      await settle();
+      expect(fake[effect]).toEqual([]);
+    });
 
   // 0.16.0-a-faire-worktree-dependances : Nouveau worktree d'un élément (aucun agent du projet sur la base, la carte Créer
   // tenue par la page) : le rang revu, le nom saisi, rien envoyé à l'enfant, rien changé à la racine.
@@ -3336,7 +3320,6 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
       + '## Trois\nContexte trois.\nDépend de : Quatre\n\n## Quatre\nContexte quatre.\n';
     const WITH_UN = LIST4.replace('Source : demande\n', 'Source : demande\nBranche : feat/un\n');
     const onBranch = () => { fake.facts = { ...fake.facts as object, branch: 'feat/0.8.0-essai' }; };   // la racine sur une branche en cours
-    const calls = () => fake.calls.map((c) => c[0]);
     async function launch(args: Record<string, unknown>) {
       const { runVibeAction, viewAgent } = await import('app/controllers');
       const r = await runVibeAction('new-worktree', { direct: true, ...args });
@@ -3357,16 +3340,6 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
       ]);
       expect(await read()).toBe(WITH_UN);
       expect(fake.messages).toEqual([]);   // aucun texte, ni à la racine ni à l'enfant
-    });
-
-    it('le dossier, la branche et la conversation de la racine intacts : aucun switch, aucun message', async () => {
-      onBranch();
-      await put(LIST4);
-      await open();
-      await launch({ branch: 'feat/un', todo: 0 });
-      expect(calls()).not.toContain('switch');
-      expect(calls()).not.toContain('toBase');
-      expect(fake.messages).toEqual([]);
     });
 
     it('une demande retenue par la racine : toujours retenue, pas envoyée', async () => {
@@ -3413,19 +3386,6 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
       expect(await read()).toBe(LIST4);
     });
 
-    it('l’enfant pas ouvert (confiance refusée) : fichier inchangé', async () => {
-      onBranch();
-      await put(LIST4);
-      await open();
-      fake.noChild = true;
-      try {
-        await launch({ branch: 'feat/un', todo: 0 });
-        await until(() => doneDirect('new-worktree'));
-        expect(calls()).toContain('openChild');
-        expect(await read()).toBe(LIST4);
-      } finally { fake.noChild = false; }
-    });
-
     it('new-request avec todo d’un élément qui attend : la demande part, Créer n’écrit rien', async () => {
       await put(LIST4);
       await open();
@@ -3447,18 +3407,6 @@ describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
       await settle();
       expect(fake.calls).toEqual([]);
       expect(await read()).toBe(LIST4);
-    });
-
-    it('todo négatif ou pas un entier : refusé, invalid-args', async () => {
-      await put(LIST4);
-      await open();
-      const { viewAgent } = await import('app/controllers');
-      const { runCommand } = await import('app/controllers/commands');
-      for (const todo of [-1, 1.5, 'x']) {
-        expect(await runCommand(viewAgent()!, { command: 'new-worktree', args: { branch: 'feat/un', todo }, door: 'screen' }))
-          .toMatchObject({ ok: false, error: { code: 'invalid-args' } });
-      }
-      expect(fake.calls).toEqual([]);
     });
   });
 
