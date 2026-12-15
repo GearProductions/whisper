@@ -18,14 +18,13 @@
  * @typedef {{ session: string, branch: string, at: string, command: string | null, reply: Reply | null }} Line
  * @typedef {{ action: string, cost: number, minutes: number, sessions: number }} ActionRow
  * @typedef {{ branch: string, cost: number, byFamily: Record<string, number>, minutes: number,
- *   sessions: number, first: string, last: string, actions: ActionRow[],
+ *   sessions: number, first: string, actions: ActionRow[],
  *   gapCost?: number | null, gapMinutes?: number | null }} BranchRow
  * @typedef {{ project: string, artifacts: string, since: string | null, base: string[] }} Args
  */
 
 // $ par million de jetons : entrée, sortie, cache lu ; écriture de cache = entrée × 1,25 (5 min) ou × 2 (1 h).
-// Le plugin livré ne nomme jamais la famille la plus chère (un test d'invariant protège ce nom) : le sien, assemblé ici, ne sert
-// qu'à la lire dans l'identifiant d'un modèle de transcription et à la chiffrer.
+// Fable écrit en clair : le seul fichier du plugin que fable.test.ts autorise (une table de prix, aucun modèle lancé).
 export const PRICES = { fable: [8, 40, 0.2], opus: [4, 20, 0.2], sonnet: [2, 10, 0.1], haiku: [0.1, 0.5, 0.01] };
 export const GAP_CAP_MINUTES = 10;
 // L'action d'une session sans commande : la conversation de l'agent, qui orchestre.
@@ -145,7 +144,7 @@ export const measure = (lines, since) => {
   return [...branches]
     .filter(([, b]) => b.sessions.size)
     .map(([branch, b]) => ({ branch, cost: b.cost, byFamily: b.byFamily, minutes: activeMinutes(b.times), sessions: b.sessions.size,
-      first: b.times[0], last: b.times[b.times.length - 1],
+      first: b.times[0],
       actions: [...b.actions].filter(([, a]) => a.sessions.size).map(([action, a]) => ({ action, cost: a.cost, minutes: activeMinutes(a.times), sessions: a.sessions.size }))
         .sort((x, y) => y.cost - x.cost) }))
     .sort((x, y) => (x.first < y.first ? -1 : x.first > y.first ? 1 : 0));

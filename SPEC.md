@@ -3588,7 +3588,7 @@ dans l'appli) lance `plugin/bin/measure.mjs`, un script en JS lancé par node sa
 construction (ni Python, ni dépendance, aucun import de `src/`, aucun programme
 lancé, aucun appel réseau) : il lit en lecture seule les transcriptions de Claude
 Code du dépôt et de ses worktrees (`<CLAUDE_CONFIG_DIR ou ~/.claude>/projects/`,
-les dossiers du dépôt et `<dépôt>-worktrees-…`, sous-agents compris ; chaque
+les dossiers du dépôt, `<dépôt>-worktrees-…` et `<dépôt>--claude-worktrees-…`, sous-agents compris, le chemin écrit `/home/…` ou `/var/home/…` ; chaque
 caractère du chemin qui n'est ni lettre ni chiffre y devient `-`) et n'en garde que
 des nombres et des noms : par message la branche, l'horodatage, le modèle, les
 jetons et le nom de la commande qui ouvre la session, jamais un texte ni les

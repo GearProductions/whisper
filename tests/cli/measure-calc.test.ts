@@ -150,7 +150,7 @@ describe('measure', () => {
     expect(row.byFamily).toEqual({ opus: 8, sonnet: 10 });
     expect(row.cost).toBeCloseTo(18);
     expect(row.sessions).toBe(2);
-    expect([row.first, row.last]).toEqual([at('10:00'), at('14:00')]);
+    expect(row.first).toBe(at('10:00'));
     expect(row.minutes).toBeCloseTo(15);
   });
   it('l’action d’une session : sa première commande, sinon « conversation »', () => {
