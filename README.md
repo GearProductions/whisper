@@ -1574,6 +1574,20 @@ pour l'ancienne est mis de côté (`branches/`) et revient avec elle, ses
 validations comprises : la note d'une nouvelle feature ne garde pas le ✓ de la
 précédente.
 
+**Mesurer un ticket.** `/vibecoder:mesure` (à la main, ou en le demandant à
+l'agent) chiffre ce qu'ont coûté vos branches, en dollars (équivalent API :
+l'abonnement ne facture pas ces montants, ils servent à comparer) et en temps
+actif, par branche et par action (`/vibecoder:forme`, `/code-review`,
+« conversation »…). Il lit les transcriptions de Claude Code du projet et de ses
+worktrees (sans jamais y écrire, rien n'est envoyé nulle part, aucun texte de
+conversation n'est gardé) et écrit un seul fichier, `rapport/gains.html`, dans le
+dossier d'artefacts du projet ; le panneau *Artefacts* le montre. Pour y voir
+l'écart à des tickets de référence, écrivez à la main `rapport/references.txt`
+dans ce même dossier : une branche par ligne ; l'écart est le pourcentage de leur
+médiane (la branche de base, `main` ou `master`, n'y compte pas). Sans ce
+fichier, pas de colonne d'écart. `--depuis AAAA-MM-JJ` ignore ce qui est plus
+ancien.
+
 **Personnaliser.** *⚙ Réglages* → *Agents* → *Dossier
 de VibeCoder* (`vibecoder/`, à côté de `config.json`) : `actions.fr.json` et
 `actions.en.json` (les boutons : libellé, aide, message envoyé ; à modifier,

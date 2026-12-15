@@ -46,8 +46,10 @@ describe('Fable, seulement sur un clic de l’utilisateur', () => {
   });
 
   it('rien dans le plugin livré ne nomme Fable (ni un skill, ni un sous-agent qu’il lancerait)', () => {
-    // aucun fichier du plugin ne mentionne Fable
-    expect(plugin().filter(([, s]) => /fable/i.test(s)).map(([p]) => path.relative(ROOT, p))).toEqual([]);
+    // aucun fichier du plugin ne mentionne Fable, sauf la table de prix du mode mesure, qui ne lance aucun
+    // modèle (note 0.16.0-mode-mesure, accord de l'utilisateur du 2026-12-15) ; ce fichier-là seul
+    const PRICES = 'plugin/bin/measure-calc.mjs';
+    expect(plugin().filter(([p, s]) => /fable/i.test(s) && path.relative(ROOT, p).split(path.sep).join('/') !== PRICES).map(([p]) => path.relative(ROOT, p))).toEqual([]);
   });
 
   it('des actions sont livrées, en français et en anglais', () => {

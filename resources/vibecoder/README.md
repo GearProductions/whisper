@@ -251,7 +251,7 @@ Modifiez les lignes `model:` et `effort:` de son en-tête. Le bouton affiche qui
 travaille d'après elles (« haiku », « opus · élevé »… ou « agent » sans
 `model`). Un bouton d'étape part dans sa propre course, qui prend ce modèle et
 cet effort, que le skill ait `context: fork` ou non. Un skill envoyé à la
-conversation de l'agent (`vibe`, `actions`, `processus`…) garde le modèle de
+conversation de l'agent (`vibe`, `actions`, `processus`, `mesure`…) garde le modèle de
 l'agent : changer de modèle en cours de conversation en perd le cache. `note`
 et `forme` restent sans `model` : *Envoyer les réponses* reprend la
 conversation de la note.
@@ -335,6 +335,7 @@ sinon.
 | `lancement` | sous-contexte | haiku · low | `lancement.json` (les commandes ; `setup` et `worktree`, une seule fois par projet) |
 | `processus` | conversation (l'agent l'appelle de lui-même) | agent | `vibecoder proc list`, `proc logs`, `proc stop`, `proc restart` |
 | `artefact` | conversation (l'agent l'appelle de lui-même, sans bouton ; aussi par « / ») | agent | `<artefacts>/<nom>` (un fichier par artefact, montré dans le panneau *Artefacts* ; jamais le projet) |
+| `mesure` | conversation (« / » ou l'agent, sans bouton) | agent | `<artefacts>/rapport/gains.html` (coût et temps par branche et par action, d'après les transcriptions de Claude Code, lues seulement ; l'écart à la médiane des branches de `rapport/references.txt`, écrit à la main, jamais par le skill ; rien d'autre n'est écrit) |
 
 **L'historique, choix du projet.** Par défaut (sans réglage) : un commit par module,
 les corrections en fixups du commit qui possède le code, repliés avant la PR. Les skills

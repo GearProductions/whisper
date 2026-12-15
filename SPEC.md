@@ -3581,7 +3581,34 @@ instructions, sinon le guide du dépôt (`docs/dev_guide/`), sinon les leurs.
 enchaîne les actions elle-même et ne l'appelle, dans la conversation, que sur un
 cas à juger (une question `[toi]`, un échec, les `[agent]` à appliquer, la doc
 avant la PR, la réponse finale) ; sa décision prise, l'appli reprend ; un refus
-`halted`, il dit où il en est et quoi regarder, puis rend la main. `conception` (*opus · élevé*, une passe,
+`halted`, il dit où il en est et quoi regarder, puis rend la main. `mesure`
+(0.16.0, sans ligne `model` : le modèle de l'agent ; à la main par « / », ou par
+l'agent quand on lui demande ce qu'un ticket a coûté ; aucun bouton, aucun code
+dans l'appli) lance `plugin/bin/measure.mjs`, un script en JS lancé par node sans
+construction (ni Python, ni dépendance, aucun import de `src/`, aucun programme
+lancé, aucun appel réseau) : il lit en lecture seule les transcriptions de Claude
+Code du dépôt et de ses worktrees (`<CLAUDE_CONFIG_DIR ou ~/.claude>/projects/`,
+les dossiers du dépôt, `<dépôt>-worktrees-…` et `<dépôt>--claude-worktrees-…`, sous-agents compris, le chemin écrit `/home/…` ou `/var/home/…` ; chaque
+caractère du chemin qui n'est ni lettre ni chiffre y devient `-`) et n'en garde que
+des nombres et des noms : par message la branche, l'horodatage, le modèle, les
+jetons et le nom de la commande qui ouvre la session, jamais un texte ni les
+arguments d'une commande. Le **coût**, en équivalent API (par million de jetons,
+entrée / sortie / cache lu : Fable 8 / 40 / 0,20, Opus 4 / 20 / 0,20, Sonnet
+2 / 10 / 0,10, Haiku 0,10 / 0,50 / 0,01 ; cache écrit 1,25 fois l'entrée à 5 min,
+2 fois à 1 h), chaque réponse comptée une fois (id de message et de requête) ; le
+**temps actif**, la somme des écarts entre deux messages d'une branche, chacun
+plafonné à 10 minutes ; le **détail par action** : l'action d'une session est la
+commande qui ouvre son premier message (`/vibecoder:forme`, `/code-review`…), sinon
+« conversation ». Il écrit un seul fichier, `rapport/gains.html` du dossier
+d'artefacts (HTML statique, sans script ni ressource distante, chaque nom
+échappé ; réécrit à chaque passage) : une ligne par branche (coût, coût par
+famille de modèle, temps actif, sessions), le détail par action, la branche de base
+(`main` et `master`, ou `--base`) hors des barres. `rapport/references.txt`, dans le
+même dossier, écrit **à la main** (une branche par ligne, `#` en commentaire ; ni le
+script ni le skill ne l'écrivent), liste les tickets de référence : la page y
+compare chaque branche, en % de leur médiane (base exclue) ; sans lui, pas de
+colonne d'écart. `--depuis AAAA-MM-JJ` écarte les messages plus anciens.
+`conception` (*opus · élevé*, une passe,
 la lecture et `Write` pour `questions.md` seul) est la vérification de conception
 de la note (`design-check`, *Vérifier* à l'écran, à volonté, F-100) : elle n'écrit que
 des suggestions, jamais la note, et ne la valide jamais : sans rien de bloquant,
