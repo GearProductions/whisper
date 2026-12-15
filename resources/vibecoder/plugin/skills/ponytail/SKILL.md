@@ -5,7 +5,7 @@ argument-hint: "<lang> <out> [base=<ref>]"
 disable-model-invocation: true
 model: opus
 effort: high
-allowed-tools: "Read, Glob, Grep, Write, Skill, Agent"
+allowed-tools: "Read, Glob, Grep, Write, Skill(code-review), Skill(code-review *), Agent"
 ---
 
 # Ponytail review of the branch
@@ -29,7 +29,7 @@ Base: `base=` if given, else `git symbolic-ref --short refs/remotes/origin/HEAD`
 
 ## Claude Code's native review
 
-Besides your own hunt, run the native review: the `Skill` tool, skill `code-review`, args `medium <base>...HEAD` (the same base as above), from the repo as the current directory (it reads the callers and the `CLAUDE.md`: never on the diff alone, never from another folder). Never `--comment`, `--post` nor `--fix`: it posts nothing and changes nothing. Let it finish; it may start sub-agents.
+Besides your own hunt, run the native review: the `Skill` tool, skill `code-review`, args `medium <branch>`, `<branch>` being the current branch (`git branch --show-current`; a documented target of `code-review`, never a `<base>...HEAD` range, which it does not describe), from the repo as the current directory (it reads the callers and the `CLAUDE.md`: never on the diff alone, never from another folder). Check that the diff it reads is the branch against the same base as above, not the uncommitted diff (empty on a clean branch). Never `--comment`, `--post` nor `--fix`: it posts nothing and changes nothing. Never call its `ReportFindings` tool (not allowed here): keep its verified remarks for the merge below. Let it finish; it may start sub-agents, or run in the background and return only an agent name: then wait for its notification before going on, and never write `ponytail.md` before it arrived.
 
 Then sort its remarks against the note (`docs/tickets/`, named like the branch): one that contradicts a decision of the note (behaviour, Forme, a « ne doit pas » line) is dropped, silently — not in `ponytail.md`, not even mentioned. Keep the others, in the format below (`<file>:L<line> [agent|toi] — <tag>: …`, tag among the usual ones, `edge` for a bug of an error path, `note` for a deviation from the note), mixed with yours, no sign of where each came from; a remark you already have: once.
 
