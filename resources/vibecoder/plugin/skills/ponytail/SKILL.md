@@ -1,6 +1,6 @@
 ---
 name: ponytail
-description: "Review the whole branch with ponytail-review, plus note/code alignment, duplication, edge cases, security, dead code and leftovers, one remark per line in <out>/ponytail.md, changing nothing. Started by the app (Run the checks), alongside the checks."
+description: "Review the whole branch with ponytail-review, plus note/code alignment, duplication, edge cases, security, dead code and leftovers, and with Claude Code's native code-review (medium, from the repo, on the diff against base; its remarks that contradict a decision of the note dropped, the others merged in the same format), one remark per line in <out>/ponytail.md, written once both are done, changing nothing. Started by the app (Run the checks), alongside the checks."
 argument-hint: "<lang> <out> [base=<ref>]"
 disable-model-invocation: true
 model: opus
