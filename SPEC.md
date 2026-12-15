@@ -862,7 +862,15 @@ de l'écran et le brouillon tiennent (S-72).
   (F-100) ; *Lancer les
   vérifications et la ponytail review* lance aussi la ponytail review, par
   l'appli et non par le skill `verifier` (startAction, F-115) : deux lectures,
-  qui courent ensemble ; déjà en cours, elle ne part pas en double ; relancer
+  qui courent ensemble (0.16.0 : la ponytail review lance elle-même la revue
+  native de Claude Code, le skill `code-review` au niveau `medium`, sur le diff
+  contre `base=`, le dépôt pour dossier courant ; ses remarques qui contredisent
+  une décision de la note sont écartées sans être montrées, les autres rangées au
+  format de celles de ponytail, `<fichier>:L<ligne> [agent|toi]`, mêlées aux
+  siennes ; `ponytail.md` n'est écrit qu'une fois les deux revues finies ; la
+  native en échec ou absente : les seules remarques de ponytail, plus une ligne
+  hors de la liste qui dit qu'elle n'a pas tourné, et pourquoi ; la carte de la
+  Revue, le moteur et `apply` n'en savent rien) ; déjà en cours, elle ne part pas en double ; relancer
   une seule vérification ne la lance pas. Plus de bouton *Vérifier l'alignement* ni *Ponytail
   review* chez le créateur ; leurs résultats se lisent aux étapes Invariants et Revue. Un document demandé hors du projet (PDF,
   présentation, wireframe, document externe, fichier de conception) :
@@ -1443,7 +1451,10 @@ conversation ; note `0.9.0-actions-independantes.md`).
     *Replier les fixups* : `git rebase` ; *PR mergée → revenir sur la base* :
     `git switch`, `git pull` ; le détail par action, dans le README ; *Lancer les
     vérifications* n'ouvre pas la CLI : l'appli lance elle-même la ponytail
-    review ; *Publier la revue* n'ouvre pas `gh api`, qui pourrait fusionner par
+    review, dont le skill ouvre `Skill` et `Agent` (0.16.0 : la revue native de
+    Claude Code et ses sous-agents ; jamais `Edit`, aucun outil MCP, `gh pr
+    comment` et `gh api` restent refusés : la revue native ne publie rien et ne
+    modifie pas l'arbre de travail) ; *Publier la revue* n'ouvre pas `gh api`, qui pourrait fusionner par
     un PUT). `git branch *` n'ouvre pas `git branch -D`. `gh pr merge`, `gh release` et `gh repo` (`NEVER`) ne sont
     rouverts par aucun skill : fusionner une PR ou publier une release reste à
     l'utilisateur.
@@ -2395,7 +2406,7 @@ créateur ; le relecteur, F-101) :
    de tête de la branche : un commit de plus la décoche ; grisée sans commit),
    cochée elle compte comme faite : l'écran ne la montre plus, la CLI et le relevé
    la gardent ; les faits de l'étape (le journal du moteur, F-92) ajoutent
-   « n avertissements ». La ponytail review rendue s'applique par l'action `apply`
+   « n avertissements ». La ponytail review rendue (avec les remarques de la revue native de Claude Code, gardées après le filtre contre la note et mêlées aux siennes, sans distinction) s'applique par l'action `apply`
    (skill `appliquer-revue`, sur Sonnet : chaque remarque en fixup du
    commit qui possède le code, ou, en historique simple, toutes ensemble dans
    un commit ordinaire « revue : … » sans chercher de propriétaire, avec le droit
