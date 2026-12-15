@@ -62,17 +62,24 @@ const spyFile = path.join(spyDir, 'spy.mjs');
 fs.writeFileSync(spyFile, SPY);
 
 // Un dossier d'essai : home (transcriptions du dépôt, d'un worktree, d'un sous-agent ; dossier
-// d'artefacts et sa liste de références), projet, dossier temporaire.
+// d'artefacts et sa liste de références ; le projet), dossier temporaire. Le home est un lien
+// (home → var/home, comme /home → /var/home) : le projet, donné par le lien, a ses transcriptions
+// sous ses deux écritures (note, « Où ça casse ») — le dépôt sous -…-home-repo, le worktree sous
+// -…-var-home-repo-worktrees-… ; les deux sont lues, aucune n'est écrite.
 function tree() {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'measure-inv-')));
+  const realHome = path.join(root, 'var', 'home');
   const home = path.join(root, 'home');
-  const repo = path.join(root, 'repo');
+  fs.mkdirSync(realHome, { recursive: true });
+  fs.symlinkSync(realHome, home, 'junction');
+  const repo = path.join(home, 'repo');
   const tmp = path.join(root, 'tmp');
-  const artifacts = path.join(home, '.config', 'whisper-dictation', 'vibecoder-artifacts', 'k1');
+  // Écrit par son chemin réel : le relevé du dossier d'essai (snapshot) ne suit pas le lien.
+  const artifacts = path.join(realHome, '.config', 'whisper-dictation', 'vibecoder-artifacts', 'k1');
   // Le dossier des transcriptions, d'après la note : chaque caractère ni lettre ni chiffre devient « - ».
-  const projects = path.join(home, '.claude', 'projects');
+  const projects = path.join(realHome, '.claude', 'projects');
   const repoDir = path.join(projects, repo.replace(/[^a-zA-Z0-9]/g, '-'));
-  const worktreeDir = `${repoDir}-worktrees-feat-mesure`;
+  const worktreeDir = `${path.join(projects, path.join(realHome, 'repo').replace(/[^a-zA-Z0-9]/g, '-'))}-worktrees-feat-mesure`;
   for (const dir of [repo, tmp, path.join(artifacts, 'rapport'), path.join(repoDir, 's1', 'subagents'), worktreeDir]) {
     fs.mkdirSync(dir, { recursive: true });
   }
@@ -91,7 +98,8 @@ const assistant = (session: string, at: string, id: string, content: unknown[]) 
     message: { id: `msg-${id}`, type: 'message', role: 'assistant', model: 'claude-opus-5-5', content, usage } });
 
 // Les transcriptions : une session sans commande, dont chaque texte est SECRET (et son sous-agent) ;
-// une session d'un worktree ouverte par /vibecoder:forme, ses arguments ARGS_SECRET.
+// une session d'un worktree (l'autre écriture du chemin) ouverte par /vibecoder:forme, ses arguments
+// ARGS_SECRET, sa réponse SECRET.
 function writeTranscripts(t: ReturnType<typeof tree>) {
   fs.writeFileSync(path.join(t.repoDir, 's1.jsonl'), jsonl(
     { type: 'summary', summary: SECRET, leafUuid: 'x' },
@@ -110,7 +118,7 @@ function writeTranscripts(t: ReturnType<typeof tree>) {
   fs.writeFileSync(path.join(t.worktreeDir, 's2.jsonl'), jsonl(
     user('s2', '2026-12-02T09:00:00.000Z',
       `<command-message>vibecoder:forme</command-message>\n<command-name>/vibecoder:forme</command-name>\n<command-args>${ARGS_SECRET}</command-args>`),
-    assistant('s2', '2026-12-02T09:01:00.000Z', 'a3', [{ type: 'text', text: 'ok' }]),
+    assistant('s2', '2026-12-02T09:01:00.000Z', 'a3', [{ type: 'text', text: SECRET }]),
   ));
 }
 
@@ -140,9 +148,11 @@ const readLog = (log: string) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf
 const page = (t: ReturnType<typeof tree>) => fs.readFileSync(path.join(t.artifacts, 'rapport', 'gains.html'), 'utf8');
 
 // Chaque fichier et dossier sous `root` : un dossier, ou la taille, la date de modification et l'empreinte d'un fichier.
+// Chacun par son seul chemin réel : la lecture récursive passe aussi par le lien du home (vu une fois, comme lien).
 function snapshot(root: string) {
   const out: Record<string, string> = {};
   for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (fs.realpathSync.native(e.parentPath) !== e.parentPath) continue;
     const full = path.join(e.parentPath, e.name);
     const rel = path.relative(root, full);
     if (e.isDirectory()) { out[rel] = 'dir'; continue; }
