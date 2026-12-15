@@ -640,7 +640,8 @@ dans les sorties de l'agent, jamais dans le projet.
 | ✓ Commiter | lecture | `git commit` (l'appli efface `commit.md` une fois le commit passé) | non |
 | Générer ce module, Générer les modules | lecture, écriture, édition, ses sous-agents `developpeur` | — | non |
 | Commiter les modules | lecture, écriture des sorties | `git add`, `git commit`, `rm -rf` de son dossier temporaire | non |
-| Relire le diff, Ponytail review, Plan de test à l'écran, Relire la note, Relire le code | lecture, écriture des sorties | — | oui |
+| Relire le diff, Plan de test à l'écran, Relire la note, Relire le code | lecture, écriture des sorties | — | oui |
+| Ponytail review | lecture, écriture des sorties, `Skill(code-review)` seul et ses sous-agents (la revue native de Claude Code) ; jamais d'édition | — | oui |
 | Lancer les vérifications et la ponytail review | lecture, écriture des sorties | — (la ponytail review est lancée par l'appli, en même temps) | oui |
 | Appliquer la revue | lecture, écriture, édition | `git add`, `git commit --fixup`, `git commit -m` (le commit ordinaire de l'historique simple) | non |
 | Replier les fixups | lecture | `git rebase` | non |
@@ -1075,7 +1076,14 @@ relire une PR (le relecteur, plus bas) :
    à cocher, sans *Relancer* ; sans plan, rien. Toutes les cases cochées comptent pour que la
    Revue soit faite. La ponytail review porte sur la technique (le code, ce
    qui n'a pas pu être anticipé), pas sur la structure ni le contrat déjà
-   validés. Chaque ligne des retours du créateur (alignement, ponytail review,
+   validés. Elle lance aussi la revue native de Claude Code (`code-review`, niveau
+   `medium`, sur le diff de la branche contre sa base, depuis le dépôt) : ses remarques
+   qui contredisent une décision de la note sont écartées sans être montrées, les autres
+   sont mêlées à celles de ponytail, au même format, et `ponytail.md` n'est écrit
+   qu'une fois les deux revues finies ; si la revue native échoue ou n'est pas
+   disponible, il ne garde que les remarques de ponytail, avec une ligne qui dit que
+   la revue native n'a pas tourné, et pourquoi. Elle ne publie rien sur GitHub et ne
+   modifie rien. Chaque ligne des retours du créateur (alignement, ponytail review,
    relecture du diff, vérifications, CI) porte une étiquette : `[toi]` pour ce qui
    demande votre décision (un changement de contrat), `[agent]` pour le reste, que
    l'agent règle seul ; l'écran remplace l'étiquette par un badge (*pour toi*, en

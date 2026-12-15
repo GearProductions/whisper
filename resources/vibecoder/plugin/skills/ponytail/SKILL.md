@@ -1,11 +1,11 @@
 ---
 name: ponytail
-description: "Review the whole branch with ponytail-review, plus note/code alignment, duplication, edge cases, security, dead code and leftovers, one remark per line in <out>/ponytail.md, changing nothing. Started by the app (Run the checks), alongside the checks."
+description: "Review the whole branch with ponytail-review, plus note/code alignment, duplication, edge cases, security, dead code and leftovers, and with Claude Code's native code-review (medium, from the repo, on the diff against base; its remarks that contradict a decision of the note dropped, the others merged in the same format), one remark per line in <out>/ponytail.md, written once both are done, changing nothing. Started by the app (Run the checks), alongside the checks."
 argument-hint: "<lang> <out> [base=<ref>]"
 disable-model-invocation: true
 model: opus
 effort: high
-allowed-tools: "Read, Glob, Grep, Write"
+allowed-tools: "Read, Glob, Grep, Write, Skill(code-review), Skill(code-review *), Agent"
 ---
 
 # Ponytail review of the branch
@@ -26,6 +26,16 @@ Base: `base=` if given, else `git symbolic-ref --short refs/remotes/origin/HEAD`
    - `security`: a path, an id or a text from outside used unchecked, a secret logged, a command built through a shell;
    - `dead`: code nothing calls, a flag never set;
    - `leftover`: traces of a concept the branch removed or renamed (names, comments, config keys, docs).
+
+## Claude Code's native review
+
+Besides your own hunt, run the native review: the `Skill` tool, skill `code-review`, args `medium <branch>`, `<branch>` being the current branch (`git branch --show-current`; a documented target of `code-review`, never a `<base>...HEAD` range, which it does not describe), from the repo as the current directory (it reads the callers and the `CLAUDE.md`: never on the diff alone, never from another folder). Check that the diff it reads is the branch against the same base as above, not the uncommitted diff (empty on a clean branch). Never `--comment`, `--post` nor `--fix`: it posts nothing and changes nothing. Never call its `ReportFindings` tool (not allowed here): keep its verified remarks for the merge below. Let it finish; it may start sub-agents, or run in the background and return only an agent name: then wait for its notification before going on, and never write `ponytail.md` before it arrived.
+
+Then sort its remarks against the note (`docs/tickets/`, named like the branch): one that contradicts a decision of the note (behaviour, Forme, a « ne doit pas » line) is dropped, silently — not in `ponytail.md`, not even mentioned. Keep the others, in the format below (`<file>:L<line> [agent|toi] — <tag>: …`, tag among the usual ones, `edge` for a bug of an error path, `note` for a deviation from the note), mixed with yours, no sign of where each came from; a remark you already have: once.
+
+Native review failed, refused or not available (no `code-review` skill, an error, no answer): don't retry, and still write `ponytail.md` with your remarks only, plus one line out of the list, in `lang`, saying the native review did not run and why (`Native review did not run: <why>.` / `La revue native n'a pas tourné : <pourquoi>.`).
+
+Write `ponytail.md` once, only when both reviews are done (or the native one failed): never a first draft to complete later.
 
 ## `<out>/ponytail.md`, in `lang`
 

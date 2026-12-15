@@ -152,7 +152,7 @@
     "needs": "none",
     "reads": true,
     "label": "Lancer les vérifications et la ponytail review",
-    "hint": "Lance les vérifications du projet (typage, tests, invariants, lint) et en affiche le résultat, et la ponytail review en même temps ; Relancer sur une vérification ne relance qu'elle, sans la ponytail review.",
+    "hint": "Lance les vérifications du projet (typage, tests, invariants, lint) et en affiche le résultat, et la ponytail review en même temps (qui lance aussi la revue native de Claude Code) ; Relancer sur une vérification ne relance qu'elle, sans la ponytail review.",
     "text": "/vibecoder:verifier {{lang}} {{out}} {{check}} {{prefix}}"
   },
   {
@@ -163,7 +163,7 @@
     "needs": "none",
     "reads": true,
     "label": "Ponytail review",
-    "hint": "Lancée avec les vérifications : relit toute la branche — sur-ingénierie, duplication, note alignée avec le code, cas limites, sécurité, code mort ; ne modifie rien.",
+    "hint": "Lancée avec les vérifications : relit toute la branche — sur-ingénierie, duplication, note alignée avec le code, cas limites, sécurité, code mort — et lance aussi la revue native de Claude Code, dont les remarques sont mêlées aux siennes ; ne modifie rien.",
     "text": "/vibecoder:ponytail {{lang}} {{out}} base={{base}}"
   },
   {
