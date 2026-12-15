@@ -641,7 +641,7 @@ dans les sorties de l'agent, jamais dans le projet.
 | Générer ce module, Générer les modules | lecture, écriture, édition, ses sous-agents `developpeur` | — | non |
 | Commiter les modules | lecture, écriture des sorties | `git add`, `git commit`, `rm -rf` de son dossier temporaire | non |
 | Relire le diff, Plan de test à l'écran, Relire la note, Relire le code | lecture, écriture des sorties | — | oui |
-| Ponytail review | lecture, écriture des sorties, `Skill` et ses sous-agents (la revue native de Claude Code, `code-review`) ; jamais d'édition | — | oui |
+| Ponytail review | lecture, écriture des sorties, `Skill(code-review)` seul et ses sous-agents (la revue native de Claude Code) ; jamais d'édition | — | oui |
 | Lancer les vérifications et la ponytail review | lecture, écriture des sorties | — (la ponytail review est lancée par l'appli, en même temps) | oui |
 | Appliquer la revue | lecture, écriture, édition | `git add`, `git commit --fixup`, `git commit -m` (le commit ordinaire de l'historique simple) | non |
 | Replier les fixups | lecture | `git rebase` | non |

@@ -863,8 +863,9 @@ de l'écran et le brouillon tiennent (S-72).
   vérifications et la ponytail review* lance aussi la ponytail review, par
   l'appli et non par le skill `verifier` (startAction, F-115) : deux lectures,
   qui courent ensemble (0.16.0 : la ponytail review lance elle-même la revue
-  native de Claude Code, le skill `code-review` au niveau `medium`, sur le diff
-  contre `base=`, le dépôt pour dossier courant ; ses remarques qui contredisent
+  native de Claude Code, le skill `code-review` au niveau `medium`, sur la branche
+  courante (le diff contre `base=`, jamais une plage de commits), le dépôt pour
+  dossier courant ; elle attend sa fin, même en arrière-plan ; ses remarques qui contredisent
   une décision de la note sont écartées sans être montrées, les autres rangées au
   format de celles de ponytail, `<fichier>:L<ligne> [agent|toi]`, mêlées aux
   siennes ; `ponytail.md` n'est écrit qu'une fois les deux revues finies ; la
@@ -1451,8 +1452,8 @@ conversation ; note `0.9.0-actions-independantes.md`).
     *Replier les fixups* : `git rebase` ; *PR mergée → revenir sur la base* :
     `git switch`, `git pull` ; le détail par action, dans le README ; *Lancer les
     vérifications* n'ouvre pas la CLI : l'appli lance elle-même la ponytail
-    review, dont le skill ouvre `Skill` et `Agent` (0.16.0 : la revue native de
-    Claude Code et ses sous-agents ; jamais `Edit`, aucun outil MCP, `gh pr
+    review, dont le skill ouvre `Skill(code-review)` et `Agent` (0.16.0 : la revue
+    native de Claude Code seule, et ses sous-agents ; jamais son outil `ReportFindings` ; jamais `Edit`, aucun outil MCP, `gh pr
     comment` et `gh api` restent refusés : la revue native ne publie rien et ne
     modifie pas l'arbre de travail) ; *Publier la revue* n'ouvre pas `gh api`, qui pourrait fusionner par
     un PUT). `git branch *` n'ouvre pas `git branch -D`. `gh pr merge`, `gh release` et `gh repo` (`NEVER`) ne sont
