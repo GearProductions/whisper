@@ -18,6 +18,9 @@
  *  Le socket (la porte de l'écran, controllers/socket) s'ouvre à ready, avant
  *  la fenêtre et sans l'attendre, sur commandFromSocket ; fermé, live.json
  *  supprimé, à will-quit (I-43).
+ *  Au démarrage, CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1 entre dans
+ *  l'environnement de l'appli : chaque agent (conversation, course, sonde)
+ *  l'hérite et Claude Code envoie ses messages d'état (core/agents, runtime).
  *  Ne connaît pas : le détail des fenêtres et des contrôleurs.
  *  Utilisé par : src/main/index.ts. */
 import { app, session } from 'electron';

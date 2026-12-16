@@ -3,7 +3,15 @@
  *  par son entrée (une file ouverte tant qu'il vit). Une tâche de fond survit
  *  ainsi au tour qui l'a lancée ; sa notification fait parfois repartir
  *  l'agent de lui-même : c'est un tour comme un autre, dont la réponse arrive
- *  non lue. Le premier processus crée la session, les suivants la reprennent
+ *  non lue. Le statut (au travail, au repos) suit ce que Claude Code dit de
+ *  lui-même (system/session_state_changed, CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS
+ *  posée par app/lifecycle) : `running` → working (asking gardé tant que la file
+ *  n'est pas vide ; remplace error), `idle` → idle (error gardé). Le tour, lui,
+ *  s'ouvre toujours au premier `assistant` hors tour et se ferme au `result`.
+ *  Repli par processus (Proc.states) : tant qu'il n'a envoyé aucun message
+ *  d'état, le statut se pose comme avant, au premier `assistant` et au `result`.
+ *  Processus fini sans tour ouvert : idle (error gardé).
+ *  Le premier processus crée la session, les suivants la reprennent
  *  (`resume`). Ce qu'un processus vivant ne peut pas changer (dossier, effort,
  *  consigne, commande, plugins, dossiers en plus, suivi des fichiers : launchKey)
  *  le fait relancer au message suivant.
@@ -48,8 +56,9 @@ export type Reply = { text: string; audio: string; error?: boolean; asked: strin
 type Response = Record<string, unknown>;
 type Pending = { key: number; tool: string; input: unknown; rules: SessionRule[]; resolve: (r: Response) => void; at: number };
 // Le processus de l'agent : `input` son entrée, `key` sa launchKey, `ended` sa
-// fin, `first` l'uuid du premier message qu'il a reçu (cf. rewind).
-type Proc = { id: string; query: SdkQuery; input: AsyncQueue<SdkMessage>; abort: AbortController; key: string; ended: Promise<void>; first: string | null };
+// fin, `first` l'uuid du premier message qu'il a reçu (cf. rewind), `states` :
+// il a envoyé au moins un message d'état (session_state_changed), le statut le suit.
+type Proc = { id: string; query: SdkQuery; input: AsyncQueue<SdkMessage>; abort: AbortController; key: string; ended: Promise<void>; first: string | null; states?: boolean };
 // Le tour en cours : `asked` le message envoyé ('' : tour commencé par l'agent).
 type Turn = { asked: string; since: number; resolve: () => void; permissionFailures: number; interrupted: boolean };
 type Runtime = {
