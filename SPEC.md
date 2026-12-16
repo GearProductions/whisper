@@ -1582,9 +1582,12 @@ conversation ; note `0.9.0-actions-independantes.md`).
   [clé=valeur…]` (`text`, `module`, `commit`, `file`, `pr`, `check`, `model`,
   `effort`, `answers`, `verdict`, `pieces` — `REQUEST_ARGS`, les arguments de
   `run.start` dans la table, F-116 ; jamais `direct`) ou un arrêt par `run stop
-  <id>` ; `run wait <id>`, lancé en tâche de fond, garde la connexion ouverte
-  jusqu'à la fin de la course et le réveille (l'appli ne possède pas l'avis de
-  fin d'un agent extérieur). Un lancement suit la même règle et les mêmes
+  <id>` ; `run wait <id>` garde la connexion ouverte jusqu'à la fin de la
+  course : un robot ne s'en sert que pour avoir le résultat dans le même tour,
+  l'avis de fin de l'appli le réveillant déjà (lancé en tâche de fond en plus,
+  sa fin et l'avis arrivaient ensemble, l'avis tombant dans le tour ouvert par
+  l'attente ; note `0.16.0-sans-run-wait`) ; un agent extérieur, qui ne reçoit
+  pas d'avis de fin, le lance en tâche de fond pour être réveillé. Un lancement suit la même règle et les mêmes
   vérifications qu'un clic (`buildMessage`, I-38). **Les refus arrivent tout de
   suite**, par le code de sortie 1, le code d'erreur, le message et ce qu'il
   faut faire : une action inconnue, pas proposée à l'écran, qui ne court pas à

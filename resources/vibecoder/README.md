@@ -61,7 +61,7 @@ socket : plus de fichier de `{{out}}`.
 | `vibecoder status`, `run list` | l'état : l'étape, ce qui court ; les courses (`state` : `running`, `asking`, `stopped` — arrêtée, à garder ou annuler —, `done` — son tour fini et plus de tâche de fond, sans limite de temps —, `failed`, `kept`, `undone`), puis les demandes en attente (`queued`, avec `by`) |
 | `vibecoder run start <id> [clé=valeur…]` | demande de lancement, avec ses arguments (`text`, `module`, `commit`, `file`, `pr`, `check`, `model`, `effort`, `answers`) |
 | `vibecoder run stop <id>` | demande d'arrêt |
-| `vibecoder run wait <id>` | garde la connexion jusqu'à la fin de la course (lancé en tâche de fond, il réveille l'agent) |
+| `vibecoder run wait <id>` | garde la connexion jusqu'à la fin de la course (un robot n'en a pas besoin pour être réveillé : l'avis de fin de l'appli le fait ; un agent extérieur le lance en tâche de fond) |
 
 Un lancement qui doit attendre une autre action est mis en attente : la commande
 répond aussitôt `{ queued: true, by }` (code de sortie 0), et l'appli le lance
