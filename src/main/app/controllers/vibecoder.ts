@@ -346,7 +346,7 @@ import { dropTodo, markIssues, markTodo, openTodo, todoSourceOf, todoView } from
 import { createWorktree } from './recipe';
 import { SOCKET_DOWN, screenSend, socketDown } from './socket';
 import { engineStep } from './engine';
-import { expressOn, expressPlusOn, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stopGraces, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
+import { expressOn, expressPlusOn, forgetStepRuns, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stopGraces, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
 import { openChild, prWorktreeReady, removeWorktreeChild, showWorktree, syncWorktrees, wantWorktree, worktreeParent, worktreeState } from './worktrees';
 
 const VIBE_MS = 4000;          // le relevé régulier, panneau visible
@@ -677,6 +677,7 @@ export function followBranch(out: string, branch: string, base: string, agentId?
         fs.writeFileSync(path.join(keep, MARKS_FILE), JSON.stringify(store.marks[agentId] ?? {}));
         delete store.marks[agentId];
         saveVibeStore(store);
+        forgetStepRuns(agentId);   // ses courses finies des étapes ne comptent pas pour le ticket suivant (journey : generated, written)
       }
     }
     const saved = slug(branch);

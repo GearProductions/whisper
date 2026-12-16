@@ -78,6 +78,9 @@ type Scene = {
   released?: EngineInput['released'];
   patch?: (v: VibeView) => VibeView;     // un champ que le parcours ne donne qu'en des états longs à monter
   time?: number;                         // l'heure d'écriture des fichiers de retour (AT)
+  commits?: typeof COMMITS;              // les commits de la branche (COMMITS) ; changed : leurs fichiers, plus ceux de dirty
+  dirty?: string[];                      // fichiers changés pas commités
+  modulesOk?: boolean;                   // l'étape Modules validée (son ✓ posé)
 };
 
 function scene(s: Scene = {}): EngineInput {
@@ -89,13 +92,17 @@ function scene(s: Scene = {}): EngineInput {
   const input: JourneyInput = {
     agentId: 'a1', lang: 'fr', flow: 'create', pr: null, agent: { model: 'opus', effort: 'high', mode: 'default' },
     vibe: true, express, expressPlus: rhythm === 'plus', busy: false, running: [], runs: s.runs ?? [], queued: [],
-    repo: { branch: 'feat/G2-1-bouton', base: 'origin/main', changed: [NOTE_PATH, TEST_PATH, 'src/core/hello.ts'], commits: COMMITS },
+    repo: {
+      branch: 'feat/G2-1-bouton', base: 'origin/main', commits: s.commits ?? COMMITS, dirty: s.dirty,
+      changed: [...new Set([...(s.commits ?? COMMITS).flatMap((c) => c.files), ...(s.dirty ?? [])])],
+    },
     error: null, note: { path: NOTE_PATH, text: note, before: null },
     tests: [{ path: TEST_PATH, blob: BLOB, text: TEST, base: s.before === undefined ? null : s.before }],
     readings: s.read ? [{ blob: BLOB, text: READING, time: AT }] : {}, outputs, draft: [], actions: ACTIONS,
     marks: {
       note: ok(noteDesign(note)), forme: ok(parseNote(note).forme),
       [`case:${TEST_PATH}:ne lit rien d'autre`]: { hash: BLOB, verdict: 'ok' },
+      ...(s.modulesOk && { modules: ok('modules') }),
     },
     who: {}, model: {}, skills: [], exists: () => false, now: NOW, github: s.github,
   };
@@ -122,6 +129,7 @@ const revue = (extra: Record<string, string> = {}, over: Scene = {}): Scene => (
   outputs: { 'preuve.md': PROVED, 'checks.json': CHECKS_OK, 'ponytail.md': '- rien', ...extra },
   runs: [run('ponytail', 'done'), run('checks', 'done')],
   memory: { docs: true },
+  modulesOk: true,
   patch: modulesCheck('ok'),
   ...over,
 });
@@ -147,7 +155,7 @@ describe('attendre : rien ne part, aucun réveil', () => {
   });
 
   it('pause tenue : attendre ; la pause d’où l’on reprend : le moteur avance', () => {
-    const atPause = { outputs: { 'preuve.md': PROVED }, runs: [run('prove', 'done')] };
+    const atPause = { outputs: { 'preuve.md': PROVED }, runs: [run('prove', 'done')], modulesOk: true };
     expect(scene(atPause).view.pause).toBe('modules');
     expect(move(atPause)).toEqual({ kind: 'wait' });
     expect(move({ ...atPause, released: 'modules' }).kind).not.toBe('wait');
@@ -380,6 +388,48 @@ describe('la preuve : valider les modules, le test resté vert', () => {
   it('une preuve passée une fois les modules validés : plus aucun réveil pour un [toi] décidé', () => {
     expect(move({ rhythm: 'plus', note: NOTE_DECIDED, outputs: { 'preuve.md': TOI(lineOf(NOTE_DECIDED)) }, runs: [run('prove', 'done')], patch: compose(modulesCheck('ok'), primary('commit-modules')) }))
       .toEqual(start('commit-modules'));
+  });
+});
+
+// Le moteur valide les modules quand Générer les modules est finie et que la preuve passe, d'après le parcours seul : la
+// liste des modules de la Forme est indicative (note 0.16.0-boucle-modules).
+describe('la boucle des modules', () => {
+  const TWO = NOTE.replace('src/core/hello.ts    hello() · ne connaît pas : le DOM', 'src/core/hello.ts    hello() · ne connaît pas : le DOM\nsrc/app/button.tsx   le bouton');
+  const HELLO_PATH = 'src/core/hello.ts';
+  const proved = { rhythm: 'express' as const, note: TWO, outputs: { 'preuve.md': PROVED } };
+  const generated = run('modules', 'done');
+
+  it('Générer les modules finie, la preuve qui passe, un module aux chemins jamais touchés : valider', () => {
+    expect(move({ ...proved, runs: [generated] })).toEqual({ kind: 'validate' });
+  });
+
+  it('Générer les modules pas finie (encore proposée) : la lancer, jamais valider', () => {
+    // aucun module commencé : les tests alignés (sans cas validés à la main), le premier commit fait
+    const none = { ...proved, commits: [COMMITS[0]], outputs: { ...proved.outputs, 'align.md': 'Aligné.\n' } };
+    expect(move(none)).toEqual(start('modules'));
+    // un module commencé suffit : l'appli relancée a oublié ses courses
+    expect(move({ ...proved, runs: [] })).toEqual({ kind: 'validate' });
+    // une course échouée n'a rien fini
+    expect(move({ ...none, runs: [run('modules', 'failed', 'x', OLD)] })).toEqual(start('modules'));
+  });
+
+  it('la preuve qui ne passe pas : pas de validation, Prouver les invariants', () => {
+    expect(move({ ...proved, outputs: {}, runs: [generated] })).toEqual(start('prove'));
+    expect(move({ ...proved, outputs: { 'preuve.md': TOI() }, runs: [generated] })).toMatchObject({ kind: 'wake', why: 'question', about: 'preuve.md' });
+  });
+
+  it('avant le premier commit, sans ligne « → invariant » (rien à prouver) : le premier commit, pas la validation', () => {
+    const none = NOTE.replace('- Lire un autre fichier. → invariant', '- Lire un autre fichier. → variant suffit');
+    expect(move({ rhythm: 'express', note: none, commits: [], dirty: [NOTE_PATH] })).toEqual(start('commit-prepare'));
+  });
+
+  it('l\'étape Modules faite : la Revue suit, jamais Générer les modules (aucun module touché, ou le code replié dans le premier commit)', () => {
+    // les tests alignés, sans cas validés à la main : l'étape Invariants faite sans module commencé
+    const done = { ...proved, outputs: { ...proved.outputs, 'align.md': 'Aligné.\n' }, modulesOk: true, memory: { docs: true }, patch: modulesCheck('ok') };
+    const folded = commit('a', 'Note, forme, invariants, modules', [NOTE_PATH, TEST_PATH, HELLO_PATH]);
+    expect(move({ ...done, runs: [generated] })).toEqual(start('checks'));
+    expect(move({ ...done, commits: [folded] })).toEqual(start('checks'));
+    expect(move({ ...done, commits: [COMMITS[0]], runs: [] })).toEqual(start('checks'));
   });
 });
 

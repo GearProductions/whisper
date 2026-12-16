@@ -699,6 +699,22 @@ describe('l’avancement d’une course (note 0.13.0)', () => {
     expect(runsOf(agent).find((r) => r.id === 'forme')?.progress).toBeUndefined();
   });
 
+  it('une course modules finie sur une autre branche ne compte pas : quitter la branche l’oublie (followBranch)', async () => {
+    const { startRun, runsOf, followBranch } = await open();
+    const { loadConfig, vibeActions } = await import('app/settings');
+    const { agentList, vibeLang } = await import('core/config');
+    const cfg = loadConfig();
+    const agent = agentList(cfg)[0];
+    write(path.join(out, '.branche'), 'feat/a');
+    startRun(agent, vibeActions(vibeLang(cfg)).find((d) => d.id === 'modules')!, { text: '/vibecoder:modules', images: [] }, cfg);
+    await settle();
+    turn('/vibecoder:modules')!.finish('fini');
+    await settle();
+    expect(runsOf(agent).map((r) => [r.id, r.state])).toEqual([['modules', 'done']]);
+    followBranch(out, 'feat/b', 'origin/main', agent.id);
+    expect(runsOf(agent)).toEqual([]);
+  });
+
   it('modules : le processus meurt en cours de course, l’avancement atteint reste', async () => {
     const { GRACE_MS } = await import('core/vibecoder');
     const { startRun, runsOf } = await open();

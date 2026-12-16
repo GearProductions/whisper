@@ -85,6 +85,10 @@ const casesOk = (text: string, verdict: 'ok' | 'ko' = 'ok'): Marks => {
   return Object.fromEntries(keys.map((k, i) => [caseTarget(TEST_PATH, k), { hash: blocks[i], common, verdict }]));
 };
 const CASES_OK: Marks = casesOk(TEST);
+// L'étape Modules validée (le ✓ posé par l'agent ou l'utilisateur). Sans fichiers relevés (blobs), sa marque ne porte pas le
+// contenu d'aujourd'hui : « changed », dépassée ensuite par une retouche, ce qui suffit à faire l'étape (note 0.16.0-boucle-modules).
+const MODULES_OK: Marks = { modules: ok('modules') };
+const READY_MODULES: Marks = { ...NOTE_OK, ...CASES_OK, ...MODULES_OK };
 const commit = (hash: string, subject: string, files: string[]) => ({ hash: hash.repeat(40).slice(0, 40), subject, files });
 const FIRST = commit('a', 'Note, forme, invariants', [NOTE_PATH, TEST_PATH]);
 const HELLO = commit('b', 'core/hello', ['src/core/hello.ts']);
@@ -233,8 +237,8 @@ describe('Créer, hors Vibe : les étapes et la prochaine action', () => {
     const v = vibeView(ready({ repo: { ...repo(modules, [FIRST]), dirty: [...modules, NOTE_PATH, TEST_PATH] }, outputs: PROOF }));
     expect([status(v).forme, status(v).invariants, status(v).modules, primary(v)]).toEqual(['done', 'done', 'current', 'commit-modules']);
     expect(v.steps.find((st) => st.id === 'forme')?.facts).not.toContain('note modifiée depuis son commit');   // plus dit : « Forme périmée » le remplace
-    // un module commité, l'autre pas encore généré : on continue de générer, la note attend
-    expect(primary(vibeView(ready({ repo: { ...repo([], [FIRST, HELLO]), dirty: [NOTE_PATH] }, outputs: PROOF })))).toBe('modules');
+    // un module commité, l'autre pas encore généré (la liste est indicative) : la note retouchée se range d'abord
+    expect(primary(vibeView(ready({ repo: { ...repo([], [FIRST, HELLO]), dirty: [NOTE_PATH] }, outputs: PROOF })))).toBe('commit-prepare');
     // tous les modules commités, la note encore modifiée : l'étape Modules n'est pas faite, Préparer le commit (son fixup)
     const all = vibeView(ready({ repo: { ...repo([], [FIRST, HELLO, BUTTON]), dirty: [NOTE_PATH] }, outputs: PROOF }));
     expect([status(all).forme, status(all).modules, primary(all)]).toEqual(['done', 'current', 'commit-prepare']);
@@ -243,7 +247,7 @@ describe('Créer, hors Vibe : les étapes et la prochaine action', () => {
   it('modules commités, puis la note et un test retouchés après leur validation (validations « changed ») : la Forme, les Invariants et les Modules le restent, la note non, Vibe attend sa validation', () => {
     // les validations portent sur l'ancien contenu : la note, sa Forme et un cas ont changé depuis
     const stale: Marks = { note: { hash: 'x', verdict: 'ok' }, forme: { hash: 'y', verdict: 'ok' },
-      ...CASES_OK, [caseTarget(TEST_PATH, 'dit bonjour')]: { hash: 'z', common: 'c', verdict: 'ok' } };
+      ...CASES_OK, ...MODULES_OK, [caseTarget(TEST_PATH, 'dit bonjour')]: { hash: 'z', common: 'c', verdict: 'ok' } };
     const v = vibeView(ready({ marks: stale, repo: repo([], [FIRST, HELLO, BUTTON]), outputs: PROOF }));
     expect([status(v).note, status(v).forme, status(v).invariants, status(v).modules]).toEqual(['current', 'done', 'done', 'done']);
     expect(v.actions.find((a) => a.id === 'vibe')?.disabled).toBe('Valider d\'abord la note');
@@ -255,7 +259,7 @@ describe('Créer, hors Vibe : les étapes et la prochaine action', () => {
     // le premier commit ne porte que la note ; le test protégé n'est modifié que par un commit de module
     const first = commit('a', 'Note, forme', [NOTE_PATH]);
     const harness = commit('d', 'core/hello et son harnais', ['src/core/hello.ts', TEST_PATH]);
-    const v = vibeView(ready({ marks: NOTE_OK, repo: repo([], [first, harness, BUTTON]), outputs: PROOF }));
+    const v = vibeView(ready({ marks: { ...NOTE_OK, ...MODULES_OK }, repo: repo([], [first, harness, BUTTON]), outputs: PROOF }));
     expect([status(v).invariants, status(v).modules]).toEqual(['done', 'done']);
   });
 
@@ -269,8 +273,8 @@ describe('Créer, hors Vibe : les étapes et la prochaine action', () => {
     expect([status(v).modules, primary(v), action(v, 'modules')?.hidden]).toEqual(['current', 'modules', false]);
   });
 
-  it('un module généré (un à un), pas commité, un autre reste : toujours Générer les modules ; on commite à la fin', () => {
-    expect(primary(vibeView(ready({ repo: repo(['src/core/hello.ts'], [FIRST]) })))).toBe('modules');
+  it('un module généré, pas commité, un autre pas commencé : la liste est indicative, Prouver les invariants', () => {
+    expect(primary(vibeView(ready({ repo: repo(['src/core/hello.ts'], [FIRST]) })))).toBe('prove');
   });
 
   it('Préparer le commit, masqué sans rien à commiter ; Générer les modules, sans module pas touché', () => {
@@ -310,28 +314,28 @@ describe('Créer, hors Vibe : les étapes et la prochaine action', () => {
   });
 
   it('chaque module commité : la revue, d\'abord les vérifications', () => {
-    const v = vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), outputs: PROOF }));
+    const v = vibeView(ready({ marks: READY_MODULES, repo: repo([], [FIRST, HELLO, BUTTON]), outputs: PROOF }));
     expect([status(v).modules, status(v).revue, primary(v)]).toEqual(['done', 'current', 'vibe']);   // la pause après les modules (0.16.0)
   });
 
   it('vérifications passées sans ponytail review : relancer les vérifications (elles la demandent)', () => {
     const checks = out('{"items":[{"name":"tests","ok":true}],"time":1}');
-    expect(primary(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), outputs: { ...PROOF, 'checks.json': checks } })))).toBe('checks');
+    expect(primary(vibeView(ready({ marks: READY_MODULES, repo: repo([], [FIRST, HELLO, BUTTON]), outputs: { ...PROOF, 'checks.json': checks } })))).toBe('checks');
   });
 
   it('ponytail review sans vérifications : Lancer les vérifications', () => {
-    expect(primary(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), outputs: { ...PROOF, 'ponytail.md': out('- rien') } })))).toBe('checks');
+    expect(primary(vibeView(ready({ marks: READY_MODULES, repo: repo([], [FIRST, HELLO, BUTTON]), outputs: { ...PROOF, 'ponytail.md': out('- rien') } })))).toBe('checks');
   });
 
   it('un commit fixup! : Replier les fixups', () => {
     const outputs = { ...PROOF, 'checks.json': out('{"items":[{"name":"tests","ok":true}]}'), 'ponytail.md': out('- rien') };
     const fix = commit('d', 'fixup! core/hello', ['src/core/hello.ts']);
-    expect(primary(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON, fix]), outputs })))).toBe('fixups');
+    expect(primary(vibeView(ready({ marks: READY_MODULES, repo: repo([], [FIRST, HELLO, BUTTON, fix]), outputs })))).toBe('fixups');
   });
 
   it('revue faite : ouvrir la PR', () => {
     const outputs = { ...PROOF, 'checks.json': out('{"items":[{"name":"tests","ok":true}]}'), 'ponytail.md': out('- rien') };
-    const v = vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), outputs }));
+    const v = vibeView(ready({ marks: READY_MODULES, repo: repo([], [FIRST, HELLO, BUTTON]), outputs }));
     expect([status(v).pr, primary(v)]).toEqual(['current', 'pr']);
   });
 
@@ -340,7 +344,7 @@ describe('Créer, hors Vibe : les étapes et la prochaine action', () => {
       ...PROOF, 'checks.json': out('{"items":[{"name":"tests","ok":true}]}'), 'ponytail.md': out('- rien'),
       'pr.json': out('{"number":31,"url":"https://github.com/o/d/pull/31","title":"G2-1"}'),
     };
-    const v = vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), outputs }));
+    const v = vibeView(ready({ marks: READY_MODULES, repo: repo([], [FIRST, HELLO, BUTTON]), outputs }));
     expect([v.steps.every((s) => s.status === 'done'), primary(v), v.pr?.number]).toEqual([true, null, 31]);
   });
 });
@@ -771,21 +775,21 @@ describe('Créer : la liste du § A.3', () => {
 
   it('la note commitée, les invariants passés, un commit par module : cochés ; relecture et AGENTS.md restent à vérifier', () => {
     const checks = out('{"items":[{"name":"invariants","ok":true},{"name":"tests","ok":true}]}');
-    expect(done(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), outputs: { 'checks.json': checks } })))).toEqual([true, true, false, true, null]);
+    expect(done(vibeView(ready({ marks: READY_MODULES, repo: repo([], [FIRST, HELLO, BUTTON]), outputs: { ...PROOF, 'checks.json': checks } })))).toEqual([true, true, false, true, null]);
   });
 
-  it('un fixup! pas replié, ou moins de commits que de modules + 1 : « un commit par module » n\'est pas coché', () => {
+  it('un fixup! pas replié, ou l\'étape Modules pas faite (pas validée) : la case n\'est pas cochée', () => {
     const fix = commit('d', 'fixup! core/hello', ['src/core/hello.ts']);
-    expect(done(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON, fix]) })))[3]).toBe(false);
-    expect(done(vibeView(ready({ repo: repo([], [FIRST, HELLO]) })))[3]).toBe(false);
+    expect(done(vibeView(ready({ marks: READY_MODULES, repo: repo([], [FIRST, HELLO, BUTTON, fix]), outputs: PROOF })))[3]).toBe(false);
+    expect(done(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), outputs: PROOF })))[3]).toBe(false);
   });
 
   it('AGENTS.md : à cocher à la main ; coché pour le commit de tête, décoché par un commit de plus ; la relecture, plus à la main (0.16.0)', () => {
-    const marks = { ...NOTE_OK, ...CASES_OK, 'a3:4': { hash: BUTTON.hash, verdict: 'ok' as const } };
-    const v = vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), marks }));
+    const marks = { ...READY_MODULES, 'a3:4': { hash: BUTTON.hash, verdict: 'ok' as const } };
+    const v = vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), marks, outputs: PROOF }));
     expect(v.checklist.map((c) => [c.done, !!c.manual])).toEqual([[true, false], [false, false], [false, false], [true, false], [true, true]]);
     const fix = commit('d', 'core/hello encore', ['src/core/hello.ts']);
-    expect(done(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON, fix]), marks })))[4]).toBeNull();
+    expect(done(vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON, fix]), marks, outputs: PROOF })))[4]).toBeNull();
   });
 
   it('refusée (✗) ou sans commit : pas cochée', () => {
@@ -807,7 +811,7 @@ describe('Créer : la case « Chaque module commité, aucun fixup à replier »'
   });
 
   it('un seul commit après le premier pour tous les modules : étape Modules faite, case cochée (déjà vert)', () => {
-    const v = vibeView(ready({ repo: repo([], [FIRST, CODE]), outputs: PROOF }));
+    const v = vibeView(ready({ marks: READY_MODULES, repo: repo([], [FIRST, CODE]), outputs: PROOF }));
     expect([status(v).modules, v.checklist[3].done]).toEqual(['done', true]);
   });
 
@@ -817,7 +821,7 @@ describe('Créer : la case « Chaque module commité, aucun fixup à replier »'
   });
 
   it('le même, un fichier hors de la Forme pas commité : Préparer le commit reste proposée (déjà vert)', () => {
-    const v = vibeView(ready({ repo: { ...repo([], [FIRST, CODE]), dirty: ['scripts/outil.sh'], added: ['scripts/outil.sh'] }, outputs: PROOF }));
+    const v = vibeView(ready({ marks: READY_MODULES, repo: { ...repo([], [FIRST, CODE]), dirty: ['scripts/outil.sh'], added: ['scripts/outil.sh'] }, outputs: PROOF }));
     expect([status(v).modules, action(v, 'commit-prepare')?.hidden]).toEqual(['done', false]);
   });
 
@@ -828,7 +832,7 @@ describe('Créer : la case « Chaque module commité, aucun fixup à replier »'
 
   it('un commit par module puis un fixup : case décochée, Replier les fixups proposée', () => {
     const fix = commit('f', 'fixup! core/hello', ['src/core/hello.ts']);
-    const v = vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON, fix]), outputs: { ...PROOF, ...CHECKED } }));
+    const v = vibeView(ready({ marks: READY_MODULES, repo: repo([], [FIRST, HELLO, BUTTON, fix]), outputs: { ...PROOF, ...CHECKED } }));
     expect([v.checklist[3].done, primary(v)]).toEqual([false, 'fixups']);
   });
 });
@@ -891,8 +895,8 @@ describe('le relevé : modules, tests, faits', () => {
     expect(vibeView(ready()).steps.find((s) => s.id === 'invariants')?.facts).toBe('1 fichier · 2 cas · 2 lus');
   });
 
-  it('les faits des modules : commités sur le total', () => {
-    expect(vibeView(ready({ repo: repo([], [FIRST, HELLO]) })).steps.find((s) => s.id === 'modules')?.facts).toBe('1 / 2 modules');
+  it('les faits des modules : le nombre de modules, sans décompte des commités', () => {
+    expect(vibeView(ready({ repo: repo([], [FIRST, HELLO]) })).steps.find((s) => s.id === 'modules')?.facts).toBe('2 modules');
   });
 
   it('les commits fixup!, squash! et amend! sont marqués', () => {
@@ -1261,7 +1265,7 @@ describe('checks.json et la dernière course checks (I-46)', () => {
   const checksRun = (since: number) => ({ id: 'checks', label: 'checks', who: 'agent', state: 'done' as const, since, end: since + 1, reply: '', permission: null });
   const green = (time?: number) => out(JSON.stringify({ items: [{ name: 'tests', ok: true }], time }));
   const revue = (outputs: JourneyInput['outputs'], since = 100) =>
-    vibeView(ready({ repo: repo([], [FIRST, HELLO, BUTTON]), runs: [checksRun(since)], outputs }));
+    vibeView(ready({ marks: READY_MODULES, repo: repo([], [FIRST, HELLO, BUTTON]), runs: [checksRun(since)], outputs }));
 
   it('sans time, une course checks connue : ignoré', () => {
     expect(revue({ 'checks.json': green(), 'ponytail.md': out('- rien') }).outputs).not.toHaveProperty(['checks.json']);
@@ -1636,7 +1640,7 @@ describe('en-têtes d\'étape sans doublon : head et facts', () => {
     // Invariants, Modules : rien (leurs cartes disent tout) ; facts entier.
     create('Invariants : head vide, facts entier', vibeView(ready()), 'invariants', '1 fichier · 2 cas · 2 lus', '');
     create('Invariants sans test : head vide', vibeView(input({ note })), 'invariants', '0 fichier · 0 cas · 0 lu', '');
-    create('Modules : head vide, facts entier', vibeView(ready({ repo: repo([], [FIRST, HELLO]) })), 'modules', '1 / 2 modules', '');
+    create('Modules : head vide, facts entier', vibeView(ready({ repo: repo([], [FIRST, HELLO]) })), 'modules', '2 modules', '');
 
     // Revue : « pas vérifiée » sans vérification, sinon les fixups seuls.
     it('Revue : vérifications ok, 1 avertissement, ponytail, 2 fixups, 3 / 5 cases → head « 2 fixups »', () => {
@@ -1785,7 +1789,7 @@ describe('les validations d\'étape et le menu de diff', () => {
       const v = vibeView(ready({ ...moved, marks }));
       expect(step(v, 'modules').check?.state).toBe('changed');
       expect(step(v, 'modules').head).toBe('modifiée depuis la validation');
-      expect(step(v, 'modules').facts).toBe('2 / 2 modules · modifiée depuis la validation');   // la preuve : à l'étape Invariants
+      expect(step(v, 'modules').facts).toBe('2 modules · modifiée depuis la validation');   // la preuve : à l'étape Invariants
     });
 
     it('un commit ne change pas une validation : même disque, autre dernier commit', () => {
@@ -2016,8 +2020,8 @@ describe('le contrôle en trois points (0.16.0)', () => {
   // La note validée par l'utilisateur ; la Forme, jamais validée à la main ; chaque cas validé.
   const NOTE_ONLY: Marks = { note: ok(noteDesign(NOTE)) };
   const MARKED: Marks = { ...NOTE_ONLY, ...CASES_OK };
-  // Les deux modules commités, la preuve qui passe : l'étape Modules faite.
-  const modulesDone = (over: Partial<JourneyInput> = {}) => vibeView(ready({ marks: MARKED, repo: ALL, outputs: proof(PROVED), ...over }));
+  // Les deux modules commités, validés, la preuve qui passe : l'étape Modules faite.
+  const modulesDone = (over: Partial<JourneyInput> = {}) => vibeView(ready({ marks: { ...MARKED, ...MODULES_OK }, repo: ALL, outputs: proof(PROVED), ...over }));
   // Une note à deux lignes « → invariant ».
   const TWO = NOTE.replace('- Planter. → variant suffit', '- Écrire hors du dossier. → invariant');
   // Une note sans ligne « → invariant » ; son premier commit ne porte que la note.
@@ -2130,7 +2134,8 @@ describe('le contrôle en trois points (0.16.0)', () => {
     });
 
     it('la note sans ligne « → invariant » : rien à prouver, l\'étape faite, Prouver les invariants masquée, ses faits le disent', () => {
-      const v = noInv({ repo: repo([], [commit('a', 'Note, forme', [NOTE_PATH]), HELLO, BUTTON]) });
+      const validated = { marks: { note: ok(noteDesign(NO_INV)), ...MODULES_OK } };
+      const v = noInv({ ...validated, repo: repo([], [commit('a', 'Note, forme', [NOTE_PATH]), HELLO, BUTTON]) });
       expect([status(v).modules, v.proof?.state, action(v, 'prove')?.hidden]).toEqual(['done', 'none', true]);
       expect(step(v, 'invariants').facts).toBe('0 fichier · 0 cas · 0 lu · rien à prouver');
       expect(step(noInv({ lang: 'en', repo: repo([], [commit('a', 'Note, forme', [NOTE_PATH]), HELLO, BUTTON]) }), 'invariants').facts)
@@ -2144,8 +2149,8 @@ describe('le contrôle en trois points (0.16.0)', () => {
       expect(primary(vibeView(ready({ marks: MARKED, repo: both })))).toBe('prove');
       // la preuve passée : Commiter les modules
       expect(primary(vibeView(ready({ marks: MARKED, repo: both, outputs: proof(PROVED) })))).toBe('commit-modules');
-      // un module pas encore commencé : Générer les modules d'abord
-      expect(primary(vibeView(ready({ marks: MARKED, repo: repo([HELLO_PATH], [FIRST]) })))).toBe('modules');
+      // un module pas encore commencé : la liste est indicative, un module commencé suffit (Générer les modules n'est plus proposée)
+      expect(primary(vibeView(ready({ marks: MARKED, repo: repo([HELLO_PATH], [FIRST]) })))).toBe('prove');
       // un commit préparé passe avant
       expect(primary(vibeView(ready({ marks: MARKED, repo: both, outputs: { 'commit.md': out('x') } })))).toBe('commit');
       // sans ligne « → invariant » : rien à prouver, Commiter les modules directement
@@ -2154,19 +2159,93 @@ describe('le contrôle en trois points (0.16.0)', () => {
 
     it('les faits de l\'étape Invariants disent l\'état de la preuve, une fois chaque module commencé ; ceux des Modules, jamais', () => {
       const facts = (v: VibeView) => [step(v, 'invariants').facts, step(v, 'modules').facts];
-      expect(facts(modulesDone())).toEqual(['1 fichier · 2 cas · 2 lus · invariants prouvés', '2 / 2 modules']);
-      expect(facts(modulesDone({ outputs: proof(TOI) }))).toEqual(['1 fichier · 2 cas · 2 lus · preuve bloquée : à toi', '2 / 2 modules']);
-      expect(facts(modulesDone({ outputs: {} }))).toEqual(['1 fichier · 2 cas · 2 lus · invariants pas prouvés', '2 / 2 modules']);
+      expect(facts(modulesDone({ marks: MARKED }))).toEqual(['1 fichier · 2 cas · 2 lus · invariants prouvés', '2 modules']);
+      expect(facts(modulesDone({ marks: MARKED, outputs: proof(TOI) }))).toEqual(['1 fichier · 2 cas · 2 lus · preuve bloquée : à toi', '2 modules']);
+      expect(facts(modulesDone({ marks: MARKED, outputs: {} }))).toEqual(['1 fichier · 2 cas · 2 lus · invariants pas prouvés', '2 modules']);
       // en anglais
       expect(step(modulesDone({ lang: 'en', outputs: proof(TOI) }), 'invariants').facts).toBe('1 file · 2 cases · 2 read · proof blocked: yours to decide');
       // pas un module commencé : rien à dire de la preuve
-      expect(facts(vibeView(ready({ marks: MARKED })))).toEqual(['1 fichier · 2 cas · 2 lus', '0 / 2 modules']);
+      expect(facts(vibeView(ready({ marks: MARKED })))).toEqual(['1 fichier · 2 cas · 2 lus', '2 modules']);
     });
 
     it('un preuve.md d\'avant (une autre ligne) ne prouve pas la ligne d\'aujourd\'hui', () => {
       const other = '## [prouvé] Une ligne qui n\'est pas dans la note.\n\nMutant.\n';
       expect(status(modulesDone({ outputs: proof(other) })).modules).not.toBe('done');
       expect(modulesDone({ outputs: proof(other) }).proof?.state).toBe('missing');
+    });
+  });
+
+  // L'étape Modules faite par sa validation (note 0.16.0-boucle-modules) : son ✓, la preuve passée, plus rien à commiter ;
+  // la liste des modules est indicative, l'appli ne cherche plus le commit de chaque module.
+  describe('la boucle des modules', () => {
+    const sha = (c: string) => c.repeat(40);
+    const blobs = [{ path: HELLO_PATH, disk: sha('a'), head: sha('a') }, { path: BUTTON_PATH, disk: sha('b'), head: sha('b') }];
+    const base = { repo: ALL, exists: () => true, blobs, outputs: proof(PROVED) };
+    // Les marques posées par le geste (validateStep), les invariants puis les modules ; sans étape : la note et ses cas seuls.
+    const marksOf = (over: Partial<JourneyInput>, ...steps: ('invariants' | 'modules')[]): Marks =>
+      steps.reduce((marks, s) => {
+        const v = vibeView(ready({ ...over, marks }));
+        const contents = Object.fromEntries(CHECKED.map((c) => [c, stepContent(v, marks, c, over.blobs ?? [])]));
+        return validateStep(marks, contents, s, 'ok')!;
+      }, { ...NOTE_OK, ...CASES_OK } as Marks);
+    const built = (over: Partial<JourneyInput> = {}, ...steps: ('invariants' | 'modules')[]) => {
+      const o = { ...base, ...over };
+      return vibeView(ready({ ...o, marks: marksOf(o, ...steps) }));
+    };
+    const VALID = ['invariants', 'modules'] as const;
+    // Le code de tous les modules replié dans le premier commit : aucun module n'a « son » commit.
+    const FOLDED = repo([], [commit('a', 'Note, forme, invariants, modules', [NOTE_PATH, TEST_PATH, HELLO_PATH, BUTTON_PATH])]);
+    const generated = { id: 'modules', label: 'modules', who: 'agent', state: 'done' as const, since: 4, end: 5, reply: '', permission: null };
+
+    it('validée, la preuve passée, tout commité, aucun module n\'a « son » commit (code replié dans le premier) : faite', () => {
+      const v = built({ repo: FOLDED }, ...VALID);
+      expect([status(v).modules, status(v).revue, v.checklist[3].done]).toEqual(['done', 'current', true]);
+      expect(v.modules.map((m) => m.commits.length)).toEqual([0, 0]);   // témoin : le calcul d'avant ne les aurait pas dits commités
+    });
+
+    it('la preuve passée, tout commité, pas validée : l\'étape reste en cours, rien à proposer ; la case de l\'étape PR pas cochée', () => {
+      const v = built({}, 'invariants');
+      expect([status(v).modules, primary(v), v.checklist[3].done]).toEqual(['current', null, false]);
+    });
+
+    it('validée, la preuve pas passée : pas faite, Prouver les invariants', () => {
+      const v = built({ outputs: {} }, ...VALID);
+      expect([status(v).modules, primary(v)]).toEqual(['current', 'prove']);
+    });
+
+    it('validée, un fichier pas commité : pas faite, Commiter les modules', () => {
+      const v = built({ repo: { ...ALL, dirty: [HELLO_PATH] } }, ...VALID);
+      expect([status(v).modules, primary(v)]).toEqual(['current', 'commit-modules']);
+    });
+
+    it('validée puis retouchée : reste faite ; le ✓ retiré à la main : pas faite', () => {
+      const over = { blobs: [{ path: HELLO_PATH, disk: sha('c'), head: sha('a') }, blobs[1]] };
+      const marks = marksOf(base, ...VALID);
+      const retouched = vibeView(ready({ ...base, ...over, marks }));
+      expect([step(retouched, 'modules').check?.state, status(retouched).modules]).toEqual(['changed', 'done']);
+      const { modules: _removed, ...withdrawn } = marks;
+      expect(status(vibeView(ready({ ...base, marks: withdrawn }))).modules).toBe('current');
+    });
+
+    it('un fixup! en attente : l\'étape faite, la case « Chaque module commité, aucun fixup » pas cochée', () => {
+      const v = built({ repo: repo([], [FIRST, HELLO, BUTTON, commit('d', 'fixup! core/hello', [HELLO_PATH])]) }, ...VALID);
+      expect([status(v).modules, v.checklist[3].done]).toEqual(['done', false]);
+    });
+
+    it('aucune course finie ni module commencé : Générer les modules ; une course finie, ou un module commencé : Prouver', () => {
+      const start = (over: Partial<JourneyInput> = {}) => primary(vibeView(ready({ marks: MARKED, ...over })));
+      expect(start()).toBe('modules');
+      expect(start({ runs: [generated] })).toBe('prove');
+      // l'appli relancée oublie ses courses : un seul module commencé suffit, l'autre reste indicatif
+      expect(start({ repo: repo([HELLO_PATH], [FIRST]) })).toBe('prove');
+      // une course échouée ou arrêtée n'a rien fini
+      for (const state of ['failed', 'stopped'] as const) expect(start({ runs: [{ ...generated, state }] })).toBe('modules');
+    });
+
+    it('les faits : le nombre de modules, sans décompte des commités', () => {
+      expect(step(built({}, ...VALID), 'modules').facts).toBe('2 modules');
+      expect(step(built({ lang: 'en' }, ...VALID), 'modules').facts).toBe('2 modules');
+      expect(step(vibeView(ready({ marks: MARKED })), 'modules').facts).toBe('2 modules');
     });
   });
 
@@ -2236,8 +2315,8 @@ describe('le contrôle en trois points (0.16.0)', () => {
         expect([v.pause ?? null, primary(v)]).toEqual([null, 'modules']);
       });
 
-      it('un module commencé, le premier commit sans la note : Générer les modules, jamais Préparer le commit', () => {
-        expect(primary(nothing({ repo: repo([], [HELLO]) }))).toBe('modules');
+      it('un module commencé, le premier commit sans la note : la liste est indicative, Prouver les invariants, jamais Préparer le commit', () => {
+        expect(primary(nothing({ repo: repo([], [HELLO]) }))).toBe('prove');
       });
 
       it('la Forme pas posée ou la note sans son ✓ : ni pause ni commit', () => {
@@ -2300,13 +2379,13 @@ describe('le contrôle en trois points (0.16.0)', () => {
 
     it('le rythme express au relevé : les mêmes pauses (il ne les calcule pas), recopié', () => {
       const at = (over: Partial<JourneyInput>, express?: boolean) => vibeView(ready({ marks: MARKED, ...over, ...(express === undefined ? {} : { express }) }));
-      for (const over of [{}, { repo: repo([NOTE_PATH, TEST_PATH]) }, { repo: ALL, outputs: proof(PROVED) }, { marks: { ...CASES_OK } }]) {
+      for (const over of [{}, { repo: repo([NOTE_PATH, TEST_PATH]) }, { repo: ALL, outputs: proof(PROVED), marks: { ...MARKED, ...MODULES_OK } }, { marks: { ...CASES_OK } }]) {
         const pauses = [undefined, false, true].map((express) => at(over, express).pause ?? null);
         expect(new Set(pauses).size).toBe(1);
       }
       expect([at({}).express, at({}, false).express, at({}, true).express]).toEqual([undefined, false, true]);
       expect(at({ repo: repo([NOTE_PATH, TEST_PATH]) }, true).pause).toBe('invariants');
-      expect(at({ repo: ALL, outputs: proof(PROVED) }, true).pause).toBe('modules');
+      expect(at({ repo: ALL, outputs: proof(PROVED), marks: { ...MARKED, ...MODULES_OK } }, true).pause).toBe('modules');
     });
 
     it('Express+ : expressPlus vrai en entrée, vrai dans la vue ; absent, absent', () => {
@@ -2319,7 +2398,7 @@ describe('le contrôle en trois points (0.16.0)', () => {
     it('Express+ : pause et actions identiques à l\'express', () => {
       const at = (over: Partial<JourneyInput>, expressPlus?: boolean) =>
         vibeView(ready({ marks: MARKED, vibe: true, express: true, ...over, ...(expressPlus ? { expressPlus } : {}) }));
-      for (const over of [{}, { repo: repo([NOTE_PATH, TEST_PATH]) }, { repo: ALL, outputs: proof(PROVED) }, { marks: { ...CASES_OK } }]) {
+      for (const over of [{}, { repo: repo([NOTE_PATH, TEST_PATH]) }, { repo: ALL, outputs: proof(PROVED), marks: { ...MARKED, ...MODULES_OK } }, { marks: { ...CASES_OK } }]) {
         const { expressPlus, ...plus } = at(over, true);
         expect(expressPlus).toBe(true);
         expect(plus).toEqual(at(over));
@@ -2432,16 +2511,18 @@ describe('le contrôle en trois points (0.16.0)', () => {
 
   describe('un ✓ d\'étape retiré à la main : la pause sur cette étape', () => {
     const STEPS = ['forme', 'invariants', 'modules'] as const;
+    // Les trois étapes validées (celle des modules par son ✓, sans fichiers relevés : dépassée, elle fait l'étape quand même).
+    const DONE: Marks = { ...MARKED, ...MODULES_OK };
     const BLOBS = [TEST_PATH, HELLO_PATH, BUTTON_PATH].map((path) => ({ path, disk: blobSha(path), head: blobSha(path) }));
     // Les trois étapes faites, la preuve passée, les empreintes du disque relevées : sans retrait, la pause après les modules.
-    const build = (over: Partial<JourneyInput> = {}) => vibeView(ready({ marks: MARKED, repo: ALL, outputs: proof(PROVED), blobs: BLOBS, ...over }));
+    const build = (over: Partial<JourneyInput> = {}) => vibeView(ready({ marks: DONE, repo: ALL, outputs: proof(PROVED), blobs: BLOBS, ...over }));
     // Ce que valide l'étape aujourd'hui, comme le relevé le voit.
     const hashOf = (s: typeof STEPS[number], over: Partial<JourneyInput> = {}) => {
       const v = build(over);
       return stepContents({ note: v.note, invariants: v.invariants, modules: v.modules, changed: (over.repo ?? ALL).changed }, MARKED, over.blobs ?? BLOBS)[s]!.hash;
     };
     // Les marques d'un retrait : celles de l'utilisateur, plus le retrait des étapes dites pour le contenu d'aujourd'hui.
-    const without = (steps: typeof STEPS[number][], over: Partial<JourneyInput> = {}, base: Marks = MARKED): Marks =>
+    const without = (steps: typeof STEPS[number][], over: Partial<JourneyInput> = {}, base: Marks = DONE): Marks =>
       steps.reduce((m, s) => withdraw(m, s, hashOf(s, over)), base);
     const FIRST_ONLY = { repo: repo([], [FIRST]), outputs: {} };
 
@@ -2493,7 +2574,7 @@ describe('le contrôle en trois points (0.16.0)', () => {
       const VALID = (['forme', 'invariants'] as const).reduce((marks: Marks, s) => {
         const v = build({ marks });
         return validateStep(marks, stepContents({ note: v.note, invariants: v.invariants, modules: v.modules, changed: ALL.changed }, marks, BLOBS), s, 'ok')!;
-      }, MARKED);
+      }, DONE);
       const EDITED = BLOBS.map((b) => (b.path === TEST_PATH ? { ...b, disk: blobSha('le test réécrit') } : b));
       const checkOf = (v: VibeView) => v.steps.find((x) => x.id === 'invariants')?.check?.state;
 
@@ -2516,7 +2597,7 @@ describe('le contrôle en trois points (0.16.0)', () => {
       });
 
       it('jamais validés (avant le tout premier regard, le premier commit fait) : pas cette pause', () => {
-        expect(build({ marks: MARKED, blobs: EDITED }).pause).toBe('modules');
+        expect(build({ marks: DONE, blobs: EDITED }).pause).toBe('modules');
       });
 
       it('un test noté « À revoir » en plus : sa pause passe devant', () => {
@@ -2793,7 +2874,7 @@ describe('la ligne d\'état après la PR (0.16.0)', () => {
     });
 
     it('même cas : la Forme, les Invariants et les Modules faits le restent', () => {
-      const v = vibeView(ready({ note: CHANGED, repo: ALL, outputs: PROOF }));
+      const v = vibeView(ready({ note: CHANGED, marks: READY_MODULES, repo: ALL, outputs: PROOF }));
       expect([status(v).forme, status(v).invariants, status(v).modules]).toEqual(['done', 'done', 'done']);
       // un seul module commencé : la Forme et les Invariants le restent aussi
       const one = begun();
@@ -2818,7 +2899,7 @@ describe('la ligne d\'état après la PR (0.16.0)', () => {
     });
 
     it('un cas d\'invariant « changed » après un module commencé : compte encore', () => {
-      const stale: Marks = { ...NOTE_OK, ...CASES_OK, [caseTarget(TEST_PATH, 'dit bonjour')]: { hash: 'z', common: 'c', verdict: 'ok' } };
+      const stale: Marks = { ...READY_MODULES, [caseTarget(TEST_PATH, 'dit bonjour')]: { hash: 'z', common: 'c', verdict: 'ok' } };
       const v = vibeView(ready({ marks: stale, repo: ALL, outputs: PROOF }));
       expect([v.invariants[0].marks['dit bonjour'], status(v).note, status(v).invariants, v.pause ?? null]).toEqual(['changed', 'done', 'done', 'modules']);
       // aucun module commencé : il ne compte pas
@@ -2903,19 +2984,19 @@ describe('la ligne d\'état après la PR (0.16.0)', () => {
       }
     });
 
-    it('les autres commités : l\'étape Modules est faite', () => {
-      const v = view({ repo: repo([], [WITH_SKELETONS, HELLO]), outputs: PROOF });
+    it('les autres commités, validée : l\'étape Modules est faite', () => {
+      const v = view({ marks: { ...READY_MODULES, ...SKEL }, repo: repo([], [WITH_SKELETONS, HELLO]), outputs: PROOF });
       expect([started(v), status(v).modules, v.modules[1].commits]).toEqual([[true, true], 'done', []]);
     });
 
-    it('même cas : le décompte et la case « chaque module a son commit » le comptent', () => {
-      const v = view({ repo: repo([], [WITH_SKELETONS, HELLO]), outputs: PROOF });
-      expect([v.steps.find((s) => s.id === 'modules')?.facts, v.checklist[3].done]).toEqual(['2 / 2 modules', true]);
+    it('même cas : les faits disent le nombre de modules, la case « Chaque module commité » est cochée', () => {
+      const v = view({ marks: { ...READY_MODULES, ...SKEL }, repo: repo([], [WITH_SKELETONS, HELLO]), outputs: PROOF });
+      expect([v.steps.find((s) => s.id === 'modules')?.facts, v.checklist[3].done]).toEqual(['2 modules · modifiée depuis la validation', true]);
     });
 
-    it('les autres commencés, pas commités : commencé, mais l\'étape Modules pas faite, pas de commit compté', () => {
+    it('les autres commencés, pas commités : commencé, mais l\'étape Modules pas faite, la case pas cochée', () => {
       const v = view({ repo: dirtyHello, outputs: PROOF });
-      expect([status(v).modules, v.steps.find((s) => s.id === 'modules')?.facts, v.checklist[3].done]).toEqual(['current', '0 / 2 modules', false]);
+      expect([status(v).modules, v.steps.find((s) => s.id === 'modules')?.facts, v.checklist[3].done]).toEqual(['current', '2 modules', false]);
     });
 
     it('un autre pas commencé : pas commencé, Générer les modules', () => {
@@ -2948,7 +3029,7 @@ describe('la ligne d\'état après la PR (0.16.0)', () => {
       const THREE = NOTE.replace('```\n', `\`\`\`\n${TYPES}   les types\n`);
       const first = commit('a', 'Note, forme, invariants', [NOTE_PATH, TEST_PATH, HELLO_PATH, BUTTON_PATH, TYPES]);
       const over = (commits: ReturnType<typeof commit>[]): Partial<JourneyInput> => ({
-        note: { ...note, text: THREE }, marks: { ...noteMarks(THREE), ...CASES_OK, ...SKEL, [`skel:${TYPES}`]: { hash: sha('s'), verdict: 'ok' } },
+        note: { ...note, text: THREE }, marks: { ...noteMarks(THREE), ...CASES_OK, ...MODULES_OK, ...SKEL, [`skel:${TYPES}`]: { hash: sha('s'), verdict: 'ok' } },
         blobs: [...BLOBS, { path: TYPES, disk: sha('s'), head: sha('s') }], repo: repo([], commits), outputs: PROOF,
       });
       const at = (commits: ReturnType<typeof commit>[]) => view(over(commits));
@@ -3028,5 +3109,26 @@ describe('Le correctif express : express-fix, grisé avec sa raison (0.16.0-expr
   it('les faits des six étapes : comme avant, avec ou sans l\'action au catalogue', () => {
     const facts = (actions: ActionDef[]) => vibeView(ready({ actions })).steps.map((s) => [s.id, s.facts, s.head, s.status]);
     expect(facts([...ACTIONS, FIX])).toEqual(facts(ACTIONS));
+  });
+});
+
+// Des chemins à accolades que la Forme écrit (src/core/{hello,x}.ts) : l'appli ne les lit pas comme un chemin, aucun module n'est
+// « commencé » d'après eux ; « plus rien à commiter » se lit sur les fichiers dirty de la branche hors la note et les tests d'invariants.
+describe('l\'étape Modules : un chemin à accolades de la Forme', () => {
+  const BRACES = NOTE.replace('src/core/hello.ts ', 'src/core/{hello,x}.ts ');
+  const braced = { ...note, text: BRACES };
+  const view = (over: Partial<JourneyInput> = {}) => vibeView(ready({
+    note: braced, marks: { ...noteMarks(BRACES), ...CASES_OK, ...MODULES_OK }, outputs: PROOF, exists: () => true, ...over,
+  }));
+  const generated = { id: 'modules', label: 'modules', who: 'agent', state: 'done' as const, since: 4, end: 5, reply: '', permission: null };
+
+  it('du code laissé hors commit : l\'étape n\'est pas faite, Commiter les modules', () => {
+    const v = view({ runs: [generated], repo: { ...repo([], [FIRST]), changed: [NOTE_PATH, TEST_PATH, 'src/core/hello.ts'], dirty: ['src/core/hello.ts'] } });
+    expect([status(v).modules, primary(v)]).toEqual(['current', 'commit-modules']);
+  });
+
+  it('plus rien hors commit, validée : l\'étape est faite, Générer les modules masquée', () => {
+    const v = view();
+    expect([status(v).modules, action(v, 'modules')?.hidden]).toEqual(['done', true]);
   });
 });

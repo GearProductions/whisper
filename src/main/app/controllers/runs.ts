@@ -714,6 +714,16 @@ export function viewLocks(view: VibeView, defs: ActionDef[]) {
   ].map((id) => ({ id, reads: !!launched.find((d) => d.id === id)?.reads }));
 }
 
+// Une branche quittée (followBranch) : ses courses finies des étapes (modules, invariants, align) oubliées, pour qu'elles ne comptent
+// pas pour le ticket suivant du même agent (la journey les lit : generated, written).
+export function forgetStepRuns(agentId: string) {
+  for (const [key, r] of all.get(agentId) ?? []) {
+    if (!['modules', 'invariants', 'align'].includes(r.id) || r.state !== 'done') continue;
+    stopGrace(r); dropTmp(r); agents.forget(entryId(agentId, r.key));
+    all.get(agentId)!.delete(key);
+  }
+}
+
 // L'agent oublié (retiré, nouvelle session, robot d'un worktree retiré) : ses courses fermées et oubliées.
 export function closeRuns(agent: Pick<AgentConfig, 'id'>) {
   for (const r of mine(agent.id)) { stopGrace(r); dropTmp(r); agents.forget(entryId(agent.id, r.key)); }
