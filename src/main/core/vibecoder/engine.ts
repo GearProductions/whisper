@@ -21,8 +21,9 @@
  *  - validate : les modules à valider (by 'system', comme step.validate), seulement quand la preuve passe (proofPasses
  *    de outputs, I-66) : chaque rubrique [prouvé] ou « Rien à prouver. » ; en Express+ aussi une rubrique [toi] dont la
  *    note écrit la décision, « décidé seul par l'agent (Express+) » sous sa ligne « → invariant » ; une fois Générer
- *    les modules finie, d'après le relevé seul (l'étape Modules en cours et sa prochaine action n'est plus modules ;
- *    note 0.16.0-boucle-modules) — plus « chaque module commencé » d'après ses chemins ; validés, la suite est
+ *    les modules finie, d'après le relevé seul (l'étape Modules en cours et sa prochaine action n'est plus modules, ni
+ *    le premier commit qui la précède : vibe, commit-prepare, commit ; note 0.16.0-boucle-modules) — plus « chaque
+ *    module commencé » d'après ses chemins ; validés, la suite est
  *    commit-modules (start), l'étape faite la Revue, et modules n'est jamais relancée ;
  *  - wake : le modèle réveillé pour juger, une fois par situation (key) : une rubrique [toi] d'un fichier de retour
  *    (returnTags : align.md, preuve.md hors des deux exceptions, ponytail.md, review.md, checks.json, ci.md — ci.md
@@ -121,8 +122,7 @@ export function engineMove(o: EngineInput): EngineMove {
   const judged = gh === 'ko' && (head === undefined ? !!out('ci.md') : memory.ciHead === head);
 
   const current = view.steps.find((s) => s.status === 'current')?.id ?? null;
-  const modules = view.modules;
-  const begun = modules.some((m) => m.started);
+  const begun = view.modules.some((m) => m.started);
   if (memory.resumed && view.note?.git === 'modified' && begun) return start('align');   // la note a changé depuis son commit : les tests d'abord
 
   // Une rubrique [toi] d'un fichier de retour : une question pour l'utilisateur, jamais la course suivante. Un fichier de retour
@@ -150,9 +150,11 @@ export function engineMove(o: EngineInput): EngineMove {
   if (red && red.agent) return wake('settle', `settle:checks.json:${red.time}`, 'checks.json');
 
   // La preuve des invariants : les modules à valider quand elle passe (I-66), le test resté vert dans un fichier que la branche
-  // crée (une fois par ligne), sinon la question.
+  // crée (une fois par ligne), sinon la question. L'étape Modules en cours dont Générer les modules est finie : sa prochaine action
+  // n'est plus elle (ni le premier commit, avant) ; la liste des modules de la Forme est indicative (note 0.16.0-boucle-modules).
   const modulesCheck = view.steps.find((s) => s.id === 'modules')?.check;
-  if (!view.pr && modules.length > 0 && modules.every((m) => m.started ?? m.touched) && modulesCheck && !['ok', 'cascade'].includes(modulesCheck.state ?? '')) {
+  const next = view.actions.find((a) => a.primary)?.id;
+  if (!view.pr && current === 'modules' && !['modules', 'vibe', 'commit-prepare', 'commit'].includes(next ?? '') && modulesCheck && !['ok', 'cascade'].includes(modulesCheck.state ?? '')) {
     const mustNot = view.note?.mustNot ?? [];
     const lines = mustNot.filter((m) => m.mark === 'invariant').map((m) => m.text);
     // Une ligne « → invariant » décidée seule : la marque sur sa ligne, ou sur une sous-puce dessous (les éléments sans marque qui la suivent).
@@ -198,7 +200,7 @@ export function engineMove(o: EngineInput): EngineMove {
   }
 
   // L'action de l'étape en cours ; à une pause que le rythme ne tient pas, pas vibe (Reprendre) mais l'action d'après.
-  let action = view.actions.find((a) => a.primary)?.id ?? null;
+  let action = next ?? null;
   if (action === 'vibe') action = view.pause === 'invariants' ? (out('commit.md') ? 'commit' : 'commit-prepare') : 'checks';
   if (action === 'note' || action === 'answers') return WAIT;   // la note est à l'utilisateur
   if (!action) return current === null ? WAIT : wake('stuck', `stuck:${current}`, current);

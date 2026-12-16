@@ -394,6 +394,8 @@ describe('les deux rythmes', () => {
     commitNote();
     commitModule();
     await survey();
+    (await import('app/controllers')).markVibe('modules', 'ok');   // l'étape Modules faite par son ✓ (note 0.16.0-boucle-modules)
+    await survey();
     await survey();
     expect(view().pause).toBe('modules');
     expect(await halted()).toBe(true);
@@ -499,6 +501,8 @@ describe('les deux rythmes', () => {
     commitNote();
     commitModule();
     await survey();
+    (await import('app/controllers')).markVibe('modules', 'ok');   // l'étape Modules faite par son ✓ (note 0.16.0-boucle-modules)
+    await survey();
     expect(view().pause).toBe('modules');
     expect(await halted()).toBe(false);
   });
@@ -558,6 +562,8 @@ describe('les deux rythmes', () => {
     expect(await halted()).toBe(false);
     commitNote();
     commitModule();
+    await survey();
+    (await import('app/controllers')).markVibe('modules', 'ok');   // l'étape Modules faite par son ✓ (note 0.16.0-boucle-modules)
     await survey();
     expect(view().pause).toBe('modules');
     expect(await halted()).toBe(false);

@@ -962,7 +962,10 @@ relire une PR (le relecteur, plus bas) :
    a fini, ou par *Rien à écrire* (à revalider si la note change ;
    le moteur en marche aussi).
 4. **Modules** : le moteur (ou l'agent) lance *Générer les modules*, *Prouver les
-   invariants* (voir plus bas) puis *Commiter les modules*. Un fichier encore identique au squelette de la Forme est en retrait,
+   invariants* (voir plus bas) puis *Commiter les modules*. L'étape est faite par sa
+   validation (le ✓ posé par le moteur ou l'agent), la preuve passée et plus rien à commiter :
+   l'appli ne recompte plus un commit par module, la liste des modules reste indicative.
+   Un fichier encore identique au squelette de la Forme est en retrait,
    « à générer » : on voit d'un coup d'œil ce qui reste à écrire. On génère tout (ou un module à la fois, avec *Générer ce module* :
    ses variants écrits d'abord et vus rouges, puis le code (TDD),
    `au-plus-simple`, typecheck et tests du module lancés, sans commit, avec la boucle de
@@ -979,7 +982,7 @@ relire une PR (le relecteur, plus bas) :
    vus rouges puis verts ; les invariants verts et intacts) : un défaut est corrigé ou
    renvoyé au même agent, relancé sur Opus au second échec ; les doublons, cas limites,
    failles et code mort sont ceux de la ponytail review, qui relit toute la branche
-   juste après. Typage et tests des fichiers modifiés après chaque vague (toute la
+   juste après (au premier passage ; ensuite, seulement ce qui a changé). Typage et tests des fichiers modifiés après chaque vague (toute la
    suite si le projet ne sait pas les choisir), rien avant la première ; la suite
    complète une seule fois, à la fin ; sans commit. Pour savoir si un échec existait
    avant son code, le développeur ne touche jamais l'arbre de travail ni l'index
@@ -1083,7 +1086,11 @@ relire une PR (le relecteur, plus bas) :
    qu'une fois les deux revues finies ; si la revue native échoue ou n'est pas
    disponible, il ne garde que les remarques de ponytail, avec une ligne qui dit que
    la revue native n'a pas tourné, et pourquoi. Elle ne publie rien sur GitHub et ne
-   modifie rien. Chaque ligne des retours du créateur (alignement, ponytail review,
+   modifie rien. Elle ne relit que ce qui a changé : au premier passage du ticket, la
+   branche entière et la revue native ; aux passages suivants, seulement le diff depuis le
+   commit relu au passage précédent (que `ponytail.md` retient), sans la revue native ;
+   rien de changé, elle répond « rien de nouveau » aussitôt. L'agent juge ce qui est
+   encore pertinent : la boucle s'arrête quand il ne trouve plus rien. Chaque ligne des retours du créateur (alignement, ponytail review,
    relecture du diff, vérifications, CI) porte une étiquette : `[toi]` pour ce qui
    demande votre décision (un changement de contrat), `[agent]` pour le reste, que
    l'agent règle seul ; l'écran remplace l'étiquette par un badge (*pour toi*, en

@@ -453,12 +453,11 @@ export function vibeView(input: JourneyInput): VibeView {
       ...(skeleton && { skeleton }),
     };
   });
-  // Un module complet dès la Forme : commencé quand chacun des autres l'est, commité (sans commit à lui) quand chacun des autres
-  // l'est ; « les autres » : ceux qui ne sont pas complets eux-mêmes (deux modules complets ne s'attendent pas), au moins un.
+  // Un module complet dès la Forme : commencé quand chacun des autres l'est ; « les autres » : ceux qui ne sont pas complets
+  // eux-mêmes (deux modules complets ne s'attendent pas), au moins un.
   // Sans autre module : toujours à générer.
   const rest = found.filter((_, i) => !whole[i]);
   const modules: VibeModule[] = found.map((m, i) => (whole[i] && rest.length > 0 && rest.every((o) => o.started) ? { ...m, started: true } : m));
-  const committed = modules.map((m, i) => m.commits.length > 0 || (whole[i] && rest.length > 0 && rest.every((o) => o.commits.length > 0)));
   const unstarted = modules.some((m) => !m.started);
   const invLines = !!input.note && hasInvariantLines(input.note.text);
   // La preuve des invariants : preuve.md et les lignes « → invariant » de la note ; passée si elle est 'ok' (ou 'none' : rien à
@@ -520,6 +519,8 @@ export function vibeView(input: JourneyInput): VibeView {
   // dépassée par une retouche (« changed », la note, sa Forme, un cas) compte encore ; l'écran la dit changée.
   const begun = modules.some((m) => m.started);
   const stillOk = (s: VibeMarkState) => s === 'ok' || (begun && s === 'changed');
+  // Générer les modules est finie : une course finie, ou un module commencé (l'appli relancée oublie ses courses).
+  const generated = begun || input.runs.some((r) => r.id === 'modules' && r.state === 'done');
   const casesOk = invariants.every((f) => Object.values(f.marks).every(stillOk));
   // Les tests de l'étape Invariants : ceux qu'un commit porte avec la note (le premier, ses fixups repliés).
   const stepTests = invariants.filter((f) => !!note && commits.some((c) => noteIn(c) && c.files.includes(f.path)));
@@ -580,20 +581,6 @@ export function vibeView(input: JourneyInput): VibeView {
   });
   const boxes = screen.filter((c) => c.done).length;
   const head = commits.at(-1)?.hash;
-  const a3 = [
-    commits.some(noteIn),   // note ignorée : le premier commit
-    // Tous les invariants passent, quel que soit le nom que leur donne le projet (« invariants (backend) »…).
-    !!checks?.some((c) => /invariant/i.test(String(c?.name))) && checks!.filter((c) => /invariant/i.test(String(c?.name))).every(passes),
-    // Chaque diff relu : cochée par le relevé, les modules validés et la ponytail review faite.
-    stepCheck?.modules.state === 'ok' && ponytail,
-    // Aucun fixup! à replier, et chaque module de la Forme a son commit (un commit peut en porter plusieurs).
-    !fixups && modules.length > 0 && committed.every(Boolean),
-    null,
-  ];
-  const checklist: VibeCheck[] = flow === 'review' ? []
-    : T.checklist.map((text, i) => (a3[i] !== null ? { text, done: a3[i] }
-      : { text, done: (!!head && markState(marks, `a3:${i}`, head) === 'ok') || null, manual: true }));
-
   // Les étapes : faite, et l'action qui la fait avancer quand elle est en cours.
   const judged = (s: VibeMarkState) => s === 'ok' || s === 'ko';
   // Le fait que la Note seule dit ; les questions sont dans le questionnaire, la validation à côté du chemin.
@@ -644,7 +631,8 @@ export function vibeView(input: JourneyInput): VibeView {
         ? aligned || stepTests.every((f) => Object.values(f.marks).every(stillOk))
         : written && (!invariants.length || ((aligned || casesOk) && !retouched)))),
       // Pas faite sans preuve qui passe, quel que soit le rythme.
-      modules: modules.length > 0 && committed.every(Boolean) && !modules.some((m) => m.uncommitted) && !pending && proved,
+      // Faite par sa validation (son ✓, posé ou dépassé ensuite par une retouche), la preuve passée, plus rien à commiter.
+      modules: modules.length > 0 && !!stepCheck?.modules.state && proved && !modules.some((m) => m.uncommitted) && !pending,
       revue: checksOk && ponytail && !fixups && boxes === screen.length,   // le plan à l'écran, s'il y en a un
       pr: !!pr,
     };
@@ -680,9 +668,9 @@ export function vibeView(input: JourneyInput): VibeView {
       // et la pause après eux dit où l'on en est.
       invariants: !invariants.length ? 'invariants' : unread && !first ? 'read-invariants' : pause === 'invariants' ? 'vibe' : firstCommit,
       // À la pause après les invariants : Vibe. Le premier commit pas fait (sans test de la branche : pas de pause) : Préparer le commit,
-      // puis Commiter. Sinon Générer les modules tant qu'il en reste un pas commencé (un à un sur sa
-      // ligne, au choix), puis Prouver les invariants (avant Commiter les modules), puis Commiter les modules.
-      modules: pause === 'invariants' ? 'vibe' : !first && !begun && firstCommit ? firstCommit : commitMd ? 'commit' : unstarted ? 'modules' : !proved ? 'prove'
+      // puis Commiter. Sinon Générer les modules tant qu'aucune de ses courses n'est finie et qu'aucun module n'est commencé,
+      // puis Prouver les invariants (avant Commiter les modules), puis Commiter les modules.
+      modules: pause === 'invariants' ? 'vibe' : !first && !begun && firstCommit ? firstCommit : commitMd ? 'commit' : !generated ? 'modules' : !proved ? 'prove'
         : modules.some((m) => m.uncommitted) ? 'commit-modules' : pending ? 'commit-prepare' : null,
       // Lancer les vérifications demande aussi la ponytail review (F-115) : elle n'a plus son bouton. À la pause après les modules : Vibe.
       revue: pause === 'modules' ? 'vibe' : !checksOk || !ponytail ? 'checks' : fixups ? 'fixups' : null,
@@ -693,7 +681,7 @@ export function vibeView(input: JourneyInput): VibeView {
       forme: note ? line(count(modules.length, T.module), note.formeMark && !mood('forme') && T.mark[note.formeMark], mood('forme')) : T.noNote,
       // La preuve, dite ici et nulle part ailleurs, quand chaque module est commencé (avant, il n'y a rien à en dire, sauf rien à prouver).
       invariants: invFacts(!!note && (!unstarted || proof.state !== 'missing') && T.proof[proof.state]),
-      modules: line(`${committed.filter(Boolean).length} / ${count(modules.length, T.module)}`, mood('modules')),
+      modules: line(count(modules.length, T.module), mood('modules')),
       revue: line(!checks ? T.unchecked : checksOk ? T.checksOk : T.checksKo, warnings > 0 && count(warnings, T.warning),
         ponytail && T.ponytail, fixups > 0 && count(fixups, T.fixup), screen.length > 0 && `${boxes} / ${count(screen.length, T.box)}`),
       pr: pr ? `PR #${pr.number}` : T.noPr,
@@ -725,6 +713,20 @@ export function vibeView(input: JourneyInput): VibeView {
     };
     stepHead = { note: noteHead, revue: plan === null ? T.noPlan : '' };
   }
+  const a3 = [
+    commits.some(noteIn),   // note ignorée : le premier commit
+    // Tous les invariants passent, quel que soit le nom que leur donne le projet (« invariants (backend) »…).
+    !!checks?.some((c) => /invariant/i.test(String(c?.name))) && checks!.filter((c) => /invariant/i.test(String(c?.name))).every(passes),
+    // Chaque diff relu : cochée par le relevé, les modules validés et la ponytail review faite.
+    stepCheck?.modules.state === 'ok' && ponytail,
+    // Aucun fixup! à replier, l'étape Modules faite (validée, prouvée, rien à commiter).
+    !!done.modules && !fixups,
+    null,
+  ];
+  const checklist: VibeCheck[] = flow === 'review' ? []
+    : T.checklist.map((text, i) => (a3[i] !== null ? { text, done: a3[i] }
+      : { text, done: (!!head && markState(marks, `a3:${i}`, head) === 'ok') || null, manual: true }));
+
   const current = ORDER.find((s) => !done[s]) ?? null;
   const primary = current && next[current];
 

@@ -873,7 +873,7 @@ de l'écran et le brouillon tiennent (S-72).
   (F-100) ; *Lancer les
   vérifications et la ponytail review* lance aussi la ponytail review, par
   l'appli et non par le skill `verifier` (startAction, F-115) : deux lectures,
-  qui courent ensemble (0.16.0 : la ponytail review lance elle-même la revue
+  qui courent ensemble (0.16.0 : au premier passage du ticket, la ponytail review lance elle-même la revue
   native de Claude Code, le skill `code-review` au niveau `medium`, sur la branche
   courante (le diff contre `base=`, jamais une plage de commits), le dépôt pour
   dossier courant ; elle attend sa fin, même en arrière-plan ; ses remarques qui contredisent
@@ -883,7 +883,14 @@ de l'écran et le brouillon tiennent (S-72).
   native en échec ou absente : les seules remarques de ponytail, plus une ligne
   hors de la liste qui dit qu'elle n'a pas tourné, et pourquoi ; la carte de la
   Revue, le moteur et `apply` n'en savent rien) ; déjà en cours, elle ne part pas en double ; relancer
-  une seule vérification ne la lance pas. Plus de bouton *Vérifier l'alignement* ni *Ponytail
+  une seule vérification ne la lance pas. **Elle ne relit que ce qui a changé** (0.16.0,
+  note `0.16.0-boucle-modules`, seulement par le texte de son skill : l'appli la redemande
+  comme avant) : au premier passage du ticket (pas de `ponytail.md` d'un passage précédent), la
+  branche entière et la revue native, comme ci-dessus ; aux passages suivants, seulement le
+  diff depuis le commit relu au passage précédent (une ligne de `ponytail.md`, hors de la
+  liste, le dit), sans la revue native ; rien de changé : `ponytail.md` réécrit sans
+  remarque (« Déjà sobre. On livre. »), et la réponse « rien de nouveau » aussitôt. L'agent
+  juge ce qui est encore pertinent : la boucle s'arrête d'elle-même quand il ne trouve plus rien. Plus de bouton *Vérifier l'alignement* ni *Ponytail
   review* chez le créateur ; leurs résultats se lisent aux étapes Invariants et Revue. Un document demandé hors du projet (PDF,
   présentation, wireframe, document externe, fichier de conception) :
   l'agent le crée en artefact (F-95) par le skill `artefact`, qu'il prend
@@ -2213,15 +2220,24 @@ créateur ; le relecteur, F-101) :
    l'étape Invariants ne paraît pas faite. Elle lit aussi `preuve.md` quand il
    existe, pour dire, dans les mots de la note, la règle qu'un mutant a cassée
    sans qu'un test échoue.
-4. **Modules** — faite : chaque module de la Forme commencé par un commit de la
-   branche (un commit sans la note : celui de la note porte les squelettes, un
-   squelette commité n'est pas un module fait), et, s'il y a des lignes
-   « → invariant » dans la note, la preuve qui passe (`preuve.md`, ci-dessous),
-   quel que soit le rythme. Un module dont le squelette est déjà son contrat
+4. **Modules** — faite par sa validation (0.16.0, note `0.16.0-boucle-modules`) :
+   son ✓ posé (par le moteur ou l'orchestrateur, `step.validate step=modules`, ou à
+   la main ; un ✓ dépassé ensuite par une retouche compte encore, un ✓ retiré à la main
+   non), et, s'il y a des lignes « → invariant » dans la note, la preuve qui passe
+   (`preuve.md`, ci-dessous), quel que soit le rythme, et plus rien à commiter. L'appli ne
+   recompte plus si chaque module de la Forme a « son » commit : ce calcul, trompé par des
+   chemins à accolades et par le code replié dans le premier commit, laissait le parcours
+   sur Modules malgré la validation. La liste des modules reste indicative : ce que l'écran
+   montre de chacun (commencé, à générer, ses fichiers) et le module que *Générer les
+   modules* prend en premier ne retiennent pas le parcours. La prochaine action de l'étape :
+   *Générer les modules* tant qu'aucune de ses courses n'est finie et qu'aucun module n'est
+   commencé (l'appli relancée oublie ses courses), puis *Prouver les invariants* tant que
+   la preuve ne passe pas, puis *Commiter les modules* (grisée tant que l'étape n'est pas
+   validée) ; l'étape faite, la Revue suit et *Générer les modules* n'est plus relancée. Les faits de l'étape : le nombre de modules. Un module dont le squelette est déjà son contrat
    complet (ses fichiers restés tels que la Forme les a laissés, tous dans le
    premier commit : un module de types) n'est jamais touché par un commit : il
    compte commencé dès que chacun des autres (ceux qui ne sont pas complets
-   eux-mêmes) l'est, et commité une fois que chacun a son commit (T-47) ; un module seul est toujours à générer.
+   eux-mêmes) l'est (T-47) ; un module seul est toujours à générer.
    Montre, **en créateur** (0.16.0), en tête **une seule
    ligne d'état** (« 16 modules écrits · commités » : combien de modules, combien
    d'écrits, combien de commités ; plus de « n commité · n en cours · n à faire »,
@@ -2283,8 +2299,8 @@ créateur ; le relecteur, F-101) :
    réécriture d'historique (une PR ouverte, dans les deux modes, n'est jamais
    réécrite) ; la fusion en squash efface ces commits. Le parcours de l'écran
    convient aux deux et ne lit pas le mode : l'étape Modules est faite quand
-   chaque module a un commit hors du premier et que rien n'est à commiter (ce que
-   le commit unique remplit), *Replier les fixups* est masquée sans commit
+   elle est validée, la preuve passée et que rien n'est à commiter (un commit par module ou un commit unique, sans
+   différence), *Replier les fixups* est masquée sans commit
    `fixup!`, l'étape Revue se fait sans fixup. Les skills de commit
    (`commiter-modules`, `commit-preparer`, `appliquer-revue`, `fixups`) et
    `vibe` suivent le mode ; la PR directe le lit elle-même (F-114) : sans ces mots, tout comme avant. **Le code, à un seul endroit** (0.16.0, créateur). Le code et les tests se
@@ -2411,7 +2427,7 @@ créateur ; le relecteur, F-101) :
    dépôt quand c'est possible (la note dans
    un commit de la branche, ou, ignorée par git, un commit au moins ; tous les contrôles dont le nom contient
    « invariant » passés, quelle que soit la partie : `invariants (backend)`… ;
-   aucun `fixup!` et chaque module de la Forme dans au moins un commit : la case
+   aucun `fixup!` et l'étape Modules faite (validée, preuve passée, rien à commiter) : la case
    « Chaque module commité, aucun fixup à replier » (« Every module committed, no
    fixup to fold »), dont la règle ne dépend pas de l'historique du projet : un
    seul commit pour le code de tous les modules la coche) ; « Chaque diff a été
@@ -3695,7 +3711,7 @@ rouges (note 0.15.0-variants-tdd). Cette relecture de chaque diff est un
 **contrôle de conformité** (guide § 5.1) : les quatre questions, l'en-tête fidèle au
 contrat, les variants vus rouges puis verts, les invariants verts et intacts ; les
 doublons, cas limites, failles, code mort et les lignes « ne doit pas » d'un
-module sont ceux de la revue `ponytail`, qui relit toute la branche juste après.
+module sont ceux de la revue `ponytail`, qui relit toute la branche juste après (au premier passage ; ensuite, seulement ce qui a changé).
 **Les questions** (`note` et `vibe`, dans `<sorties>/questions.md` ; `forme`, dans
 sa réponse) se comprennent sans connaître le code : une clarté vaut mieux qu'une
 brièveté. Chacune commence par une ou deux phrases de contexte, en langage simple,
