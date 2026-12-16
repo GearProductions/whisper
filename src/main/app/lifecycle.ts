@@ -52,6 +52,7 @@ function setupPermissions(ses: Electron.Session) {
 }
 
 export function start() {
+  process.env.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS = '1'; // avant tout agent : tous en héritent
   if (!app.requestSingleInstanceLock()) app.quit();
   registerIpc();
   registerScheme(ARTIFACT_SCHEME);

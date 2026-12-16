@@ -419,7 +419,16 @@ main ; dans le doute, il demande ; le plugin `vibecoder`
 l'agent (`userData/vibecoder-out/<agent>`) et le dossier d'artefacts de son
 projet (`userData/vibecoder-artifacts/<clé>`, F-95) en dossiers de travail en
 plus (`additionalDirectories`). Pour tous les agents de l'appli, à chaque tour comme à la sonde ; jamais aux sessions Claude Code
-habituelles.
+habituelles. L'appli pose `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1` dans son
+environnement au démarrage (conversation, courses et sonde en héritent) : le
+statut de l'agent suit alors les messages d'état de Claude Code
+(`session_state_changed`), au travail à `running`, au repos à `idle`, jamais au
+repos entre deux tours que Claude Code enchaîne seul (une demande d'autorisation
+en attente garde `asking`, un tour fini en erreur garde « erreur » jusqu'au
+`running` suivant). Le tour (la réponse) s'ouvre toujours au premier
+message de l'agent hors tour et se ferme au `result`. Un processus qui n'envoie
+aucun message d'état garde l'ancien repli : au travail au premier message de
+l'agent, au repos au `result` ; un processus fini est au repos.
 
 **F-59 Un processus Claude Code par agent** (un `query()`), lancé au premier
 message et **gardé entre les tours** : les messages suivants passent par son

@@ -146,9 +146,10 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     if (r.pending[0] === p) r.hooks!.onPermission({ tool, input });
   });
 
-  function begin(r: Runtime, id: string, asked: string, resolve: () => void) {
+  // `working` : poser le statut (le message envoyé, ou un processus sans messages d'état) ; sinon `running` l'a posé.
+  function begin(r: Runtime, id: string, asked: string, resolve: () => void, working = true) {
     r.turn = { asked, since: Date.now(), resolve, permissionFailures: 0, interrupted: false };
-    r.status = 'working';
+    if (working) r.status = 'working';
     journal({ id, name: r.name }, 'tour commencé', asked ? '' : 'par l\'agent lui-même (tâche de fond)');
     changed(r);
   }
@@ -176,7 +177,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
       if (t.permissionFailures) {
         r.last.text += `\n\n⚠ ${t.permissionFailures} demande(s) d'autorisation n'ont pas pu aboutir : l'agent n'a pas pu faire ces actions (détails dans le journal des agents).`;
       }
-      r.status = 'idle';
+      if (!r.process?.states) r.status = 'idle'; // sinon, `idle` viendra (ou running, si Claude Code enchaîne)
     } else {
       const messages: Record<string, string> = {
         interrupted: 'Interrompu.',
@@ -204,7 +205,14 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
         if (m.type === 'system' && m.subtype === 'init' && m.session_id) r.hooks!.onSession(m.session_id);
         // L'agent repart sans message de notre part (une tâche de fond l'a notifié). Un message d'un sous-agent
         // (parent_tool_use_id) n'est pas l'agent : il travaille en fond, l'agent reste joignable (note 0.15.0-stabilisation).
-        if (m.type === 'assistant' && !r.turn && !m.parent_tool_use_id) begin(r, id, '', () => {});
+        if (m.type === 'assistant' && !r.turn && !m.parent_tool_use_id) begin(r, id, '', () => {}, !proc.states);
+        // Le statut suit Claude Code : running → working (asking gardé tant que des demandes attendent), idle → idle (error gardé).
+        if (m.type === 'system' && m.subtype === 'session_state_changed') {
+          proc.states = true;
+          if (m.state === 'running' && !r.pending.length) r.status = 'working';
+          else if (m.state === 'idle' && r.status === 'working') r.status = 'idle';
+          changed(r);
+        }
         if (m.type === 'assistant' || m.type === 'user') r.hooks!.onProgress?.();
         // Un outil refusé faute d'avoir pu demander l'autorisation (Claude Code ne
         // reçoit plus les réponses) : à signaler, c'est le symptôme d'un blocage.
@@ -234,7 +242,10 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     if (r.process === proc) { r.process = null; r.tasks = EMPTY_LOG; } // ses tâches de fond meurent avec lui
     journal({ id, name: r.name }, 'processus terminé', proc.abort.signal.aborted ? 'tué' : '');
     if (r.turn) end(r, id, null, proc.abort.signal.aborted ? 'interrupted' : failure);
-    else changed(r);
+    else {
+      if (r.status === 'working') r.status = 'idle'; // un running resté sans idle
+      changed(r);
+    }
   }
 
   // Envoie `message` à l'agent. Résout quand le tour est fini ; rejette 'busy'
