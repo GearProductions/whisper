@@ -3111,3 +3111,24 @@ describe('Le correctif express : express-fix, grisé avec sa raison (0.16.0-expr
     expect(facts([...ACTIONS, FIX])).toEqual(facts(ACTIONS));
   });
 });
+
+// Des chemins à accolades que la Forme écrit (src/core/{hello,x}.ts) : l'appli ne les lit pas comme un chemin, aucun module n'est
+// « commencé » d'après eux ; « plus rien à commiter » se lit sur les fichiers dirty de la branche hors la note et les tests d'invariants.
+describe('l\'étape Modules : un chemin à accolades de la Forme', () => {
+  const BRACES = NOTE.replace('src/core/hello.ts ', 'src/core/{hello,x}.ts ');
+  const braced = { ...note, text: BRACES };
+  const view = (over: Partial<JourneyInput> = {}) => vibeView(ready({
+    note: braced, marks: { ...noteMarks(BRACES), ...CASES_OK, ...MODULES_OK }, outputs: PROOF, exists: () => true, ...over,
+  }));
+  const generated = { id: 'modules', label: 'modules', who: 'agent', state: 'done' as const, since: 4, end: 5, reply: '', permission: null };
+
+  it('du code laissé hors commit : l\'étape n\'est pas faite, Commiter les modules', () => {
+    const v = view({ runs: [generated], repo: { ...repo([], [FIRST]), changed: [NOTE_PATH, TEST_PATH, 'src/core/hello.ts'], dirty: ['src/core/hello.ts'] } });
+    expect([status(v).modules, primary(v)]).toEqual(['current', 'commit-modules']);
+  });
+
+  it('plus rien hors commit, validée : l\'étape est faite, Générer les modules masquée', () => {
+    const v = view();
+    expect([status(v).modules, action(v, 'modules')?.hidden]).toEqual(['done', true]);
+  });
+});

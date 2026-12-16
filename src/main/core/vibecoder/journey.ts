@@ -510,6 +510,8 @@ export function vibeView(input: JourneyInput): VibeView {
   const invariantPaths = invariants.map((f) => f.path);
   // Les modules valident tout ce que la branche change, hors la note et les tests d'invariants (stepContent) : le menu de diff aussi.
   const own = new Set([note?.path, ...invariantPaths]);
+  // Plus rien à commiter : aucun fichier changé de la branche pas commité hors la note et les tests d'invariants, quels que soient les chemins de la Forme.
+  const leftOut = changed.some((f) => dirty.includes(f) && !own.has(f));
   const diffs = flow === 'create'
     ? diffsOf(blobs, input.blobs ? input.validated : undefined, {
       forme: new Set(modulePaths), modules: new Set([...modulePaths, ...changed.filter((p) => !own.has(p))]), invariants: new Set(invariantPaths),
@@ -632,7 +634,7 @@ export function vibeView(input: JourneyInput): VibeView {
         : written && (!invariants.length || ((aligned || casesOk) && !retouched)))),
       // Pas faite sans preuve qui passe, quel que soit le rythme.
       // Faite par sa validation (son ✓, posé ou dépassé ensuite par une retouche), la preuve passée, plus rien à commiter.
-      modules: modules.length > 0 && !!stepCheck?.modules.state && proved && !modules.some((m) => m.uncommitted) && !pending,
+      modules: modules.length > 0 && !!stepCheck?.modules.state && proved && !leftOut && !pending,
       revue: checksOk && ponytail && !fixups && boxes === screen.length,   // le plan à l'écran, s'il y en a un
       pr: !!pr,
     };
@@ -671,7 +673,7 @@ export function vibeView(input: JourneyInput): VibeView {
       // puis Commiter. Sinon Générer les modules tant qu'aucune de ses courses n'est finie et qu'aucun module n'est commencé,
       // puis Prouver les invariants (avant Commiter les modules), puis Commiter les modules.
       modules: pause === 'invariants' ? 'vibe' : !first && !begun && firstCommit ? firstCommit : commitMd ? 'commit' : !generated ? 'modules' : !proved ? 'prove'
-        : modules.some((m) => m.uncommitted) ? 'commit-modules' : pending ? 'commit-prepare' : null,
+        : leftOut ? 'commit-modules' : pending ? 'commit-prepare' : null,
       // Lancer les vérifications demande aussi la ponytail review (F-115) : elle n'a plus son bouton. À la pause après les modules : Vibe.
       revue: pause === 'modules' ? 'vibe' : !checksOk || !ponytail ? 'checks' : fixups ? 'fixups' : null,
       pr: 'pr',
@@ -800,7 +802,7 @@ export function vibeView(input: JourneyInput): VibeView {
     'new-request': place.onBase,
     'remove-worktree': child && (flow === 'create' ? prState === 'MERGED' : place.robot),
     'commit-prepare': dirty.length > 0,
-    modules: unstarted,
+    modules: unstarted && !done.modules,
     'design-check': !!note?.filled,   // un geste à part de Valider la note : dès que la note est rédigée, à volonté
     prove: proof.state !== 'none',   // sans ligne « → invariant », rien à prouver
   };
