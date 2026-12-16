@@ -1017,8 +1017,7 @@ relire une PR (le relecteur, plus bas) :
    il le replie alors comme d'habitude, avant la PR).
    Un module dont le squelette est déjà le contrat complet (un module de types : ses
    fichiers restés tels que la Forme les a laissés, dans le premier commit) compte
-   commencé dès que chacun des autres l'est, commité une fois que chacun a son commit ;
-   un module seul est toujours généré.
+   commencé dès que chacun des autres l'est ; un module seul est toujours généré.
    **À l'écran, les modules** (0.16.0) : en tête, **une seule ligne d'état**
    (« 16 modules écrits · commités ») ; puis **un seul arbre et son diff**, en lecture
    seule, sans bouton. À gauche, l'arbre : les fichiers des modules, puis les variants
