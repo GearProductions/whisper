@@ -20,8 +20,10 @@
  *    par ligne (memory.green) : align, read-invariants, puis prove ;
  *  - validate : les modules à valider (by 'system', comme step.validate), seulement quand la preuve passe (proofPasses
  *    de outputs, I-66) : chaque rubrique [prouvé] ou « Rien à prouver. » ; en Express+ aussi une rubrique [toi] dont la
- *    note écrit la décision, « décidé seul par l'agent (Express+) » sous sa ligne « → invariant » ; validés, la suite
- *    est commit-modules (start) ;
+ *    note écrit la décision, « décidé seul par l'agent (Express+) » sous sa ligne « → invariant » ; une fois Générer
+ *    les modules finie, d'après le relevé seul (l'étape Modules en cours et sa prochaine action n'est plus modules ;
+ *    note 0.16.0-boucle-modules) — plus « chaque module commencé » d'après ses chemins ; validés, la suite est
+ *    commit-modules (start), l'étape faite la Revue, et modules n'est jamais relancée ;
  *  - wake : le modèle réveillé pour juger, une fois par situation (key) : une rubrique [toi] d'un fichier de retour
  *    (returnTags : align.md, preuve.md hors des deux exceptions, ponytail.md, review.md, checks.json, ci.md — ci.md
  *    seulement tant que gh dit la CI rouge) ; la dernière course en échec, ou dont la réponse commence par « Appels

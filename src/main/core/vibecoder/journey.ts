@@ -44,7 +44,7 @@
  *  avant, Vibe compris (note 0.11.0-stabiliser-vibecoder). Vibe grisée tant que la note n'est
  *  pas rédigée (noNoteYet), masquée si elle a des questions ouvertes ou n'a pas son ✓
  *  (unvalidated), pendant Vibe, un tour de la conversation ou une course qui retient (started) ; un module aux fichiers changés pas
- *  commités (uncommitted) : Commiter les modules, s'il n'en reste pas à faire, l'étape Modules
+ *  commités (uncommitted) : Commiter les modules, Générer les modules et la preuve faites, l'étape Modules
  *  pas faite tant qu'il en reste un ; les fichiers d'un module touché (files : ceux que la
  *  branche change sous son chemin, la copie de travail comprise, ids `m<rang>/<i>`, triés,
  *  deleted : absents du disque ; note 0.13.0-ameliorations-interface) et pourquoi son code, la
@@ -66,8 +66,9 @@
  *  n'est pas commité (le commit de la note : le plus ancien de la branche qui la porte, il porte les squelettes ;
  *  ses commits sont ceux hors de lui ; la note ignorée par git, note.ignored : le plus ancien de la branche, et la
  *  note n'est jamais attendue dans un commit — ni noteChanged, ni la case « note commitée » d'après elle, qui suit
- *  ce premier commit ; note 0.16.0-notes-hors-projet) : begun, Générer les modules, stillOk en dépendent, pas touched (note
- *  0.15.0-skills-humain-ia) ; la note vérifiée (verified :
+ *  ce premier commit ; note 0.16.0-notes-hors-projet) : begun et stillOk en dépendent, pas touched (note
+ *  0.15.0-skills-humain-ia) ; la liste des modules est indicative (note 0.16.0-boucle-modules) : touched, started,
+ *  commits et files de chaque module ne retiennent pas le parcours ; la note vérifiée (verified :
  *  ce qu'a rendu sa dernière vérification, designState de marks, créateur seul), Vérifier la
  *  conception proposée dès que la note est rédigée (le contrôle en trois points, plus bas) ; un commit porte sa marque « commit:<hash> »
  *  (mark, absente : aucune ; T-23). Une action directe faite et dont rien n'a changé depuis ne ferait rien de
@@ -97,7 +98,7 @@
  *    pas faite tant qu'elle n'est ni 'ok' ni 'none', quel que soit le rythme — sauf en Express+ (note
  *    0.16.0-express-plus-validation-auto, point 8) : proofPasses de outputs, une rubrique [toi] passe aussi, jamais une
  *    ligne sans rubrique ni une étiquette inconnue ; proof (le relevé) inchangé, la ligne [toi] non prouvée ; Prouver les invariants (prove) est sa
- *    prochaine action une fois chaque module commencé, avant Commiter les modules ; masquée sans ligne
+ *    prochaine action une fois Générer les modules finie (plus bas), avant Commiter les modules ; masquée sans ligne
  *    « → invariant » (ses faits le disent : « rien à prouver ») ; une preuve passée le reste quand le code change
  *    ensuite (un module corrigé, un commit de plus) : Prouver les invariants n'est pas reproposée ;
  *  - check.by de chaque étape validée : 'system' d'après sa marque ;
@@ -169,9 +170,19 @@
  *    une fois un module commencé, l'étape Invariants ne dépend plus de la note) ; note.git : gitOf de la note
  *    ('modified' : commitée puis changée, le changement que le moteur applique à sa reprise) ;
  *  - un module complet dès la Forme (T-47) : ses fichiers tous restés squelette (skel:<chemin>), tous dans le premier
- *    commit, et au moins un autre module dans la Forme : commencé dès que chacun des autres l'est, fait (étape Modules,
- *    son décompte, la case « chaque module de la Forme a son commit ») une fois que chacun des autres a son commit ;
- *    ses commits restent vides ; un module seul est toujours à générer.
+ *    commit, et au moins un autre module dans la Forme : commencé dès que chacun des autres l'est ; ses commits
+ *    restent vides ; un module seul est toujours à générer.
+ *  La boucle des modules (note 0.16.0-boucle-modules), en créateur — l'agent décide, l'appli suit :
+ *  - l'étape Modules est faite par sa validation : son ✓ posé (step.validate par le moteur ou l'agent, ou à la main ;
+ *    stepCheck.modules non nul : 'ok', ou dépassé ensuite par une retouche), la preuve passée (proved) et plus rien à
+ *    commiter (aucun module uncommitted, rien en attente) ; l'appli ne cherche plus si chaque module de la Forme a
+ *    son commit (le calcul d'avant, committed, retiré : les chemins à accolades et le code replié dans le premier
+ *    commit le trompaient) ;
+ *  - sa prochaine action : Générer les modules tant qu'aucune de ses courses n'est finie et qu'aucun module n'est
+ *    commencé (l'appli relancée oublie ses courses), puis Prouver les invariants tant que la preuve ne passe pas,
+ *    puis Commiter les modules (grisée tant que l'étape n'est pas validée), comme avant ;
+ *  - ses faits : le nombre de modules de la Forme, sans décompte des commités ; la case « Chaque module commité, aucun
+ *    fixup à replier » : l'étape Modules faite et aucun fixup!.
  *  L'express visible (note 0.16.0-express-visible), en créateur :
  *  - le correctif express (express-fix, sans étape, sans bouton : l'agent le lance par la CLI à la demande de
  *    l'utilisateur) part seulement de la base sans modification en cours, le moteur arrêté : grisé, avec sa raison,
