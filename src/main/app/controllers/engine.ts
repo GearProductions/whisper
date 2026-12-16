@@ -2,7 +2,7 @@
  *  0.16.0-appli-enchaine-etapes) : à chaque relevé du créateur (survey de controllers/vibecoder, après pauseVibe : celui
  *  du panneau, refreshVibe, ou celui d'un agent quelconque, surveyAgent ; panneau visible ou non, écran verrouillé
  *  compris, affiché ou non — note 0.16.0-moteur-panneau-cache : la fin d'une course ou d'un tour le relève le moteur en
- *  route, et panneau caché la minuterie une fois par minute, surveyEngines), engineStep(agent, view, cfg) joue le geste que rend engineMove de core/vibecoder, d'après le
+ *  route, et panneau caché la minuterie une fois par minute, surveyOthers), engineStep(agent, view, cfg) joue le geste que rend engineMove de core/vibecoder, d'après le
  *  relevé, le mode et le rythme (vibeOn, expressOn, expressPlusOn, releasedPause de controllers/runs), la conversation
  *  (conversationBusy) et la mémoire du moteur :
  *  - start : l'action lancée comme un clic (autoStart de controllers/vibecoder : startAction, le modèle et l'effort de

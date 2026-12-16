@@ -155,11 +155,15 @@
  *  Mes PR (note 0.16.0-mes-pr) : la même minuterie appelle aussi surveyMyPrs (controllers/my-prs), panneau visible
  *  seulement ; fromGh est exportée, avec ce qu'elle fait quand la réponse change (changed : par défaut un relevé de
  *  plus ; Mes PR : pushAgents).
- *  Le moteur panneau caché (note 0.16.0-moteur-panneau-cache) : la même minuterie, panneau caché (écran verrouillé
- *  compris), appelle surveyEngines : chaque agent dont le moteur est en route (vibeOn de controllers/runs), affiché ou
- *  non, relevé par surveyAgent (gh redemandé : la CI se voit sans événement) au plus une fois par minute chacun ; son
- *  relevé y joue le geste du moteur (survey → engineStep). Moteur pas en route : rien ; panneau visible : rien de plus
- *  (la relève de 4 s ne change pas). Aucune minuterie de plus ; la page ne reçoit que ce que surveyAgent lui envoie déjà.
+ *  Le moteur panneau caché (note 0.16.0-moteur-panneau-cache) : la même minuterie (surveyOthers : une seule boucle, une seule
+ *  carte de dates), panneau caché (écran verrouillé compris) ou aucun agent affiché, relève chaque agent dont le moteur est
+ *  en route (vibeOn de controllers/runs), affiché ou non, par surveyAgent (gh redemandé : la CI se voit sans événement) au
+ *  plus une fois par minute chacun ; son relevé y joue le geste du moteur (survey → engineStep). Moteur pas en route : rien ;
+ *  panneau visible : rien de plus (la relève de 4 s ne change pas). La minuterie reste tant qu'un moteur est en route, même
+ *  sans agent affiché. Aucune minuterie de plus ; la page ne reçoit que ce que surveyAgent lui envoie déjà. surveyAgent
+ *  rend un relevé parti après l'appel (un relevé en vol est attendu, un autre repart) ; `fresh` faux : gh et git gardés
+ *  (la fin d'une course et le repos, controllers/runs). Une réponse de gh qui change relève l'agent qui l'a demandée
+ *  (surveyLater), affiché ou non.
  *  À faire (note 0.16.0-a-faire ; controllers/todo) : chaque relevé porte la liste du projet (VibeView.todo : todoView,
  *  ses éléments et l'agent du projet sur la base). new-request (Rédiger la note sur la base comprise) avec args.todo,
  *  le rang d'un élément du dernier relevé : sa cible (todoTarget ; rang inconnu, élément lancé ou en attente : aucune)
@@ -342,7 +346,7 @@ import { dropTodo, markIssues, markTodo, openTodo, todoSourceOf, todoView } from
 import { createWorktree } from './recipe';
 import { SOCKET_DOWN, screenSend, socketDown } from './socket';
 import { engineStep } from './engine';
-import { expressOn, expressPlusOn, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
+import { expressOn, expressPlusOn, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stopGraces, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
 import { openChild, prWorktreeReady, removeWorktreeChild, showWorktree, syncWorktrees, wantWorktree, worktreeParent, worktreeState } from './worktrees';
 
 const VIBE_MS = 4000;          // le relevé régulier, panneau visible
@@ -432,6 +436,8 @@ const firstNotes = new Map<string, string>();   // … puis par agent qui la pre
 let shown: string | null = null;           // l'agent dont le panneau a le relevé (null : aucun, ou null envoyé)
 let lastAt = 0;
 let running: Promise<void> | null = null;   // le relevé en cours
+const quietRuns = new Map<string, Promise<VibeView | null>>();   // par agent : son relevé discret en cours (surveyQuiet)
+const quietAt = new Map<string, number>();                       // … et le départ du dernier relevé de la minuterie (surveyOthers : au plus un par minute)
 let again = false;
 let againNow = false;
 let trailing: ReturnType<typeof setTimeout> | null = null;
@@ -494,13 +500,19 @@ export async function refreshVibe({ now = false, fresh = false }: { now?: boolea
   const agent = viewAgent(cfg);
   const panel = state.panel && !state.panel.isDestroyed() ? state.panel : null;
   if (!agent || !panel) {
-    if (timer) { clearInterval(timer); timer = null; }
+    // Aucun agent affiché, ou plus de panneau : la minuterie reste tant qu'un moteur est en route (surveyOthers le relève).
+    if (timer && !agentList(cfg).some((a) => vibeOn(a.id))) { clearInterval(timer); timer = null; }
     if (shown !== null) panel?.webContents.send('conv:vibe', null);
     shown = null;
     return;
   }
-  // Toutes les 4 s : panneau visible, le relevé ; caché, la relève lente du moteur (surveyEngines).
-  timer ??= setInterval(() => { if (conversationShown()) { refreshVibe(); surveyOthers(); surveyMyPrs(); } else surveyEngines(); }, VIBE_MS);
+  // Toutes les 4 s : panneau visible, le relevé ; les autres agents et le moteur, relevés lentement (surveyOthers).
+  timer ??= setInterval(() => {
+    const visible = conversationShown();
+    if (visible) refreshVibe();
+    surveyOthers(visible);
+    if (visible) surveyMyPrs();
+  }, VIBE_MS);
   // Panneau caché : aucun relevé ; il reprend à sa réapparition.
   // (sauf le premier relevé d'un agent qu'on vient d'afficher : le panneau peut ne pas être encore montré)
   if (!now && !conversationShown() && agent.id === shown) return;
@@ -528,34 +540,39 @@ export async function refreshVibe({ now = false, fresh = false }: { now?: boolea
   if (again) { const n = againNow; again = againNow = false; refreshVibe({ now: n }); }
 }
 
-// Le relevé arrêté : ses minuteries (le relevé toutes les 4 s, le relevé retardé du débit) retirées, plus de relevé
+// Le relevé arrêté : ses minuteries (le relevé toutes les 4 s, le relevé retardé du débit, les délais de grâce des courses) retirées, plus de relevé
 // redemandé, le relevé en cours attendu jusqu'à sa fin. Pour les tests, entre deux cas (un relevé retardé d'un cas
 // lirait les fichiers du suivant), au lieu d'attendre que la minuterie tombe ; un relevé demandé ensuite repart.
-// Un relevé en cours ou à refaire (pas un relevé seulement retardé par le débit) : pour les tests, qui attendent que l'appli se
-// taise (quiet) au lieu d'un délai fixe.
-export const vibeSurveyBusy = (): boolean => !!running || again;
+// Un relevé en cours ou à refaire (pas un relevé seulement retardé par le débit), discret compris (il joue le geste du moteur
+// d'un agent non affiché) : pour les tests, qui attendent que l'appli se taise (quiet) au lieu d'un délai fixe.
+export const vibeSurveyBusy = (): boolean => !!running || again || quietRuns.size > 0;
 
 export async function stopVibeSurvey(): Promise<void> {
   if (timer) { clearInterval(timer); timer = null; }
   if (trailing) { clearTimeout(trailing); trailing = null; }
   again = againNow = false;
+  stopGraces();
   await running;
+  await Promise.all(quietRuns.values());
 }
 
-// Le relevé de ce robot, affiché ou non, gh redemandé, retenu par lastView. Affiché : refreshVibe, la page suit ; sinon la
-// page n'en reçoit rien (le relevé ne porte aucun jeton, et rien n'est envoyé : releaseWaits, firstNote restent à l'affiché).
-// null : le relevé a échoué, ou la page n'est pas là.
-export async function surveyAgent(agent: AgentConfig): Promise<VibeView | null> {
+// Le relevé de ce robot, affiché ou non, parti après l'appel (un relevé déjà en vol est attendu, un autre repart), retenu par
+// lastView ; gh et git redemandés (`fresh`, par défaut ; faux : leurs réponses gardées). Affiché : refreshVibe, la page suit ;
+// sinon la page n'en reçoit rien (le relevé ne porte aucun jeton, et rien n'est envoyé : releaseWaits, firstNote restent à
+// l'affiché). null : le relevé a échoué, ou la page n'est pas là.
+export async function surveyAgent(agent: AgentConfig, { fresh = true }: { fresh?: boolean } = {}): Promise<VibeView | null> {
+  if (fresh) askAgain();
   if (viewAgent()?.id === agent.id) {
-    await refreshVibe({ now: true, fresh: true });
+    await running;
+    await refreshVibe({ now: true });
     return lastView(agent.id);
   }
-  askAgain();
+  await quietRuns.get(agent.id);
   return surveyQuiet(agent);
 }
 
-const quietRuns = new Map<string, Promise<VibeView | null>>();   // par agent : son relevé discret en cours
-const quietAt = new Map<string, number>();                       // … et le départ du dernier (la minuterie n'y revient qu'après 60 s)
+// Un relevé de plus de cet agent, quand une réponse de gh a changé : par le panneau s'il est affiché, discret sinon.
+const surveyLater = (agent: AgentConfig) => { void (viewAgent()?.id === agent.id ? refreshVibe({ now: true }) : surveyQuiet(agent)); };
 
 export async function surveyQuiet(agent: AgentConfig): Promise<VibeView | null> {
   if (viewAgent()?.id === agent.id) return null;
@@ -581,24 +598,18 @@ function prOpen(agent: AgentConfig): boolean {
   return view?.pr?.state === 'OPEN' || found?.state === 'OPEN';
 }
 
-// Chaque tour de la minuterie : les autres agents à PR ouverte, relevés au plus toutes les 60 s (leur CI se voit sans événement).
-function surveyOthers() {
+// Chaque tour de la minuterie, au plus une fois par minute chacun (quietAt) : panneau visible, les autres agents à PR ouverte (leur CI
+// se voit sans événement) ; panneau caché (écran verrouillé compris), ou aucun agent affiché, les agents au moteur en route (vibeOn),
+// l'affiché compris, relevés par surveyAgent (gh redemandé : la CI se voit aussi) pour le geste du moteur ; aucun en route : rien.
+function surveyOthers(visible: boolean) {
   const shownId = viewAgent()?.id;
   for (const agent of agentList(loadConfig())) {
-    if (agent.id !== shownId && Date.now() - (quietAt.get(agent.id) ?? 0) >= GH_MS && prOpen(agent)) void surveyQuiet(agent).then((view) => view && pushAgents());
-  }
-}
-
-// Panneau caché, chaque tour de la minuterie : les agents au moteur en route (vibeOn), affichés ou non, relevés par surveyAgent au
-// plus une fois par minute chacun, pour le geste du moteur ; aucun en route : rien.
-const engineAt = new Map<string, number>();   // par agent au moteur en route : le départ de son dernier relevé lent (oublié quand le moteur ne tourne plus)
-
-export function surveyEngines(): void {
-  for (const agent of agentList(loadConfig())) {
-    if (!vibeOn(agent.id)) { engineAt.delete(agent.id); continue; }
-    if (Date.now() - (engineAt.get(agent.id) ?? 0) < GH_MS) continue;
-    engineAt.set(agent.id, Date.now());
-    void surveyAgent(agent);
+    if (Date.now() - (quietAt.get(agent.id) ?? 0) < GH_MS) continue;
+    const engine = (!visible || !shownId) && vibeOn(agent.id);
+    if (!engine && !(visible && agent.id !== shownId && prOpen(agent))) continue;
+    quietAt.set(agent.id, Date.now());
+    if (engine) void surveyAgent(agent);
+    else void surveyQuiet(agent).then((view) => view && pushAgents());
   }
 }
 
@@ -822,15 +833,15 @@ async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView> {
   const feature = here && here.branch !== 'HEAD' && here.base !== here.branch && !here.base.endsWith(`/${here.branch}`)
     ? here.branch : null;
   const foundKey = prKey(agent.dir, feature);
-  const found = feature ? fromGh(foundKey, () => gh.prForBranch(feature)) : null;
-  const state = card && pr ? fromGh(`state ${agent.dir} ${pr}`, () => gh.prState(pr)) : null;
+  const found = feature ? fromGh(foundKey, () => gh.prForBranch(feature), () => surveyLater(agent)) : null;
+  const state = card && pr ? fromGh(`state ${agent.dir} ${pr}`, () => gh.prState(pr), () => surveyLater(agent)) : null;
   const worktree = worktreeState(agent, pr, !!directs.get(agent.id)?.['pr-worktree']?.running);
   // Le rôle (core/vibecoder role), recalculé à chaque relevé. Sa PR : la PR suivie si le dossier est sur sa tête (ou
   // son robot), sinon la PR ouverte de la branche. Tant que gh n'a pas répondu, le rôle rangé reste.
   const followed = !!pr && !!card && (here?.branch === card.head || !!worktree?.temp);
   const target = followed ? pr : found?.number ?? null;
-  const people = target ? fromGh(`people ${agent.dir} ${target}`, () => gh.prPeople(target)) : null;
-  const login = target ? fromGh(`login ${agent.dir}`, () => gh.login()) : null;
+  const people = target ? fromGh(`people ${agent.dir} ${target}`, () => gh.prPeople(target), () => surveyLater(agent)) : null;
+  const login = target ? fromGh(`login ${agent.dir}`, () => gh.login(), () => surveyLater(agent)) : null;
   const waiting = !followed && !!feature && !found && !!ghCache.get(foundKey)?.pending;
   const role = waiting ? flow : vibeRole({ open: (followed ? state ?? card?.state : found?.state) === 'OPEN', people, login, was: flow });
   if (role !== flow) patchVibe(agent.id, { flow: role });

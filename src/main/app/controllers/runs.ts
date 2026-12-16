@@ -38,7 +38,7 @@
  *  avis ; vibeStop ; une course arrêtée) : nextVibeMode, avec les questions ouvertes de
  *  <sorties>/questions.md (parseQuestions, comme le parcours) ; quitter on : un relevé forcé d'abord (ses ✓).
  *  La file d'attente (0.15.0 ; waits) : queueStart met une demande en file derrière l'action qui retient (by), queuedOf la
- *  rend (action, by), releaseWaits la relit au relevé du panneau (refreshVibe), retryWaits relève le robot à neuf (surveyAgent) puis la
+ *  rend (action, by), releaseWaits la relit au relevé du panneau (refreshVibe), retryWaits relève le robot à neuf (surveyAgent ; gh et git redemandés si la file n'est pas vide) puis la
  *  relit, à la fin d'une course ou d'un tour de la conversation, et quand garder ou annuler libère le dossier, sans dépendre de l'affichage
  *  (panneau caché, écran verrouillé : T-31) ; le moteur en route (vibeOn ; note 0.16.0-moteur-panneau-cache), il relève le robot
  *  de même la file vide, et ce relevé y joue le geste du moteur (controllers/engine) ; le moteur pas en route et la file vide :
@@ -46,7 +46,7 @@
  *  directe retient reste (busy, changing), tout autre refus (grisée, same, invalide…) quitte la file ; vibeStop la vide, et arrêté (halted), rien ne part de la file ni par la porte agent (vibeHalted). runEnd (run.wait) : la fin d'une course en cours, ou en attente puis partie (état done,
  *  failed ou stopped, sa réponse) ; null : ni l'une ni l'autre, ou la demande n'a plus de course (file vidée, invalide, agent oublié).
  *  La course Commit (commit) : l'appli efface <sorties>/commit.md à sa fin si le commit est passé (HEAD a bougé depuis son départ ;
- *  dropCommitMessage) — le skill ne l'efface pas.
+ *  dropCommitMessage) — le skill ne l'efface pas ; le relevé de sa fin (retryWaits) attend cet effacement.
  *  La course Commiter les modules (commit-modules ; note 0.16.0-commit-message-du-ticket) : l'appli efface
  *  <sorties>/commit-message.txt à son départ (startRun, une fois partie : pas retenue), avant que l'agent ne parte —
  *  jamais le message d'un ticket ou d'un passage d'avant ; aucune autre sortie touchée.
@@ -97,7 +97,7 @@
  *  (controllers/engine les joint au prochain réveil, et ne les prend qu'une fois l'envoi parti). engineMemory : la mémoire du moteur par agent (controllers/engine). Une
  *  course finie le moteur pas en route : son avis part comme avant (I-25). La fin d'une course relève l'agent
  *  (refreshVibe, et retryWaits le moteur en route : panneau caché, écran verrouillé, affiché ou non) : le moteur y prend
- *  la suite (controllers/engine) ; au repos, rest relève d'abord ce robot-là (surveyAgent, affiché ou non), le moteur
+ *  la suite (controllers/engine) ; au repos, rest relève d'abord ce robot-là (surveyAgent sans redemander gh ni git, affiché ou non), le moteur
  *  encore en route, et la course qu'il vient de lancer garde le mode on. Deux relevés qui se croisent (la fin d'une
  *  course, la file, la fin d'un tour) ne jouent pas deux fois le même geste : la course lancée par le premier retient
  *  le second. wakeSent(agentId) : un réveil du modèle vient de partir
@@ -154,6 +154,10 @@ type Live = Run & {
 };
 
 const stopGrace = (run: Live) => { clearTimeout(run.grace); run.grace = undefined; };
+
+// Les délais de grâce de toutes les courses retirés (stopVibeSurvey, entre deux cas des tests) : une course laissée en cours avec
+// ses tâches de fond n'y finit plus GRACE_MS plus tard, en plein cas suivant, avec l'avis qui part dans sa conversation.
+export const stopGraces = () => { for (const runs of all.values()) for (const run of runs.values()) stopGrace(run); };
 
 // Son dossier temporaire effacé, sa surveillance arrêtée (à chaque fin de la course) ; sans effet s'il n'y en a plus.
 function dropTmp(run: Live) {
@@ -346,8 +350,9 @@ export function releaseWaits(agent: AgentConfig, view: VibeView) {
 // caché ou l'écran verrouillé n'y change rien), puis la file relue d'après ce relevé. La file vide : relevé seulement le moteur en
 // route (vibeOn), pour son geste (note 0.16.0-moteur-panneau-cache) ; sinon rien, comme avant.
 export async function retryWaits(agent: AgentConfig) {
-  if (!waits.get(agent.id)?.length && !vibeOn(agent.id)) return;
-  const view = await surveyAgent(agent);
+  const queued = !!waits.get(agent.id)?.length;
+  if (!queued && !vibeOn(agent.id)) return;
+  const view = await surveyAgent(agent, { fresh: queued });   // la file vide : gh et git gardés (le moteur n'en attend pas de neuf ici ; la minuterie les redemande)
   if (view) releaseWaits(agent, view);   // la file vide : rien (le relevé a déjà joué le geste du moteur)
 }
 
@@ -499,7 +504,7 @@ function finish(agentId: string, run: Live, failure?: string) {
   const failed = unread || last?.error || run.line;
   Object.assign(run, { state: failed ? 'failed' : 'done', reply: head.filter(Boolean).map((l) => `${l}\n`).join('') + (last?.text ?? ''), end: Date.now() });
   void agents.close(entry);
-  if (run.head) void dropCommitMessage(agentId, run.head);
+  const dropped = run.head ? dropCommitMessage(agentId, run.head) : null;
   signalFollow(agentId);
   settle(agentId, run.id, { action: run.id, state: run.state as 'done' | 'failed', reply: run.reply });
   const def = vibeActions(lang).find((d) => d.id === run.id);
@@ -507,7 +512,8 @@ function finish(agentId: string, run: Live, failure?: string) {
   const agent = agentList(cfg).find((a) => a.id === agentId);
   if (!agent) return;
   deliver(agent, cfg);
-  void retryWaits(agent);
+  // Le relevé de la file et du moteur après l'effacement de commit.md d'une course Commit, qui sinon le relèverait encore là.
+  if (dropped) void dropped.finally(() => retryWaits(agent)); else void retryWaits(agent);
   // Arrêté (Arrêter, une pause) pendant cette course : son avis gardé, aucun tour de conversation ne finira pour ramener le mode au repos.
   if (modes.get(agentId) === 'halted') void rest(agent);
 }
@@ -633,14 +639,14 @@ function restMode(agentId: string) {
 }
 
 // Un point de repos : le mode suit (restMode) ; changé, la page aussi. Quitter on : deux relevés forcés d'abord, de ce robot
-// (surveyAgent : affiché ou non, panneau caché compris), encore en Vibe, pour les ✓ des dernières étapes faites (vibeMarks, F-102) et le geste du moteur (controllers/engine : un geste
+// (surveyAgent sans redemander gh ni git : affiché ou non, panneau caché compris), encore en Vibe, pour les ✓ des dernières étapes faites (vibeMarks, F-102) et le geste du moteur (controllers/engine : un geste
 // par relevé, la validation des modules, puis la course qui la suit), puis le mode revu.
 // ponytail: un envoi qui échoue après coup laisse `sending` posé jusqu'au tour suivant ; à lever s'il arrive.
 async function rest(agent: Pick<AgentConfig, 'id'>) {
   const mode = modes.get(agent.id);
   if (restMode(agent.id) === mode) return;
-  const full = agentList(loadConfig()).find((a) => a.id === agent.id);   // surveyAgent veut l'agent entier (vibeStop n'a que l'id, jamais en route ici)
-  if (mode === 'on' && full) { await surveyAgent(full); await surveyAgent(full); }
+  const full = mode === 'on' ? agentList(loadConfig()).find((a) => a.id === agent.id) : undefined;   // surveyAgent veut l'agent entier (vibeStop n'a que l'id, jamais en route ici)
+  if (full) { await surveyAgent(full, { fresh: false }); await surveyAgent(full, { fresh: false }); }
   const now = modes.get(agent.id);
   const next = restMode(agent.id);
   if (!next || next === now) return;
