@@ -6,8 +6,12 @@
  *  non lue. Le statut (au travail, au repos) suit ce que Claude Code dit de
  *  lui-même (system/session_state_changed, CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS
  *  posée par app/lifecycle) : `running` → working (asking gardé tant que la file
- *  n'est pas vide ; remplace error), `idle` → idle (error gardé). Le tour, lui,
- *  s'ouvre toujours au premier `assistant` hors tour et se ferme au `result`.
+ *  n'est pas vide ; remplace error), `idle` → idle hors tour seulement (error
+ *  gardé ; un `idle` en retard ne ferme pas un tour rouvert par send). Le tour,
+ *  lui, s'ouvre toujours au premier `assistant` hors tour, qui pose working lui
+ *  aussi (sauf asking : Claude Code n'envoie pas de `running` entre deux tours
+ *  qu'il enchaîne, même après une erreur ou une interruption), et se ferme au
+ *  `result`.
  *  Repli par processus (Proc.states) : tant qu'il n'a envoyé aucun message
  *  d'état, le statut se pose comme avant, au premier `assistant` et au `result`.
  *  Processus fini sans tour ouvert : idle (error gardé).

@@ -425,8 +425,10 @@ statut de l'agent suit alors les messages d'état de Claude Code
 (`session_state_changed`), au travail à `running`, au repos à `idle`, jamais au
 repos entre deux tours que Claude Code enchaîne seul (une demande d'autorisation
 en attente garde `asking`, un tour fini en erreur garde « erreur » jusqu'au
-`running` suivant). Le tour (la réponse) s'ouvre toujours au premier
-message de l'agent hors tour et se ferme au `result`. Un processus qui n'envoie
+`running` suivant ou au tour que l'agent ouvre de lui-même ; un `idle` arrivé
+pendant un tour ouvert est ignoré). Le tour (la réponse) s'ouvre toujours au
+premier message de l'agent hors tour, qui le met au travail (Claude Code
+n'envoie pas de `running` entre deux tours enchaînés), et se ferme au `result`. Un processus qui n'envoie
 aucun message d'état garde l'ancien repli : au travail au premier message de
 l'agent, au repos au `result` ; un processus fini est au repos.
 
