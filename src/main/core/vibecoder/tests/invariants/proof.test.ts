@@ -48,6 +48,9 @@ const MARKS: Marks = {
   note: ok(noteDesign(NOTE)), forme: ok(parseNote(NOTE).forme),
   [`case:${TEST_PATH}:ne lit rien d'autre`]: { hash: BLOB, verdict: 'ok' },
 };
+// Les mêmes marques, l'étape Modules validée (le ✓ posé par step.validate, comme les variants du parcours le posent) :
+// l'étape Modules est faite par sa validation et la preuve qui passe (note 0.16.0-boucle-modules).
+const MODULES_OK: Marks = { ...MARKS, modules: ok('modules') };
 const commit = (hash: string, subject: string, files: string[]) => ({ hash: hash.repeat(40).slice(0, 40), subject, files });
 const COMMITS = [commit('a', 'Note, forme, invariants', [NOTE_PATH, TEST_PATH]), commit('b', 'Les modules', ['src/core/hello.ts'])];
 const NOW = 1_700_000_000_000;
@@ -139,9 +142,9 @@ describe('I-66 : une ligne « → invariant » ne passe que prouvée par sa rubr
 
 describe('I-66 : en express et pendant Vibe, l’étape Modules n’est pas faite sans preuve qui passe', () => {
   it('en express, Vibe en cours, la preuve en [toi] : l’étape Modules n’est pas faite', () => {
-    const proved = vibeView(input({ vibe: true, express: true, outputs: out(PROVED) }));
+    const proved = vibeView(input({ vibe: true, express: true, marks: MODULES_OK, outputs: out(PROVED) }));
 
-    const blocked = vibeView(input({ vibe: true, express: true, outputs: out(TOI) }));
+    const blocked = vibeView(input({ vibe: true, express: true, marks: MODULES_OK, outputs: out(TOI) }));
 
     // témoin : les mêmes modules, la preuve passée, l'étape est faite
     expect(modulesStep(proved).status).toBe('done');
@@ -150,9 +153,9 @@ describe('I-66 : en express et pendant Vibe, l’étape Modules n’est pas fait
   });
 
   it('en express, Vibe en cours, pas de preuve.md : l’étape Modules n’est pas faite', () => {
-    const proved = vibeView(input({ vibe: true, express: true, outputs: out(PROVED) }));
+    const proved = vibeView(input({ vibe: true, express: true, marks: MODULES_OK, outputs: out(PROVED) }));
 
-    const missing = vibeView(input({ vibe: true, express: true, outputs: {} }));
+    const missing = vibeView(input({ vibe: true, express: true, marks: MODULES_OK, outputs: {} }));
 
     // témoin : les mêmes modules, la preuve passée, l'étape est faite
     expect(modulesStep(proved).status).toBe('done');
@@ -162,9 +165,9 @@ describe('I-66 : en express et pendant Vibe, l’étape Modules n’est pas fait
 
   // Une rubrique sous une étiquette que le skill n'écrit pas.
   it('en express, la rubrique sous une étiquette inconnue : l’étape Modules n’est pas faite', () => {
-    const proved = vibeView(input({ vibe: true, express: true, outputs: out(PROVED) }));
+    const proved = vibeView(input({ vibe: true, express: true, marks: MODULES_OK, outputs: out(PROVED) }));
 
-    const unknown = vibeView(input({ vibe: true, express: true, outputs: out(UNKNOWN) }));
+    const unknown = vibeView(input({ vibe: true, express: true, marks: MODULES_OK, outputs: out(UNKNOWN) }));
 
     // témoin : les mêmes modules, la preuve passée, l'étape est faite
     expect(modulesStep(proved).status).toBe('done');

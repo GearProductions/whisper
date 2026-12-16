@@ -54,6 +54,9 @@ const MARKS: Marks = {
   note: ok(noteDesign(NOTE)), forme: ok(parseNote(NOTE).forme),
   [`case:${TEST_PATH}:ne lit rien d'autre`]: { hash: BLOB, verdict: 'ok' },
 };
+// Les mêmes marques, l'étape Modules validée (le ✓ posé par step.validate, comme les variants du parcours le posent) :
+// l'étape Modules est faite par sa validation et la preuve qui passe (note 0.16.0-boucle-modules).
+const MODULES_OK: Marks = { ...MARKS, modules: ok('modules') };
 const commit = (hash: string, subject: string, files: string[]) => ({ hash: hash.repeat(40).slice(0, 40), subject, files });
 const COMMITS = [commit('a', 'Note, forme, invariants', [NOTE_PATH, TEST_PATH]), commit('b', 'Les modules', ['src/core/hello.ts'])];
 const NOW = 1_700_000_000_000;
@@ -154,9 +157,9 @@ describe('I-66 en Express+ : la porte de la preuve n’admet que la rubrique [to
 
 describe('I-66 en Express+ : l’étape Modules n’est faite qu’avec chaque ligne en [prouvé] ou [toi]', () => {
   it('Express+, pas de preuve.md : l’étape Modules n’est pas faite', () => {
-    const toi = plus({ outputs: out(TOI) });
+    const toi = plus({ marks: MODULES_OK, outputs: out(TOI) });
 
-    const missing = plus({ outputs: {} });
+    const missing = plus({ marks: MODULES_OK, outputs: {} });
 
     // témoin : les mêmes modules, la ligne en [toi], l'étape est faite en Express+
     expect(modulesStep(toi).status).toBe('done');
@@ -166,9 +169,9 @@ describe('I-66 en Express+ : l’étape Modules n’est faite qu’avec chaque l
 
   // Une rubrique sous une étiquette que le skill n'écrit pas.
   it('Express+, la rubrique sous une étiquette inconnue : l’étape Modules n’est pas faite', () => {
-    const toi = plus({ outputs: out(TOI) });
+    const toi = plus({ marks: MODULES_OK, outputs: out(TOI) });
 
-    const unknown = plus({ outputs: out(UNKNOWN) });
+    const unknown = plus({ marks: MODULES_OK, outputs: out(UNKNOWN) });
 
     // témoin : les mêmes modules, la ligne en [toi], l'étape est faite en Express+
     expect(modulesStep(toi).status).toBe('done');
@@ -177,9 +180,9 @@ describe('I-66 en Express+ : l’étape Modules n’est faite qu’avec chaque l
   });
 
   it('au rythme par défaut, Vibe en cours, la preuve en [toi] : l’étape Modules n’est pas faite', () => {
-    const toi = plus({ outputs: out(TOI) });
+    const toi = plus({ marks: MODULES_OK, outputs: out(TOI) });
 
-    const byDefault = vibeView(input({ vibe: true, outputs: out(TOI) }));
+    const byDefault = vibeView(input({ vibe: true, marks: MODULES_OK, outputs: out(TOI) }));
 
     // témoin : les mêmes modules, la même preuve, l'étape est faite en Express+
     expect(modulesStep(toi).status).toBe('done');

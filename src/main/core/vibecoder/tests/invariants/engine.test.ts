@@ -93,6 +93,7 @@ type Scene = {
   before?: string | null;                 // le texte du test à la base de la branche (null : la branche le crée)
   github?: JourneyInput['github'];        // ce que gh dit de la PR de la branche
   memory?: Partial<EngineMemory>;
+  modules?: boolean;                      // l'étape Modules validée (le ✓ de step.validate, comme les variants du parcours le posent)
 };
 
 // Ce que le moteur reçoit : le relevé du parcours, le moteur en route, la conversation libre.
@@ -113,6 +114,7 @@ function scene(s: Scene = {}): EngineInput {
     marks: {
       note: ok(noteDesign(s.validated ?? note)), forme: ok(parseNote(note).forme),
       [`case:${TEST_PATH}:ne lit rien d'autre`]: { hash: BLOB, verdict: 'ok' },
+      ...(s.modules && { modules: ok('modules') }),
     },
     who: {}, model: {}, skills: [], exists: () => false, now: NOW, github: s.github,
   };
@@ -179,9 +181,9 @@ describe('le moteur ne lance aucune course arrêté ni à une pause tenue', () =
     expect(held.kind).not.toBe('start');
   });
 
-  // Les modules prouvés, au rythme par défaut : la pause des modules est tenue.
+  // Les modules prouvés et l'étape validée, au rythme par défaut : la pause des modules est tenue.
   it('la pause des modules tenue au rythme par défaut : aucune course lancée', () => {
-    const atPause = scene({ outputs: { 'preuve.md': PROVED() }, runs: [run('prove', 'done')] });
+    const atPause = scene({ outputs: { 'preuve.md': PROVED() }, runs: [run('prove', 'done')], modules: true });
 
     const held = engineMove(atPause);
 
