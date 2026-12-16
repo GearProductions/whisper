@@ -1391,7 +1391,10 @@ quelques pauses vous laissent regarder (créateur seulement). Même
 écran, sans bannière, et plus de bouton *Vibe* : **un seul bouton** pour le moteur, à côté
 de la ligne d'état sous le fil d'Ariane, *Arrêter* pendant que le système enchaîne, *Reprendre* quand il est arrêté (une
 pause, un arrêt à la main, un redémarrage de l'appli : le moteur ne repart jamais
-tout seul) ; plus rien n'attend vos validations autres que celle de la note. Les deux
+tout seul) ; plus rien n'attend vos validations autres que celle de la note. Le moteur en route
+joue aussi quand le panneau est caché ou l'écran verrouillé, pour chacun de vos agents, affiché ou
+non : à la fin de chaque course, et, pour ce que GitHub change sans prévenir (la CI), une fois par
+minute. Les deux
 premiers rythmes ne diffèrent que par leurs pauses, le troisième est l'express plus
 un envoi :
 

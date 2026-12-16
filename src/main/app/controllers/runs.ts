@@ -346,9 +346,9 @@ export function releaseWaits(agent: AgentConfig, view: VibeView) {
 // caché ou l'écran verrouillé n'y change rien), puis la file relue d'après ce relevé. La file vide : relevé seulement le moteur en
 // route (vibeOn), pour son geste (note 0.16.0-moteur-panneau-cache) ; sinon rien, comme avant.
 export async function retryWaits(agent: AgentConfig) {
-  if (!waits.get(agent.id)?.length) return;
+  if (!waits.get(agent.id)?.length && !vibeOn(agent.id)) return;
   const view = await surveyAgent(agent);
-  if (view) releaseWaits(agent, view);
+  if (view) releaseWaits(agent, view);   // la file vide : rien (le relevé a déjà joué le geste du moteur)
 }
 
 // Les droits de la course de l'action `def` lancée avec le gabarit `template` (rights : listSkill, runRules — `md`, le
@@ -639,7 +639,8 @@ function restMode(agentId: string) {
 async function rest(agent: Pick<AgentConfig, 'id'>) {
   const mode = modes.get(agent.id);
   if (restMode(agent.id) === mode) return;
-  if (mode === 'on') { await refreshVibe({ now: true }); await refreshVibe({ now: true }); }
+  const full = agentList(loadConfig()).find((a) => a.id === agent.id);   // surveyAgent veut l'agent entier (vibeStop n'a que l'id, jamais en route ici)
+  if (mode === 'on' && full) { await surveyAgent(full); await surveyAgent(full); }
   const now = modes.get(agent.id);
   const next = restMode(agent.id);
   if (!next || next === now) return;

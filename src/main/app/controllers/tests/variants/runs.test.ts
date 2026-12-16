@@ -1097,6 +1097,126 @@ describe('l’attente : runEnd, queueStart', () => {
     expect(queuedOf('a1')).toEqual([]);
   });
 
+  // 0.16.0-moteur-panneau-cache : le moteur en route joue son geste à la fin d'une course ou d'un tour, panneau caché (écran
+  // verrouillé) et agent affiché ou non, par le chemin de T-31 (retryWaits → surveyAgent, la file vide aussi) ; ni arrêté, ni à une pause.
+  describe('le moteur en route, panneau caché', () => {
+    const hide = () => fake.windows.at(-1)!.hide();
+    const formes = () => fake.turns.filter((t) => t.text.startsWith('/vibecoder:forme'));
+    // La note validée, le moteur en route : la course suivante est la Forme.
+    async function engine() {
+      const m = await ready();
+      await noteValidated();
+      m.vibeStart(m.agent);
+      return m;
+    }
+
+    it('moteur en route, file vide : la course finie lance la suivante', async () => {
+      const { go } = await engine();
+      hide();
+      go('ponytail');
+      await settle();
+      turn('/vibecoder:ponytail')!.finish('ok');
+      await settle();
+      expect(formes()).toHaveLength(1);
+    });
+
+    it('même cas, un agent non affiché : sa course suivante part aussi', async () => {
+      const { go } = await engine();
+      hide();
+      go('ponytail');
+      await settle();
+      await away();
+      turn('/vibecoder:ponytail')!.finish('ok');
+      await settle();
+      expect(formes()).toHaveLength(1);
+    });
+
+    it('un tour de la conversation fini, le moteur en route, agent non affiché : le geste suivant', async () => {
+      const { runVibeAction, vibeOn } = await engine();
+      runVibeAction('new-request', { text: 'une question' });
+      await settle();
+      hide();
+      await away();
+      request('une question')!.finish('ok');
+      for (let i = 0; i < 30 && !formes().length; i++) await settle();
+      expect(formes()).toHaveLength(1);
+      expect(vibeOn('a1')).toBe(true);
+    });
+
+    it('moteur arrêté (Arrêter), panneau caché : la course finie ne lance rien', async () => {
+      const { go, agent, vibeStop, vibeOn } = await engine();
+      go('ponytail');
+      await settle();
+      vibeStop(agent);   // la course en cours finit : arrêté, pas au repos
+      hide();
+      turn('/vibecoder:ponytail')!.finish('ok');
+      await settle();
+      expect(vibeOn('a1')).toBe(false);
+      expect(formes()).toEqual([]);
+    });
+
+    it('une pause tenue (la note pas validée), panneau caché : rien ne part, le moteur arrêté par le relevé', async () => {
+      const { go, agent, vibeStart, vibeOn } = await ready();
+      vibeStart(agent);
+      hide();
+      go('ponytail');
+      await settle();
+      turn('/vibecoder:ponytail')!.finish('ok');
+      await settle();
+      expect(vibeOn('a1')).toBe(false);   // pauseVibe l'a arrêté : le relevé a bien eu lieu
+      expect(formes()).toEqual([]);
+    });
+
+    it('moteur pas en route, file vide : aucun relevé à la fin de la course', async () => {
+      const { go, refreshVibe, lastView } = await ready();
+      await refreshVibe({ now: true });
+      const before = lastView('a1');
+      hide();
+      go('ponytail');
+      await settle();
+      turn('/vibecoder:ponytail')!.finish('ok');
+      await settle();
+      expect(lastView('a1')).toBe(before);
+      expect(formes()).toEqual([]);
+    });
+
+    it('la fin d’une course et la file qui se croisent : un seul départ', async () => {
+      const { go, queueStart, agent } = await engine();
+      hide();
+      go('ponytail');
+      await settle();
+      queueStart(agent, 'forme', {}, 'ponytail');   // la file et le moteur veulent la même course
+      turn('/vibecoder:ponytail')!.finish('ok');
+      await settle();
+      expect(formes()).toHaveLength(1);
+    });
+
+    it.each([true, false])('deux relevés de fin qui se croisent (retryWaits deux fois d’un coup), affiché : %s : un seul départ', async (shown) => {
+      const { go, retryWaits, agent } = await engine();
+      hide();
+      go('ponytail');
+      await settle();
+      if (!shown) await away();
+      turn('/vibecoder:ponytail')!.finish('ok');
+      await Promise.all([retryWaits(agent), retryWaits(agent)]);
+      await settle();
+      expect(formes()).toHaveLength(1);
+    });
+
+    it('la page ne reçoit que conv:vibe de plus (la liste des agents et le fil : ce que toute fin de course lui envoie déjà)', async () => {
+      const { go } = await engine();
+      hide();
+      const win = fake.windows.at(-1)!;
+      const from = win.sent.length;
+      go('ponytail');
+      await settle();
+      turn('/vibecoder:ponytail')!.finish('ok');
+      await settle();
+      expect(formes()).toHaveLength(1);
+      expect([...new Set(win.sent.slice(from).map(([ch]) => ch))].sort()).toEqual(['agents:state', 'conv:thread', 'conv:vibe']);
+    });
+  });
+
   it('une même demande deux fois en file : une seule, elle part une fois', async () => {
     const { queueStart, queuedOf, agent, go } = await ready();
     go('ponytail');

@@ -499,8 +499,8 @@ export async function refreshVibe({ now = false, fresh = false }: { now?: boolea
     shown = null;
     return;
   }
-  // Toutes les 4 s, seulement panneau visible.
-  timer ??= setInterval(() => { if (conversationShown()) { refreshVibe(); surveyOthers(); surveyMyPrs(); } }, VIBE_MS);
+  // Toutes les 4 s : panneau visible, le relevé ; caché, la relève lente du moteur (surveyEngines).
+  timer ??= setInterval(() => { if (conversationShown()) { refreshVibe(); surveyOthers(); surveyMyPrs(); } else surveyEngines(); }, VIBE_MS);
   // Panneau caché : aucun relevé ; il reprend à sa réapparition.
   // (sauf le premier relevé d'un agent qu'on vient d'afficher : le panneau peut ne pas être encore montré)
   if (!now && !conversationShown() && agent.id === shown) return;
@@ -591,8 +591,15 @@ function surveyOthers() {
 
 // Panneau caché, chaque tour de la minuterie : les agents au moteur en route (vibeOn), affichés ou non, relevés par surveyAgent au
 // plus une fois par minute chacun, pour le geste du moteur ; aucun en route : rien.
+const engineAt = new Map<string, number>();   // par agent au moteur en route : le départ de son dernier relevé lent (oublié quand le moteur ne tourne plus)
+
 export function surveyEngines(): void {
-  throw new Error('not implemented');
+  for (const agent of agentList(loadConfig())) {
+    if (!vibeOn(agent.id)) { engineAt.delete(agent.id); continue; }
+    if (Date.now() - (engineAt.get(agent.id) ?? 0) < GH_MS) continue;
+    engineAt.set(agent.id, Date.now());
+    void surveyAgent(agent);
+  }
 }
 
 /* ---- Le relevé ------------------------------------------------------------ */
