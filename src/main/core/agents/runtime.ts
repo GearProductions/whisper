@@ -205,12 +205,12 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
         if (m.type === 'system' && m.subtype === 'init' && m.session_id) r.hooks!.onSession(m.session_id);
         // L'agent repart sans message de notre part (une tâche de fond l'a notifié). Un message d'un sous-agent
         // (parent_tool_use_id) n'est pas l'agent : il travaille en fond, l'agent reste joignable (note 0.15.0-stabilisation).
-        if (m.type === 'assistant' && !r.turn && !m.parent_tool_use_id) begin(r, id, '', () => {}, !proc.states);
+        if (m.type === 'assistant' && !r.turn && !m.parent_tool_use_id) begin(r, id, '', () => {}, !r.pending.length);
         // Le statut suit Claude Code : running → working (asking gardé tant que des demandes attendent), idle → idle (error gardé).
         if (m.type === 'system' && m.subtype === 'session_state_changed') {
           proc.states = true;
           if (m.state === 'running' && !r.pending.length) r.status = 'working';
-          else if (m.state === 'idle' && r.status === 'working') r.status = 'idle';
+          else if (m.state === 'idle' && r.status === 'working' && !r.turn) r.status = 'idle';
           changed(r);
         }
         if (m.type === 'assistant' || m.type === 'user') r.hooks!.onProgress?.();

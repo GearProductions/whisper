@@ -386,6 +386,67 @@ describe('tours', () => {
       expect(rt.state('a1')).toMatchObject({ status: 'idle', unread: true });
     });
 
+    it('tour enchaîné sans running après un tour interrompu : au travail', async () => {
+      const hold = gate();
+      const second = gate();
+      const { rt, hooks } = runtime(async function* t() {
+        yield running; yield assistant;
+        await hold.opened;
+        yield { type: 'result', subtype: 'error_during_execution' }; yield idle;
+        await second.opened;
+        yield assistant;               // aucun running
+        yield synced;
+      });
+      const turn = rt.send(agent, { text: 'un' }, hooks);
+      await vi.waitFor(() => expect(status(rt)).toBe('working'));
+      rt.interrupt('a1');
+      hold.open();
+      await turn;
+      expect(status(rt)).toBe('idle');
+      second.open();
+      await sync(hooks);
+      expect(status(rt)).toBe('working');
+    });
+
+    it('tour enchaîné sans running après une erreur : au travail, puis au repos au result réussi', async () => {
+      const second = gate();
+      const hold = gate();
+      const { rt, hooks } = runtime(async function* t() {
+        yield running; yield assistant; yield { type: 'result', subtype: 'error_max_turns' }; yield idle;
+        await second.opened;
+        yield assistant;
+        yield synced;
+        await hold.opened;
+        yield ok; yield idle;
+        yield { ...synced, session_id: 'sync2' };
+      });
+      await rt.send(agent, { text: 'un' }, hooks);
+      expect(status(rt)).toBe('error');
+      second.open();
+      await sync(hooks);
+      expect(status(rt)).toBe('working');
+      hold.open();
+      await vi.waitFor(() => expect(hooks.onSession).toHaveBeenCalledWith('sync2'));
+      expect(status(rt)).toBe('idle');
+    });
+
+    it('un idle en retard pendant un tour ouvert par send : reste au travail', async () => {
+      const hold = gate();
+      let calls = 0;
+      const { rt, hooks } = runtime(async function* t() {
+        if (++calls === 1) { yield running; yield assistant; yield { type: 'result', subtype: 'error_during_execution' }; return; }
+        yield idle; yield synced;      // le idle du 1er tour, arrivé après le send
+        await hold.opened;
+        yield ok; yield idle;
+      });
+      await rt.send(agent, { text: 'un' }, hooks);
+      const turn = rt.send(agent, { text: 'deux' }, hooks);
+      await sync(hooks);
+      expect(status(rt)).toBe('working');
+      hold.open();
+      await turn;
+    });
+
     it('idle après le result : au repos ; un result en erreur puis idle : erreur, que running remplace', async () => {
       const again = gate();
       const { rt, hooks } = runtime(async function* t() {
