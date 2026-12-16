@@ -41,7 +41,7 @@ export function skillArgs(table: CommandTable, defs: ActionDef[], skill: 'action
   return [
     `- **Start**: \`${VIBECODER} run start <id> [key=value…]\` (\`<id>\`: ${d('run.start', 'action')}). A value with spaces in quotes; an array or an object as JSON. Only these keys: ${keys.join(', ')}.`,
     `- **Stop**: \`${VIBECODER} run stop <id>\` (\`<id>\`: ${d('run.stop', 'action')}).`,
-    `- **Wait**: \`${VIBECODER} run wait <id>\`, started in the background (\`run_in_background\`): it returns when the run ends, and that wakes you.`,
+    `- **Wait**: \`${VIBECODER} run wait <id>\`: it returns when the run ends. The app's end notice already wakes you: use it only to have the result within the same turn, or as an outside agent (no \`VIBECODER_TOKEN\` in your environment: started outside VibeCoder, no notice reaches you), then in the background (\`run_in_background\`).`,
     `- **State**: \`${VIBECODER} run list\` (what runs, waits, ended).`,
   ].join('\n');
 }

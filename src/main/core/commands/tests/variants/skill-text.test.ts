@@ -38,12 +38,13 @@ describe('skillArgs', () => {
     expect(out).toContain('`<id>`: an action id)');
   });
 
-  it('actions : run stop, run wait (en tâche de fond), run list ; aucune boîte aux lettres', () => {
+  it('actions : run stop, run wait (en tâche de fond pour un agent extérieur seul), run list ; aucune boîte aux lettres', () => {
     const out = skillArgs(table, defs, 'actions');
     expect(out).toContain(`${BIN} run stop <id>\``);
     expect(out).toContain('`<id>`: the id of a run)');
     expect(out).toContain(`${BIN} run wait <id>\``);
-    expect(out).toContain('background');
+    expect(out).toContain('outside agent');
+    expect(out).not.toContain('started in the background');
     expect(out).toContain(`${BIN} run list\``);
     expect(out).not.toMatch(/<out>\/actions|\.start|\.stop/);
   });
