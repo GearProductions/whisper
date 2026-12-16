@@ -3,7 +3,19 @@
  *  par son entrée (une file ouverte tant qu'il vit). Une tâche de fond survit
  *  ainsi au tour qui l'a lancée ; sa notification fait parfois repartir
  *  l'agent de lui-même : c'est un tour comme un autre, dont la réponse arrive
- *  non lue. Le premier processus crée la session, les suivants la reprennent
+ *  non lue. Le statut (au travail, au repos) suit ce que Claude Code dit de
+ *  lui-même (system/session_state_changed, CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS
+ *  posée par app/lifecycle) : `running` → working (asking gardé tant que la file
+ *  n'est pas vide ; remplace error), `idle` → idle hors tour seulement (error
+ *  gardé ; un `idle` en retard ne ferme pas un tour rouvert par send). Le tour,
+ *  lui, s'ouvre toujours au premier `assistant` hors tour, qui pose working lui
+ *  aussi (sauf asking : Claude Code n'envoie pas de `running` entre deux tours
+ *  qu'il enchaîne, même après une erreur ou une interruption), et se ferme au
+ *  `result`.
+ *  Repli par processus (Proc.states) : tant qu'il n'a envoyé aucun message
+ *  d'état, le statut se pose comme avant, au premier `assistant` et au `result`.
+ *  Processus fini sans tour ouvert : idle (error gardé).
+ *  Le premier processus crée la session, les suivants la reprennent
  *  (`resume`). Ce qu'un processus vivant ne peut pas changer (dossier, effort,
  *  consigne, commande, plugins, dossiers en plus, suivi des fichiers : launchKey)
  *  le fait relancer au message suivant.
@@ -48,8 +60,9 @@ export type Reply = { text: string; audio: string; error?: boolean; asked: strin
 type Response = Record<string, unknown>;
 type Pending = { key: number; tool: string; input: unknown; rules: SessionRule[]; resolve: (r: Response) => void; at: number };
 // Le processus de l'agent : `input` son entrée, `key` sa launchKey, `ended` sa
-// fin, `first` l'uuid du premier message qu'il a reçu (cf. rewind).
-type Proc = { id: string; query: SdkQuery; input: AsyncQueue<SdkMessage>; abort: AbortController; key: string; ended: Promise<void>; first: string | null };
+// fin, `first` l'uuid du premier message qu'il a reçu (cf. rewind), `states` :
+// il a envoyé au moins un message d'état (session_state_changed), le statut le suit.
+type Proc = { id: string; query: SdkQuery; input: AsyncQueue<SdkMessage>; abort: AbortController; key: string; ended: Promise<void>; first: string | null; states?: boolean };
 // Le tour en cours : `asked` le message envoyé ('' : tour commencé par l'agent).
 type Turn = { asked: string; since: number; resolve: () => void; permissionFailures: number; interrupted: boolean };
 type Runtime = {
@@ -137,9 +150,10 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     if (r.pending[0] === p) r.hooks!.onPermission({ tool, input });
   });
 
-  function begin(r: Runtime, id: string, asked: string, resolve: () => void) {
+  // `working` : poser le statut (le message envoyé, ou un processus sans messages d'état) ; sinon `running` l'a posé.
+  function begin(r: Runtime, id: string, asked: string, resolve: () => void, working = true) {
     r.turn = { asked, since: Date.now(), resolve, permissionFailures: 0, interrupted: false };
-    r.status = 'working';
+    if (working) r.status = 'working';
     journal({ id, name: r.name }, 'tour commencé', asked ? '' : 'par l\'agent lui-même (tâche de fond)');
     changed(r);
   }
@@ -167,7 +181,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
       if (t.permissionFailures) {
         r.last.text += `\n\n⚠ ${t.permissionFailures} demande(s) d'autorisation n'ont pas pu aboutir : l'agent n'a pas pu faire ces actions (détails dans le journal des agents).`;
       }
-      r.status = 'idle';
+      if (!r.process?.states) r.status = 'idle'; // sinon, `idle` viendra (ou running, si Claude Code enchaîne)
     } else {
       const messages: Record<string, string> = {
         interrupted: 'Interrompu.',
@@ -195,7 +209,14 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
         if (m.type === 'system' && m.subtype === 'init' && m.session_id) r.hooks!.onSession(m.session_id);
         // L'agent repart sans message de notre part (une tâche de fond l'a notifié). Un message d'un sous-agent
         // (parent_tool_use_id) n'est pas l'agent : il travaille en fond, l'agent reste joignable (note 0.15.0-stabilisation).
-        if (m.type === 'assistant' && !r.turn && !m.parent_tool_use_id) begin(r, id, '', () => {});
+        if (m.type === 'assistant' && !r.turn && !m.parent_tool_use_id) begin(r, id, '', () => {}, !r.pending.length);
+        // Le statut suit Claude Code : running → working (asking gardé tant que des demandes attendent), idle → idle (error gardé).
+        if (m.type === 'system' && m.subtype === 'session_state_changed') {
+          proc.states = true;
+          if (m.state === 'running' && !r.pending.length) r.status = 'working';
+          else if (m.state === 'idle' && r.status === 'working' && !r.turn) r.status = 'idle';
+          changed(r);
+        }
         if (m.type === 'assistant' || m.type === 'user') r.hooks!.onProgress?.();
         // Un outil refusé faute d'avoir pu demander l'autorisation (Claude Code ne
         // reçoit plus les réponses) : à signaler, c'est le symptôme d'un blocage.
@@ -225,7 +246,10 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     if (r.process === proc) { r.process = null; r.tasks = EMPTY_LOG; } // ses tâches de fond meurent avec lui
     journal({ id, name: r.name }, 'processus terminé', proc.abort.signal.aborted ? 'tué' : '');
     if (r.turn) end(r, id, null, proc.abort.signal.aborted ? 'interrupted' : failure);
-    else changed(r);
+    else {
+      if (r.status === 'working') r.status = 'idle'; // un running resté sans idle
+      changed(r);
+    }
   }
 
   // Envoie `message` à l'agent. Résout quand le tour est fini ; rejette 'busy'

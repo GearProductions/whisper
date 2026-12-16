@@ -333,6 +333,206 @@ describe('tours', () => {
     expect(q.getContextUsage).toHaveBeenCalled();
     expect(rt.state('a1').contextUsed).toBe(1234);
   });
+
+  describe('le statut suit les messages d’état de Claude Code', () => {
+    const state = (s: string) => ({ type: 'system', subtype: 'session_state_changed', state: s });
+    const running = state('running');
+    const idle = state('idle');
+    const assistant = { type: 'assistant', message: { content: [] } };
+    // Les messages sont lus dans l'ordre : quand `synced` a été vu, tout ce qui le précède a été traité.
+    const synced = { type: 'system', subtype: 'init', session_id: 'sync' };
+    const gate = () => { let open = () => {}; const opened = new Promise<void>((go) => { open = go; }); return { open, opened }; };
+    const status = (rt: ReturnType<typeof runtime>['rt']) => rt.state('a1').status;
+    const sync = (hooks: ReturnType<typeof runtime>['hooks']) => vi.waitFor(() => expect(hooks.onSession).toHaveBeenCalledWith('sync'));
+
+    it('repart seul : running avant le premier assistant, l’agent au travail', async () => {
+      const notify = gate();
+      const reply = gate();
+      const { rt, hooks } = runtime(async function* t() {
+        yield running; yield assistant; yield ok; yield idle;
+        await notify.opened;
+        yield running;                 // la notification d'une tâche de fond, le tour n'a pas encore d'assistant
+        await reply.opened;
+        yield assistant;
+        yield { ...ok, result: 'Tâche finie' };
+        yield idle;
+      });
+      await rt.send(agent, { text: 'surveille' }, hooks);
+      await vi.waitFor(() => expect(status(rt)).toBe('idle'));
+      rt.markRead('a1');
+      notify.open();
+      await vi.waitFor(() => expect(status(rt)).toBe('working'));
+      reply.open();
+      await vi.waitFor(() => expect(rt.lastReply('a1')).toMatchObject({ text: 'Tâche finie', asked: '' }));
+      await vi.waitFor(() => expect(status(rt)).toBe('idle'));
+      expect(rt.state('a1').unread).toBe(true);
+    });
+
+    it('deux tours enchaînés sans idle : au travail entre les deux, réponse du 2ᵉ tour gardée et non lue', async () => {
+      const second = gate();
+      const { rt, hooks } = runtime(async function* t() {
+        yield running; yield assistant; yield ok;   // pas d'idle : Claude Code enchaîne
+        await second.opened;
+        yield assistant;
+        yield { ...ok, result: 'Deux' };
+        yield idle; yield synced;
+      });
+      await rt.send(agent, { text: 'un' }, hooks);
+      expect(status(rt)).toBe('working');
+      rt.markRead('a1');
+      second.open();
+      await sync(hooks);
+      expect(rt.lastReply('a1')).toMatchObject({ text: 'Deux', asked: '' });
+      expect(rt.state('a1')).toMatchObject({ status: 'idle', unread: true });
+    });
+
+    it('tour enchaîné sans running après un tour interrompu : au travail', async () => {
+      const hold = gate();
+      const second = gate();
+      const { rt, hooks } = runtime(async function* t() {
+        yield running; yield assistant;
+        await hold.opened;
+        yield { type: 'result', subtype: 'error_during_execution' }; yield idle;
+        await second.opened;
+        yield assistant;               // aucun running
+        yield synced;
+      });
+      const turn = rt.send(agent, { text: 'un' }, hooks);
+      await vi.waitFor(() => expect(status(rt)).toBe('working'));
+      rt.interrupt('a1');
+      hold.open();
+      await turn;
+      expect(status(rt)).toBe('idle');
+      second.open();
+      await sync(hooks);
+      expect(status(rt)).toBe('working');
+    });
+
+    it('tour enchaîné sans running après une erreur : au travail, puis au repos au result réussi', async () => {
+      const second = gate();
+      const hold = gate();
+      const { rt, hooks } = runtime(async function* t() {
+        yield running; yield assistant; yield { type: 'result', subtype: 'error_max_turns' }; yield idle;
+        await second.opened;
+        yield assistant;
+        yield synced;
+        await hold.opened;
+        yield ok; yield idle;
+        yield { ...synced, session_id: 'sync2' };
+      });
+      await rt.send(agent, { text: 'un' }, hooks);
+      expect(status(rt)).toBe('error');
+      second.open();
+      await sync(hooks);
+      expect(status(rt)).toBe('working');
+      hold.open();
+      await vi.waitFor(() => expect(hooks.onSession).toHaveBeenCalledWith('sync2'));
+      expect(status(rt)).toBe('idle');
+    });
+
+    it('un idle en retard pendant un tour ouvert par send : reste au travail', async () => {
+      const hold = gate();
+      let calls = 0;
+      const { rt, hooks } = runtime(async function* t() {
+        if (++calls === 1) { yield running; yield assistant; yield { type: 'result', subtype: 'error_during_execution' }; return; }
+        yield idle; yield synced;      // le idle du 1er tour, arrivé après le send
+        await hold.opened;
+        yield ok; yield idle;
+      });
+      await rt.send(agent, { text: 'un' }, hooks);
+      const turn = rt.send(agent, { text: 'deux' }, hooks);
+      await sync(hooks);
+      expect(status(rt)).toBe('working');
+      hold.open();
+      await turn;
+    });
+
+    it('idle après le result : au repos ; un result en erreur puis idle : erreur, que running remplace', async () => {
+      const again = gate();
+      const { rt, hooks } = runtime(async function* t() {
+        yield running; yield assistant; yield { type: 'result', subtype: 'error_max_turns' }; yield idle; yield synced;
+        await again.opened;
+        yield running; yield { ...synced, session_id: 'sync2' };
+      });
+      await rt.send(agent, { text: 'x' }, hooks);
+      await sync(hooks);
+      expect(status(rt)).toBe('error');
+      again.open();
+      await vi.waitFor(() => expect(hooks.onSession).toHaveBeenCalledWith('sync2'));
+      expect(status(rt)).toBe('working');
+    });
+
+    it('idle après un result réussi : au repos', async () => {
+      const { rt, hooks } = runtime(async function* t() { yield running; yield assistant; yield ok; yield idle; yield synced; });
+      await rt.send(agent, { text: 'x' }, hooks);
+      await sync(hooks);
+      expect(status(rt)).toBe('idle');
+    });
+
+    it('running pendant une demande d’autorisation : asking reste, working quand la file se vide', async () => {
+      const { rt, hooks } = runtime(async function* t(o: Record<string, never>) {
+        const can = o.canUseTool as unknown as (t: string, i: unknown) => Promise<Record<string, unknown>>;
+        yield running;
+        const answer = can('Bash', { command: 'ls' });
+        yield running; yield synced;
+        await answer;
+        yield { ...synced, session_id: 'after' };
+        yield ok; yield idle;
+      });
+      const turn = rt.send(agent, { text: 'x' }, hooks);
+      await sync(hooks);
+      expect(status(rt)).toBe('asking');
+      expect(rt.pendingPermission('a1')).toMatchObject({ tool: 'Bash' });
+      rt.answer('a1', 'allow');
+      expect(status(rt)).toBe('working');
+      await turn;
+    });
+
+    it('processus sans message d’état : statut posé à l’assistant et au result, comme avant ; le repli est par processus', async () => {
+      const { rt, hooks } = runtime(async function* t(o: Record<string, never>) {
+        if ((o as Record<string, unknown>).effort !== 'high') { yield running; yield assistant; yield ok; yield idle; return; }
+        yield assistant; yield ok;     // le 2ᵉ processus n'envoie aucun message d'état
+      });
+      await rt.send(agent, { text: 'un' }, hooks);
+      await rt.send({ ...agent, effort: 'high' }, { text: 'deux' }, hooks);
+      expect(status(rt)).toBe('idle');
+    });
+
+    it('sans message d’état, un tour commencé par l’agent : au travail à l’assistant, au repos au result', async () => {
+      const notify = gate();
+      const { rt, hooks } = runtime(async function* t() { yield ok; await notify.opened; yield assistant; yield { ...ok, result: 'Fini' }; });
+      await rt.send(agent, { text: 'x' }, hooks);
+      notify.open();
+      await vi.waitFor(() => expect(rt.lastReply('a1')).toMatchObject({ text: 'Fini', asked: '' }));
+      expect(status(rt)).toBe('idle');
+    });
+
+    it('running sans idle, processus fini : au repos', async () => {
+      const die = gate();
+      const { rt, hooks } = runtime(async function* t() {
+        yield running; yield assistant; yield ok;
+        await die.opened;
+        throw new Error('mort');
+      });
+      await rt.send(agent, { text: 'x' }, hooks);
+      expect(status(rt)).toBe('working');
+      die.open();
+      await vi.waitFor(() => expect(status(rt)).toBe('idle'));
+    });
+
+    it('processus fini en erreur sans tour ouvert : erreur gardée', async () => {
+      const die = gate();
+      const { rt, hooks } = runtime(async function* t() {
+        yield running; yield assistant; yield { type: 'result', subtype: 'error_max_turns' }; yield idle;
+        await die.opened;
+        throw new Error('mort');
+      });
+      await rt.send(agent, { text: 'x' }, hooks);
+      die.open();
+      await vi.waitFor(() => expect(rt.active()).toBe(0));
+      expect(status(rt)).toBe('error');
+    });
+  });
 });
 
 // Un SDK factice : chaque tour joue `script`, avec les options reçues.
