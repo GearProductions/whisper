@@ -1597,8 +1597,10 @@ conversation ; note `0.9.0-actions-independantes.md`).
   list` et **part de elle-même**, dans l'ordre, au premier passage où plus rien
   ne la retient (une course qui finit ou qu'on garde ou annule, un tour qui
   finit), d'après un **relevé neuf du robot**, fait sur place : panneau caché ou
-  écran verrouillé, elle part quand même (T-31). Une même action n'est en file
-  qu'une fois ; refusée pour une autre raison qu'« occupé » (grisée entre-temps),
+  écran verrouillé, elle part quand même (T-31) ; le même relevé sert au moteur
+  en route (F-103, note `0.16.0-moteur-panneau-cache`) : à la fin d'une course ou
+  d'un tour, il est fait aussi la file vide, et y joue le geste du moteur. Une même
+  action n'est en file qu'une fois ; refusée pour une autre raison qu'« occupé » (grisée entre-temps),
   elle quitte la file et son `run wait` revient. Une demande de
   l'écran, elle, est refusée comme avant. Hors *Vibe*, il ne lance ou n'arrête
   une action qu'à la demande de l'utilisateur ; pendant *Vibe*, il les enchaîne
@@ -3001,7 +3003,19 @@ un geste que `controllers/engine` joue : attendre, lancer l'action suivante comm
 clic (le modèle et l'effort de toujours), valider les modules quand la preuve passe
 (I-66), ou réveiller le modèle, une fois par situation. À une pause que le rythme ne
 tient pas, l'action d'après : `commit-prepare` après les invariants, `checks` après
-les modules. Elle ne lance jamais rien pause tenue ni moteur arrêté, ni après une
+les modules. **Panneau caché, écran verrouillé, agent affiché ou non** (0.16.0, note
+`0.16.0-moteur-panneau-cache`) : le moteur en route joue de même, pour chaque agent dont il
+tourne. La fin d'une course ou d'un tour relève le robot à neuf, par le chemin de la file
+(T-31 : `retryWaits`, `surveyAgent`), même la file vide, et ce relevé joue le geste du
+moteur ; deux relevés qui se croisent (la fin d'une course, la file, la fin d'un tour) ne
+jouent pas deux fois le même geste (la course lancée par le premier retient le second).
+Ce qui change sans événement de l'appli (la CI sur GitHub) est vu par une **relève lente** :
+panneau caché, la minuterie des 4 s relève chaque agent au moteur en route, affiché ou non,
+au plus **une fois par minute** chacun (gh redemandé), pour que le parcours aille jusqu'à la
+réponse finale en l'absence de l'utilisateur ; panneau visible, la relève de 4 s ne change
+pas. Le moteur pas en route, rien n'est relevé de plus (la file de T-31 et les réponses de
+gh ou de git qui changent, seules) ; la page ne reçoit rien de plus (`conv:vibe`, comme
+pour T-31). Elle ne lance jamais rien pause tenue ni moteur arrêté, ni après une
 course en échec ou arrêtée, une réponse « Appels refusés » avant que le modèle l'ait
 jugée (jugée complète, son tour fini sans question : le parcours reprend), une rubrique `[toi]` —
 sauf les deux de `preuve.md` : un test resté vert dans un fichier que la branche

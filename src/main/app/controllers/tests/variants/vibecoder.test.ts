@@ -3148,6 +3148,141 @@ describe('0.16.0 : surveyQuiet, le relevé d\'un autre agent', () => {
   });
 });
 
+// 0.16.0-moteur-panneau-cache : panneau caché (écran verrouillé), la minuterie des 4 s relève chaque agent au moteur en route, affiché
+// ou non (surveyEngines → surveyAgent : gh redemandé), au plus une fois par minute chacun ; panneau visible, rien de plus.
+describe('0.16.0 : surveyEngines, la relève lente du moteur panneau caché', () => {
+  const OPEN = { number: 12, title: '', url: '', state: 'OPEN', base: 'main', head: 'feat/0.8.0-essai' };
+  const realNow = Date.now.bind(Date);
+  let skew = 0;      // le temps avancé (Date.now seul : les minuteries et quiet() restent vraies)
+  beforeEach(() => { skew = 0; vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew); fake.onFacts = null; });
+  // Le mode Vibe vit dans runs, que le décor ne recharge pas entre deux cas (le mock de runs) : oublié ici, sinon il fuit au cas suivant.
+  afterEach(async () => { const { closeRuns } = await import('app/controllers'); for (const id of ['a1', 'a2']) closeRuns({ id }); });
+
+  async function others(...ids: string[]) {
+    const { loadConfig, saveConfig } = await import('app/settings');
+    saveConfig({ agents: [...loadConfig().agents!, ...ids.map((id) => {
+      const d = path.join(fake.userData, id); fs.mkdirSync(d);
+      return { id, dir: d, name: id, model: '', effort: '', mode: 'default', sessionId: null };
+    })] });
+    return ids.map((id) => loadConfig().agents!.find((a) => a.id === id)!);
+  }
+  // Un tour de la minuterie (4 s), puis l'appli se tait.
+  const tick = async () => { vi.advanceTimersByTime(4000); await settle(); };
+  const hide = async () => { (await import('app/state')).state.panel!.hide(); };
+  const on = async (...ids: string[]) => { const { vibeStart } = await import('app/controllers'); for (const id of ids) vibeStart({ id }); };
+
+  it('panneau caché, moteur en route : un relevé par minute, pas par 4 s ; gh redemandé', async () => {
+    await open();
+    await on('a1');
+    await hide();
+    const [surveys, asked] = [fake.factsCalls, fake.asked.length];
+    await tick();
+    expect([fake.factsCalls - surveys, fake.asked.length - asked]).toEqual([1, 1]);   // le premier tour : un relevé, gh redemandé
+    for (let i = 0; i < 14; i++) await tick();   // 56 s de plus : rien
+    expect(fake.factsCalls - surveys).toBe(1);
+    skew = 61_000;
+    await tick();
+    expect([fake.factsCalls - surveys, fake.asked.length - asked]).toEqual([2, 2]);
+    await tick();   // la minute repart de ce relevé
+    expect(fake.factsCalls - surveys).toBe(2);
+  });
+
+  it('panneau caché, moteur pas en route (jamais lancé, ou arrêté) : aucun relevé de la minuterie', async () => {
+    await open();
+    await hide();
+    const surveys = fake.factsCalls;
+    await tick();
+    skew = 61_000;
+    await tick();
+    expect(fake.factsCalls).toBe(surveys);
+    const { vibeStart, vibeStop } = await import('app/controllers');
+    vibeStart({ id: 'a1' });
+    vibeStop({ id: 'a1' });
+    await settle();
+    const stopped = fake.factsCalls;   // le relevé du repos (rest) compte : il n'est pas de la minuterie
+    skew = 122_000;
+    await tick();
+    expect(fake.factsCalls).toBe(stopped);
+  });
+
+  it('panneau visible : la relève de 4 s seule, rien de plus (un autre agent au moteur en route n’est pas relevé)', async () => {
+    await others('a2');
+    await open();
+    await on('a1', 'a2');
+    const { lastView } = await import('app/controllers');
+    const surveys = fake.factsCalls;
+    skew = 61_000;
+    await tick();
+    expect(fake.factsCalls - surveys).toBe(1);   // l'affiché, par refreshVibe
+    expect(lastView('a2')).toBeNull();
+  });
+
+  it('un agent non affiché au moteur en route : relevé aussi, par minute ; chacun la sienne', async () => {
+    await others('a2');
+    await open();
+    await on('a2');
+    await hide();
+    const { lastView } = await import('app/controllers');
+    expect(lastView('a2')).toBeNull();
+    await tick();
+    const first = lastView('a2');
+    expect(first).toMatchObject({ agentId: 'a2' });
+    await tick();
+    expect(lastView('a2')).toBe(first);
+    skew = 61_000;
+    await tick();
+    expect(lastView('a2')).not.toBe(first);
+  });
+
+  it('un agent oublié ou dont le moteur s’arrête : plus relevé ; relancé, relevé aussitôt', async () => {
+    await others('a2');
+    await open();
+    await on('a2');
+    await hide();
+    const { lastView, vibeStart, vibeStop, closeRuns } = await import('app/controllers');
+    await tick();
+    const first = lastView('a2');
+    vibeStop({ id: 'a2' });
+    skew = 61_000;
+    await tick();
+    expect(lastView('a2')).toBe(first);
+    vibeStart({ id: 'a2' });
+    await tick();   // la minute de l'ancien passage est oubliée
+    expect(lastView('a2')).not.toBe(first);
+    const second = lastView('a2');
+    closeRuns({ id: 'a2' });
+    skew = 122_000;
+    await tick();
+    expect(lastView('a2')).toBe(second);
+  });
+
+  it('la CI passée au vert sur gh, panneau caché : le geste suivant joué au relevé lent', async () => {
+    fake.real = true;
+    write(path.join(fake.userData, 'vibecoder', 'actions.fr.json'), JSON.stringify([
+      { id: 'vibe', flow: 'create', step: null, kind: 'send', needs: 'none', label: 'Reprendre', text: 'on reprend' },
+    ]));
+    const { saveVibeStore, vibeStore } = await import('app/settings');
+    const { blobSha, noteDesign } = await import('core/vibecoder');
+    const store = vibeStore();
+    store.marks.a1 = { note: { hash: blobSha(noteDesign(NOTE)), verdict: 'ok' } };   // la note validée : aucune pause ne tient le moteur
+    saveVibeStore(store);
+    fake.found = { ...OPEN, ci: { state: 'pending', failed: [] }, headOid: 'a'.repeat(40) };
+    await open();
+    await on('a1');
+    await hide();
+    await tick();   // le premier relevé lent : la CI en cours, gh redemandé, rien à jouer
+    await settle();
+    fake.found = { ...OPEN, ci: { state: 'ok', failed: [] }, headOid: 'a'.repeat(40) };
+    const sent = fake.messages.length;
+    await tick();   // pas encore une minute : rien ne le voit
+    expect(fake.messages).toHaveLength(sent);
+    skew = 61_000;
+    await tick();   // le relevé lent : gh redemandé, la CI au vert, le moteur réveille le modèle (réponse finale)
+    await vi.waitFor(() => expect(fake.messages.length).toBeGreaterThan(sent));
+    expect(String(fake.messages.at(-1))).toMatch(/au vert|green/);
+  });
+});
+
 // 0.16.0-a-faire : la liste du projet au relevé, le titre d'un élément retenu avec la demande, Créer qui écrit
 // `Branche : …` sous lui, la fusion qui le retire (le fichier : controllers/todo, ses propres variants).
 describe('0.16.0 : À faire, du clic à Créer et à la fusion', () => {
