@@ -155,6 +155,11 @@
  *  Mes PR (note 0.16.0-mes-pr) : la même minuterie appelle aussi surveyMyPrs (controllers/my-prs), panneau visible
  *  seulement ; fromGh est exportée, avec ce qu'elle fait quand la réponse change (changed : par défaut un relevé de
  *  plus ; Mes PR : pushAgents).
+ *  Le moteur panneau caché (note 0.16.0-moteur-panneau-cache) : la même minuterie, panneau caché (écran verrouillé
+ *  compris), appelle surveyEngines : chaque agent dont le moteur est en route (vibeOn de controllers/runs), affiché ou
+ *  non, relevé par surveyAgent (gh redemandé : la CI se voit sans événement) au plus une fois par minute chacun ; son
+ *  relevé y joue le geste du moteur (survey → engineStep). Moteur pas en route : rien ; panneau visible : rien de plus
+ *  (la relève de 4 s ne change pas). Aucune minuterie de plus ; la page ne reçoit que ce que surveyAgent lui envoie déjà.
  *  À faire (note 0.16.0-a-faire ; controllers/todo) : chaque relevé porte la liste du projet (VibeView.todo : todoView,
  *  ses éléments et l'agent du projet sur la base). new-request (Rédiger la note sur la base comprise) avec args.todo,
  *  le rang d'un élément du dernier relevé : sa cible (todoTarget ; rang inconnu, élément lancé ou en attente : aucune)
@@ -582,6 +587,12 @@ function surveyOthers() {
   for (const agent of agentList(loadConfig())) {
     if (agent.id !== shownId && Date.now() - (quietAt.get(agent.id) ?? 0) >= GH_MS && prOpen(agent)) void surveyQuiet(agent).then((view) => view && pushAgents());
   }
+}
+
+// Panneau caché, chaque tour de la minuterie : les agents au moteur en route (vibeOn), affichés ou non, relevés par surveyAgent au
+// plus une fois par minute chacun, pour le geste du moteur ; aucun en route : rien.
+export function surveyEngines(): void {
+  throw new Error('not implemented');
 }
 
 /* ---- Le relevé ------------------------------------------------------------ */

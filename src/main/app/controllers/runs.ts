@@ -40,7 +40,9 @@
  *  La file d'attente (0.15.0 ; waits) : queueStart met une demande en file derrière l'action qui retient (by), queuedOf la
  *  rend (action, by), releaseWaits la relit au relevé du panneau (refreshVibe), retryWaits relève le robot à neuf (surveyAgent) puis la
  *  relit, à la fin d'une course ou d'un tour de la conversation, et quand garder ou annuler libère le dossier, sans dépendre de l'affichage
- *  (panneau caché, écran verrouillé : T-31) : ce qui peut partir part seul (startAction, comme un clic), ce que la course ou l'action
+ *  (panneau caché, écran verrouillé : T-31) ; le moteur en route (vibeOn ; note 0.16.0-moteur-panneau-cache), il relève le robot
+ *  de même la file vide, et ce relevé y joue le geste du moteur (controllers/engine) ; le moteur pas en route et la file vide :
+ *  aucun relevé de plus qu'avant ; ce qui peut partir part seul (startAction, comme un clic), ce que la course ou l'action
  *  directe retient reste (busy, changing), tout autre refus (grisée, same, invalide…) quitte la file ; vibeStop la vide, et arrêté (halted), rien ne part de la file ni par la porte agent (vibeHalted). runEnd (run.wait) : la fin d'une course en cours, ou en attente puis partie (état done,
  *  failed ou stopped, sa réponse) ; null : ni l'une ni l'autre, ou la demande n'a plus de course (file vidée, invalide, agent oublié).
  *  La course Commit (commit) : l'appli efface <sorties>/commit.md à sa fin si le commit est passé (HEAD a bougé depuis son départ ;
@@ -94,8 +96,11 @@
  *  takeNotices(agentId): string[] — les avis gardés, dans l'ordre, lus sans les effacer, puis rendus une fois et oubliés
  *  (controllers/engine les joint au prochain réveil, et ne les prend qu'une fois l'envoi parti). engineMemory : la mémoire du moteur par agent (controllers/engine). Une
  *  course finie le moteur pas en route : son avis part comme avant (I-25). La fin d'une course relève l'agent
- *  (refreshVibe) : le moteur y prend la suite (controllers/engine) ; au repos, rest relève d'abord, le moteur encore en
- *  route, et la course qu'il vient de lancer garde le mode on. wakeSent(agentId) : un réveil du modèle vient de partir
+ *  (refreshVibe, et retryWaits le moteur en route : panneau caché, écran verrouillé, affiché ou non) : le moteur y prend
+ *  la suite (controllers/engine) ; au repos, rest relève d'abord ce robot-là (surveyAgent, affiché ou non), le moteur
+ *  encore en route, et la course qu'il vient de lancer garde le mode on. Deux relevés qui se croisent (la fin d'une
+ *  course, la file, la fin d'un tour) ne jouent pas deux fois le même geste : la course lancée par le premier retient
+ *  le second. wakeSent(agentId) : un réveil du modèle vient de partir
  *  (le tour commence après un await : il compte comme un tour jusque-là, comme un avis envoyé) ; conversationBusy(agentId) :
  *  la conversation travaille, ou un envoi vient de partir.
  *  Courses, avis, file, mode Vibe et rythme : en mémoire. closeRuns : l'agent oublié.
@@ -338,7 +343,8 @@ export function releaseWaits(agent: AgentConfig, view: VibeView) {
 }
 
 // À la fin d'une course ou d'un tour, quand garder ou annuler libère le dossier : le robot relevé à neuf (affiché ou non, le panneau
-// caché ou l'écran verrouillé n'y change rien), puis la file relue d'après ce relevé.
+// caché ou l'écran verrouillé n'y change rien), puis la file relue d'après ce relevé. La file vide : relevé seulement le moteur en
+// route (vibeOn), pour son geste (note 0.16.0-moteur-panneau-cache) ; sinon rien, comme avant.
 export async function retryWaits(agent: AgentConfig) {
   if (!waits.get(agent.id)?.length) return;
   const view = await surveyAgent(agent);
@@ -626,8 +632,8 @@ function restMode(agentId: string) {
   });
 }
 
-// Un point de repos : le mode suit (restMode) ; changé, la page aussi. Quitter on : deux relevés forcés d'abord,
-// encore en Vibe, pour les ✓ des dernières étapes faites (vibeMarks, F-102) et le geste du moteur (controllers/engine : un geste
+// Un point de repos : le mode suit (restMode) ; changé, la page aussi. Quitter on : deux relevés forcés d'abord, de ce robot
+// (surveyAgent : affiché ou non, panneau caché compris), encore en Vibe, pour les ✓ des dernières étapes faites (vibeMarks, F-102) et le geste du moteur (controllers/engine : un geste
 // par relevé, la validation des modules, puis la course qui la suit), puis le mode revu.
 // ponytail: un envoi qui échoue après coup laisse `sending` posé jusqu'au tour suivant ; à lever s'il arrive.
 async function rest(agent: Pick<AgentConfig, 'id'>) {
