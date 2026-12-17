@@ -30,8 +30,11 @@ s'écoutent, lues en local par [Pocket TTS](https://github.com/kyutai-labs/pocke
     française et anglaise, le volume ;
   - *Interface* : la **langue de l'interface** (FR / EN : l'écran, les boutons),
     et à part la **langue de ce qu'écrivent les agents** (la note, les
-    questions, les relectures…), la taille au-delà de laquelle un artefact est
-    tronqué ;
+    questions, les relectures…), l'**apparence** (*Sombre* par défaut, ou *Clair* :
+    l'appli ne suit jamais le thème du système), la **taille du texte** (le zoom de
+    toute la fenêtre, de 80 % à 150 % ; aussi **Ctrl +**, **Ctrl −** et **Ctrl 0**
+    pour revenir à 100 %), la taille au-delà de laquelle un artefact est
+    tronqué ; thème et taille sont retenus entre deux lancements ;
   - *Actions* : le **modèle** et l'**effort** de chaque action (plus de listes
     sur les boutons) ;
   - *Agents* : la commande de lancement de Claude Code, l'éditeur, le terminal,
@@ -830,14 +833,16 @@ relire une PR (le relecteur, plus bas) :
    votre demande dans le champ de la conversation (sur la branche
    principale, c'est une nouvelle demande : l'agent propose d'abord un nom
    de branche, plus bas) ; ses questions
-   ouvertes s'affichent à part, chacune avec un badge *important* ou *secondaire*,
-   un peu de contexte en langage simple
-   (ce qui se passe, pourquoi choisir), des réponses proposées (une suggestion de
-   la vérification de conception montre son choix en gras, l'endroit grisé, le
-   texte à ajouter en vert), la conseillée
-   marquée « (recommandé) » avec sa raison, une précision libre (micro, sans
-   *Envoyer* propre) : *Envoyer les
-   réponses* (à l'action qui a rédigé la note : elle garde son contexte) ;
+   ouvertes s'affichent à part, toutes à la suite, chacune compacte : un titre
+   d'une ligne et son badge *important* ou *secondaire*, un peu de contexte en
+   langage simple (ce qui se passe, pourquoi choisir) replié derrière *Contexte*,
+   des réponses proposées en boutons courts (le texte complet dans une infobulle en Markdown aéré — le libellé, la raison recommandée, des paragraphes courts : au survol, ou épinglée au clic pour en copier le texte), la
+   conseillée marquée *recommandé* (avec sa raison dans le texte complet),
+   *Conseille-moi* et *Je te laisse trancher*, un champ « Autre » discret pour une
+   précision libre (micro, sans *Envoyer* propre), une coche quand la question est
+   répondue ; une barre d'envoi montre la progression (« 1 / 2 ») : *Envoyer les
+   réponses* (à l'action qui a rédigé la note : elle garde son contexte ; la ligne
+   entière de la réponse choisie part, pas son seul libellé court) ;
    puis **deux gestes** : *Vérifier* (un bouton ordinaire) lance la vérification de
    conception (une seule passe, Opus) qui cherche les cas
    oubliés, les contradictions, les cas limites des règles chiffrées, un
@@ -1244,7 +1249,9 @@ branches à la place de l'étape (un nouveau clic la referme). Elle montre :
 
 - les PR ouvertes du dépôt (que l'appli demande à `gh`, sans IA), en trois
   onglets : *Mes PR* (celles que vous avez créées), *À relire* (celles où
-  l'on vous demande en relecture), *Toutes les PR* ; un clic sur l'une
+  l'on vous demande en relecture), *Toutes les PR* ; chacune une carte : titre,
+  numéro, auteur, branche, la CI, la revue, le conflit et le brouillon en
+  couleur, « ouverte il y a… » et « mise à jour il y a… » ; un clic sur l'une
   d'elles la charge, son nom apparaît aussitôt dans le bouton (la vue *Mes PR*
   de l'en-tête, elle, couvre tous les projets) ;
 - *Branches locales* : un clic passe sur la branche (`git switch`) ;
@@ -1685,6 +1692,8 @@ confirmée.
 | `agentSelected` | L'agent affiché, retrouvé au lancement (géré par l'appli)     |
 | `vibeLang`   | VibeCoder : langue de l'interface, `fr` ou `en`                  |
 | `agentLang`  | Langue de ce qu'écrivent les agents, `fr` ou `en` (absente : celle de l'interface) |
+| `vibeTheme`  | VibeCoder : apparence, `dark` (défaut) ou `light`                |
+| `vibeZoom`   | VibeCoder : taille du texte, le zoom de la fenêtre : `80` à `150` par 10 (`100` par défaut) |
 | `actionModels`, `actionEfforts` | Le modèle et l'effort choisis par action, `{ "<id de l'action>": "sonnet" }` (jamais Fable) |
 | `vibeSize`   | Taille de la fenêtre (retenue au redimensionnement)             |
 | `vibeCommandPrefix` | VibeCoder : ce qui précède les commandes du projet et `gh` (vide : `distrobox enter <box> --` tiré de `agentCommand`, sinon rien) ; ex. `toolbox run -c dev` |

@@ -19,7 +19,7 @@
   font-size: 12px;
   transition: border-color 0.12s;
 }
-.vc-br-new select { width: auto; max-width: 240px; color-scheme: dark; }
+.vc-br-new select { width: auto; max-width: 240px; }
 .vc-br-new input::placeholder { color: var(--vc-muted); }
 .vc-br-new :is(input, select):focus { border-color: var(--vc-active-edge); }
 .vc-br-new .vc-run { height: 36px; border-radius: 8px; }
@@ -100,3 +100,22 @@
 /* La branche active : l'étiquette « Ici » de la vue C. */
 li[aria-current] .vc-pr-item-title.vc-mono + .vc-pr-item-author { padding: 4px 8px; border-radius: 4px; background: var(--vc-active-bg); color: var(--vc-active); }
 .vc-pr-list .vc-tool { margin-right: 8px; }
+
+/* ---- Les cartes des PR : sans cadre commun, de l'air entre elles, la branche et l'état sous le titre ------ */
+.vc-pr-cards { gap: 8px; border: 0; border-radius: 0; overflow: visible; animation: vc-br-in 0.18s ease-out; }
+.vc-pr-cards li { border-radius: 10px; }
+.vc-pr-cards li + li { border-top: 0; }
+.vc-pr-cards .vc-pr-item { padding: 12px 16px; row-gap: 6px; }
+.vc-pr-cards .vc-pr-item-title { font-size: 13.5px; font-weight: 600; }
+.vc-pr-card-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; color: var(--vc-muted); font-size: 12px; }
+.vc-pr-card-head { color: var(--vc-accent-soft); }
+.vc-pr-card-meta [data-state]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--vc-idle); vertical-align: 1px; }
+.vc-pr-card-meta [data-state="ok"] { color: var(--vc-ok-text); }
+.vc-pr-card-meta [data-state="ok"]::before { background: var(--vc-ok); }
+.vc-pr-card-meta [data-state="ko"] { color: var(--vc-ko-text); }
+.vc-pr-card-meta [data-state="ko"]::before { background: var(--vc-ko); }
+.vc-pr-card-meta [data-state="warn"] { color: var(--vc-warn); }
+.vc-pr-card-meta [data-state="warn"]::before { background: var(--vc-warn-dot); }
+.vc-pr-card-age { margin-left: auto; color: var(--vc-faint); }
+@keyframes vc-br-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .vc-pr-cards { animation: none; } }

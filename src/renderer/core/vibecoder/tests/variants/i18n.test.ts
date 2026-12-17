@@ -282,6 +282,29 @@ describe('la revue essentielle', () => {
   });
 });
 
+// 0.16.0 : l'interface pour la lecture (docs/tickets/feat/0.16.0-interface-lecture.md).
+describe('l\'interface pour la lecture', () => {
+  it('Apparence et Taille du texte : un libellé par langue', () => {
+    expect([t('fr').settingLabel.vibeTheme, t('fr').settingLabel.vibeZoom]).toEqual(['Apparence', 'Taille du texte']);
+    expect([t('en').settingLabel.vibeTheme, t('en').settingLabel.vibeZoom]).toEqual(['Appearance', 'Text size']);
+  });
+
+  it('la carte d\'une PR : brouillon, et l\'âge sous ses deux lectures (ago)', () => {
+    const [d3, h2] = [3 * 86_400_000, 2 * 3_600_000];
+    expect([t('fr').prCard.draft, t('en').prCard.draft]).toEqual(['Brouillon', 'Draft']);
+    expect([t('fr').prCard.opened(d3), t('fr').prCard.updated(h2)]).toEqual(['ouverte il y a 3 j', 'mise à jour il y a 2 h']);
+    expect([t('en').prCard.opened(d3), t('en').prCard.updated(h2)]).toEqual(['opened 3 d ago', 'updated 2 h ago']);
+  });
+
+  it('la carte d\'une PR reprend les libellés de Mes PR : un de CI par état, un de revue par valeur, conflit', () => {
+    for (const lang of ['fr', 'en'] as const) {
+      expect(Object.keys(t(lang).myPrs.ci).sort()).toEqual(['ko', 'none', 'ok', 'pending']);
+      expect(Object.keys(t(lang).myPrs.review).sort()).toEqual(['approved', 'changes', 'commented', 'none']);
+      expect(t(lang).myPrs.conflict.length).toBeGreaterThan(1);
+    }
+  });
+});
+
 describe('les phrases de la ligne d\'état : une seule copie, celle de shared/status-line', () => {
   it('t(lang) rend celles de phrases(lang)', () => {
     for (const lang of ['fr', 'en'] as const) {

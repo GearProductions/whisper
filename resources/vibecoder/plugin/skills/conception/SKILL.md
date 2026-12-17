@@ -58,7 +58,7 @@ Only what you can name and place in the note. No style remark, no wording remark
 Read it first: it holds the questions still open. Rewrite it whole with that content untouched, then your suggestions after it, numbered on from the last `## <n>.`:
 
 ```markdown
-## <n>. [important] <suggestion, as a question>
+## <n>. [important] <suggestion, as a short question, one line>
 <the note's line it concerns (« … »), what is missing or off, and why it matters: plain language, no bare number or file name>
 - **Accepter** — *<rubrique>, <puce>* : « <exact text to write there> »
 - **Refuser**

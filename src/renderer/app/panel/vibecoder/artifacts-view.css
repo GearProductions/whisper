@@ -12,7 +12,7 @@
 .vc-art-size { margin-right: auto; color: var(--vc-faint); font-size: 12px; }
 .vc-art-cut { flex: none; margin-bottom: 6px; color: var(--vc-warn); font-size: 12.5px; }
 .vc-art-md { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.vc-art-frame { flex: 1 1 auto; min-height: 0; width: 100%; border: 1px solid var(--vc-line); border-radius: var(--vc-radius); background: #fff; }
+.vc-art-frame { flex: 1 1 auto; min-height: 0; width: 100%; border: 1px solid var(--vc-line); border-radius: var(--vc-radius); background: var(--vc-art-bg); }
 /* Le texte prend la hauteur : c'est .cm-scroller qui défile, comme partout ailleurs. */
 .vc-art .vc-src { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0; }
 .vc-art .vc-src .cm-editor { flex: 1 1 auto; min-height: 0; max-height: none; }

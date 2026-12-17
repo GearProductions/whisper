@@ -18,13 +18,13 @@
 /* Une ligne trop longue passe à la ligne, en retrait sous son début. */
 .vc-pl { display: block; min-height: 1.6em; padding: 0 14px 0 calc(14px + 2ch); text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .vc-pl[data-assert] { background: var(--vc-info-bg); box-shadow: inset 2px 0 0 var(--vc-accent); }
-.vc-tk-keyword { color: var(--vc-violet); }
-.vc-tk-string { color: #9ece6a; }
-.vc-tk-number { color: #ff9e64; }
-.vc-tk-comment { color: #8792ad; }
-.vc-tk-step { color: #7dcfff; font-weight: 600; }
+.vc-tk-keyword { color: var(--vc-tk-keyword); }
+.vc-tk-string { color: var(--vc-tk-string); }
+.vc-tk-number { color: var(--vc-tk-number); }
+.vc-tk-comment { color: var(--vc-tk-comment); }
+.vc-tk-step { color: var(--vc-tk-step); font-weight: 600; }
 
-.vc-attention code { padding: 0 4px; border-radius: 4px; background: var(--vc-deep); color: var(--vc-text); font: 11.8px/1.5 var(--vc-mono); }
+.vc-attention code { padding: 0 4px; border-radius: 4px; background: var(--vc-inline-code-bg); color: var(--vc-inline-code); font: 11.8px/1.5 var(--vc-mono); }
 
 /* Attention : l'encart ambre. */
 .vc-attention {

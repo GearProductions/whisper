@@ -4,7 +4,7 @@
 // reste), « Envoyer les réponses » en bas envoie ; le niveau d'une question en badge ; une réponse en trois parties.
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { t } from 'core/vibecoder';
 import type { VibeView } from 'technicals/bridge';
 import { QuestionsView } from '../../questions-view';
@@ -58,17 +58,156 @@ it('le niveau : important a son badge, secondary le sien, sans niveau rien', asy
   expect(qs[2].querySelector('.vc-q-level')).toBeNull();
 });
 
-it('une réponse en trois parties : ses trois morceaux dans un seul bouton ; une autre : comme avant ; une balise reste du texte', async () => {
+const FULL = '**Garder** (recommandé: plus simple) — *note, § Forme* : « le texte »';
+
+it('le titre seul est visible ; son contexte se montre au clic de Contexte, et se replie', async () => {
+  await render(withQuestions([{ n: 1, text: 'Titre — long contexte', title: 'Titre', context: 'Le contexte `x`', options: [] }]));
+  const q = page.querySelector('.vc-q')!;
+  expect(q.querySelector('.vc-q-text')?.textContent).toContain('Titre');
+  expect(q.textContent).not.toContain('Le contexte');
+  const button = q.querySelector<HTMLElement>('.vc-q-ctx')!;
+  expect(button.textContent).toBe(t('fr').context);
+  await act(async () => button.click());
+  expect(q.querySelector('.vc-q-context')?.textContent).toBe('Le contexte x');
+  expect(q.querySelector('.vc-q-context code')?.textContent).toBe('x');
+  await act(async () => button.click());
+  expect(q.querySelector('.vc-q-context')).toBeNull();
+});
+
+const tipOf = (el: Element | null | undefined) => el?.querySelector<HTMLElement>('.vc-q-tip') ?? null;
+const enter = (el: Element) => el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+const leave = (el: Element) => el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+
+it('sans contexte : pas de bouton Contexte ; un titre vide : le texte de la question ; le texte entier dans une infobulle du thème, épinglée au clic, fermée par Échap ou un clic ailleurs', async () => {
+  await render(withQuestions([{ n: 1, text: 'Q seule ?', title: '', options: [] }, { n: 2, text: 'Q2 **long** ?', title: 'T2', options: [] }]));
+  expect(page.querySelector('.vc-q-ctx')).toBeNull();
+  const [a, b] = page.querySelectorAll('.vc-q-text');
+  expect(a.textContent).toContain('Q seule ?');
+  expect(b.textContent).toContain('T2');
+  expect(b.textContent).not.toContain('long');
+  expect(tipOf(b)).toBeNull();
+  expect(page.querySelector('.vc-q-text [title], .vc-q-opt[title]')).toBeNull();
+  const name = b.querySelector<HTMLElement>('.vc-q-name')!;
+  await act(async () => name.click());
+  expect(tipOf(b)?.textContent).toBe('Q2 long ?');
+  expect(tipOf(b)?.querySelector('strong')?.textContent).toBe('long');
+  expect(tipOf(b)?.getAttribute('role')).toBe('tooltip');
+  expect(tipOf(b)?.hasAttribute('data-pinned')).toBe(true);
+  expect(name.contains(tipOf(b))).toBe(false);           // hors du bouton : son texte se sélectionne
+  await act(async () => { tipOf(b)!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+  expect(tipOf(b)).not.toBeNull();                       // un clic dedans la garde (pour copier)
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  expect(tipOf(b)).toBeNull();
+  await act(async () => name.click());
+  await act(async () => { a.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+  expect(tipOf(b)).toBeNull();                           // un clic hors de la question la ferme
+  await act(async () => name.click());
+  await act(async () => name.click());
+  expect(tipOf(b)).toBeNull();                           // un second clic aussi
+});
+
+it('un bouton par réponse : son libellé et la marque recommandé ; la choisir épingle son texte entier, en Markdown aéré ; sans libellé : la réponse entière, pas d\'infobulle', async () => {
+  await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Jeter** — *note* : « autre »', 'oui `x`'], recommended: 0 }]));
+  const options = page.querySelector('.vc-q-options')!;
+  const [rec, plain, none] = page.querySelectorAll<HTMLElement>('.vc-q-opt');
+  expect(rec.querySelector('strong')?.textContent).toBe('Garder');
+  expect(rec.querySelector('.vc-q-rec')?.textContent).toBe('recommandé');
+  expect(rec.textContent).not.toContain('plus simple');
+  expect(rec.textContent).not.toContain('le texte');
+  expect(plain.querySelector('.vc-q-rec')).toBeNull();
+  expect(plain.textContent).toBe('Jeter');
+  expect(none.textContent).toBe('oui x');
+  expect(none.querySelector('code')?.textContent).toBe('x');
+  expect(tipOf(options)).toBeNull();
+  await act(async () => rec.click());
+  const paragraphs = [...tipOf(options)!.querySelectorAll('p')].map((p) => p.textContent);
+  expect(paragraphs).toEqual(['Garder', 'Recommandé : plus simple', 'note, § Forme : « le texte »']);   // aéré : tipMarkdown
+  expect(tipOf(options)?.querySelector('strong')?.textContent).toBe('Garder');
+  expect(tipOf(options)?.querySelector('blockquote')?.textContent).toBe('Recommandé : plus simple');
+  expect(rec.contains(tipOf(options))).toBe(false);
+  await act(async () => none.click());
+  expect(tipOf(options)).toBeNull();                     // la réponse sans libellé est déjà entière à l'écran
+});
+
+it('au survol, après une courte pause : l\'infobulle s\'ouvre, reste tant que la souris est sur elle, se ferme après', async () => {
+  vi.useFakeTimers();
+  try {
+    await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Jeter** — *note* : « autre »'] }]));
+    const options = page.querySelector('.vc-q-options')!;
+    const plain = page.querySelectorAll<HTMLElement>('.vc-q-opt')[1];
+    await act(async () => { enter(plain); });
+    expect(tipOf(options)).toBeNull();
+    await act(async () => { vi.advanceTimersByTime(400); });
+    expect(tipOf(options)?.textContent).toBe('Jeternote : « autre »');
+    expect(tipOf(options)?.hasAttribute('data-pinned')).toBe(false);
+    await act(async () => { leave(plain); enter(tipOf(options)!); vi.advanceTimersByTime(400); });
+    expect(tipOf(options)).not.toBeNull();               // passer sur la carte la garde
+    const card = tipOf(options)!;
+    await act(async () => { leave(card); });
+    await act(async () => { vi.advanceTimersByTime(250); });
+    expect(tipOf(options)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('la marque recommandé suit q.recommended : deux réponses marquées sans recommandée retenue (Express+) n\'en montrent aucune', async () => {
+  await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Autre** (recommandé: aussi) — *note* : « t »'] }]));
+  expect(page.querySelectorAll('.vc-q-rec')).toHaveLength(0);
+  await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Autre** — *note* : « t »'], recommended: 1 }]));
+  const [a, b] = page.querySelectorAll<HTMLElement>('.vc-q-opt');
+  expect(a.querySelector('.vc-q-rec')).toBeNull();
+  expect(b.querySelector('.vc-q-rec')?.textContent).toBe('recommandé');
+});
+
+it('un libellé reste du texte (jamais de HTML)', async () => {
+  await render(withQuestions([{ n: 1, text: 'Q ?', options: ['**<b>A</b>** — *b* : « c »'] }]));
+  const opt = page.querySelector('.vc-q-opt')!;
+  expect(opt.querySelector('b')).toBeNull();
+  expect(opt.textContent).toContain('<b>A</b>');
+});
+
+it('un bouton choisi puis Envoyer : la ligne entière part, gras compris ; une précision de « Autre » suit (« — »)', async () => {
   const calls: string[] = [];
-  await render(withQuestions([{ n: 1, text: 'Q ?', options: ['**Garder** — *note, § Forme* : « le texte »', 'oui `x`', '**A** *b* <b>c</b>'] }]), calls);
-  const [three, plain, tag] = page.querySelectorAll<HTMLElement>('.vc-q-opt');
-  expect(three.querySelector('strong')?.textContent).toBe('Garder');
-  expect(three.querySelector('.vc-q-where')?.textContent).toBe('note, § Forme');
-  expect(three.querySelector('.vc-q-quote')?.textContent).toBe('« le texte »');
-  expect(plain.querySelector('.vc-q-where')).toBeNull();
-  expect(plain.querySelector('code')?.textContent).toBe('x');
-  expect(tag.querySelector('b')).toBeNull();
-  expect(tag.textContent).toContain('<b>c</b>');
+  const act2 = { run: (id: string, x?: unknown) => calls.push(`run:${id}:${JSON.stringify(x)}`), openLink() {} } as unknown as VibeActs;
+  const questions = [{ n: 1, text: 'Q ?', options: [FULL] }, { n: 2, text: 'R ?', options: ['x'] }];
+  await act(async () => {
+    root.render(createElement(Mic.Provider, { value: { phase: 'idle', down() {}, up() {} } },
+      createElement(QuestionsView, {
+        view: withQuestions(questions), t: t('fr'), act: act2, busy: false, pieces: [], onRemove() {}, onAttach() {}, onFiles() {},
+        answers: { 'Q ?': { choice: 0, free: 'mais vite' }, 'R ?': { choice: 'decide', free: '' } }, onAnswer() {},
+      })));
+  });
+  await act(async () => page.querySelector<HTMLElement>('.vc-q-send button')!.click());
+  expect(calls).toEqual([`run:answers:${JSON.stringify({ answers: [`${FULL} — mais vite`, 'Je te laisse trancher.'] })}`]);
+});
+
+it('un clic sur un bouton répond avec son rang ; Autre est le champ libre', async () => {
+  const got: unknown[] = [];
+  const act2 = { run() {}, openLink() {} } as unknown as VibeActs;
+  await act(async () => {
+    root.render(createElement(Mic.Provider, { value: { phase: 'idle', down() {}, up() {} } },
+      createElement(QuestionsView, {
+        view: withQuestions([{ n: 1, text: 'Q ?', options: [FULL] }]), t: t('fr'), act: act2, busy: false, pieces: [], onRemove() {}, onAttach() {}, onFiles() {},
+        answers: {}, onAnswer: (q: string, a: unknown) => got.push([q, a]),
+      })));
+  });
+  await act(async () => page.querySelector<HTMLElement>('.vc-q-opt')!.click());
+  expect(got).toEqual([['Q ?', { choice: 0, free: '' }]]);
+  expect(page.querySelector('.vc-q-free textarea')?.getAttribute('placeholder')).toBe('Autre…');
+});
+
+it('la progression « 1 / 2 » ; une .vc-q par question et son data-answered', async () => {
+  const act2 = { run() {}, openLink() {} } as unknown as VibeActs;
+  await act(async () => {
+    root.render(createElement(Mic.Provider, { value: { phase: 'idle', down() {}, up() {} } },
+      createElement(QuestionsView, {
+        view, t: t('fr'), act: act2, busy: false, pieces: [], onRemove() {}, onAttach() {}, onFiles() {}, answers, onAnswer() {},
+      })));
+  });
+  expect(page.querySelector('.vc-q-count')?.textContent).toBe('1 / 2');
+  const qs = [...page.querySelectorAll<HTMLElement>('.vc-q')];
+  expect(qs.map((q) => q.dataset.answered)).toEqual(['true', undefined]);
 });
 
 it('le champ d\'une question : le micro, pas d\'Envoyer ; Envoyer les réponses en bas', async () => {

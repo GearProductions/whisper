@@ -27,6 +27,9 @@
  *  d'une question (recommended) : la seule de ses réponses proposées marquée « (recommandé » ou « (recommended »
  *  hors du texte cité « … » (`- <réponse> (recommandé: <raison>)`, skill note ; `- **Accepter** (recommandé: <raison>)
  *  — *<où>* : « … »`, skill conception) ; aucune ou plusieurs : pas de recommended ; la réponse garde son texte.
+ *  L'interface pour la lecture (note 0.16.0-interface-lecture) : parseQuestions rend aussi le titre (title : la ligne
+ *  `##`, sans numéro ni niveau) et le contexte (context : les lignes entre le titre et la première réponse, jointes
+ *  par un blanc ; aucune : pas de context) ; text reste le titre et le contexte fondus, comme avant.
  *  L'appli enchaîne les étapes (note 0.16.0-appli-enchaine-etapes) : la lecture des fichiers de retour, pour engine.
  *  returnTags(name: string, text: string): { toi: number; agent: number } — les points étiquetés `[toi]` et `[agent]`
  *  d'un fichier de retour : align.md, preuve.md, ponytail.md, review.md (chaque titre `##` ou ligne de liste qui commence
@@ -129,7 +132,8 @@ function add(c: ReadingCase, field: 'edges' | 'guarantees' | 'warning', text: st
 // questions.md : `## <n>. <question>` puis ses réponses proposées en liste ; vide : plus de question.
 // Le niveau en tête du titre, après le numéro (`## 1. [important] …`, `## 1. [secondaire] …`) : dans level
 // ('important', 'secondary'), retiré de text ; un autre crochet, ou aucun : pas de level, le titre tel quel.
-// La réponse recommandée (note 0.16.0-express-plus) : recommended, voir l'en-tête.
+// La réponse recommandée (note 0.16.0-express-plus) : recommended, voir l'en-tête. Le titre et le contexte
+// (note 0.16.0-interface-lecture) : title, context, voir l'en-tête.
 export function parseQuestions(md: string): VibeQuestion[] {
   const out: VibeQuestion[] = [];
   for (const line of md.split(/\r?\n/)) {
@@ -137,9 +141,13 @@ export function parseQuestions(md: string): VibeQuestion[] {
     const q = out[out.length - 1];
     if (h) {
       const level = /^\[(important|secondaire)\](?:\s+|$)/.exec(h[2]);
-      out.push({ n: h[1] ? Number(h[1]) : out.length + 1, text: level ? h[2].slice(level[0].length) : h[2], options: [], ...(level && { level: level[1] === 'important' ? 'important' : 'secondary' }) });
+      const title = level ? h[2].slice(level[0].length) : h[2];
+      out.push({ n: h[1] ? Number(h[1]) : out.length + 1, text: title, title, options: [], ...(level && { level: level[1] === 'important' ? 'important' : 'secondary' }) });
     } else if (q && BULLET.test(line)) q.options.push(line.replace(BULLET, '').trim());
-    else if (q && line.trim() && !q.options.length) q.text = `${q.text} ${line.trim()}`.trim();
+    else if (q && line.trim() && !q.options.length) {
+      q.text = `${q.text} ${line.trim()}`.trim();
+      q.context = q.context ? `${q.context} ${line.trim()}` : line.trim();
+    }
   }
   for (const q of out) {
     // La marque hors du texte cité « … » (un « fermé ou non : le reste de la ligne est cité) ; une seule, sinon aucune.

@@ -7,12 +7,17 @@
  *  whisperModel = le nom du modèle, '' (non installé) ou `downloading:<pourcent>` ;
  *  agentFound = la commande lancée ('claude' par défaut), '' si introuvable ;
  *  editor = son nom, '' si aucun ; version = la version.
+ *  Interface (note 0.16.0-interface-lecture) : Apparence (vibeTheme, une liste : 'dark' Sombre, 'light' Clair ; jamais
+ *  de choix Système) et Taille du texte (vibeZoom, une liste des paliers de core/appearance, valeurs '80' à '150',
+ *  libellés « 80 % »… ; écrite en nombre dans la configuration), après les deux langues.
  *  Les libellés des choix suivent la langue de l'interface (vibeLang) ; ceux des efforts sont ceux de core/vibecoder.
  *  Les micros ne passent pas ici (la page les énumère) ; Pocket TTS absent
  *  et non installable : rien n'est montré.
- *  Ne connaît pas : Electron, le disque, whisper, Pocket TTS (faits passés).
+ *  Ne connaît pas : Electron, le disque, whisper, Pocket TTS (faits passés), la fenêtre (le thème et le zoom
+ *  s'appliquent par app/windows).
  *  Utilisé par : app/controllers (settings). */
-import { DICTATION_LANGS, actionPicks, agentLang, speakVolume, vibeLang, type Config } from 'core/config';
+import { ZOOMS } from 'core/appearance';
+import { DICTATION_LANGS, actionPicks, agentLang, speakVolume, vibeLang, vibeTheme, vibeZoom, type Config } from 'core/config';
 import { EFFORT } from 'core/vibecoder';
 import { splitCommand } from 'helpers/command-line';
 import type { SettingItem, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, SettingsView } from 'shared/bridge';
@@ -41,7 +46,8 @@ export const SETTINGS: { id: SettingsCategory; items: [Kind, string][] }[] = [
     ['toggle', 'muteOthers'], ['toggle', 'discordMute'], ['run', 'restoreSound']] },
   { id: 'speech', items: [['run', 'installTts'], ['choice', 'speakLang'], ['choice', 'speakVoice:fr'], ['choice', 'speakVoice:en'],
     ['number', 'speakVolume']] },
-  { id: 'interface', items: [['choice', 'vibeLang'], ['choice', 'agentLang'], ['number', 'artifactTextMax']] },
+  { id: 'interface', items: [['choice', 'vibeLang'], ['choice', 'agentLang'], ['choice', 'vibeTheme'], ['choice', 'vibeZoom'],
+    ['number', 'artifactTextMax']] },
   { id: 'actions', items: [] },
   { id: 'agents', items: [['info', 'agentFound'], ['command', 'agentCommand'], ['info', 'editor'], ['command', 'editorCommand'],
     ['command', 'terminalCommand'], ['command', 'vibeCommandPrefix'], ['toggle', 'outsideAgents'], ['run', 'instructions'], ['run', 'journal'], ['run', 'vibeDir']] },
@@ -55,8 +61,8 @@ const VOCABULARY_MAX = 300, COMMAND_MAX = 500;
 const FR_EN: [string, string][] = [['fr', 'Français'], ['en', 'English']];
 // Les libellés des choix, dans la langue de l'interface (vibeLang).
 const WORDS = {
-  fr: { auto: 'Détection automatique', fr: 'Français', en: 'Anglais', recommended: 'conseillé', skill: 'effort du skill' },
-  en: { auto: 'Automatic detection', fr: 'French', en: 'English', recommended: 'recommended', skill: 'skill\'s effort' },
+  fr: { auto: 'Détection automatique', fr: 'Français', en: 'Anglais', dark: 'Sombre', light: 'Clair', recommended: 'conseillé', skill: 'effort du skill' },
+  en: { auto: 'Automatic detection', fr: 'French', en: 'English', dark: 'Dark', light: 'Light', recommended: 'recommended', skill: 'skill\'s effort' },
 };
 const SPEAK_LANGS = ['auto', 'fr', 'en'] as const;
 const noFable = (models: string[]) => models.filter((m) => !/fable/i.test(m));
@@ -81,6 +87,8 @@ function item(kind: Kind, key: string, cfg: Config, f: SettingsFacts): SettingIt
           choices: SPEAK_LANGS.map((v) => [v, w[v]]) };
       }
       if (key === 'vibeLang') return { kind, key: k, value: vibeLang(cfg), choices: FR_EN };
+      if (key === 'vibeTheme') return { kind, key: k, value: vibeTheme(cfg), choices: [['dark', w.dark], ['light', w.light]] };
+      if (key === 'vibeZoom') return { kind, key: k, value: String(vibeZoom(cfg)), choices: ZOOMS.map((z) => [String(z), `${z} %`]) };
       if (key === 'agentLang') return { kind, key: k, value: agentLang(cfg), choices: FR_EN };
       const l = key === 'speakVoice:en' ? 'en' : 'fr', voices = f.voices[l];
       const chosen = cfg.speakVoices?.[l];
@@ -143,6 +151,7 @@ export function settingsPatch(key: unknown, value: unknown, cfg: Config, facts: 
     case 'toggle': return typeof value === 'boolean' ? { [key]: value } : null;
     case 'choice':
       if (typeof value !== 'string' || !shown.choices.some(([v]) => v === value)) return null;
+      if (name === 'vibeZoom') return { vibeZoom: Number(value) };
       return name === 'speakVoice' ? { speakVoices: { ...cfg.speakVoices, [id]: value } } : { [key]: value };
     case 'text': return typeof value === 'string' && value.length <= shown.max ? { [key]: value } : null;
     case 'command':

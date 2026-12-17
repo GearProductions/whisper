@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VibeView } from 'shared/bridge';
+import type { GhPrItem } from 'technicals/github';
+import { prCard } from 'core/switcher';
 import {
   blobSha, caseBlocks, caseTarget, CHECKED, EFFORT_LEVELS, noteDesign, parseNote, stepContent, stepContents, validateStep, vibeView, withdraw, type ActionDef, type JourneyInput, type Marks,
 } from 'core/vibecoder';
@@ -1113,14 +1115,31 @@ describe('rc.10 : GitHub lu par gh, sans agent', () => {
     expect([v.pr?.state, v.pr?.title]).toEqual(['MERGED', 't']);
   });
 
-  it('les PR ouvertes du dépôt, les trois listes, dans les deux parcours ; une PR sans numéro écartée', () => {
-    const one = { number: 3, title: 't', author: { login: 'kb' }, url: 'u' };
+  it('les PR ouvertes du dépôt, les trois listes, dans les deux parcours, chacune avec sa carte', () => {
+    const one: GhPrItem = {
+      number: 3, title: 't', author: 'kb', url: 'u', head: 'feat/3', draft: false, mergeable: 'CONFLICTING',
+      ci: { state: 'ko', failed: ['build'] }, reviews: { decision: 'CHANGES_REQUESTED', items: [] },
+      createdAt: '2026-12-01T09:00:00Z', updatedAt: '2026-12-03T10:00:00Z',
+    };
+    const two: GhPrItem = { ...one, number: 4, mergeable: 'MERGEABLE', ci: { state: 'pending', failed: [] }, noCi: true, reviews: { decision: null, items: [] }, draft: true };
     for (const flow of ['create', 'review'] as const) {
-      const v = vibeView(input({ flow, github: { prs: { mine: [one], review: [{ number: 'x' }], all: [one, null] } } }));
-      const item = { number: 3, title: 't', author: 'kb', url: 'u' };
-      expect(v.prs).toEqual({ mine: [item], review: [], all: [item] });
+      const v = vibeView(input({ flow, github: { prs: { mine: [one], review: [two], all: [one, two] } } }));
+      const item = (p: GhPrItem) => ({ number: p.number, title: 't', author: 'kb', url: 'u', card: prCard(p) });
+      expect(v.prs).toEqual({ mine: [item(one)], review: [item(two)], all: [item(one), item(two)] });
     }
+    const v = vibeView(input({ github: { prs: { mine: [one], review: [], all: [] } } }));
+    expect(v.prs && v.prs.mine[0].card).toMatchObject({ head: 'feat/3', ci: 'ko', review: 'changes', conflict: true, draft: false });
     expect(vibeView(input({ flow: 'review', outputs: { 'prs.json': out('[{"number":1}]') } })).prs).toBeNull();
+  });
+
+  it('une PR lue avec les champs légers seuls (bare) : dans sa liste, sans carte', () => {
+    const bare: GhPrItem = {
+      number: 5, title: 't', author: 'kb', url: 'u', head: '', draft: false, mergeable: 'UNKNOWN', ci: { state: 'pending', failed: [] },
+      reviews: { decision: null, items: [] }, noCi: true, createdAt: '', updatedAt: '', bare: true,
+    };
+    const v = vibeView(input({ github: { prs: { mine: [], review: [], all: [bare] } } }));
+    expect(v.prs && v.prs.all).toEqual([{ number: 5, title: 't', author: 'kb', url: 'u' }]);
+    expect(v.prs && v.prs.all[0]).not.toHaveProperty('card');
   });
 });
 

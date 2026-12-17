@@ -1,7 +1,8 @@
 /** code-highlight — les réglages CodeMirror de la coloration du code :
  *  languageFor (le langage d'un fichier d'après son extension : TypeScript /
  *  JavaScript, Rust, Python, Go ; un autre : en texte) et codeHighlight (les
- *  jetons Lezer vers les classes vc-cx-*, dont la palette vit dans vibecoder.css).
+ *  jetons Lezer vers les classes vc-cx-*, colorées par les variables --vc-cx-* de
+ *  core/ui/theme.css, une palette par thème ; vibecoder.css les lit).
  *  Ne connaît pas : React, le pont, le métier.
  *  Utilisé par : app/panel/vibecoder (code-view). */
 

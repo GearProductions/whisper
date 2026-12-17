@@ -1,13 +1,23 @@
 /* theme — les couleurs, les ombres et les polices de la vue C (maquette « Vibecoder —
    switch d'agents », artefacts maquettes/vue-c/), en variables pour toute la
-   fenêtre : chaque feuille les lit, aucune couleur en dur ailleurs (sauf la
-   coloration du code, le fond blanc d'un artefact HTML). Polices servies avec
+   fenêtre : chaque feuille les lit, aucune couleur en dur ailleurs, coloration du
+   code et fond d'un artefact HTML compris (note 0.16.0-interface-lecture). Deux
+   palettes : la sombre (:root) et la claire (prefers-color-scheme: light, que le
+   principal pose d'après le seul réglage Apparence, jamais le système) ; des
+   variables par rôle, constantes d'un écran à l'autre (important, secondaire,
+   [toi], [agent], états des étapes et des courses, titres teintés, code en ligne)
+   et pour la coloration du code (vc-cx-*, vc-tk-*, CodeMirror), chacune avec sa
+   teinte dans chaque thème. Polices servies avec
    la page (fonts/, licence OFL) : rien du réseau (I-7 ; la page autorise
    font-src 'self').
+   Les rôles (--vc-important, --vc-secondary, --vc-who-toi, --vc-who-agent, --vc-title,
+   --vc-heading, --vc-inline-code) : une couleur et son fond, la même d'un écran à l'autre. Les états
+   (étapes, courses) : --vc-ok, --vc-warn, --vc-ko, --vc-idle, --vc-accent, --vc-active.
    --vc-wait : la couleur réservée à « un agent t'attend » (le repère des robots, la palette ; note
-   0.16.0-un-agent-t-attend), qu'aucune autre règle n'emploie.
-   Ne connaît pas : les écrans (leurs feuilles lisent ces variables).
-   Utilisé par : app/panel (main.tsx).
+   0.16.0-un-agent-t-attend), qu'aucune autre règle n'emploie, dans un thème comme dans l'autre.
+   Ne connaît pas : les écrans (leurs feuilles lisent ces variables), le réglage Apparence (la
+   page ne lit que le média).
+   Utilisé par : app/panel (main.tsx) et toutes les feuilles de la page.
    Essai : fonds et traits éclaircis d'un demi-cran (la version sombre :
    artefacts maquettes/theme-sombre.css). */
 
@@ -25,6 +35,7 @@
 }
 
 :root {
+  color-scheme: dark;     /* barres de défilement, champs et listes natifs */
   /* Fonds, du plus profond au plus haut. */
   --vc-deep: #171a20;    /* barre d'état, code */
   --vc-bg: #1c1f25;      /* la fenêtre, les champs */
@@ -46,7 +57,7 @@
   --vc-soft: #a3a9b5;
   --vc-muted: #8b919d;
   --vc-faint: #8b919d;
-  --vc-ink: #111318;     /* sur un aplat clair : initiales d'une pastille, Envoyer */
+  --vc-ink: #111318;     /* sur un aplat : initiales d'une pastille, Envoyer, micro qui enregistre (sombre ici, clair dans le thème clair) */
   /* L'accent bleu et l'état « choisi » (onglet, portée, bouton principal). */
   --vc-accent: #7aa2f7;
   --vc-link: #7aa2f7;
@@ -80,13 +91,134 @@
   --vc-mic: #ef7ac0;
   --vc-mic-bg: #32232f;
   --vc-mic-edge: #623a57;
+  /* Les rôles : une couleur et son fond, constants d'un écran à l'autre. */
+  --vc-important: #f59e5b;       /* le badge important d'une question */
+  --vc-important-bg: #43301f;
+  --vc-secondary: #8b919d;       /* le badge secondaire */
+  --vc-secondary-bg: #262b34;
+  --vc-who-toi: #7aa2f7;         /* [toi] : marque, nom, texte qui te revient */
+  --vc-who-toi-bg: #303b59;
+  --vc-who-agent: #c792ea;       /* [agent] : idem pour l'agent */
+  --vc-who-agent-bg: #36294a;
+  --vc-title: #8eb0f8;           /* titres h1/h2 : note, artefacts Markdown, écrans */
+  --vc-heading: #c9a2ee;         /* rubriques, titres h3 et plus */
+  --vc-inline-code: #e8a07e;     /* `code` en ligne */
+  --vc-inline-code-bg: #2a2530;
+  /* Coloration du code (vc-cx-* : CodeMirror et aperçus ; vc-tk-* : pseudo-code des invariants). */
+  --vc-cx-keyword: #ff7b72;
+  --vc-cx-string: #a5d6ff;
+  --vc-cx-comment: #8b949e;
+  --vc-cx-constant: #79c0ff;
+  --vc-cx-function: #d2a8ff;
+  --vc-cx-type: #ffa657;
+  --vc-cx-attr: #6fd396;
+  --vc-tk-keyword: #c792ea;
+  --vc-tk-string: #9ece6a;
+  --vc-tk-number: #ff9e64;
+  --vc-tk-comment: #8792ad;
+  --vc-tk-step: #86b0ff;
+  --vc-selection: #2f3d63;       /* la sélection d'un éditeur CodeMirror */
+  /* Divers. */
+  --vc-art-bg: #ffffff;          /* le fond d'un artefact HTML (sa page est écrite pour du clair) */
+  --vc-mix-lift: #ffffff;        /* mêlé à la couleur d'un agent pour éclaircir (sombre) ou foncer (clair) son robot */
   /* Couches. */
   --vc-backdrop: rgba(8, 9, 12, 0.62);
   --vc-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
   --vc-shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --vc-shadow-side: -8px 0 24px rgba(0, 0, 0, 0.35);   /* un panneau qui glisse sur le côté */
+  --vc-shadow-image: 0 8px 40px rgba(0, 0, 0, 0.6);    /* l'image agrandie */
   --vc-radius: 6px;
   --vc-sans: 'Inter', system-ui, sans-serif;
   --vc-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* La palette claire : un papier gris-beige, ni blanc ni éblouissant (les fonds s'étagent du plus sombre, --vc-deep,
+   au plus clair, --vc-pop), des couleurs de rôle franches et foncées pour se voir sur ce fond ; mêmes rôles. */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --vc-deep: #d6d2c8;
+    --vc-bg: #e3e0d7;
+    --vc-editor: #e8e5dd;
+    --vc-code: #dcd8ce;
+    --vc-side: #dad6cc;
+    --vc-card: #ebe8e0;
+    --vc-control: #d5d1c6;
+    --vc-hover: #cdc8bc;
+    --vc-pop: #f0ede6;
+    --vc-sep-soft: #d3cfc5;
+    --vc-sep: #c8c3b7;
+    --vc-line: #b8b2a5;
+    --vc-edge: #9f988a;
+    --vc-dim: #8e877a;
+    --vc-text: #1c1f26;
+    --vc-soft: #3e4450;
+    --vc-muted: #4d5361;
+    --vc-faint: #545a68;
+    --vc-ink: #f4f2ec;     /* clair : sur les aplats foncés du thème clair (accent, micro, ko, couleur d'un agent) */
+    --vc-accent: #2747b8;
+    --vc-link: #2346b5;
+    --vc-accent-soft: #4565cf;
+    --vc-active-bg: #c9d5f5;
+    --vc-active-hover: #b9c8f1;
+    --vc-active: #1c347f;
+    --vc-active-edge: #7290dc;
+    --vc-user: #172757;
+    --vc-hi: #d6def3;
+    --vc-info-bg: #d9e0f2;
+    --vc-info-edge: #a3b4e0;
+    --vc-ok: #127238;
+    --vc-ok-text: #0e6531;
+    --vc-ok-bg: #c7e6d1;
+    --vc-ok-edge: #86c29b;
+    --vc-warn: #7a4b00;
+    --vc-warn-dot: #b87510;
+    --vc-warn-bg: #f0dcb2;
+    --vc-warn-deep: #f2e5c8;
+    --vc-warn-edge: #cfa65e;
+    --vc-ko: #c22f2f;
+    --vc-ko-text: #9e2020;
+    --vc-ko-bg: #f2caca;
+    --vc-ko-edge: #dc9696;
+    --vc-idle: #7c828e;
+    --vc-wait: #006a80;
+    --vc-violet: #7a35b8;
+    --vc-mic: #9e1f6c;
+    --vc-mic-bg: #f0d0e3;
+    --vc-mic-edge: #d996bc;
+    --vc-important: #933d00;
+    --vc-important-bg: #f4d6b8;
+    --vc-secondary: #4d5361;
+    --vc-secondary-bg: #d5d1c6;
+    --vc-who-toi: #2747b8;
+    --vc-who-toi-bg: #c9d5f5;
+    --vc-who-agent: #6c2ea8;
+    --vc-who-agent-bg: #e0ccf2;
+    --vc-title: #2141a6;
+    --vc-heading: #6a2fa8;
+    --vc-inline-code: #93360f;
+    --vc-inline-code-bg: #e3d6cc;
+    --vc-cx-keyword: #c41f2b;
+    --vc-cx-string: #0a3069;
+    --vc-cx-comment: #57606a;
+    --vc-cx-constant: #0550ae;
+    --vc-cx-function: #7442d6;
+    --vc-cx-type: #953800;
+    --vc-cx-attr: #166a2d;
+    --vc-tk-keyword: #8a47c4;
+    --vc-tk-string: #38720f;
+    --vc-tk-number: #a14b09;
+    --vc-tk-comment: #56607a;
+    --vc-tk-step: #2a55b8;
+    --vc-selection: #bccdf2;
+    --vc-art-bg: #fdfcfa;
+    --vc-mix-lift: #1a1d23;
+    --vc-backdrop: rgba(40, 36, 28, 0.35);
+    --vc-shadow: 0 24px 64px rgba(60, 50, 30, 0.22);
+    --vc-shadow-pop: 0 16px 40px rgba(60, 50, 30, 0.18);
+    --vc-shadow-side: -8px 0 24px rgba(60, 50, 30, 0.16);
+    --vc-shadow-image: 0 8px 40px rgba(60, 50, 30, 0.3);
+  }
 }
 
 body {

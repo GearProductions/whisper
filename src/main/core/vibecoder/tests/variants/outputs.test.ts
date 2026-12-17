@@ -69,7 +69,7 @@ describe('parseReading : un fichier de test lu en pseudo-code', () => {
 describe('parseQuestions : questions.md', () => {
   it('`## n. question` puis ses réponses proposées', () => {
     expect(parseQuestions('## 1. Combien de PR à la fois ?\n- Une\n- Plusieurs\n')).toEqual([
-      { n: 1, text: 'Combien de PR à la fois ?', options: ['Une', 'Plusieurs'] },
+      { n: 1, text: 'Combien de PR à la fois ?', title: 'Combien de PR à la fois ?', options: ['Une', 'Plusieurs'] },
     ]);
   });
 
@@ -87,7 +87,7 @@ describe('parseQuestions : questions.md', () => {
 
   it('`## 1. [important] Quoi ?` : n 1, level important, text sans le crochet', () => {
     expect(parseQuestions('## 1. [important] Quoi ?\n- Ça\n')).toEqual([
-      { n: 1, text: 'Quoi ?', options: ['Ça'], level: 'important' },
+      { n: 1, text: 'Quoi ?', title: 'Quoi ?', options: ['Ça'], level: 'important' },
     ]);
   });
 
@@ -116,7 +116,7 @@ describe('parseQuestions : questions.md', () => {
   });
 
   it('le niveau seul, sans question : text vide, level posé ; la ligne suivante complète le texte', () => {
-    expect(parseQuestions('## 1. [important]\nQuoi ?\n')[0]).toEqual({ n: 1, text: 'Quoi ?', options: [], level: 'important' });
+    expect(parseQuestions('## 1. [important]\nQuoi ?\n')[0]).toEqual({ n: 1, text: 'Quoi ?', title: '', context: 'Quoi ?', options: [], level: 'important' });
   });
 
   // La réponse recommandée (Express+, note 0.16.0-express-plus).
@@ -150,6 +150,50 @@ describe('parseQuestions : questions.md', () => {
     ['la marque est lue sans égard à la casse', () => parseQuestions('## 1. Q ?\n- a\n- b (Recommandé : y)\n')[0].recommended, 1],
   ])('%s', (_, actual, expected) => {
     expect(actual()).toBe(expected);
+  });
+
+  // Le titre et le contexte (note 0.16.0-interface-lecture).
+  it('un titre, deux lignes de contexte, trois réponses : title, context joint', () => {
+    const [q] = parseQuestions('## 1. Où le ranger ?\nPremière ligne.\nSeconde ligne.\n- a\n- b\n- c\n');
+    expect([q.title, q.context, q.options]).toEqual(['Où le ranger ?', 'Première ligne. Seconde ligne.', ['a', 'b', 'c']]);
+  });
+
+  it('sans contexte : pas de context, title égal à text', () => {
+    const [q] = parseQuestions('## 1. Où ?\n- a\n');
+    expect(['context' in q, q.title]).toEqual([false, q.text]);
+  });
+
+  it('numéro et [important] retirés de title comme de text', () => {
+    const [q] = parseQuestions('## 4. [important] Quoi ?\nPourquoi.\n- a\n');
+    expect([q.title, q.text, q.level]).toEqual(['Quoi ?', 'Quoi ? Pourquoi.', 'important']);
+  });
+
+  it('text reste « titre contexte » : la clé des réponses en cours', () => {
+    expect(parseQuestions('## 1. Quoi ?\nUn.\nDeux.\n- a\n')[0].text).toBe('Quoi ? Un. Deux.');
+  });
+
+  it('les lignes vides du contexte sont sautées, les blancs rognés', () => {
+    expect(parseQuestions('## 1. Q ?\n\n  Un.  \n\nDeux.\n\n- a\n')[0].context).toBe('Un. Deux.');
+  });
+
+  it('une question sans réponse : son contexte quand même', () => {
+    const [q] = parseQuestions('## 1. Q ?\nPourquoi.\n');
+    expect([q.title, q.context, q.options]).toEqual(['Q ?', 'Pourquoi.', []]);
+  });
+
+  it('un texte après la première réponse n\'est pas du contexte', () => {
+    const [q] = parseQuestions('## 1. Q ?\nUn.\n- a\nTrop tard.\n');
+    expect([q.context, q.text]).toEqual(['Un.', 'Q ? Un.']);
+  });
+
+  it('un fichier CRLF : titre et contexte sans retour chariot', () => {
+    const [q] = parseQuestions('## 1. Q ?\r\nUn.\r\n- a\r\n');
+    expect([q.title, q.context, q.options]).toEqual(['Q ?', 'Un.', ['a']]);
+  });
+
+  it('chaque question a son titre et son contexte', () => {
+    const qs = parseQuestions('## 1. A ?\nUn.\n- x\n## 2. B ?\n- y\n');
+    expect(qs.map((q) => [q.title, q.context])).toEqual([['A ?', 'Un.'], ['B ?', undefined]]);
   });
 
   it('chaque question a son propre rang', () => {

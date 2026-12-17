@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   actionPicks, agentColor, agentLang, agentList, agentVibe, favoriteFolders, folderColors, randomColor,
-  speakVolume, vibeLang, vibeModulesView, withDefaults,
+  speakVolume, vibeLang, vibeModulesView, vibeTheme, vibeZoom, withDefaults,
 } from 'core/config';
+import { ZOOMS } from 'core/appearance';
 
 const agent = (id: string, dir: string) => ({ id, dir, name: id, model: '', effort: '', mode: 'default', sessionId: null });
 
@@ -77,6 +78,22 @@ describe('VibeCoder', () => {
     expect(vibeModulesView(withDefaults({}))).toBe('list');
     expect(vibeModulesView(withDefaults({ vibeModulesView: 'ide' }))).toBe('ide');
     expect(vibeModulesView(withDefaults({ vibeModulesView: 'grid' }))).toBe('list');
+  });
+  it('apparence : sans réglage, sombre et 100 (rien ne change)', () => {
+    expect(vibeTheme(withDefaults({}))).toBe('dark');
+    expect(vibeZoom(withDefaults({}))).toBe(100);
+  });
+  it('apparence : clair et 120 relus tels quels', () => {
+    expect(vibeTheme(withDefaults({ vibeTheme: 'light' }))).toBe('light');
+    expect(vibeTheme(withDefaults({ vibeTheme: 'dark' }))).toBe('dark');
+    expect(vibeZoom(withDefaults({ vibeZoom: 120 }))).toBe(120);
+  });
+  it('apparence : tout palier de ZOOMS est relu tel quel', () => {
+    for (const z of ZOOMS) expect(vibeZoom(withDefaults({ vibeZoom: z }))).toBe(z);
+  });
+  it('apparence : une valeur inconnue prend le défaut', () => {
+    for (const v of ['system', 'clair', 'Light', 'LIGHT', '', 0, null, true, {}]) expect(vibeTheme(withDefaults({ vibeTheme: v }))).toBe('dark');
+    for (const v of [105, '120', 0, -100, 160, 79, NaN, Infinity, null, true, [], {}]) expect(vibeZoom(withDefaults({ vibeZoom: v }))).toBe(100);
   });
   it('réglages d’un agent : défauts (Créer, aucune PR), retouches à la main tolérées, autonomy d’avant ignorée', () => {
     const none = { flow: 'create', pr: null };

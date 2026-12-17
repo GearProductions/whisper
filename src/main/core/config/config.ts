@@ -9,12 +9,16 @@
  *  (`actionPicks`, jamais Fable : I-36), le réglage `outsideAgents` (agents
  *  extérieurs au socket, désactivé par défaut), la borne du dossier
  *  temporaire d'une course (`runTmpMax`, octets, 1 Go par défaut ; pas un
- *  entier positif : le défaut, withDefaults).
+ *  entier positif : le défaut, withDefaults). L'apparence (note 0.16.0-interface-lecture) :
+ *  vibeTheme(cfg): VibeTheme — 'light' écrit tel quel, toute autre valeur 'dark' (le défaut, comme avant) ;
+ *  vibeZoom(cfg): number — le zoom de la fenêtre en pour cent, un palier de core/appearance (ZOOMS),
+ *  toute autre valeur 100.
  *  Ne connaît pas : le fichier (technicals/config-file), Electron, git (le
  *  parent d'un agent, l'enfant qu'on crée : core/family).
  *  Utilisé par : app. */
-import type { VibeFlow, VibeLang } from 'shared/bridge';
+import type { VibeFlow, VibeLang, VibeTheme } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
+import { ZOOMS } from 'core/appearance';
 
 export type Folder = { dir: string; color: string | null };
 export type Config = {
@@ -45,6 +49,8 @@ export type Config = {
   deviceLabel: string;
   vibeLang: VibeLang;     // VibeCoder : la langue de l'écran
   agentLang?: VibeLang;   // ce qu'écrivent les agents ({{lang}} des actions) ; absente : vibeLang
+  vibeTheme?: VibeTheme;  // l'apparence de la fenêtre (Apparence) ; absente : 'dark'
+  vibeZoom?: number;      // le zoom de la fenêtre, en pour cent (Taille du texte, Ctrl + / Ctrl − / Ctrl 0) ; absent : 100
   actionModels: Record<string, string>;  // par id d'action : le modèle choisi, pour tous les agents
   actionEfforts: Record<string, string>; // par id d'action : l'effort choisi
   // VibeCoder : ce qui précède les commandes du projet et gh ('' : la box de
@@ -160,6 +166,10 @@ export function actionPicks(cfg: Config, id: string): { model?: string; effort?:
   if (effort) out.effort = effort;
   return out;
 }
+
+export const vibeTheme = (cfg: Config): VibeTheme => (cfg.vibeTheme === 'light' ? 'light' : 'dark');
+
+export const vibeZoom = (cfg: Config): number => (ZOOMS.includes(cfg.vibeZoom as number) ? cfg.vibeZoom as number : 100);
 
 export const vibeModulesView = (cfg: Config): 'ide' | 'list' => (cfg.vibeModulesView === 'ide' ? 'ide' : 'list');
 

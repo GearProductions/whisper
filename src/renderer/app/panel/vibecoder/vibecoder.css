@@ -27,7 +27,7 @@
   grid-template-areas: "top top" "main conv" "status status";
   background: var(--vc-bg);
   color: var(--vc-text);
-  font: 13px/1.5 var(--vc-sans);
+  font: 13px/1.6 var(--vc-sans);
 }
 .vc[data-conv="hidden"] { grid-template-columns: minmax(0, 1fr) 0; }
 .vc[data-conv="hidden"] > .vc-conv { display: none; }
@@ -49,7 +49,7 @@
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--vc-muted);
+  color: var(--vc-heading);
 }
 .vc-side-title > span:last-child { min-width: 0; font-weight: 500; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
 
@@ -196,7 +196,7 @@
 .vc-history-view > .vc-mini { align-self: flex-start; }
 
 /* ---- Le panneau Artefacts : au centre, sa liste à gauche (.vc-art-side) et l'artefact ---- */
-.vc-arts { grid-area: main; min-width: 0; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.vc-arts { animation: vc-fade 0.2s ease-out; grid-area: main; min-width: 0; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 /* Sa grille n'a pas de zone « main » : .vc-center y prend la seconde colonne, sur toute la hauteur. */
 .vc-arts > .vc-center { grid-area: auto; }
 .vc-art-side {
@@ -261,16 +261,16 @@
   font-size: 13px;
 }
 .vc-error b { color: var(--vc-warn); font-weight: 600; }
-.vc-step { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 20px; }
+.vc-step { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 20px; animation: vc-fade 0.2s ease-out; }
 .vc-step-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 10px; }
-.vc-step-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.vc-step-head h2 { margin: 0; color: var(--vc-title); font-size: 15px; font-weight: 700; }
 /* Une étiquette d'état (faite, en cours, à lire) : la petite pastille de la vue C, coins de 4. */
 .vc-badge { padding: 2px 6px; border-radius: 4px; background: var(--vc-hover); color: var(--vc-soft); font-size: 11px; line-height: 1.3; }
 .vc-badge[data-status="done"] { background: var(--vc-ok-bg); color: var(--vc-ok-text); }
 .vc-badge[data-status="current"] { background: var(--vc-active-bg); color: var(--vc-active); }
 .vc-facts { color: var(--vc-muted); font-size: 12px; }
 
-.vc-card { margin: 0 0 10px; border: 1px solid var(--vc-sep); border-radius: 8px; background: var(--vc-card); overflow: hidden; }
+.vc-card { margin: 0 0 12px; border: 1px solid var(--vc-sep-soft); border-radius: 8px; background: var(--vc-card); overflow: hidden; }
 .vc-card-head {
   display: flex;
   align-items: center;
@@ -279,7 +279,7 @@
   padding: 4px 10px 0 14px;
   font-size: 12px;
 }
-.vc-card-title { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-card-title { min-width: 0; color: var(--vc-heading); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc-card-file { min-width: 0; color: var(--vc-faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc-card-time { flex: none; margin-left: auto; padding-right: 4px; color: var(--vc-faint); }
 .vc-card-body { padding: 6px 14px 12px; }
@@ -329,18 +329,19 @@
 .vc-md .vc-md, .body .vc-md, .vc-draft-list .vc-md { max-width: none; margin-inline: 0; padding-inline: 0; }
 .vc-md > :first-child, .vc-md > :first-child > :first-child { margin-top: 0; }
 .vc-md > :last-child, .vc-md > :last-child > :first-child { margin-bottom: 0; }
-.vc-md :is(h1, h2, h3, h4, h5, h6) { margin: 26px 0 10px; color: var(--vc-text); font-weight: 600; line-height: 1.3; }
-.vc-md h1 { color: var(--vc-ko-text); font-size: 18px; }
-.vc-md h2 { padding-bottom: 4px; border-bottom: 1px solid var(--vc-line); color: var(--vc-warn); font-size: 15.5px; }
-.vc-md h3 { color: var(--vc-ok-text); font-size: 14.5px; }
-.vc-md :is(h4, h5, h6) { color: var(--vc-accent-soft); font-size: 13.5px; }
+.vc-md :is(h1, h2, h3, h4, h5, h6) { margin: 26px 0 10px; color: var(--vc-heading); font-weight: 600; line-height: 1.3; }
+.vc-md :is(h1, h2) { color: var(--vc-title); }
+.vc-md h1 { font-size: 18px; }
+.vc-md h2 { padding-bottom: 4px; border-bottom: 1px solid var(--vc-sep-soft); font-size: 15.5px; }
+.vc-md h3 { font-size: 14.5px; }
+.vc-md :is(h4, h5, h6) { font-size: 13.5px; }
 .vc-md p { margin: 0 0 12px; }
 .vc-md :is(ul, ol) { margin: 0 0 14px; padding-left: 22px; }
 .vc-md li { position: relative; margin: 6px 0; padding-right: 28px; }
 .vc-md li > :is(ul, ol) { margin: 4px 0 0; }
 .vc-md li.vc-task { list-style: none; }
 /* Le code dans le texte (souvent un chemin, un nom) : une teinte à part, pour le repérer d'un coup d'œil. */
-.vc-md code { padding: 1px 6px; border-radius: 4px; background: var(--vc-code); color: var(--vc-accent-soft); font: 12.5px/1.6 var(--vc-mono); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.vc-md code { padding: 1px 6px; border-radius: 4px; background: var(--vc-inline-code-bg); color: var(--vc-inline-code); font: 12.5px/1.6 var(--vc-mono); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .vc-code {
   margin: 0 0 14px;
   padding: 14px 16px;
@@ -355,9 +356,9 @@
 .vc-md blockquote { margin: 0 0 10px; padding: 2px 12px; border-left: 3px solid var(--vc-edge); color: var(--vc-soft); }
 .vc-table { margin: 0 0 10px; overflow-x: auto; }
 .vc-md table { border-collapse: collapse; font-size: 12.5px; }
-.vc-md :is(th, td) { padding: 7px 12px; border: 1px solid var(--vc-line); text-align: left; vertical-align: top; }
+.vc-md :is(th, td) { padding: 7px 12px; border: 1px solid var(--vc-sep-soft); text-align: left; vertical-align: top; }
 .vc-md th { background: var(--vc-card); color: var(--vc-text); font-weight: 600; }
-.vc-md hr { margin: 14px 0; border: 0; border-top: 1px solid var(--vc-line); }
+.vc-md hr { margin: 14px 0; border: 0; border-top: 1px solid var(--vc-sep-soft); }
 .vc-md a { color: var(--vc-link); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .vc-md a:hover { color: var(--vc-accent-soft); }
 .vc-box {
@@ -382,6 +383,7 @@
   border: solid var(--vc-deep);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
+  animation: vc-tick 0.2s ease-out;
 }
 /* 💬 : au survol d'un bloc ou d'un élément de liste (le plus profond), sans décaler le texte. */
 .vc-block { position: relative; padding-right: 28px; }
@@ -496,7 +498,6 @@
   cursor: pointer;
   appearance: none;
   field-sizing: content;
-  color-scheme: dark;
 }
 .vc-choice option { background: var(--vc-card); color: var(--vc-text); }
 /* La jauge reprend l'anneau de l'en-tête de la conversation (#context-button), en petit. */
@@ -514,6 +515,8 @@
   50% { box-shadow: 0 0 0 4px transparent; }
 }
 @keyframes vc-pulse { 50% { opacity: 0.35; } }
+@keyframes vc-fade { from { opacity: 0; } }
+@keyframes vc-tick { from { transform: rotate(45deg) scale(0); } }
 @keyframes vc-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .vc *, .vc *::before, .vc *::after { animation: none !important; transition: none !important; }
@@ -562,20 +565,24 @@
 }
 .vc-src .cm-editor { max-height: 360px; background: transparent; }
 .vc-src .cm-editor.cm-focused { outline: 0; }
+/* La sélection d'un éditeur (code et note) : --vc-selection ; sans quoi CodeMirror, posé en thème sombre, la peint en gris foncé sur le clair. */
+.vc :is(.vc-src, .vc-note-editor) .cm-editor .cm-selectionBackground,
+.vc :is(.vc-src, .vc-note-editor) .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground,
+.vc :is(.vc-src, .vc-note-editor) .cm-editor ::selection { background: var(--vc-selection); }
 .vc-src .cm-editor .cm-scroller { overflow: auto; font: inherit; }
 .vc-src .cm-scroller::-webkit-scrollbar-corner { background: transparent; }
 .vc-src .cm-editor .cm-content { padding: 8px 14px 8px 0; caret-color: var(--vc-text); }
 .vc-src .cm-editor .cm-line { padding-left: 12px; }
 .vc-src .cm-editor .cm-gutters { border-right: 1px solid var(--vc-sep); background: transparent; color: var(--vc-faint); }
 .vc-src .cm-editor .cm-lineNumbers .cm-gutterElement { min-width: 4ch; padding: 0 8px 0 0; }
-/* Sa coloration : la palette sombre de GitHub. */
-.vc-cx-keyword { color: #ff7b72; }
-.vc-cx-string { color: #a5d6ff; }
-.vc-cx-comment { color: #8b949e; font-style: italic; }
-.vc-cx-constant { color: #79c0ff; }
-.vc-cx-function { color: #d2a8ff; }
-.vc-cx-type { color: #ffa657; }
-.vc-cx-attr { color: var(--vc-ok-text); }
+/* Sa coloration : la palette du thème (--vc-cx-*), une par thème. */
+.vc-cx-keyword { color: var(--vc-cx-keyword); }
+.vc-cx-string { color: var(--vc-cx-string); }
+.vc-cx-comment { color: var(--vc-cx-comment); font-style: italic; }
+.vc-cx-constant { color: var(--vc-cx-constant); }
+.vc-cx-function { color: var(--vc-cx-function); }
+.vc-cx-type { color: var(--vc-cx-type); }
+.vc-cx-attr { color: var(--vc-cx-attr); }
 .vc-src[data-locked] { opacity: 0.6; }
 .vc-src[data-locked] .cm-content { cursor: not-allowed; }
 .vc-src-tools { display: flex; gap: 6px; align-items: center; margin: -6px 0 12px; }
@@ -605,7 +612,6 @@
   background: transparent;
   color: var(--vc-text);
   font: 12px/1 var(--vc-sans);
-  color-scheme: dark;
   cursor: pointer;
 }
 .vc-mod-shown:hover { border-color: var(--vc-edge); }
