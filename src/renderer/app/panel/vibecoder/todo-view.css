@@ -67,9 +67,9 @@
 .vc-todo-badge[data-state='done'] { --tint: var(--vc-ok-text); }
 .vc-todo-badge[data-kind='waits'] { --tint: var(--vc-violet); }
 .vc-todo-origin { --tint: var(--vc-secondary); font-size: 10.5px; line-height: 16px; background: color-mix(in srgb, var(--tint) 10%, transparent); }
-.vc-todo-origin[data-origin='request'] { --tint: var(--vc-mic); }
-.vc-todo-origin[data-origin='defect'] { --tint: var(--vc-ko-text); }
-.vc-todo-origin[data-origin='review'] { --tint: var(--vc-inline-code); }
+.vc-todo-origin[data-origin='request'] { --tint: var(--vc-source-request); }
+.vc-todo-origin[data-origin='defect'] { --tint: var(--vc-source-defect); }
+.vc-todo-origin[data-origin='review'] { --tint: var(--vc-source-review); }
 .vc-todo-branch {
   min-width: 0;
   overflow: hidden;

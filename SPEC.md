@@ -458,7 +458,9 @@ n'est passée qu'aux sessions créées par l'appli (F-58), jamais aux sessions
 Claude Code habituelles. **La règle d'écriture** (0.16.0, note
 `0.16.0-liste-a-faire`) : l'essentiel d'abord, en une phrase ; une idée par
 phrase, 20 mots au plus ; ni parenthèses ni points-virgules qui enchaînent les
-idées ; des blocs de trois lignes au plus. L'appli l'ajoute (`writingRule`) en
+idées ; des blocs de trois lignes au plus ; elle ne vaut que pour ce qui est
+écrit à l'utilisateur (le code, les commits et les fichiers lus par l'appli
+gardent leur format). L'appli l'ajoute (`writingRule`) en
 une ligne juste après la consigne de l'utilisateur, avant les lignes VibeCoder,
 à chaque lancement, même si `consigne-agents.md` existe déjà : le fichier n'est
 jamais réécrit. Les skills des actions qui écrivent pour l'utilisateur (note,

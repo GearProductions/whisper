@@ -2,7 +2,8 @@
  *  agent (modèle, effort, mode).
  *  writingRule(): string (note 0.16.0-liste-a-faire) — une ligne de consigne : l'essentiel d'abord, en une phrase ;
  *  une idée par phrase, 20 mots au plus ; ni parenthèses ni points-virgules qui enchaînent les idées ; des blocs de
- *  trois lignes au plus. Ajoutée par l'appli après la consigne de l'utilisateur, jamais écrite dans son fichier.
+ *  trois lignes au plus ; elle dit sa portée (ce qui est écrit à l'utilisateur : le code, les commits et les fichiers
+ *  lus par l'appli gardent leur format). Ajoutée par l'appli après la consigne de l'utilisateur, jamais écrite dans son fichier.
  *  Ne connaît pas : le fichier de la consigne, VibeCoder.
  *  Utilisé par : core/agents, app/menus, app/settings (AUDIO_RULES), app/controllers/vibecoder (les choix),
  *  app/controllers/agents (writingRule). */
@@ -19,7 +20,7 @@ export const AUDIO_RULES = [
 
 // La règle d'écriture courte, en une ligne, pour tout ce que l'agent écrit à l'utilisateur.
 export function writingRule(): string {
-  return 'L\'essentiel d\'abord, en une phrase. Une idée par phrase, 20 mots au plus. Pas de parenthèses ni de points-virgules qui enchaînent les idées. Des blocs de trois lignes au plus.';
+  return 'L\'essentiel d\'abord, en une phrase. Une idée par phrase, 20 mots au plus. Pas de parenthèses ni de points-virgules qui enchaînent les idées. Des blocs de trois lignes au plus. Cela vaut pour ce que tu écris à l\'utilisateur ; le code, les commits et les fichiers lus par l\'appli gardent leur format.';
 }
 
 // [valeur, libellé] pour les menus. '' : le réglage par défaut de Claude Code.

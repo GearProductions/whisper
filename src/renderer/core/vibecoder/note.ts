@@ -15,7 +15,7 @@
  *  Utilisé par : app/panel/vibecoder (note-view, invariants-view). */
 import type { MustNotMark } from 'technicals/bridge';
 import type { DiffLine } from './diff';
-import type { Block } from './markdown';
+import { parseMarkdown, type Block } from './markdown';
 
 // Les lignes du texte actuel (depuis 0) ajoutées ou changées dans le diff ; une ligne vide ne compte pas.
 export function changedLines(diff: DiffLine[]): Set<number> {
@@ -178,13 +178,8 @@ export const SUMMARY_MAX = 140;
 // remarquées, venue d'un cas), qui ouvrent la rubrique qui les contient.
 export function noteSections(md: string, marked: Iterable<number>): NoteSection[] {
   const lines = md.split(/\r?\n/);
-  const heads: { title: string; line: number }[] = [];
-  let fence = false;
-  lines.forEach((l, i) => {
-    if (/^\s*(```|~~~)/.test(l)) fence = !fence;
-    const h = fence ? null : /^##\s+(.*?)\s*$/.exec(l);
-    if (h) heads.push({ title: h[1], line: i });
-  });
+  // Les titres que le rendu verra : les blocs `##` de parseMarkdown, comme markdown-view les retrouve par leur ligne.
+  const heads = parseMarkdown(md).flatMap((b) => (b.kind === 'heading' && b.level === 2 ? [{ title: b.inline.map((x) => x.text).join(''), line: b.line }] : []));
   const users = USER_SECTIONS.map(norm);
   const lastUser = heads.map((h) => users.includes(norm(h.title))).lastIndexOf(true);
   const hit = new Set(marked);
@@ -197,8 +192,16 @@ export function noteSections(md: string, marked: Iterable<number>): NoteSection[
 
 // La première phrase du premier bloc sous un titre (sans sa puce), coupée à SUMMARY_MAX ; '' si rien.
 function summary(body: string[]): string {
-  const start = body.findIndex((l) => l.trim() && !/^\s*(```|~~~|#)/.test(l));
-  if (start < 0) return '';
+  let start = 0;
+  for (; start < body.length; start++) {
+    const l = body[start];
+    const fence = /^\s*(```+|~~~+)/.exec(l);
+    if (fence) {   // un bloc de code : tout, jusqu'à sa clôture (ou la fin)
+      const close = body.findIndex((x, k) => k > start && x.trim().startsWith(fence[1]));
+      start = close < 0 ? body.length : close;
+    } else if (l.trim() && !/^\s*#/.test(l)) break;
+  }
+  if (start >= body.length) return '';
   let end = start;
   while (end < body.length && body[end].trim()) end++;
   const text = oneLine(body.slice(start, end).join(' ').replace(BULLET, ''));

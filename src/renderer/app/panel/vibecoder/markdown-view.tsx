@@ -193,9 +193,8 @@ function BlockView({ b, end, ctx, tag, done }: { b: Block; end: number; ctx: Ful
       const open = f.open.has(sec.title), read = f.read.has(sec.title), { unfold, fold, markRead, read: readLabel } = ctx.t.noteSections;
       return (
         <H>
-          <button type="button" className="vc-fold" aria-expanded={open} title={open ? fold : unfold} aria-label={open ? fold : unfold} onClick={() => f.onToggle(sec.title)}>
-            <Lead inline={b.inline} ctx={ctx} />
-          </button>
+          <button type="button" className="vc-fold" aria-expanded={open} title={open ? fold : unfold} aria-label={open ? fold : unfold} onClick={() => f.onToggle(sec.title)} />
+          <span className="vc-fold-title"><Lead inline={b.inline} ctx={ctx} /></span>
           <button type="button" className="vc-read" aria-pressed={read} title={read ? readLabel : markRead} aria-label={read ? readLabel : markRead} onClick={() => f.onRead(sec.title)}>
             <Icon name="ok" />
           </button>

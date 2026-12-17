@@ -177,20 +177,29 @@ export function NoteView(p: StepProps) {
   const focus = (raw && diff) || target == null ? undefined : mustNotLine(shown, target) ?? undefined;
   // La note guidée : les lignes que l'écran signale ouvrent leur rubrique ; les choix de l'utilisateur (replié ou déplié,
   // lue) gardés par titre pour la session — une rubrique jamais touchée suit noteSections (open), donc s'ouvre si on la signale.
+  // La clé : le chemin de la note et le titre, pour qu'une autre note (ou une Forme réécrite sous un autre fichier) ne reprenne pas l'état d'une rubrique de même titre.
   const [toggled, setToggled] = useKept<Record<string, boolean>>('sections', {});
   const [readTitles, setReadTitles] = useKept<Record<string, boolean>>('read', {});
+  const keyOf = (title: string) => `${note?.path ?? ''}\n${title}`;
   const sections = useMemo(() => {
     const marked = new Set<number>(changed);
     if (diff) for (const g of removedGroups(diff)) marked.add(Math.max(0, g.at - 1));   // le retrait suit la ligne d'avant : sa rubrique
     if (review) for (const q of blockQuotes(text)) if (remarksAt(view.draft, itemTarget(q.text)).length) marked.add(q.line);
     if (focus !== undefined) marked.add(focus);
-    return noteSections(text, marked);
+    const list = noteSections(text, marked);
+    return { list, hit: focus === undefined ? undefined : list.find((x) => focus >= x.line && focus < x.end)?.title };
   }, [text, changed, diff, review, view.draft, focus]);
-  const openTitles = new Set(sections.filter((x) => toggled[x.title] ?? x.open).map((x) => x.title));
+  // La ligne d'un cas d'invariant doit se voir : sa rubrique s'ouvre à l'arrivée, même repliée à la main avant
+  // (les rubriques seulement changées ou remarquées gardent le choix de l'utilisateur).
+  useEffect(() => {
+    const k = sections.hit === undefined ? null : keyOf(sections.hit);
+    if (k !== null && k in toggled) setToggled(({ [k]: _, ...o }) => o);
+  }, [sections.hit, focus]);
+  const openTitles = new Set(sections.list.filter((x) => toggled[keyOf(x.title)] ?? x.open).map((x) => x.title));
   const folding = {
-    sections, open: openTitles, read: new Set(Object.keys(readTitles).filter((k) => readTitles[k])),
-    onToggle: (title: string) => setToggled((o) => ({ ...o, [title]: !openTitles.has(title) })),
-    onRead: (title: string) => setReadTitles((o) => ({ ...o, [title]: !o[title] })),
+    sections: sections.list, open: openTitles, read: new Set(sections.list.filter((x) => readTitles[keyOf(x.title)]).map((x) => x.title)),
+    onToggle: (title: string) => setToggled((o) => ({ ...o, [keyOf(title)]: !openTitles.has(title) })),
+    onRead: (title: string) => setReadTitles((o) => ({ ...o, [keyOf(title)]: !o[keyOf(title)] })),
   };
   // La vérification de conception : sa course en cours (isLive), ou en file.
   const dc = view.runs?.find((r) => r.id === 'design-check')?.state;

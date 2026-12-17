@@ -387,8 +387,9 @@
 }
 /* Les rubriques repliables (note rendue) : le titre est un bouton, une coche « lue » au bout ; fermée, le résumé. */
 .vc-md h2:has(> .vc-fold) { display: flex; align-items: baseline; gap: 8px; }
-.vc-fold { display: inline-flex; align-items: baseline; gap: 8px; flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.vc-fold { display: inline-flex; align-items: baseline; flex: none; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .vc-fold::before { content: "›"; flex: none; width: 10px; color: var(--vc-muted); transition: transform 0.12s; }
+.vc-fold-title { flex: 1 1 auto; min-width: 0; }
 .vc-fold[aria-expanded="true"]::before { transform: rotate(90deg); }
 .vc-read { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 1.5px solid var(--vc-dim); border-radius: 3px; background: none; color: transparent; cursor: pointer; align-self: center; }
 .vc-read svg { width: 12px; height: 12px; }

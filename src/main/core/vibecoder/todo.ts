@@ -91,7 +91,7 @@ function sections(text: string) {
     const dep = field('Dépend de', line);
     if (dep !== undefined) { if (dep) cur.deps.push(dep.slice(0, TITLE_MAX).trim()); return; }   // la ligne Dépend de : ni contexte ni Branche
     const source = field('Source', line);
-    if (source !== undefined) { cur.origin = ORIGINS.get(source.toLowerCase()); return; }   // la ligne Source : ni contexte ni Branche
+    if (source !== undefined) { cur.origin = ORIGINS.get(source.toLowerCase()) ?? cur.origin; return; }   // la ligne Source : ni contexte ni Branche
     if (branch !== undefined) cur.branch = branch || null;
     else cur.context = `${cur.context} ${line.trim()}`.trim().slice(0, CONTEXT_MAX);
   });

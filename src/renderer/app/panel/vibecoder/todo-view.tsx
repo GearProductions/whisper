@@ -44,7 +44,8 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
           {todo.items.map((item, rank) => {
             const blocked = todoBlocked(item, todo.onBase, todo.root, todoFree(todo.items, rank).length);
             // noBase : une fois, au-dessus ; noFree : grisé sans raison. L'infobulle : la raison ou le geste, puis le contexte entier.
-            const lead = blocked === 'launched' ? s.state(item.state ?? 'launched', item.branch ?? '') : blocked === 'waits' ? s.waits(item.waits ?? '') : s.pick(item.title);
+            // Lancé ou en attente, le titre (coupé à l'écran) ouvre l'infobulle ; pick le dit déjà.
+            const lead = blocked === 'launched' ? `${named(item)}\n${s.state(item.state ?? 'launched', item.branch ?? '')}` : blocked === 'waits' ? `${named(item)}\n${s.waits(item.waits ?? '')}` : s.pick(item.title);
             return (
               <li key={rank} className={item.kind === 'group' ? 'vc-todo-group' : item.kind === 'sub' ? 'vc-todo-sub' : 'vc-todo-task'}>
                 <button type="button" className="vc-todo-item" disabled={blocked !== null} title={item.context ? `${lead}\n\n${item.context}` : lead} onClick={() => onPick(rank)}>
@@ -56,6 +57,7 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
                     <span className="vc-todo-meta">
                       <span className="vc-todo-badge" data-state={item.state ?? 'launched'}>{s.stateLabel[item.state ?? 'launched']}</span>
                       <code className="vc-todo-branch">{item.branch}</code>
+                      {item.waits ? <span className="vc-todo-badge" data-kind="waits">{s.waits(item.waits)}</span> : null}
                     </span>
                   ) : item.waits ? <span className="vc-todo-meta"><span className="vc-todo-badge" data-kind="waits">{s.waits(item.waits)}</span></span> : null}
                   {item.context ? <span className="vc-todo-context">{item.context}</span> : null}
