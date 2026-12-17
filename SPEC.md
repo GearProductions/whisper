@@ -510,9 +510,7 @@ l'agent d'un message en une petite ligne grise, « 12 actions » (« 1 action »
 rien s'il n'y en a aucune), fermée ; un clic la déplie en une ligne coupée par
 action, chemins raccourcis (`/home/…` et `/var/home/…`), le texte entier en
 infobulle ; un message fait environ 70 caractères par ligne au plus ; la
-demande d'autorisation (F-73) ne change pas. Rien n'atténue le reste du texte
-au survol (essayé, désagréable à lire) : le survol d'un bloc suffit à se
-repérer. Commandes affichées telles quelles ; leur sortie et le résumé d'une
+demande d'autorisation (F-73) ne change pas. Commandes affichées telles quelles ; leur sortie et le résumé d'une
 compaction en messages « système » ; les messages que Claude Code s'envoie
 (notifications de tâches de fond) ne sont pas affichés (F-77). Au travail : trois points animés et temps
 écoulé au bas du fil. Le fil reste en bas quand un message arrive, sauf si

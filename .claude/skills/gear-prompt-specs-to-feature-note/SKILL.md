@@ -26,7 +26,7 @@ Read `AGENTS.md` too: its layers (`app/`, `core/`, `helpers/`, `technicals/`, in
 
 - Fix obvious transcription errors, using the repo's vocabulary: names from `AGENTS.md`, `README.md`, file and folder names (`Grep`/`Glob` to check a term). A doubtful fix → keep the word and ask in chat.
 - Drop hesitations, repetitions and abandoned ideas; keep the last version of each decision.
-- Final state only, no history (« on avait dit… » goes away). The why of a choice, when the user gave one, as a separate sentence (`Pourquoi : …`), never in parentheses.
+- Final state only, no history: the note is the design and the final result, read beyond VibeCoder. « On avait dit… », a change of direction, a date, who decided, « essayé » go away; a dropped idea disappears. The why of a choice, when the user gave one, as a separate sentence (`Pourquoi : …`), never in parentheses.
 - French, short sentences, present tense, technical terms in backticks. UI labels as in the app (in French here), in italics.
 
 ## Steps
