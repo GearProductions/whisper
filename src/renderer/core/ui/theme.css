@@ -57,7 +57,7 @@
   --vc-soft: #a3a9b5;
   --vc-muted: #8b919d;
   --vc-faint: #8b919d;
-  --vc-ink: #111318;     /* sur un aplat clair : initiales d'une pastille, Envoyer */
+  --vc-ink: #111318;     /* sur un aplat : initiales d'une pastille, Envoyer, micro qui enregistre (sombre ici, clair dans le thème clair) */
   /* L'accent bleu et l'état « choisi » (onglet, portée, bouton principal). */
   --vc-accent: #7aa2f7;
   --vc-link: #7aa2f7;
@@ -154,7 +154,7 @@
     --vc-soft: #4a505c;
     --vc-muted: #596070;
     --vc-faint: #5f6674;
-    --vc-ink: #1a1d23;
+    --vc-ink: #fbfaf7;     /* clair : sur les aplats foncés du thème clair (accent, micro, ko, couleur d'un agent) */
     --vc-accent: #3b5fd1;
     --vc-link: #2f55c8;
     --vc-accent-soft: #5578da;

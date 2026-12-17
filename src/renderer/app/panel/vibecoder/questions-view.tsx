@@ -13,7 +13,7 @@
  *  Allégé (note 0.16.0-interface-lecture) : les questions restent à la suite, chacune compacte — son titre court sur
  *  une ligne (q.title, sinon q.text) et son badge ; son contexte (q.context) replié derrière un bouton Contexte, qui
  *  se déplie en glissant (aucun contexte : pas de bouton) ; ses réponses en boutons courts (optionLabel : le libellé en
- *  gras, la marque recommandé visible ; sans libellé : la réponse entière), le texte complet au survol ; Conseille-moi
+ *  gras ; la marque recommandé visible sur celle que retient q.recommended ; sans libellé : la réponse entière), le texte complet au survol ; Conseille-moi
  *  et Je te laisse trancher ; un champ « Autre » discret (la précision libre) ; une coche qui apparaît quand elle est
  *  répondue. Une barre d'envoi : la progression (« 1 / 2 ») et Envoyer les réponses. Une .vc-q par question et son
  *  data-answered restent (Express+ les lit, F-103). Ce qui part ne change pas : la ligne entière choisie (answersOf).
@@ -101,10 +101,10 @@ function Question({ q, a, s, t, act, pieces, onChange }: QuestionProps) {
       {open && q.context && <div className="vc-q-context"><p>{md(q.context)}</p></div>}
       <div className="vc-q-options" role="group" aria-label={q.title || q.text}>
         {q.options.map((o, i) => {
-          const l = optionLabel(o);
+          const label = optionLabel(o);
           return (
-            <button key={i} type="button" className="vc-q-opt" aria-pressed={choice === i} title={l ? o : undefined} onClick={() => pick(i)}>
-              {l ? <><strong>{md(l.label)}</strong>{l.recommended && <span className="vc-q-rec">{s.recommended}</span>}</> : md(o)}
+            <button key={i} type="button" className="vc-q-opt" aria-pressed={choice === i} title={label ? o : undefined} onClick={() => pick(i)}>
+              {label ? <><strong>{md(label)}</strong>{q.recommended === i && <span className="vc-q-rec">{s.recommended}</span>}</> : md(o)}
             </button>
           );
         })}

@@ -50,6 +50,11 @@ describe('zoomMove', () => {
     expect(zoomMove(press({ key: '-', code: 'NumpadSubtract' }))).toBe('out');
   });
 
+  it('la touche physique Minus d\'un autre clavier (« ) » AZERTY, « ß » QWERTZ) : rien, elle suit son chemin', () => {
+    expect(zoomMove(press({ key: ')', code: 'Minus' }))).toBeNull();
+    expect(zoomMove(press({ key: 'ß', code: 'Minus' }))).toBeNull();
+  });
+
   it('Ctrl 0, 0 du pavé : 100', () => {
     expect(zoomMove(press({ key: '0', code: 'Digit0' }))).toBe('reset');
     expect(zoomMove(press({ key: 'à', code: 'Digit0' }))).toBe('reset');

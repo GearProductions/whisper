@@ -84,7 +84,7 @@ it('sans contexte : pas de bouton Contexte ; un titre vide : le texte de la ques
 });
 
 it('un bouton par réponse : son libellé et la marque recommandé, la réponse entière au survol ; sans libellé : la réponse entière', async () => {
-  await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Jeter** — *note* : « autre »', 'oui `x`'] }]));
+  await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Jeter** — *note* : « autre »', 'oui `x`'], recommended: 0 }]));
   const [rec, plain, none] = page.querySelectorAll<HTMLElement>('.vc-q-opt');
   expect(rec.querySelector('strong')?.textContent).toBe('Garder');
   expect(rec.querySelector('.vc-q-rec')?.textContent).toBe('recommandé');
@@ -95,6 +95,15 @@ it('un bouton par réponse : son libellé et la marque recommandé, la réponse 
   expect(plain.textContent).toBe('Jeter');
   expect(none.textContent).toBe('oui x');
   expect(none.querySelector('code')?.textContent).toBe('x');
+});
+
+it('la marque recommandé suit q.recommended : deux réponses marquées sans recommandée retenue (Express+) n\'en montrent aucune', async () => {
+  await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Autre** (recommandé: aussi) — *note* : « t »'] }]));
+  expect(page.querySelectorAll('.vc-q-rec')).toHaveLength(0);
+  await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Autre** — *note* : « t »'], recommended: 1 }]));
+  const [a, b] = page.querySelectorAll<HTMLElement>('.vc-q-opt');
+  expect(a.querySelector('.vc-q-rec')).toBeNull();
+  expect(b.querySelector('.vc-q-rec')?.textContent).toBe('recommandé');
 });
 
 it('un libellé reste du texte (jamais de HTML)', async () => {

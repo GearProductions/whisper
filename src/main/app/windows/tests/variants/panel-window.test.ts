@@ -29,14 +29,14 @@ const fake = vi.hoisted(() => {
     setAlwaysOnTop() { calls.push('setAlwaysOnTop'); } setVisibleOnAllWorkspaces() { calls.push('setVisibleOnAllWorkspaces'); }
   }
   const nativeTheme = { themeSource: 'system' as string, sets: [] as string[] };
-  return { Win, opts, calls, on, page, applied, nativeTheme, cfg: {} as Cfg, quit: vi.fn() };
+  return { Win, opts, calls, on, page, applied, nativeTheme, cfg: {} as Cfg, quit: vi.fn(), refresh: vi.fn() };
 });
 
 vi.mock('electron', () => ({
   BrowserWindow: fake.Win, app: { quit: fake.quit },
   nativeTheme: { get themeSource() { return fake.nativeTheme.themeSource; }, set themeSource(v: string) { fake.nativeTheme.themeSource = v; fake.nativeTheme.sets.push(v); } },
 }));
-vi.mock('app/controllers', () => ({ pushAgents() {}, runsTab() {}, selectAgent() {} }));
+vi.mock('app/controllers', () => ({ pushAgents() {}, runsTab() {}, selectAgent() {}, refreshVibe: fake.refresh }));
 vi.mock('app/settings', () => ({
   loadConfig: () => fake.cfg, page: (p: string) => p, preload: (p: string) => p,
   saveConfig: (patch: Cfg) => { fake.cfg = { ...fake.cfg, ...patch }; return fake.cfg; },
@@ -57,7 +57,7 @@ const lastZoom = () => fake.applied.zoom.at(-1);
 
 describe('createWindow', () => {
   beforeEach(() => {
-    fake.opts.length = 0; fake.calls.length = 0; fake.quit.mockClear(); fake.cfg = {};
+    fake.opts.length = 0; fake.calls.length = 0; fake.quit.mockClear(); fake.refresh.mockClear(); fake.cfg = {};
     fake.page.clear(); fake.nativeTheme.themeSource = 'system'; fake.nativeTheme.sets.length = 0;
     Object.assign(fake.applied, { background: [], overlay: [], zoom: [], destroyed: false });
     state.panel = null;
@@ -142,6 +142,15 @@ describe('createWindow', () => {
       press({ key: '-', code: 'Digit6' });
       expect(fake.cfg.vibeZoom).toBe(90);
       expect(lastZoom()).toBe(0.9);
+    });
+
+    it('un zoom au clavier renvoie la vue (la liste Taille du texte des réglages ouverts suit) ; une autre touche non', () => {
+      fake.cfg = { vibeZoom: 100 };
+      createWindow();
+      press({ key: 'a', code: 'KeyA' });
+      expect(fake.refresh).not.toHaveBeenCalled();
+      press({ key: '+', code: 'Equal', shift: true });
+      expect(fake.refresh).toHaveBeenCalledWith({ now: true });
     });
 
     it('Ctrl 0 : 100 ; la touche est prise (le menu d\'Electron ne zoome pas en plus)', () => {

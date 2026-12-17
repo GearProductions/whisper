@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answersOf, answerText, optionLabel, optionParts, plusAnswers } from 'core/vibecoder';
+import { answersOf, answerText, optionLabel, plusAnswers } from 'core/vibecoder';
 
 const q = { n: 1, text: 'Quelle taille par défaut ?', options: ['1280 × 820', '1440 × 900'] };
 
@@ -36,91 +36,14 @@ describe('answersOf', () => {
   });
 });
 
-describe('optionParts', () => {
-  const line = '**Accepter** — *« Ce que ça fait », puce 2* : « ajouter X »';
-
-  it('trois parties : le choix, l\'où, le texte cité', () => {
-    expect(optionParts(line)).toEqual({ choice: 'Accepter', where: '« Ce que ça fait », puce 2', quote: '« ajouter X »' });
-  });
-
-  it('séparateur « · », « : », ou aucun, blancs en trop', () => {
-    const want = { choice: 'Refuser', where: 'Rubrique, puce 1', quote: '« x »' };
-    expect(optionParts('**Refuser** · *Rubrique, puce 1* · « x »')).toEqual(want);
-    expect(optionParts('**Refuser**: *Rubrique, puce 1*: « x »')).toEqual(want);
-    expect(optionParts('**Refuser** *Rubrique, puce 1* « x »')).toEqual(want);
-    expect(optionParts('  **Refuser**   —   *Rubrique, puce 1*   «\u00a0x »  ')).toEqual({ ...want, quote: '«\u00a0x »' });
-  });
-
-  it('une citation avec du code, du gras, une * : gardée telle quelle', () => {
-    expect(optionParts('**Accepter** — *R, puce 1* : « appeler `f(*args)` et **vite** »')?.quote).toBe('« appeler `f(*args)` et **vite** »');
-    expect(optionParts('**Accepter** *R* a * b')?.quote).toBe('a * b');
-  });
-
-  it('pas de gras en tête, pas d\'italique ensuite, rien après : null', () => {
-    expect(optionParts('Accepter — *R, puce 1* : « x »')).toBeNull();
-    expect(optionParts('un **Accepter** — *R* : « x »')).toBeNull();
-    expect(optionParts('**Accepter** — R, puce 1 : « x »')).toBeNull();
-    expect(optionParts('**Accepter** — *R, puce 1*')).toBeNull();
-    expect(optionParts('**Accepter** — *R, puce 1* :  ')).toBeNull();
-    expect(optionParts('1280 × 820')).toBeNull();
-    expect(optionParts('')).toBeNull();
-  });
-
-  it('parties vides, ***, deux séparateurs : null', () => {
-    expect(optionParts('**** — *R* : « x »')).toBeNull();
-    expect(optionParts('** ** — *R* : « x »')).toBeNull();
-    expect(optionParts('**A** — ** : « x »')).toBeNull();
-    expect(optionParts('**A** — * * : « x »')).toBeNull();
-    expect(optionParts('***A*** — *R* : « x »')).toBeNull();
-    expect(optionParts('**A** — : *R* : « x »')).toBeNull();
-    expect(optionParts('**A** — *R* : — « x »')).toBeNull();
-  });
-
-  it('pas de HTML rendu : le texte reste du texte', () => {
-    expect(optionParts('**A** — *<b>R</b>* : <i>x</i>')).toEqual({ choice: 'A', where: '<b>R</b>', quote: '<i>x</i>' });
-  });
-
-  it('Express+ : la marque « (recommandé…) » après le choix est rendue avec le choix', () => {
-    expect(optionParts('**Accepter** (recommandé: r) — *où* : « t »')).toEqual({ choice: 'Accepter (recommandé: r)', where: 'où', quote: '« t »' });
-    expect(optionParts('**Accept** (recommended: r) — *where* : « t »')).toEqual({ choice: 'Accept (recommended: r)', where: 'where', quote: '« t »' });
-  });
-
-  it('marque sans raison, sans séparateur, ou avec une parenthèse dedans', () => {
-    expect(optionParts('**Accepter** (recommandé) · *où* · « t »')).toEqual({ choice: 'Accepter (recommandé)', where: 'où', quote: '« t »' });
-    expect(optionParts('**Accepter**(recommandé: r) *où* « t »')?.choice).toBe('Accepter (recommandé: r)');
-    expect(optionParts('**Accepter** (recommandé: voir (a) et (b)) — *où* : « t »')?.choice).toBe('Accepter (recommandé: voir (a) et (b))');
-  });
-
-  it('sans marque : comme avant ; une autre parenthèse ou une marque dans la citation : pas une marque', () => {
-    expect(optionParts('**Accepter** — *où* : « t »')?.choice).toBe('Accepter');
-    expect(optionParts('**Accepter** (voir plus bas) — *où* : « t »')).toBeNull();
-    expect(optionParts('**Accepter** — *où* : « (recommandé: r) »')).toEqual({ choice: 'Accepter', where: 'où', quote: '« (recommandé: r) »' });
-    expect(optionParts('**Accepter** — *où* : (recommandé: r) « t »')?.quote).toBe('(recommandé: r) « t »');
-  });
-
-  it('une marque non fermée ou sans les autres parties : null', () => {
-    expect(optionParts('**Accepter** (recommandé: r — *où* : « t »')).toBeNull();
-    expect(optionParts('**Accepter** (recommandé: r) — *où*')).toBeNull();
-    expect(optionParts('**Accepter** (recommandé: r) « t »')).toBeNull();
-  });
-});
-
 describe('optionLabel (le libellé court d\'un bouton)', () => {
-  it('le gras en tête, pas recommandée', () => {
-    expect(optionLabel('**Dans l\'appli** — on garde la fenêtre')).toEqual({ label: 'Dans l\'appli', recommended: false });
+  it('le gras en tête, sans ses **', () => {
+    expect(optionLabel('**Dans l\'appli** — on garde la fenêtre')).toBe('Dans l\'appli');
   });
 
-  it('Accepter recommandée (« recommandé » ou « recommended »)', () => {
-    expect(optionLabel('**Accepter** (recommandé: r) — *où* : « t »')).toEqual({ label: 'Accepter', recommended: true });
-    expect(optionLabel('**Accept** (recommended: r) — *where* : « t »')).toEqual({ label: 'Accept', recommended: true });
-    expect(optionLabel('**Accepter** (Recommandé) · *où* · « t »')).toEqual({ label: 'Accepter', recommended: true });
-  });
-
-  it('la marque dans le texte cité seulement : pas recommandée', () => {
-    expect(optionLabel('**Accepter** — *où* : « (recommandé: r) »')).toEqual({ label: 'Accepter', recommended: false });
-    expect(optionLabel('**Accepter** — *où* : « a (recommandé: r) b » puis c')).toEqual({ label: 'Accepter', recommended: false });
-    expect(optionLabel('**Accepter** — *où* : « (recommandé: r')).toEqual({ label: 'Accepter', recommended: false });
-    expect(optionLabel('**Accepter** — *où* : « t » (recommandé: r)')).toEqual({ label: 'Accepter', recommended: true });
+  it('seul le libellé : la marque recommandé, le où et le texte cité n\'en font pas partie', () => {
+    expect(optionLabel('**Accepter** (recommandé: r) — *où* : « t »')).toBe('Accepter');
+    expect(optionLabel('**Accept** (recommended: r) — *where* : « t »')).toBe('Accept');
   });
 
   it('sans gras, ou du gras au milieu : rien', () => {
@@ -133,7 +56,7 @@ describe('optionLabel (le libellé court d\'un bouton)', () => {
   it('gras vide ou blancs en trop', () => {
     expect(optionLabel('**** — x')).toBeNull();
     expect(optionLabel('** ** x')).toBeNull();
-    expect(optionLabel('  **  Refuser ** x')).toEqual({ label: 'Refuser', recommended: false });
+    expect(optionLabel('  **  Refuser ** x')).toBe('Refuser');
   });
 
   it('le choix d\'un bouton envoie la ligne entière, gras compris (answerText)', () => {

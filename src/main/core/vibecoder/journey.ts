@@ -353,8 +353,9 @@ const toPr = (number: number, c: Record<string, unknown> | null): VibePr => ({
   body: str(c?.body), state: ['OPEN', 'CLOSED', 'MERGED'].includes(c?.state as string) ? c!.state as VibePr['state'] : null,
 });
 
-// Une liste de gh (déjà lue par prItems : sans numéro écartées) → ses PR, chacune avec sa carte.
-const toItems = (list: GhPrItem[]): VibePrItem[] => list.map((p) => ({ number: p.number, title: p.title, author: p.author, url: p.url, card: prCard(p) }));
+// Une liste de gh (déjà lue par prItems : sans numéro écartées) → ses PR, chacune avec sa carte (sauf une bare : la liste lourde a échoué).
+const toItems = (list: GhPrItem[]): VibePrItem[] =>
+  list.map((p) => ({ number: p.number, title: p.title, author: p.author, url: p.url, ...(p.bare ? {} : { card: prCard(p) }) }));
 
 // Le départ de la dernière course checks ; un checks.json dont le time (le champ du résultat, pas l'heure
 // du fichier) le précède, ou sans time, est retiré des sorties : ignoré partout (I-46). Aucune course

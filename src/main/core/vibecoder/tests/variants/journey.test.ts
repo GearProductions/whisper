@@ -1131,6 +1131,16 @@ describe('rc.10 : GitHub lu par gh, sans agent', () => {
     expect(v.prs && v.prs.mine[0].card).toMatchObject({ head: 'feat/3', ci: 'ko', review: 'changes', conflict: true, draft: false });
     expect(vibeView(input({ flow: 'review', outputs: { 'prs.json': out('[{"number":1}]') } })).prs).toBeNull();
   });
+
+  it('une PR lue avec les champs légers seuls (bare) : dans sa liste, sans carte', () => {
+    const bare: GhPrItem = {
+      number: 5, title: 't', author: 'kb', url: 'u', head: '', draft: false, mergeable: 'UNKNOWN', ci: { state: 'pending', failed: [] },
+      reviews: { decision: null, items: [] }, noCi: true, createdAt: '', updatedAt: '', bare: true,
+    };
+    const v = vibeView(input({ github: { prs: { mine: [], review: [], all: [bare] } } }));
+    expect(v.prs && v.prs.all).toEqual([{ number: 5, title: 't', author: 'kb', url: 'u' }]);
+    expect(v.prs && v.prs.all[0]).not.toHaveProperty('card');
+  });
 });
 
 describe('les actions que l\'appli fait elle-même (F-114)', () => {

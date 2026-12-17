@@ -11,7 +11,7 @@
  *  couleurs de ce thème (WINDOW_COLORS : le fond au chargement et la barre de titre, les seules couleurs hors de
  *  theme.css, qui renvoient à ses variables) et son zoom (setZoomFactor, vibeZoom) ; appelée à la création et après
  *  un réglage. Les raccourcis Ctrl + / Ctrl − / Ctrl 0 : les touches reçues par la fenêtre (before-input-event, lues
- *  par core/appearance zoomMove) changent le palier (nextZoom), le retiennent (vibeZoom) et l'appliquent, une seule
+ *  par core/appearance zoomMove) changent le palier (nextZoom), le retiennent (vibeZoom), l'appliquent et renvoient la vue (les réglages ouverts), une seule
  *  fois : la touche prise (preventDefault) n'arrive pas au menu par défaut d'Electron, dont le zoom n'agit donc pas en
  *  plus (le menu n'est pas touché). Le zoom est reposé à chaque chargement de la page (did-finish-load). Au lancement,
  *  applyAppearance est appelée par app/lifecycle, avant le chargement. Rien de propre à un bureau (I-28).
@@ -21,7 +21,7 @@ import { BrowserWindow, app, nativeTheme } from 'electron';
 import type { NoticeKind, VibeTheme } from 'shared/bridge';
 import { nextZoom, zoomMove } from 'core/appearance';
 import { agentList, vibeTheme, vibeZoom } from 'core/config';
-import { pushAgents, runsTab, selectAgent } from 'app/controllers';
+import { pushAgents, refreshVibe, runsTab, selectAgent } from 'app/controllers';
 import { loadConfig, page, preload, saveConfig } from 'app/settings';
 import { state } from 'app/state';
 
@@ -94,6 +94,7 @@ export function createWindow(focus = true) {
     e.preventDefault();
     saveConfig({ vibeZoom: nextZoom(vibeZoom(loadConfig()), move) });
     applyAppearance();
+    refreshVibe({ now: true });   // la liste Taille du texte des réglages ouverts suit
   });
   conv.loadFile(page('app/panel/conversation.html'));
   conv.once('ready-to-show', () => {

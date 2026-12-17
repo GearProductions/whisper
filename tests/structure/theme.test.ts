@@ -71,6 +71,19 @@ describe('le thème : les deux palettes', () => {
     }
   });
 
+  it('--vc-ink, l’encre des aplats pleins, reste lisible (4,5 : 1) sur l’accent, le micro et le rouge de chaque thème', () => {
+    const lum = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+    for (const palette of [dark, light]) {
+      for (const fill of ['--vc-accent', '--vc-mic', '--vc-ko']) {
+        expect(contrast(palette.get('--vc-ink')!, palette.get(fill)!), fill).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it('le fond clair n’est pas du blanc pur', () => {
     expect(light.get('--vc-bg')).toBeTruthy();
     expect(light.get('--vc-bg')).not.toMatch(/^#f{3}(f{3})?$/i);

@@ -1,7 +1,7 @@
 // Variants de gh (note 0.8.0, « Relire » et l'étape PR de « Créer ») : ce qui
 // est lu de ses réponses ; un échec, ou une réponse illisible : null.
 import { describe, expect, it } from 'vitest';
-import { ciOf, githubReader, PR_LIST_FIELDS, prItems, reviewsOf, type GhRun } from 'technicals/github';
+import { ciOf, githubReader, LIGHT_PR_FIELDS, PR_LIST_FIELDS, prItems, reviewsOf, type GhRun } from 'technicals/github';
 
 const answering = (text: string | null): GhRun => async () => text;
 
@@ -162,6 +162,29 @@ describe('les PR ouvertes', () => {
     expect((await gh.openPrs('-x'))!.review).toEqual([]);
   });
 
+  it('une liste qui échoue avec les champs lourds est redemandée avec les légers et rendue bare ; les autres gardent leurs champs', async () => {
+    const calls: string[][] = [];
+    const run: GhRun = async (args) => {
+      calls.push(args);
+      const fields = args[args.indexOf('--json') + 1];
+      if (args.includes('--limit') && fields !== LIGHT_PR_FIELDS) return null;   // la liste entière, lourde : en échec
+      return JSON.stringify(args.includes('--limit') ? [{ number: 5, title: 't5', author: { login: 'bob' }, url: 'https://x/pull/5' }] : [item(1)]);
+    };
+    const r = await githubReader(run).openPrs();
+    expect(r!.mine).toEqual([read(1)]);
+    expect(r!.review).toEqual([read(1)]);
+    expect(r!.all).toEqual([{ number: 5, title: 't5', head: '', draft: false, mergeable: 'UNKNOWN', ci: { state: 'pending', failed: [] },
+      reviews: { decision: null, items: [] }, noCi: true, author: 'bob', url: 'https://x/pull/5', createdAt: '', updatedAt: '', bare: true }]);
+    expect(calls.filter((a) => a.includes('--limit')).map((a) => a[a.indexOf('--json') + 1]))
+      .toEqual([`${PR_LIST_FIELDS},reviewRequests`, LIGHT_PR_FIELDS]);
+    expect(calls).toHaveLength(4);
+  });
+
+  it('une liste qui échoue aussi avec les champs légers : null', async () => {
+    const run: GhRun = async (args) => (args.includes('--search') ? null : '[]');
+    expect(await githubReader(run).openPrs()).toBeNull();
+  });
+
   it('[] : aucune', async () => {
     expect(await githubReader(answering('[]')).openPrs()).toEqual({ mine: [], review: [], all: [] });
   });
@@ -174,6 +197,12 @@ describe('les PR ouvertes', () => {
 });
 
 describe('une liste de PR lue par prItems', () => {
+  it('une entrée sans numéro entre deux autres ne décale ni auteur, ni adresse, ni dates', () => {
+    const at = (n: number) => ({ number: n, title: `t${n}`, author: { login: `a${n}` }, url: `u${n}`, createdAt: `c${n}`, updatedAt: `m${n}` });
+    expect(prItems([at(1), null, { title: 'x', author: { login: 'zz' } }, at(2)]).map((p) => [p.number, p.author, p.url, p.createdAt, p.updatedAt]))
+      .toEqual([[1, 'a1', 'u1', 'c1', 'm1'], [2, 'a2', 'u2', 'c2', 'm2']]);
+  });
+
   const pr = (o: object = {}) => ({ number: 7, title: 't', author: { login: 'bob' }, url: 'u', headRefName: 'feat/x', isDraft: false, mergeable: 'MERGEABLE',
     reviewDecision: '', latestReviews: [], statusCheckRollup: [], createdAt: 'c', updatedAt: 'm', ...o });
 
