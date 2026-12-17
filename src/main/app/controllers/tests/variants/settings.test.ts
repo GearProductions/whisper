@@ -20,6 +20,7 @@ vi.mock('app/controllers/agents', () => ({ agents: { isAvailable: () => true } }
 vi.mock('app/controllers/dictation', () => ({ forceRestoreSound: call('restoreSound') }));
 vi.mock('app/controllers/speech', () => ({ installPocket: call('installPocket') }));
 vi.mock('app/controllers/vibecoder', () => ({ refreshVibe: call('refreshVibe') }));
+vi.mock('app/windows', () => ({ applyAppearance: call('applyAppearance') }));
 vi.mock('app/controllers/runs', () => ({ skillMd: () => null }));
 vi.mock('technicals/whisper-cli', () => ({ locateWhisper: () => ({ cli: '/w/cli', model: '/w/ggml-base.bin' }) }));
 vi.mock('technicals/editor', () => ({ findEditor: () => ({ name: 'Zed' }) }));
@@ -79,6 +80,21 @@ describe('settingsOp', () => {
     expect(config().agentLang).toBe('en');
     expect(item(view, 'agentLang')?.value).toBe('en');
     expect(fake.calls).toEqual(['refreshVibe {"now":true}']);
+  });
+
+  it.each([
+    ['vibeTheme', 'light', 'light'],
+    ['vibeZoom', '120', 120],
+  ])('%s réglé : écrit, puis appliqué à la fenêtre', async (set, value, written) => {
+    await op({ set, value });
+    expect(config()[set]).toBe(written);
+    expect(fake.calls).toEqual(['applyAppearance', 'refreshVibe {"now":true}']);
+  });
+
+  it('un thème refusé : rien d\'écrit, rien d\'appliqué', async () => {
+    await op({ set: 'vibeTheme', value: 'system' });
+    expect(config().vibeTheme).toBeUndefined();
+    expect(fake.calls).toEqual([]);
   });
 
   it('un volume : écrit', async () => {

@@ -783,17 +783,47 @@ le balisage lisible dans `maquettes/vue-c/`), disposition, couleurs et
 apparence, sur tous les écrans, y compris ceux que la maquette ne montre pas
 (un cas d'invariant validé garde sa carte, seule sa bordure verte le
 distingue). Les couleurs de la maquette, fonds et traits **éclaircis d'un
-demi-cran** : fond `#1c1f25`, en-tête `#21252c`, cartes `#23272f`, bordures
+demi-cran** — c'est le thème **Sombre** : fond `#1c1f25`, en-tête `#21252c`,
+cartes `#23272f`, bordures
 `#343a47` ; texte `#d7dae0`, gris `#a3a9b5` et `#8b919d`, accent bleu
 `#7aa2f7`, vert `#4fbf7a`, ambre `#e8b36a` ; la couleur de l'agent sur son
 robot. Toutes en variables (`src/renderer/core/ui/theme.css` : `--vc-bg`,
 `--vc-side`, `--vc-card`, `--vc-line`, `--vc-text`, `--vc-accent`…), aucune
-couleur en dur ailleurs, sauf la coloration du code. Polices **Inter** et
+couleur en dur ailleurs (la coloration du code et le fond d'un artefact HTML
+passent aussi par le thème ; seuls le fond au chargement et la barre de titre,
+tenus par le principal, ont leur paire de couleurs par thème). Polices **Inter** et
 **JetBrains Mono**, embarquées dans l'appli (`core/ui/fonts/`, licence OFL) :
 même rendu partout, rien chargé du réseau — la page n'autorise que
-`font-src 'self'` (I-7). Sobre et dense : boutons de 22 px de haut, coins peu
-arrondis, bordures fines, ni dégradés ni halos ; le texte garde sa taille
-(12 à 13,5 px). Une action dont l'icône est claire (fermer, ouvrir dans
+`font-src 'self'` (I-7).
+
+**Deux thèmes** (0.16.0) : *Sombre*, par défaut (celui ci-dessus : rien ne change
+pour qui n'y touche pas), et *Clair* (contraste suffisant, un fond qui n'est pas du
+blanc pur). Le thème vient du **seul réglage *Apparence*** (⚙ → *Interface*, § 8) :
+l'appli ne suit jamais le thème clair ou sombre du système (pas de choix *Système*).
+Le principal le pose (`nativeTheme.themeSource` à `dark` ou `light`, jamais
+`system` ; la barre de titre et le fond au chargement suivent) et la page suit
+`prefers-color-scheme` dans `theme.css`. Retenu entre deux lancements (`vibeTheme`).
+Chaque **rôle** garde sa couleur, **constante d'un écran à l'autre** — *important*,
+*secondaire*, *[toi]*, *[agent]*, les états des étapes et des courses — avec,
+dans chaque thème, sa teinte adaptée au fond ; `--vc-wait`, la couleur de « un
+agent t'attend », n'est employée pour rien d'autre. Les titres et rubriques sont
+teintés (la note, les artefacts en Markdown, les écrans), le code en ligne est
+coloré, moins de cadres et plus d'air, une colonne de texte de largeur bornée, un
+interligne confortable ; de **petites animations douces** : le contexte d'une
+question qui se déplie en glissant, une coche qui apparaît quand elle est
+répondue, un léger fondu à l'ouverture d'une vue.
+
+**La taille du texte** (0.16.0) : le **zoom de toute la fenêtre** (texte, boutons
+et icônes grandissent ensemble, comme *Ctrl +* dans un navigateur), par paliers de
+10 %, de **80 % à 150 %**, 100 % par défaut. Un réglage *Taille du texte* (⚙ →
+*Interface*, § 8) et les raccourcis **Ctrl +** et **Ctrl −** (le palier suivant,
+précédent ; *+* demande Maj sur un clavier AZERTY, le pavé numérique compte) et
+**Ctrl 0** (retour à 100 %), reçus par la fenêtre. Retenue entre deux lancements
+(`vibeZoom`) ; le principal l'applique, sans passer par le pont.
+
+Sobre et dense : boutons de 22 px de haut, coins peu
+arrondis, bordures fines, ni dégradés ni halos ; le texte garde sa taille de
+base (12 à 13,5 px à 100 %). Une action dont l'icône est claire (fermer, ouvrir dans
 l'éditeur, GitHub, diff, commenter, valider, à revoir, arrêter, lancer,
 relever, modifier, *Pull*, *Rebase*, *Pousser*) est un bouton-icône : un
 SVG monochrome écrit dans le projet (ni emoji ni caractère Unicode, rendus
@@ -1936,21 +1966,37 @@ créateur ; le relecteur, F-101) :
    fichier a changé sur le disque, *Abandonner* ; grisée (le motif en titre,
    la vue suit le disque) pendant un tour de la conversation et pendant
    toute course de l'agent qui retient (« Une action de l'agent est en
-   cours »). Au-dessus, les questions ouvertes, une carte
-   numérotée par question, avec le badge de son niveau si son titre en porte un
+   cours »). Au-dessus, **le questionnaire allégé** (0.16.0) : les questions
+   ouvertes **toutes à la suite**, l'une sous l'autre, chacune **compacte** (on voit
+   d'un coup d'œil ce qui reste), avec un `.vc-q` et son `data-answered` par
+   question (F-103). Pour chaque question : un **titre court, sur une ligne**, avec
+   le badge de son niveau s'il en porte un
    (`## <n>. [important] …` en accent, `[secondaire]` grisé ; le badge remplace le
    niveau dans le titre affiché, `questions.md` et les réponses envoyées le
    gardent ; sans niveau : pas de badge ; écrit par les skills `note`,
-   `conception` et `vibe`) : ses réponses proposées (une choisie, lisible
+   `conception` et `vibe`) ; son **contexte replié** derrière un bouton *Contexte*
+   (qui se déplie en glissant ; une question sans contexte n'a pas de bouton) ;
+   ses réponses proposées en **boutons courts** de quelques mots, le **texte
+   complet** de la réponse **au survol** (une choisie, lisible
    comme les autres boutons actifs ; un second
-   clic la retire ; une réponse de la vérification de conception, écrite
-   `- **Accepter** — *<rubrique>, <puce>* : « <texte> »` (ou **Refuser**), montre
-   le choix en gras, l'endroit grisé, le texte cité en vert, jamais en HTML ; une
-   autre réponse, comme avant), *Conseille-moi*, *Je te laisse trancher*, une précision
-   libre (micro et pièces jointes, sans *Envoyer* propre : seul *Envoyer les
+   clic la retire ; la marque *recommandé* reste visible sur le bouton ; une
+   réponse proposée sans libellé en gras s'affiche en entier dans son bouton) ; une
+   réponse de la vérification de conception, écrite
+   `- **Accepter** — *<rubrique>, <puce>* : « <texte> »` (ou **Refuser**), a pour
+   libellé le gras (*Accepter*, *Refuser*) ; *Conseille-moi*, *Je te laisse
+   trancher* ; un champ **« Autre »** discret, la précision libre (micro et
+   pièces jointes, sans *Envoyer* propre : seul *Envoyer les
    réponses* envoie ; une liste de pièces jointes pour tout le questionnaire,
-   F-69) ; *Envoyer les réponses* les envoie en une fois, une par question
-   (grisé tant qu'aucune n'a de réponse). Prochaine action : *Rédiger la
+   F-69) ; une **coche** qui apparaît quand la question est répondue. Une **barre
+   d'envoi** porte la progression (« 1 / 2 » : combien de questions sont
+   répondues) et *Envoyer les réponses*, qui les envoie en une fois, une par
+   question (grisé tant qu'aucune n'a de réponse). **Ce qui part ne change pas** :
+   une réponse choisie part avec la **ligne entière** de la réponse proposée, mot
+   pour mot, libellé en gras compris, jamais avec son libellé court seul (Express+
+   reconnaît ainsi la réponse recommandée, et l'appli un « Accepter » : F-103, I-66) ;
+   puis la précision. Le titre court et le libellé court sont **écrits par les
+   agents** (les skills `note`, `conception` et `vibe`), pas coupés par l'écran.
+   Prochaine action : *Rédiger la
    note* (la demande du champ de la conversation), puis *Envoyer les réponses*, puis
    *Vérifier*, puis *Valider la note*. À l'écran, le créateur n'a plus que le
    questionnaire (*Envoyer les réponses*), *Vérifier*, *Valider la note* et la
@@ -2672,6 +2718,12 @@ du champ de la conversation (ci-dessous). La vue montre :
   sous les onglets. L'onglet *Mes PR* reste tel quel (les PR du projet
   affiché, un clic charge la PR dans le dossier de l'agent) : la **vue *Mes PR*
   de l'en-tête** (F-55, F-112) est un autre geste, sur tous les projets ;
+- **des cartes** (0.16.0) pour chaque PR des trois listes : le titre, le numéro,
+  l'auteur, la branche, l'état en couleur — la CI, la revue, le conflit, le
+  brouillon — et l'âge sous ses deux lectures, depuis l'ouverture (« ouverte il y
+  a 3 jours ») et depuis la dernière activité (« mise à jour il y a 2 h ») ; une
+  liste sans ces champs (écrite à la main) garde titre, numéro et auteur. Les
+  gestes ne changent pas ;
 - la PR chargée et ses choix ; *Revenir sur la branche principale* ;
   *Créer une branche* ; *Retirer le worktree* (sur un enfant) ;
   *Actualiser* (`fetch`, F-114 : l'état distant, pour *Pull* et la pastille
@@ -3403,7 +3455,9 @@ absente (S-72).
 - La vue des branches (F-110) : les PR **ouvertes**
   du dépôt, en trois listes — *Mes PR* (`gh pr list --author @me`), *À
   relire* (`--search review-requested:@me`), *Toutes les PR* (sans filtre,
-  `--limit 100`) —, `--json number,title,author,url`, à l'ouverture de la
+  `--limit 100`) —, `--json` avec les **mêmes champs** pour les trois (numéro,
+  titre, auteur, adresse, branche, brouillon, conflit, revue, checks, dates de
+  création et de mise à jour : ceux de *Mes PR*, 0.16.0), à l'ouverture de la
   vue ; une liste qui échoue : pas de réponse pour les trois ;
   l'état de la PR chargée (`gh pr view <n> --json state`), qui l'emporte sur
   sa fiche.
@@ -3714,9 +3768,10 @@ doublons, cas limites, failles, code mort et les lignes « ne doit pas » d'un
 module sont ceux de la revue `ponytail`, qui relit toute la branche juste après (au premier passage ; ensuite, seulement ce qui a changé).
 **Les questions** (`note` et `vibe`, dans `<sorties>/questions.md` ; `forme`, dans
 sa réponse) se comprennent sans connaître le code : une clarté vaut mieux qu'une
-brièveté. Chacune commence par une ou deux phrases de contexte, en langage simple,
-sous le titre et avant les options (le questionnaire les lit comme le texte de la
-question) ; elle reprend les mots de l'utilisateur et dit ce qu'il voit ou fait
+brièveté. Chacune a un titre d'une ligne, puis une ou deux phrases de contexte, en langage simple,
+sous le titre et avant les options (le questionnaire les replie derrière *Contexte*) ;
+chaque option commence par un libellé de quelques mots en gras (le bouton du
+questionnaire), puis la phrase complète (0.16.0) ; elle reprend les mots de l'utilisateur et dit ce qu'il voit ou fait
 (un bouton, une étape, un message) ; un numéro (`I-xx`, `T-xx`), un nom de
 fonction ou de fichier n'est jamais seul, il vient avec ce qu'il désigne ; les
 options se comprennent sans relire le code, la recommandée marquée
@@ -3871,7 +3926,9 @@ n'est écrit. Un réglage écrit refait le relevé de VibeCoder (l'écran et
   *Volume* (`speakVolume`, de 0 à 1).
 - **Interface** : *Langue de l'interface* (`vibeLang`, fr / en : l'écran, F-108) ;
   *Langue de ce qu'écrivent les agents* (`agentLang`, fr / en : le `{{lang}}` des
-  actions, F-108) ; *Taille au-delà de laquelle un artefact est tronqué*
+  actions, F-108) ; *Apparence* (`vibeTheme` : *Sombre*, *Clair*, jamais
+  *Système*) ; *Taille du texte* (`vibeZoom` : 80 % à 150 %, par 10 %), les deux
+  après les langues (F-92) ; *Taille au-delà de laquelle un artefact est tronqué*
   (`artifactTextMax`, en octets, F-95).
 - **Actions** : pour chaque action dont le skill fixe le modèle, son *modèle*
   (jamais Fable ; le conseillé retire le choix) et son *effort* (« effort du
@@ -3918,6 +3975,8 @@ d'effort des boutons d'action sont passés dans cette page.
 | `agentSelected` | `null` | l'agent affiché, retrouvé au lancement (F-80) |
 | `vibeLang` | `fr` | VibeCoder : la langue de l'interface seulement, fr, en (F-108) ; autre valeur → fr |
 | `agentLang` | — | la langue de ce qu'écrivent les agents, le `{{lang}}` des actions : fr, en (F-108) ; absente ou autre valeur → `vibeLang` |
+| `vibeTheme` | `dark` | VibeCoder : l'apparence, `dark` ou `light` (F-92) ; autre valeur (`system` compris) → `dark` |
+| `vibeZoom` | `100` | VibeCoder : la taille du texte, le zoom de la fenêtre en % : 80, 90… 150 (F-92) ; autre valeur → 100 |
 | `actionModels`, `actionEfforts` | `{}` | par id d'action, le modèle et l'effort choisis dans la page (F-99, F-106), pour tous les agents ; une valeur qui n'est pas une chaîne est ignorée, et **Fable jamais**, même écrit à la main (I-36) ; le modèle conseillé ou l'effort `''` retire le choix |
 | `vibeModulesView` | `list` | VibeCoder : la vue de l'étape Modules, `ide` ou `list`, « d'avant » : depuis la 0.16.0 la page ne la lit plus ni ne l'envoie, la valeur reste au relevé et dans le réglage (F-100) ; autre valeur → `list` |
 | `vibeSize` | — | taille de la fenêtre (défaut 1280×820, F-63) |
@@ -4692,7 +4751,13 @@ relire, une PR d'essai sur GitHub)
   agents n'est pas réglée ; le fil et le champ restent en français ; un autre
   agent en VibeCoder aussi en anglais. *Langue de ce qu'écrivent les agents* :
   *Français* : l'écran reste en anglais, les actions partent avec `fr`. *Français*
-  partout : retour.
+  partout : retour. *Apparence* : *Clair* → la fenêtre, sa barre de titre et le
+  fond passent au thème clair aussitôt, lisible (contraste, fond qui n'est pas du
+  blanc pur), les rôles gardent leur couleur ; *Sombre* → retour ; jamais de choix
+  *Système*, le thème du bureau n'y change rien. *Taille du texte* : *120 %* → toute
+  la fenêtre grandit (texte, boutons, icônes), rien ne déborde à 960 × 600 ;
+  Ctrl + → 130 %, Ctrl − → 120 %, Ctrl 0 → 100 % (borné à 80 % et 150 %) ;
+  relancer l'appli : le thème et la taille sont retenus.
 - **S-72** ⚙ → *Actions* : le modèle de *Relire le diff* (opus · élevé) réglé sur
   *sonnet*, son effort sur *moyen* : le bouton dit « sonnet · moyen » ; l'action
   part avec `/vibecoder:relire--sonnet--medium` ;
@@ -4867,9 +4932,12 @@ relire, une PR d'essai sur GitHub)
   un cas lu montre la ligne « → invariant » qu'il garde, un clic va à l'étape
   Note sur cette ligne, mise en évidence (rendu, éditeur, Brut). `ponytail.md`,
   `align.md`, `ci.md` : badges *pour toi* / *pour l'agent*, les lignes `[agent]`
-  grisées, un échec gardant sa marque. Le questionnaire : badges *important* /
-  *secondaire*, réponses en trois parties (le texte cité en couleur), pas
-  d'*Envoyer* dans le champ d'une question, le micro gardé. L'étape Note : le
+  grisées, un échec gardant sa marque. Le questionnaire (allégé, 0.16.0) : un
+  titre d'une ligne et son badge *important* / *secondaire*, le contexte replié
+  derrière *Contexte*, des boutons courts (le texte complet au survol, *recommandé*
+  visible), une coche quand la question est répondue, la progression « 1 / 2 » dans
+  la barre d'envoi ; une réponse choisie part avec sa ligne entière, gras compris ;
+  pas d'*Envoyer* dans le champ « Autre », le micro gardé. L'étape Note : le
   badge `variant` plus clair que `invariant` ; *Vérifier* (neutre), *en cours* /
   *en attente* à côté, et *Valider la note* (ou *Revalider*) après une vérification
   sans rien de bloquant (0.16.0) ; plusieurs messages à l'agent

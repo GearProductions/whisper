@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentView, MyPr, VibeReview, VibeReviews } from 'shared/bridge';
-import type { GhMyPr } from 'technicals/github';
-import { myPrViews, prEvents, prsWaitingCount, readyOf, reviewOf } from 'core/switcher';
+import type { GhMyPr, GhPrItem } from 'technicals/github';
+import { myPrViews, prCard, prEvents, prsWaitingCount, readyOf, reviewOf } from 'core/switcher';
 
 const item = (state: VibeReview['state']): VibeReview => ({ author: 'bob', state, body: '', at: '2026-12-02T10:00:00Z' });
 const rev = (decision: VibeReviews['decision'], ...states: VibeReview['state'][]): VibeReviews => ({ decision, items: states.map(item) });
@@ -114,6 +114,40 @@ describe('prsWaitingCount', () => {
   it('les PR qui t\'attendent seulement', () => {
     expect(prsWaitingCount([mine('r#1', true), mine('r#2', false), mine('r#3', true)])).toBe(2);
     expect(prsWaitingCount([])).toBe(0);
+  });
+});
+
+const listed = (more: Partial<GhPrItem> = {}): GhPrItem => ({
+  ...gh(7), author: 'kb', url: `${page}/pull/7`, createdAt: '2026-12-01T09:00:00Z', updatedAt: '2026-12-03T10:00:00Z', ...more,
+});
+
+describe('prCard : la carte d\'une PR de la vue des branches', () => {
+  it('la branche, le brouillon et les deux dates, tels quels', () => {
+    expect(prCard(listed({ draft: true }))).toEqual({
+      head: 'feat/7', ci: 'ok', review: 'approved', conflict: false, draft: true,
+      createdAt: '2026-12-01T09:00:00Z', updatedAt: '2026-12-03T10:00:00Z',
+    });
+    expect(prCard(listed({ createdAt: '', updatedAt: '' }))).toMatchObject({ createdAt: '', updatedAt: '' });
+  });
+  it('la CI : verte ok, rouge ko, en cours pending, aucun check none', () => {
+    expect(prCard(listed()).ci).toBe('ok');
+    expect(prCard(listed({ ci: ci('ko') })).ci).toBe('ko');
+    expect(prCard(listed({ ci: ci('pending') })).ci).toBe('pending');
+    expect(prCard(listed({ ci: ci('pending'), noCi: true })).ci).toBe('none');
+  });
+  it('la revue : changements demandés, approuvée, commentée, aucune', () => {
+    expect(prCard(listed({ reviews: rev('CHANGES_REQUESTED') })).review).toBe('changes');
+    expect(prCard(listed({ reviews: rev('APPROVED') })).review).toBe('approved');
+    expect(prCard(listed({ reviews: rev(null, 'COMMENTED') })).review).toBe('commented');
+    expect(prCard(listed({ reviews: rev(null) })).review).toBe('none');
+  });
+  it('mergeable CONFLICTING : conflit ; MERGEABLE et UNKNOWN : pas de conflit', () => {
+    expect(prCard(listed({ mergeable: 'CONFLICTING' })).conflict).toBe(true);
+    expect(prCard(listed({ mergeable: 'MERGEABLE' })).conflict).toBe(false);
+    expect(prCard(listed({ mergeable: 'UNKNOWN' })).conflict).toBe(false);
+  });
+  it('rien d\'autre que la carte (ni titre, ni auteur, ni numéro)', () => {
+    expect(Object.keys(prCard(listed())).sort()).toEqual(['ci', 'conflict', 'createdAt', 'draft', 'head', 'review', 'updatedAt']);
   });
 });
 

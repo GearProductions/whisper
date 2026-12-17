@@ -1,9 +1,7 @@
 /** questions-view — les questions ouvertes de l'agent, au-dessus de la note
  *  (Créer) : une carte par question, numérotée, son badge d'importance à côté (q.level : important en
  *  couleur d'accent, secondaire en retrait ; sans niveau, aucun) ; ses réponses proposées en
- *  pastilles (une seule choisie, un second clic la retire ; écrite en trois parties, optionParts : le
- *  choix en tête, en gras, l'endroit en retrait, le texte cité dans sa couleur — sinon comme avant, en
- *  InlineMd, jamais en HTML), « Conseille-moi »,
+ *  pastilles (une seule choisie, un second clic la retire ; en InlineMd, jamais en HTML), « Conseille-moi »,
  *  « Je te laisse trancher », et une précision libre (un PromptField : Joindre et le micro, sans
  *  Envoyer). « Envoyer les
  *  réponses » les envoie en une fois, une par question dans leur ordre (une
@@ -20,7 +18,8 @@
  *  répondue. Une barre d'envoi : la progression (« 1 / 2 ») et Envoyer les réponses. Une .vc-q par question et son
  *  data-answered restent (Express+ les lit, F-103). Ce qui part ne change pas : la ligne entière choisie (answersOf).
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : note-view. */
-import { answersOf, optionParts, type Answer, type Answers, type Strings } from 'core/vibecoder';
+import { useState } from 'react';
+import { answersOf, optionLabel, type Answer, type Answers, type Strings } from 'core/vibecoder';
 import type { VibeLang, VibeQuestion, VibeView } from 'technicals/bridge';
 import { InlineMd } from './markdown-view';
 import type { VibeActs } from './step-views';
@@ -35,8 +34,10 @@ const fr = {
   adviseTitle: 'L\'agent donne son conseil et garde la question',
   decide: 'Je te laisse trancher',
   decideTitle: 'L\'agent choisit, et dit ce qu\'il a choisi',
-  free: 'Une autre réponse, ou une précision…',
-  count: (n: number, of: number) => `${n} / ${of} ${n > 1 ? 'répondues' : 'répondue'}`,
+  free: 'Autre…',
+  recommended: 'recommandé',
+  count: (n: number, of: number) => `${n} / ${of}`,
+  countTitle: 'questions répondues',
   none: 'aucune réponse',
 };
 const S: Record<VibeLang, typeof fr> = {
@@ -48,8 +49,10 @@ const S: Record<VibeLang, typeof fr> = {
     adviseTitle: 'The agent gives its advice and keeps the question',
     decide: 'Your call',
     decideTitle: 'The agent decides, and says what it chose',
-    free: 'Another answer, or a detail…',
-    count: (n, of) => `${n} / ${of} answered`,
+    free: 'Other…',
+    recommended: 'recommended',
+    count: (n, of) => `${n} / ${of}`,
+    countTitle: 'questions answered',
     none: 'no answer',
   },
 };
@@ -72,7 +75,7 @@ export function QuestionsView({ view, t, act, busy, answers, onAnswer, pieces, o
           pieces={{ pieces, onRemove, onAttach, onFiles }} onChange={(a) => onAnswer(q.text, a)} />
       ))}
       <div className="vc-q-send">
-        <span className="vc-q-count" data-all={given === texts.length || undefined}>{s.count(given, texts.length)}</span>
+        <span className="vc-q-count" title={s.countTitle} data-all={given === texts.length || undefined}>{s.count(given, texts.length)}</span>
         <Run a={send && (given ? send : { ...send, disabled: send.disabled || s.none })} busy={busy} tone="accent"
           onRun={() => act.run('answers', { answers: texts })} />
       </div>
@@ -83,20 +86,25 @@ export function QuestionsView({ view, t, act, busy, answers, onAnswer, pieces, o
 type QuestionProps = { q: VibeQuestion; a: Answer | undefined; s: typeof fr; t: Strings; act: VibeActs; pieces: StepPieces; onChange(a: Answer): void };
 
 function Question({ q, a, s, t, act, pieces, onChange }: QuestionProps) {
+  const [open, setOpen] = useState(false);
   const choice = a?.choice ?? null;
   const free = a?.free ?? '';
   const pick = (c: Answer['choice']) => onChange({ choice: c === choice ? null : c, free });
+  const md = (text: string) => <InlineMd text={text} t={t} onOpenLink={act.openLink} />;
   return (
     <div className="vc-q" data-answered={choice !== null || !!free.trim() || undefined}>
       <div className="vc-q-text"><span className="vc-q-n">{q.n}</span>
-        {q.level && <span className="vc-q-level" data-level={q.level}>{t.levels[q.level]}</span>}<span><InlineMd text={q.text} t={t} onOpenLink={act.openLink} /></span></div>
-      <div className="vc-q-options" role="group" aria-label={q.text}>
+        <span className="vc-q-name" title={q.text}>{md(q.title || q.text)}</span>
+        {q.level && <span className="vc-q-level" data-level={q.level}>{t.levels[q.level]}</span>}
+        {q.context && <button type="button" className="vc-q-ctx" aria-expanded={open} onClick={() => setOpen(!open)}>{t.context}</button>}
+        <span className="vc-q-check" aria-hidden="true">✓</span></div>
+      {open && q.context && <div className="vc-q-context"><p>{md(q.context)}</p></div>}
+      <div className="vc-q-options" role="group" aria-label={q.title || q.text}>
         {q.options.map((o, i) => {
-          const md = (text: string) => <InlineMd text={text} t={t} onOpenLink={act.openLink} />;
-          const p = optionParts(o);
+          const l = optionLabel(o);
           return (
-            <button key={i} type="button" className="vc-q-opt" aria-pressed={choice === i} onClick={() => pick(i)}>
-              {p ? <><strong>{md(p.choice)}</strong> <span className="vc-q-where">{md(p.where)}</span> <span className="vc-q-quote">{md(p.quote)}</span></> : md(o)}
+            <button key={i} type="button" className="vc-q-opt" aria-pressed={choice === i} title={l ? o : undefined} onClick={() => pick(i)}>
+              {l ? <><strong>{md(l.label)}</strong>{l.recommended && <span className="vc-q-rec">{s.recommended}</span>}</> : md(o)}
             </button>
           );
         })}

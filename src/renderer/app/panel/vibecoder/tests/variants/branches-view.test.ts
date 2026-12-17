@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 // BranchesView (branches-view.tsx) : les listes à l'ouverture, une PR suivie et chargée, une branche locale, les choix
-// de la PR chargée d'après le relevé, Rester sur la branche, Créer une branche ({ branch, start }), Actualiser.
+// de la PR chargée d'après le relevé, Rester sur la branche, Créer une branche ({ branch, start }), Actualiser ;
+// les cartes des PR (état, âge sous ses deux lectures, sans carte comme avant).
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { t } from 'core/vibecoder';
-import type { VibeAction, VibePr, VibeView } from 'technicals/bridge';
+import type { VibeAction, VibePr, VibePrCard, VibeView } from 'technicals/bridge';
 import { BranchesView } from '../../branches-view';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -168,4 +169,64 @@ it('BranchesView : les intitulés de la vue C — + Agent dans un worktree, Alle
   expect(labels().some((x) => x.startsWith('+ Agent dans un worktree'))).toBe(true);
   button('Aller à l\'agent →').click();
   expect(sets.at(-1)).toEqual({ worktree: true });
+});
+
+// ---- Les cartes des PR ------------------------------------------------------------------------
+const NOW = Date.parse('2026-12-17T12:00:00Z');
+const card = (x: Partial<VibePrCard> = {}): VibePrCard => ({
+  head: 'feat/cartes', ci: 'ok', review: 'approved', conflict: false, draft: false,
+  createdAt: '2026-12-14T12:00:00Z', updatedAt: '2026-12-17T10:00:00Z', ...x,
+});
+const drawCards = (cards: Record<number, VibePrCard | undefined>) => act(() => {
+  const withCard = (n: number) => ({ number: n, title: `PR ${n}`, author: `auteur${n}`, url: '', card: cards[n] });
+  const view = {
+    lang: 'fr', flow: 'create', actions: [a('load-pr'), a('request-review')], loaded: null, worktree: null,
+    repo: { branch: 'feat', base: 'master', changed: 0 },
+    prs: { mine: [withCard(1)], review: [], all: [withCard(1), withCard(2)] }, branches: [],
+  } as unknown as VibeView;
+  const acts = { set: (p: unknown) => sets.push(p), run: async (id: string, x: unknown) => { runs.push([id, x]); return true; }, openLink: () => {} };
+  root.render(createElement(BranchesView, { view, t: t('fr'), act: acts, busy: false }));
+});
+const rows = () => [...page.querySelectorAll<HTMLElement>('.vc-pr-list li')];
+afterEach(() => { vi.useRealTimers(); });
+
+it('BranchesView : une carte — titre, numéro, auteur, branche, CI, revue, conflit, brouillon', async () => {
+  await drawCards({ 1: card({ ci: 'ko', review: 'changes', conflict: true, draft: true }) });
+  const li = rows()[0]!;
+  for (const x of ['#1', 'PR 1', 'auteur1', 'feat/cartes', 'CI rouge', 'Changements demandés', 'Conflit', 'Brouillon']) expect(li.textContent).toContain(x);
+  expect(li.querySelector('[data-state="ko"]')).not.toBeNull();
+  await drawCards({ 1: card({ ci: 'none', review: 'none' }) });
+  expect(rows()[0]!.textContent).not.toContain('CI');   // aucun check : rien
+  expect(rows()[0]!.textContent).not.toContain('Conflit');
+  expect(rows()[0]!.textContent).not.toContain('Brouillon');
+});
+
+it('BranchesView : ouverte il y a… et mise à jour il y a…, d\'après les dates de la carte', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  await drawCards({ 1: card() });
+  expect(rows()[0]!.textContent).toContain('ouverte il y a 3 j');
+  expect(rows()[0]!.textContent).toContain('mise à jour il y a 2 h');
+  await drawCards({ 1: card({ createdAt: '', updatedAt: 'pas une date' }) });
+  expect(rows()[0]!.textContent).not.toContain('ouverte');
+  expect(rows()[0]!.textContent).not.toContain('mise à jour');
+});
+
+it('BranchesView : sans carte, titre, numéro et auteur comme avant', async () => {
+  await drawCards({ 1: undefined });
+  const li = rows()[0]!;
+  expect(li.textContent).toBe('#1PR 1auteur1');
+  expect(li.querySelector('[data-state]')).toBeNull();
+});
+
+it('BranchesView : avec une carte, un clic charge la PR ; Me demander en relecture et la recherche inchangés', async () => {
+  await drawCards({ 1: card(), 2: card({ head: 'feat/deux' }) });
+  button('Toutes les PR').click();
+  await act(async () => {});
+  button('#2').click();
+  expect(runs.at(-1)).toEqual(['load-pr', { direct: true, pr: 2 }]);
+  expect(sets.at(-1)).toEqual({ pr: 2 });
+  await type(page.querySelector('.vc-br-search')!, 'auteur2');
+  expect(rows().length).toBe(1);
+  await type(page.querySelector('.vc-br-search')!, '');
 });

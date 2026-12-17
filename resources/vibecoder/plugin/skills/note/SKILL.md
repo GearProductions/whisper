@@ -23,16 +23,16 @@ allowed-tools: "Read, Glob, Grep, Write, Edit"
 
 ## Questions — never in the note
 
-Anything unclear, contradictory or missing is an open question. Write them all to `<out>/questions.md`, in `lang`, with 2 to 4 short options each when possible:
+Anything unclear, contradictory or missing is an open question. Write them all to `<out>/questions.md`, in `lang`, with 2 to 4 options each when possible:
 
 ```markdown
-## 1. [important] <question>
+## 1. [important] <short title, one line>
 <one or two sentences of context>
-- <option>
-- <option> (recommandé: <reason>)
+- **<label of a few words>** — <the full sentence of the option>
+- **<label of a few words>** — <the full sentence of the option> (recommandé: <reason>)
 ```
 
-After the number, the level: `[important]` (a design decision, a write to disk, a gap that would make the feature useless) or `[secondaire]` (a precision the user accepts or refuses by reading quickly); never none. The screen reads the lines under the title, before the options, as the question's text: put the context there. A clear question beats a short one. The context is plain language: what is going on, what is at stake, why a choice is needed; the user's own words when the question comes from their request, and what they see or do (a button, a step, a message). A number (`I-xx`, `T-xx`), a function or a file never stands alone: it comes with what it is, in plain words. Options must make sense without reading the code; mark the recommended one `(recommandé: <reason>)` (`en`: `(recommended: <reason>)`) with its reason in a few words. Same for the questions in your answer.
+After the number, the level: `[important]` (a design decision, a write to disk, a gap that would make the feature useless) or `[secondaire]` (a precision the user accepts or refuses by reading quickly); never none. The title is one short line (the screen shows it alone, the context folded under it); the context goes on the lines under it, before the options. Each option starts with its label in bold, a few words (the screen's button), then ` — ` and the full sentence (shown on hover): the sentence stands alone, it does not rely on the label. A clear question beats a short one. The context is plain language: what is going on, what is at stake, why a choice is needed; the user's own words when the question comes from their request, and what they see or do (a button, a step, a message). A number (`I-xx`, `T-xx`), a function or a file never stands alone: it comes with what it is, in plain words. Options must make sense without reading the code; mark the recommended one `(recommandé: <reason>)` (`en`: `(recommended: <reason>)`) with its reason in a few words. Same for the questions in your answer.
 
 **A recommendation is earned.** At most one option per question carries the mark, and only if the code, the note or the request justifies it (the reason says which); in doubt (missing information, two options that are worth the same), mark none: the question goes back to the user. Never mark an option that touches a permission, a protected test, wider rights, a spending or something irreversible, nor one that adds what the request did not ask for (a button, a command, a screen, a behaviour — the smaller scope wins: if a question is « add X or not » and X was not asked, the recommendation, if any, is « not »). Do mark the option the code or the note settles: a technical reason you can check (something would break, contradict the note or the code, or do nothing) is a justification, not a doubt. The app may take the marked option for the user without asking, so a mark is a decision.
 

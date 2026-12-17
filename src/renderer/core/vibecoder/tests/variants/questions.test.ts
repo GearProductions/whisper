@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answersOf, answerText, optionParts, plusAnswers } from 'core/vibecoder';
+import { answersOf, answerText, optionLabel, optionParts, plusAnswers } from 'core/vibecoder';
 
 const q = { n: 1, text: 'Quelle taille par défaut ?', options: ['1280 × 820', '1440 × 900'] };
 
@@ -102,6 +102,45 @@ describe('optionParts', () => {
     expect(optionParts('**Accepter** (recommandé: r — *où* : « t »')).toBeNull();
     expect(optionParts('**Accepter** (recommandé: r) — *où*')).toBeNull();
     expect(optionParts('**Accepter** (recommandé: r) « t »')).toBeNull();
+  });
+});
+
+describe('optionLabel (le libellé court d\'un bouton)', () => {
+  it('le gras en tête, pas recommandée', () => {
+    expect(optionLabel('**Dans l\'appli** — on garde la fenêtre')).toEqual({ label: 'Dans l\'appli', recommended: false });
+  });
+
+  it('Accepter recommandée (« recommandé » ou « recommended »)', () => {
+    expect(optionLabel('**Accepter** (recommandé: r) — *où* : « t »')).toEqual({ label: 'Accepter', recommended: true });
+    expect(optionLabel('**Accept** (recommended: r) — *where* : « t »')).toEqual({ label: 'Accept', recommended: true });
+    expect(optionLabel('**Accepter** (Recommandé) · *où* · « t »')).toEqual({ label: 'Accepter', recommended: true });
+  });
+
+  it('la marque dans le texte cité seulement : pas recommandée', () => {
+    expect(optionLabel('**Accepter** — *où* : « (recommandé: r) »')).toEqual({ label: 'Accepter', recommended: false });
+    expect(optionLabel('**Accepter** — *où* : « a (recommandé: r) b » puis c')).toEqual({ label: 'Accepter', recommended: false });
+    expect(optionLabel('**Accepter** — *où* : « (recommandé: r')).toEqual({ label: 'Accepter', recommended: false });
+    expect(optionLabel('**Accepter** — *où* : « t » (recommandé: r)')).toEqual({ label: 'Accepter', recommended: true });
+  });
+
+  it('sans gras, ou du gras au milieu : rien', () => {
+    expect(optionLabel('1280 × 820')).toBeNull();
+    expect(optionLabel('Ici (recommandé: r)')).toBeNull();
+    expect(optionLabel('on garde **ça** tel quel')).toBeNull();
+    expect(optionLabel('')).toBeNull();
+  });
+
+  it('gras vide ou blancs en trop', () => {
+    expect(optionLabel('**** — x')).toBeNull();
+    expect(optionLabel('** ** x')).toBeNull();
+    expect(optionLabel('  **  Refuser ** x')).toEqual({ label: 'Refuser', recommended: false });
+  });
+
+  it('le choix d\'un bouton envoie la ligne entière, gras compris (answerText)', () => {
+    const line = '**Accepter** (recommandé: r) — *où* : « t »';
+    const qq = { n: 1, text: 'Q ?', options: ['**Dans l\'appli** — on garde', line] };
+    expect(answerText(qq, { choice: 1, free: '' }, 'fr')).toBe(line);
+    expect(answerText(qq, { choice: 0, free: 'oui' }, 'fr')).toBe('**Dans l\'appli** — on garde — oui');
   });
 });
 

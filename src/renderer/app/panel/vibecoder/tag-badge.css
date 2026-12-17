@@ -8,7 +8,7 @@
    checks.json) garde sa couleur si elle a la sienne (`.vc-check-mark { color: var(--vc-ko) }`, jamais
    héritée) ; son texte, lui, passe en retrait. */
 .vc-tag-badge { display: inline-block; padding: 0 6px; border-radius: 8px; font: 600 11px/16px var(--vc-sans); white-space: nowrap; }
-.vc-tag-badge[data-tag="toi"] { color: var(--vc-accent); background: var(--vc-active-bg); }
-.vc-tag-badge[data-tag="agent"] { color: var(--vc-muted); background: var(--vc-control); }
+.vc-tag-badge[data-tag="toi"] { color: var(--vc-who-toi); background: var(--vc-who-toi-bg); }
+.vc-tag-badge[data-tag="agent"] { color: var(--vc-who-agent); background: var(--vc-who-agent-bg); }
 [data-tag="agent"]:not(.vc-tag-badge) { color: var(--vc-soft); }
 [data-tag="agent"] [data-tag="toi"]:not(.vc-tag-badge) { color: var(--vc-text); }

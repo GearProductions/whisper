@@ -204,6 +204,8 @@ import type {
   VibeDiffFile, VibeDiffs, VibeDiffStep, VibePrItem, VibeRecipe, VibeRun, VibeStepCheck, VibeStepId, VibeTestFile, VibeView, VibeWorktree,
 } from 'shared/bridge';
 import { readCount as casesRead } from 'shared/test-cases';
+import { prCard } from 'core/switcher';
+import type { GhPrItem } from 'technicals/github';
 import { DIRECT_ACTIONS, DIRECT_ONLY, EFFORT_LEVELS, prNumber, roleDefs, SKILL_MODELS, templateVars, type ActionDef } from './actions';
 import { caseMarkState, caseTarget } from './case-marks';
 import { designState, markState, withdrawn, type Marks } from './marks';
@@ -258,7 +260,7 @@ export type JourneyInput = {
   // absents : null (les fixtures des invariants protégés d'avant la 0.13.0).
   people?: PrPeople | null;
   login?: string | null;
-  github?: { pr?: Record<string, unknown> | null; prs?: { mine: unknown[]; review: unknown[]; all: unknown[] } | false | null; state?: string | null };
+  github?: { pr?: Record<string, unknown> | null; prs?: { mine: GhPrItem[]; review: GhPrItem[]; all: GhPrItem[] } | false | null; state?: string | null };
   // Lus par git (les deux parcours) : les branches locales ; les commits de @{u} et de origin/<base> absents de
   // HEAD. Absents : null (les fixtures des invariants protégés d'avant la 0.12.0).
   branches?: string[] | null;
@@ -351,11 +353,8 @@ const toPr = (number: number, c: Record<string, unknown> | null): VibePr => ({
   body: str(c?.body), state: ['OPEN', 'CLOSED', 'MERGED'].includes(c?.state as string) ? c!.state as VibePr['state'] : null,
 });
 
-// Une liste de gh → ses PR, celles sans numéro écartées.
-const toItems = (list: unknown[]): VibePrItem[] => (list as (Record<string, unknown> | null)[]).flatMap((p) => {
-  const number = prNumber(p?.number);
-  return number ? [{ number, title: str(p!.title), author: str(p!.author), url: str(p!.url) }] : [];
-});
+// Une liste de gh (déjà lue par prItems : sans numéro écartées) → ses PR, chacune avec sa carte.
+const toItems = (list: GhPrItem[]): VibePrItem[] => list.map((p) => ({ number: p.number, title: p.title, author: p.author, url: p.url, card: prCard(p) }));
 
 // Le départ de la dernière course checks ; un checks.json dont le time (le champ du résultat, pas l'heure
 // du fichier) le précède, ou sans time, est retiré des sorties : ignoré partout (I-46). Aucune course

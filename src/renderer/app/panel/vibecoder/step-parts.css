@@ -66,7 +66,7 @@ button.vc-chip:hover { border-color: var(--vc-edge); color: var(--vc-text); }
 .vc-run:disabled { border: 1px dashed var(--vc-line); background: transparent; color: var(--vc-faint); cursor: default; }
 .vc-run[data-tone="ghost"]:disabled { border-color: transparent; }
 .vc-run-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.vc-run-who { padding: 1px 6px; border-radius: 4px; background: var(--vc-hover); color: var(--vc-soft); font: 500 10.5px/1.4 var(--vc-mono); }
+.vc-run-who { padding: 1px 6px; border-radius: 4px; background: var(--vc-who-agent-bg); color: var(--vc-who-agent); font: 500 10.5px/1.4 var(--vc-mono); }
 .vc-run-why { margin-right: 7px; color: var(--vc-faint); font-size: 11.5px; font-weight: 400; }
 .vc-run-why::before { content: "· "; }
 /* Une action que l'appli fait elle-même (F-114) : « via » l'agent en lien discret, le dernier résultat dessous. */
@@ -101,17 +101,17 @@ button.vc-chip:hover { border-color: var(--vc-edge); color: var(--vc-text); }
   line-height: 1.5;
 }
 .vc-invite > div { flex: 1; min-width: 0; }
-.vc-invite b { display: block; margin-bottom: 1px; color: var(--vc-text); font-size: 13px; font-weight: 600; }
+.vc-invite b { display: block; margin-bottom: 1px; color: var(--vc-heading); font-size: 13px; font-weight: 600; }
 
 /* ---- Carte de PR (ses méta alignées sur le titre : --vc-pad + l'icône 16 + l'écart 9) ---- */
 .vc-pr-head { display: flex; align-items: center; gap: 9px; min-height: 26px; padding: 9px 8px 0 var(--vc-pad); }
 .vc-pr-icon { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--vc-accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .vc-pr-number { flex: none; color: var(--vc-muted); font: 600 13px/1.3 var(--vc-mono); }
-.vc-pr-title { flex: 1; min-width: 0; color: var(--vc-text); font-size: 15px; font-weight: 600; line-height: 1.35; }
+.vc-pr-title { flex: 1; min-width: 0; color: var(--vc-title); font-size: 15px; font-weight: 600; line-height: 1.35; }
 .vc-pr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 5px 10px 9px calc(var(--vc-pad) + 25px); color: var(--vc-muted); font-size: 12px; }
 .vc-pr-branches { padding: 1px 6px; border-radius: 4px; border: 1px solid var(--vc-line); background: var(--vc-code); color: var(--vc-soft); font-size: 11.5px; line-height: 1.6; }
 .vc-pr-head:last-child { padding-bottom: 9px; }
-.vc-pr .vc-pr-body { border-top: 1px solid var(--vc-line); }
+.vc-pr .vc-pr-body { border-top: 1px solid var(--vc-sep-soft); }
 
 /* ---- Les actions de l'étape, sur la ligne de son titre (elles passent à la ligne s'il en manque) ---- */
 .vc-step-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; }

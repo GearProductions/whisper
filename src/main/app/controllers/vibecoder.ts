@@ -330,7 +330,7 @@ import { draftText, isVerdict } from 'shared/review';
 import { findEditor } from 'technicals/editor';
 import { directRunner, prCardText, type DirectResult } from 'technicals/direct';
 import { gitReader, gitRun, okRef } from 'technicals/git';
-import { ghRun, githubReader } from 'technicals/github';
+import { ghRun, githubReader, type GhPrItem } from 'technicals/github';
 import { which } from 'technicals/paths';
 import { devState, reloadPages, restartApp } from 'app/dev';
 import { loadConfig, saveConfig, saveVibeStore, updateAgent, vibeActions, vibeOutDir, vibeStore } from 'app/settings';
@@ -409,7 +409,7 @@ const ghCache = new Map<string, { at: number; value: unknown; pending: boolean }
 type GitState = { branches: string[] | null; sync: { behind: number | null; baseAhead: number | null } | null };
 const gitCache = new Map<string, { key: string; at: number; value: GitState | null; pending: boolean }>();  // par agent : branches et sync
 const directs = new Map<string, Record<string, NonNullable<VibeAction['direct']>>>();  // par agent : ses actions directes (F-114)
-const prsFound = new Map<string, { mine: unknown[]; review: unknown[]; all: unknown[] } | false>();   // les PR ouvertes, par agent (la dernière réponse de gh ; false : en échec)
+const prsFound = new Map<string, { mine: GhPrItem[]; review: GhPrItem[]; all: GhPrItem[] } | false>();   // les PR ouvertes, par agent (la dernière réponse de gh ; false : en échec)
 const requests = new Map<string, { text: string; branch?: string; todo?: TodoTarget }>();  // new-request : la demande partie, par agent (en mémoire), puis sa branche ; todo : la cible À faire d'où elle vient (son groupe, ses titres)
 // Créer : la ligne Branche sous chaque titre de la cible ; une cible à numéros (issues GitHub) : « #n → branche » dans le fichier des issues lancées
 const markTarget = (dir: string, t: TodoTarget | undefined, branch: string) => {

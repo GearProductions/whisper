@@ -58,17 +58,93 @@ it('le niveau : important a son badge, secondary le sien, sans niveau rien', asy
   expect(qs[2].querySelector('.vc-q-level')).toBeNull();
 });
 
-it('une réponse en trois parties : ses trois morceaux dans un seul bouton ; une autre : comme avant ; une balise reste du texte', async () => {
+const FULL = '**Garder** (recommandé: plus simple) — *note, § Forme* : « le texte »';
+
+it('le titre seul est visible ; son contexte se montre au clic de Contexte, et se replie', async () => {
+  await render(withQuestions([{ n: 1, text: 'Titre — long contexte', title: 'Titre', context: 'Le contexte `x`', options: [] }]));
+  const q = page.querySelector('.vc-q')!;
+  expect(q.querySelector('.vc-q-text')?.textContent).toContain('Titre');
+  expect(q.textContent).not.toContain('Le contexte');
+  const button = q.querySelector<HTMLElement>('.vc-q-ctx')!;
+  expect(button.textContent).toBe(t('fr').context);
+  await act(async () => button.click());
+  expect(q.querySelector('.vc-q-context')?.textContent).toBe('Le contexte x');
+  expect(q.querySelector('.vc-q-context code')?.textContent).toBe('x');
+  await act(async () => button.click());
+  expect(q.querySelector('.vc-q-context')).toBeNull();
+});
+
+it('sans contexte : pas de bouton Contexte ; un titre vide : le texte de la question', async () => {
+  await render(withQuestions([{ n: 1, text: 'Q seule ?', title: '', options: [] }, { n: 2, text: 'Q2 ?', title: 'T2', options: [] }]));
+  expect(page.querySelector('.vc-q-ctx')).toBeNull();
+  const [a, b] = page.querySelectorAll('.vc-q-text');
+  expect(a.textContent).toContain('Q seule ?');
+  expect(b.textContent).toContain('T2');
+  expect(b.textContent).not.toContain('Q2 ?');
+});
+
+it('un bouton par réponse : son libellé et la marque recommandé, la réponse entière au survol ; sans libellé : la réponse entière', async () => {
+  await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Jeter** — *note* : « autre »', 'oui `x`'] }]));
+  const [rec, plain, none] = page.querySelectorAll<HTMLElement>('.vc-q-opt');
+  expect(rec.querySelector('strong')?.textContent).toBe('Garder');
+  expect(rec.querySelector('.vc-q-rec')?.textContent).toBe('recommandé');
+  expect(rec.getAttribute('title')).toBe(FULL);
+  expect(rec.textContent).not.toContain('plus simple');
+  expect(rec.textContent).not.toContain('le texte');
+  expect(plain.querySelector('.vc-q-rec')).toBeNull();
+  expect(plain.textContent).toBe('Jeter');
+  expect(none.textContent).toBe('oui x');
+  expect(none.querySelector('code')?.textContent).toBe('x');
+});
+
+it('un libellé reste du texte (jamais de HTML)', async () => {
+  await render(withQuestions([{ n: 1, text: 'Q ?', options: ['**<b>A</b>** — *b* : « c »'] }]));
+  const opt = page.querySelector('.vc-q-opt')!;
+  expect(opt.querySelector('b')).toBeNull();
+  expect(opt.textContent).toContain('<b>A</b>');
+});
+
+it('un bouton choisi puis Envoyer : la ligne entière part, gras compris ; une précision de « Autre » suit (« — »)', async () => {
   const calls: string[] = [];
-  await render(withQuestions([{ n: 1, text: 'Q ?', options: ['**Garder** — *note, § Forme* : « le texte »', 'oui `x`', '**A** *b* <b>c</b>'] }]), calls);
-  const [three, plain, tag] = page.querySelectorAll<HTMLElement>('.vc-q-opt');
-  expect(three.querySelector('strong')?.textContent).toBe('Garder');
-  expect(three.querySelector('.vc-q-where')?.textContent).toBe('note, § Forme');
-  expect(three.querySelector('.vc-q-quote')?.textContent).toBe('« le texte »');
-  expect(plain.querySelector('.vc-q-where')).toBeNull();
-  expect(plain.querySelector('code')?.textContent).toBe('x');
-  expect(tag.querySelector('b')).toBeNull();
-  expect(tag.textContent).toContain('<b>c</b>');
+  const act2 = { run: (id: string, x?: unknown) => calls.push(`run:${id}:${JSON.stringify(x)}`), openLink() {} } as unknown as VibeActs;
+  const questions = [{ n: 1, text: 'Q ?', options: [FULL] }, { n: 2, text: 'R ?', options: ['x'] }];
+  await act(async () => {
+    root.render(createElement(Mic.Provider, { value: { phase: 'idle', down() {}, up() {} } },
+      createElement(QuestionsView, {
+        view: withQuestions(questions), t: t('fr'), act: act2, busy: false, pieces: [], onRemove() {}, onAttach() {}, onFiles() {},
+        answers: { 'Q ?': { choice: 0, free: 'mais vite' }, 'R ?': { choice: 'decide', free: '' } }, onAnswer() {},
+      })));
+  });
+  await act(async () => page.querySelector<HTMLElement>('.vc-q-send button')!.click());
+  expect(calls).toEqual([`run:answers:${JSON.stringify({ answers: [`${FULL} — mais vite`, 'Je te laisse trancher.'] })}`]);
+});
+
+it('un clic sur un bouton répond avec son rang ; Autre est le champ libre', async () => {
+  const got: unknown[] = [];
+  const act2 = { run() {}, openLink() {} } as unknown as VibeActs;
+  await act(async () => {
+    root.render(createElement(Mic.Provider, { value: { phase: 'idle', down() {}, up() {} } },
+      createElement(QuestionsView, {
+        view: withQuestions([{ n: 1, text: 'Q ?', options: [FULL] }]), t: t('fr'), act: act2, busy: false, pieces: [], onRemove() {}, onAttach() {}, onFiles() {},
+        answers: {}, onAnswer: (q: string, a: unknown) => got.push([q, a]),
+      })));
+  });
+  await act(async () => page.querySelector<HTMLElement>('.vc-q-opt')!.click());
+  expect(got).toEqual([['Q ?', { choice: 0, free: '' }]]);
+  expect(page.querySelector('.vc-q-free textarea')?.getAttribute('placeholder')).toBe('Autre…');
+});
+
+it('la progression « 1 / 2 » ; une .vc-q par question et son data-answered', async () => {
+  const act2 = { run() {}, openLink() {} } as unknown as VibeActs;
+  await act(async () => {
+    root.render(createElement(Mic.Provider, { value: { phase: 'idle', down() {}, up() {} } },
+      createElement(QuestionsView, {
+        view, t: t('fr'), act: act2, busy: false, pieces: [], onRemove() {}, onAttach() {}, onFiles() {}, answers, onAnswer() {},
+      })));
+  });
+  expect(page.querySelector('.vc-q-count')?.textContent).toBe('1 / 2');
+  const qs = [...page.querySelectorAll<HTMLElement>('.vc-q')];
+  expect(qs.map((q) => q.dataset.answered)).toEqual(['true', undefined]);
 });
 
 it('le champ d\'une question : le micro, pas d\'Envoyer ; Envoyer les réponses en bas', async () => {

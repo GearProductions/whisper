@@ -13,7 +13,7 @@
  *  avant ready, servi à ready (resolveArtifact). Lancée depuis les sources :
  *  ce qui est reconstruit dans out/ est suivi (app/dev), le relevé de
  *  VibeCoder le montre.
- *  La fenêtre classique est créée au lancement (createWindow) ; ensureModel
+ *  La fenêtre classique est créée au lancement (createWindow, puis applyAppearance : thème et zoom du réglage) ; ensureModel
  *  part après son chargement (le message en tête de la fenêtre).
  *  Le socket (la porte de l'écran, controllers/socket) s'ouvre à ready, avant
  *  la fenêtre et sans l'attendre, sur commandFromSocket ; fermé, live.json
@@ -39,7 +39,7 @@ import { startDev } from 'app/dev';
 import { registerIpc } from 'app/ipc';
 import { ensureVibeFiles, loadConfig } from 'app/settings';
 import { state } from 'app/state';
-import { createWindow, openConversation } from 'app/windows';
+import { applyAppearance, createWindow, openConversation } from 'app/windows';
 
 // Seule permission accordée : le micro, pour nos propres pages.
 function setupPermissions(ses: Electron.Session) {
@@ -63,6 +63,7 @@ export function start() {
     // Le socket : mes boutons passent par lui ; un échec est journalisé, l'appli reste ouverte (openSocket ne rejette pas).
     void openSocket(commandFromSocket);
     createWindow();
+    applyAppearance();   // le thème natif avant que la page ne se charge ; la fenêtre naît déjà aux couleurs du thème
     ensureFolderColors();
     // L'agent affiché la dernière fois, sinon le premier ; aucun agent : l'accueil.
     const cfg = loadConfig();

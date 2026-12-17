@@ -22,7 +22,7 @@
   align-items: center;
   gap: 10px;
   padding: 7px 10px 7px 14px;
-  border-bottom: 1px solid var(--vc-line);
+  border-bottom: 1px solid var(--vc-sep-soft);
   background: var(--vc-ok-bg);
   color: var(--vc-soft);
   font-size: 12.5px;
@@ -98,15 +98,15 @@
   background: var(--vc-ok-bg);
 }
 .vc-note-editor .cm-line.vc-focus, .vc-md [data-focus] { box-shadow: inset 3px 0 var(--vc-accent); background: var(--vc-active-bg); }
-.vc-note-editor :is(.cm-md-h1, .cm-md-h2, .cm-md-h3, .cm-md-h4, .cm-md-h5, .cm-md-h6) { padding-top: 10px; padding-bottom: 4px; color: var(--vc-text); font-weight: 600; line-height: 1.3; }
+.vc-note-editor :is(.cm-md-h1, .cm-md-h2, .cm-md-h3, .cm-md-h4, .cm-md-h5, .cm-md-h6) { padding-top: 10px; padding-bottom: 4px; color: var(--vc-heading); font-weight: 600; line-height: 1.3; }
 .vc-note-editor .cm-content > .cm-line:first-child { padding-top: 0; } /* pas d'espace au-dessus de la note, comme le rendu */
+.vc-note-editor :is(.cm-md-h1, .cm-md-h2) { color: var(--vc-title); }
 .vc-note-editor .cm-md-h1 { font-size: 18px; }
-.vc-note-editor .cm-md-h2 { border-bottom: 1px solid var(--vc-line); font-size: 15.5px; }
+.vc-note-editor .cm-md-h2 { border-bottom: 1px solid var(--vc-sep-soft); font-size: 15.5px; }
 .vc-note-editor .cm-md-h3 { font-size: 14.5px; }
-.vc-note-editor :is(.cm-md-h4, .cm-md-h5, .cm-md-h6) { color: var(--vc-soft); }
 .vc-note-editor .cm-md-strong { color: var(--vc-text); font-weight: 600; }
 .vc-note-editor .cm-md-em { font-style: italic; }
-.vc-note-editor .cm-md-code { padding: 1px 5px; border-radius: 4px; background: var(--vc-deep); color: var(--vc-text); font: 12.5px/1.5 var(--vc-mono); }
+.vc-note-editor .cm-md-code { padding: 1px 5px; border-radius: 4px; background: var(--vc-inline-code-bg); color: var(--vc-inline-code); font: 12.5px/1.5 var(--vc-mono); }
 .vc-note-editor .cm-md-codeblock { background: var(--vc-deep); color: var(--vc-text); font: 12.5px/1.5 var(--vc-mono); }
 .vc-note-editor .cm-md-link { color: var(--vc-accent); text-decoration: underline; text-underline-offset: 2px; }
 .vc-note-editor .cm-md-badges .cm-gutterElement { padding-left: 8px; }

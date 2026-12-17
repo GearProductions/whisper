@@ -17,10 +17,20 @@ export type ZoomInput = { type: string; key: string; code: string; control: bool
 
 export const ZOOMS: readonly number[] = [80, 90, 100, 110, 120, 130, 140, 150];
 
-export function nextZoom(_zoom: number, _move: ZoomMove): number {
-  throw new Error('not implemented');
+export function nextZoom(zoom: number, move: ZoomMove): number {
+  if (move === 'reset') return 100;
+  // Le palier le plus proche (le plus bas à égalité), puis un cran, borné aux deux bouts.
+  let at = 0;
+  ZOOMS.forEach((z, i) => { if (Math.abs(z - zoom) < Math.abs(ZOOMS[at] - zoom)) at = i; });
+  return ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, at + (move === 'in' ? 1 : -1)))];
 }
 
-export function zoomMove(_input: ZoomInput): ZoomMove | null {
-  throw new Error('not implemented');
+// Le clavier AZERTY : + demande Maj (key '+', code 'Equal'), − est sur Digit6 (key '-'), 0 est « à » (code Digit0) :
+// on lit key pour les signes, code pour le zéro et le pavé.
+export function zoomMove(input: ZoomInput): ZoomMove | null {
+  if (input.type !== 'keyDown' || !input.control || input.alt) return null;
+  if (input.key === '+' || input.key === '=' || input.code === 'NumpadAdd') return 'in';
+  if (input.key === '-' || input.code === 'Minus' || input.code === 'NumpadSubtract') return 'out';
+  if (input.code === 'Digit0' || input.code === 'Numpad0') return 'reset';
+  return null;
 }

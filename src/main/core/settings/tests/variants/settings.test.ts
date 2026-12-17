@@ -21,7 +21,7 @@ describe('settingsView', () => {
     expect(keys()).toEqual([
       'whisperModel', 'lang', 'vocabulary', 'mic', 'sound', 'muteOthers', 'discordMute', 'restoreSound',
       'installTts', 'speakLang', 'speakVoice:fr', 'speakVoice:en', 'speakVolume',
-      'vibeLang', 'agentLang', 'artifactTextMax',
+      'vibeLang', 'agentLang', 'vibeTheme', 'vibeZoom', 'artifactTextMax',
       'model:forme', 'effort:forme',
       'agentFound', 'agentCommand', 'editor', 'editorCommand', 'terminalCommand', 'vibeCommandPrefix', 'outsideAgents', 'instructions', 'journal', 'vibeDir',
       'whisperDir', 'configFile', 'version', 'releases', 'quit',
@@ -65,6 +65,28 @@ describe('settingsView', () => {
     const lang = (c: ReturnType<typeof cfg>) => items(c).filter((i) => i.kind === 'choice' && /Lang$/.test(i.key)).map((i) => 'value' in i && i.value);
     expect(lang(cfg({ vibeLang: 'en' }))).toEqual(['auto', 'en', 'en']);
     expect(lang(cfg({ vibeLang: 'en', agentLang: 'fr' }))).toEqual(['auto', 'en', 'fr']);
+  });
+
+  it('Interface : Apparence (Sombre, Clair, jamais Système) et Taille du texte (8 paliers), après les langues', () => {
+    const find = (c: ReturnType<typeof cfg>, key: string) => items(c).find((i) => 'key' in i && i.key === key);
+    expect(find(cfg(), 'vibeTheme')).toEqual({ kind: 'choice', key: 'vibeTheme', value: 'dark', choices: [['dark', 'Sombre'], ['light', 'Clair']] });
+    const zoom = find(cfg(), 'vibeZoom');
+    expect(zoom).toMatchObject({ kind: 'choice', value: '100' });
+    expect(zoom && 'choices' in zoom && zoom.choices).toEqual(
+      [80, 90, 100, 110, 120, 130, 140, 150].map((z) => [String(z), `${z} %`]));
+    // La valeur montrée est celle que la lecture garde, en chaîne.
+    expect(find(cfg({ vibeTheme: 'light', vibeZoom: 120 }), 'vibeTheme')).toMatchObject({ value: 'light' });
+    expect(find(cfg({ vibeTheme: 'light', vibeZoom: 120 }), 'vibeZoom')).toMatchObject({ value: '120' });
+    expect(find(cfg({ vibeTheme: 'system', vibeZoom: 105 }), 'vibeTheme')).toMatchObject({ value: 'dark' });
+    expect(find(cfg({ vibeTheme: 'system', vibeZoom: 105 }), 'vibeZoom')).toMatchObject({ value: '100' });
+  });
+
+  it('Interface : les libellés suivent vibeLang', () => {
+    expect(items(cfg({ vibeLang: 'en' })).find((i) => 'key' in i && i.key === 'vibeTheme')).toMatchObject({ choices: [['dark', 'Dark'], ['light', 'Light']] });
+    expect(items(cfg({ vibeLang: 'fr' })).find((i) => 'key' in i && i.key === 'vibeTheme')).toMatchObject({ choices: [['dark', 'Sombre'], ['light', 'Clair']] });
+    // « 120 % » : même libellé dans les deux langues.
+    const zoom = items(cfg({ vibeLang: 'en' })).find((i) => 'key' in i && i.key === 'vibeZoom');
+    expect(zoom && 'choices' in zoom && zoom.choices[4]).toEqual(['120', '120 %']);
   });
 
   it('la langue du texte : ses libellés dans la langue de l’interface', () => {
@@ -123,6 +145,17 @@ describe('settingsPatch', () => {
     expect(p('agentCommand', 42)).toBeNull();
     expect(p('outsideAgents', 'true')).toBeNull();
     expect(p('outsideAgents', 1)).toBeNull();
+  });
+
+  it('Apparence et Taille du texte : le thème en chaîne, le zoom écrit en nombre', () => {
+    expect(p('vibeTheme', 'light')).toEqual({ vibeTheme: 'light' });
+    expect(p('vibeTheme', 'dark', cfg({ vibeTheme: 'light' }))).toEqual({ vibeTheme: 'dark' });
+    expect(p('vibeZoom', '120')).toEqual({ vibeZoom: 120 });
+    expect(p('vibeZoom', '80')).toEqual({ vibeZoom: 80 });
+    expect(p('vibeZoom', '150')).toEqual({ vibeZoom: 150 });
+    // Jamais Système, jamais hors paliers, jamais un nombre au lieu d'une chaîne.
+    for (const v of ['system', 'Light', '', 0, null, true]) expect(p('vibeTheme', v)).toBeNull();
+    for (const v of ['105', '200', '70', '120.5', '', ' 120', 'abc', 120, 100, null, true]) expect(p('vibeZoom', v)).toBeNull();
   });
 
   it('une clé non montrée, une info, une commande, une coupure sans coupures : rien', () => {

@@ -50,8 +50,11 @@ export function optionParts(option: string): { choice: string; where: string; qu
   return m && { choice: m[2] ? `${m[1].trim()} ${m[2]}` : m[1].trim(), where: m[3].trim(), quote: m[4] };
 }
 
-export function optionLabel(_option: string): { label: string; recommended: boolean } | null {
-  throw new Error('not implemented');
+// Le libellé court d'un bouton : le gras en tête (sans ses **) ; recommandée comme parseQuestions (main ne s'importe
+// pas ici) : « (recommandé » ou « (recommended » hors du texte cité « … ».
+export function optionLabel(option: string): { label: string; recommended: boolean } | null {
+  const m = /^\*\*([^*]*[^*\s][^*]*)\*\*/.exec(option.trim());
+  return m && { label: m[1].trim(), recommended: /\((?:recommandé|recommended)/i.test(option.replace(/«[^»]*(?:»|$)/g, '')) };
 }
 
 export function plusAnswers(questions: VibeQuestion[], answers: Answers, lang: VibeLang, markLang: VibeLang = lang): string[] | null {

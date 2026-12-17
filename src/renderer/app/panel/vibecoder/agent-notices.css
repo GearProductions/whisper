@@ -23,7 +23,7 @@
 }
 .vc-agent:hover { background: var(--vc-hover); }
 .vc-agent[aria-pressed="true"] { padding: 0 12px 0 6px; border-color: var(--vc-active-edge); background: var(--vc-active-bg); }
-.vc-agent-robot { position: relative; display: flex; color: color-mix(in srgb, var(--vc-agent, var(--vc-idle)) 65%, #fff); }
+.vc-agent-robot { position: relative; display: flex; color: color-mix(in srgb, var(--vc-agent, var(--vc-idle)) 65%, var(--vc-mix-lift)); }
 .vc-agent .vc-robot { width: 20px; height: 20px; }
 .vc-agent[data-child] .vc-robot { width: 16px; height: 16px; }
 .vc-agent[data-activity="working"] .vc-agent-robot { animation: vc-agent-blink 0.8s ease-in-out infinite alternate; }

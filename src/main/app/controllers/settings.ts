@@ -25,6 +25,7 @@ import {
   agentInstructions, configFile, ensureVibeFiles, instructionsFile, journalFile, loadConfig, ownWhisperDir, saveConfig, vibeActions, vibeDir, whisperDirs,
 } from 'app/settings';
 import { state } from 'app/state';
+import { applyAppearance } from 'app/windows';
 import { agents } from './agents';
 import { forceRestoreSound } from './dictation';
 import { skillMd } from './runs';
@@ -78,7 +79,7 @@ export async function settingsOp(op: unknown): Promise<SettingsView> {
   const o = (op && typeof op === 'object' ? op : {}) as { set?: unknown; value?: unknown; run?: unknown };
   if ('set' in o) {
     const patch = settingsPatch(o.set, o.value, loadConfig(), facts());
-    if (patch) { saveConfig(patch); if ('outsideAgents' in patch) writeLive(loadConfig()); refreshVibe({ now: true }); }
+    if (patch) { saveConfig(patch); if ('outsideAgents' in patch) writeLive(loadConfig()); if ('vibeTheme' in patch || 'vibeZoom' in patch) applyAppearance(); refreshVibe({ now: true }); }
   } else if (isSettingsCommand(o.run)) {
     const run = o.run;
     const active = settingsView(loadConfig(), facts()).categories.some((c) => c.items.some((i) => i.kind === 'run' && i.key === run && !i.disabled));

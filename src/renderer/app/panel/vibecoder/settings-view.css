@@ -12,7 +12,7 @@
 .vc-set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; border-bottom: 1px solid var(--vc-sep-soft); }
 .vc-set-row > span:first-child { flex: 1; min-width: 0; }
 .vc-set-info { color: var(--vc-soft); font-family: var(--vc-mono); font-size: 12px; }
-.vc-set :is(input:not([type=checkbox]), select) { box-sizing: border-box; width: 260px; max-width: 50%; height: 32px; padding: 0 10px; border: 1px solid var(--vc-line); border-radius: 8px; outline: none; background: var(--vc-bg); color: var(--vc-text); color-scheme: dark; font: 12px var(--vc-sans); }
+.vc-set :is(input:not([type=checkbox]), select) { box-sizing: border-box; width: 260px; max-width: 50%; height: 32px; padding: 0 10px; border: 1px solid var(--vc-line); border-radius: 8px; outline: none; background: var(--vc-bg); color: var(--vc-text); font: 12px var(--vc-sans); }
 .vc-set :is(input, select):focus-visible { border-color: var(--vc-active-edge); }
 .vc-set input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--vc-accent); }
 .vc-set-run { display: block; height: 32px; margin: 8px 0; padding: 0 12px; border: 1px solid var(--vc-line); border-radius: 8px; background: transparent; color: var(--vc-text); font: 13px var(--vc-sans); cursor: pointer; }

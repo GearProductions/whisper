@@ -13,12 +13,12 @@ export class FakeWin {
   visible = false;
   webContents = {
     send: (ch: string, payload?: unknown) => { this.sent.push([ch, payload]); },
-    on: () => {}, once: () => {}, setWindowOpenHandler: () => {},
+    on: () => {}, once: () => {}, setWindowOpenHandler: () => {}, setZoomFactor: () => {},
   };
   on(ev: string, fn: Handler) { this.handlers.set(ev, [...(this.handlers.get(ev) || []), fn]); return this; }
   once(ev: string, fn: Handler) { return this.on(ev, fn); }
   emit(ev: string) { for (const fn of this.handlers.get(ev) || []) fn(); }
-  loadFile() {} setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {} setResizable() {} setBounds() {}
+  loadFile() {} setBackgroundColor() {} setTitleBarOverlay() {} setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {} setResizable() {} setBounds() {}
   getBounds() { return { x: 500, y: 500, width: 64, height: 64 }; }
   isVisible() { return this.visible; } isDestroyed() { return false; } isMinimized() { return false; }
   isFocused() { return this.visible; }
@@ -72,7 +72,7 @@ export function fakeElectron(extra: { app?: object } & Record<string, unknown> =
     Menu: { buildFromTemplate: () => ({ popup: () => {} }), setApplicationMenu: () => {} },
     Notification: class { static isSupported() { return false; } on() {} show() {} },
     shell: { openPath: async () => '', openExternal: async () => {}, showItemInFolder: () => {} },
-    clipboard: {}, nativeImage: {},
+    clipboard: {}, nativeImage: {}, nativeTheme: { themeSource: 'system' },
     ...rest,
   };
   current.resets.push(() => {

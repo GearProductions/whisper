@@ -64,6 +64,7 @@ export function prEvents(before: MyPr[], after: MyPr[], known: string[]): MyPr[]
 
 export const prsWaitingCount = (list: MyPr[]): number => list.filter((p) => p.waiting).length;
 
-export function prCard(_pr: GhPrItem): VibePrCard {
-  throw new Error('not implemented');
-}
+export const prCard = (pr: GhPrItem): VibePrCard => ({
+  head: pr.head, ci: pr.noCi ? 'none' : pr.ci.state, review: reviewOf(pr.reviews), conflict: pr.mergeable === 'CONFLICTING',
+  draft: pr.draft, createdAt: pr.createdAt, updatedAt: pr.updatedAt,
+});

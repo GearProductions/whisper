@@ -63,8 +63,13 @@ export const PR_LIST_FIELDS = 'number,title,author,url,headRefName,isDraft,merge
 
 // Une liste de `gh pr list` (les champs de PR_LIST_FIELDS) → ses PR, comme myPrs : une entrée sans numéro écartée,
 // ci par ciOf, reviews par reviewsOf (reviewDecision, latestReviews), mergeable, isDraft, noCi sans aucun check.
-export function prItems(_list: unknown[]): GhPrItem[] {
-  throw new Error('not implemented');
+export function prItems(list: unknown[]): GhPrItem[] {
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const kept = list.filter(hasNumber);
+  return myPrOf(kept).map((p, i) => ({
+    ...p, author: str((kept[i].author as { login?: unknown } | null)?.login), url: str(kept[i].url),
+    createdAt: str(kept[i].createdAt), updatedAt: str(kept[i].updatedAt),
+  }));
 }
 
 // Une issue ouverte de `gh issue list` (openIssues) : son numéro, son titre, son texte (Markdown, tel quel).
@@ -137,6 +142,14 @@ export function ghRun(dir: string, prefix: string[]): GhRun {
 
 const parse = (text: string | null): unknown => { try { return text === null ? null : JSON.parse(text); } catch { return null; } };
 const okNumber = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0;
+const hasNumber = (p: unknown): p is Record<string, unknown> => !!p && typeof p === 'object' && okNumber((p as Record<string, unknown>).number);
+// Les entrées d'une liste de `gh pr list` avec un numéro, lues en GhMyPr (myPrs et prItems).
+const myPrOf = (l: unknown[]): GhMyPr[] => l.filter(hasNumber).map((p) => ({
+  number: p.number as number, title: String(p.title ?? ''), head: String(p.headRefName ?? ''), draft: p.isDraft === true,
+  mergeable: p.mergeable === 'MERGEABLE' || p.mergeable === 'CONFLICTING' ? p.mergeable : 'UNKNOWN',
+  ci: ciOf(p.statusCheckRollup), reviews: reviewsOf({ reviewDecision: p.reviewDecision, reviews: p.latestReviews }),
+  ...(Array.isArray(p.statusCheckRollup) && p.statusCheckRollup.length ? {} : { noCi: true as const }),
+}));
 // Un identifiant GitHub : lettres, chiffres, tirets, 39 au plus, sans tiret en tête.
 export const okLogin = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(s);
 
@@ -154,27 +167,27 @@ export function githubReader(run: GhRun) {
         ...(typeof p.headRefOid === 'string' && /^[0-9a-f]{40,64}$/.test(p.headRefOid) ? { headOid: p.headRefOid } : {}),
       } : null;
     },
-    // Les PR ouvertes du dépôt, en trois listes (gh pr list --author @me ; à relire ; sans filtre, --limit 100) ; une
-    // qui échoue → null. À relire : celles de --search review-requested:@me (l'index de recherche de GitHub, en retard
-    // de quelques minutes, mais qui voit les demandes faites à une équipe) plus celles de la liste entière dont les
-    // demandes de relecture (reviewRequests, lues directement, à jour) nomment mon identifiant (login, lu par l'appelant
-    // avec login() : openPrs ne lance que gh pr list) ; sans login, la recherche seule.
-    async openPrs(login: string | null = null): Promise<{ mine: unknown[]; review: unknown[]; all: unknown[] } | null> {
-      const list = async (filter: string[], fields = 'number,title,author,url') => {
+    // Les PR ouvertes du dépôt, en trois listes (gh pr list --author @me ; à relire ; sans filtre, --limit 100), les
+    // mêmes champs (PR_LIST_FIELDS, plus reviewRequests pour la dernière), chacune lue par prItems ; une qui échoue →
+    // null. À relire : celles de --search review-requested:@me (l'index de recherche de GitHub, en retard de quelques
+    // minutes, mais qui voit les demandes faites à une équipe) plus celles de la liste entière dont les demandes de
+    // relecture (reviewRequests, lues directement, à jour) nomment mon identifiant (login, lu par l'appelant avec
+    // login() : openPrs ne lance que gh pr list) ; sans login, la recherche seule.
+    async openPrs(login: string | null = null): Promise<{ mine: GhPrItem[]; review: GhPrItem[]; all: GhPrItem[] } | null> {
+      const list = async (filter: string[], fields = PR_LIST_FIELDS) => {
         const l = parse(await run(['pr', 'list', ...filter, '--json', fields]));
         return Array.isArray(l) ? l : null;
       };
       const [mine, searched, full] = await Promise.all([
         list(['--author', '@me']), list(['--search', 'review-requested:@me']),
-        list(['--limit', '100'], 'number,title,author,url,reviewRequests'),
+        list(['--limit', '100'], `${PR_LIST_FIELDS},reviewRequests`),
       ]);
       if (!mine || !searched || !full) return null;
       const asked = (p: unknown) => !!login && okLogin(login) && Array.isArray((p as { reviewRequests?: unknown })?.reviewRequests)
         && ((p as { reviewRequests: unknown[] }).reviewRequests).some((r) => (r as { login?: unknown } | null)?.login === login);
-      const all = full.map((p) => { const { reviewRequests: _, ...rest } = (p ?? {}) as Record<string, unknown>; return rest; });
       const seen = new Set(searched.map((p) => (p as { number?: unknown } | null)?.number));
-      const review = [...searched, ...all.filter((p, i) => asked(full[i]) && !seen.has(p.number))];
-      return { mine, review, all };
+      const review = [...searched, ...full.filter((p) => asked(p) && !seen.has((p as { number?: unknown }).number))];
+      return { mine: prItems(mine), review: prItems(review), all: prItems(full) };
     },
     // Mes PR ouvertes dans ce dépôt, une seule liste (gh pr list --author @me) avec leurs checks, leur revue, leur
     // conflit et leur brouillon ; null : gh en échec.
@@ -182,12 +195,7 @@ export function githubReader(run: GhRun) {
       const l = parse(await run(['pr', 'list', '--author', '@me', '--json',
         'number,title,headRefName,isDraft,mergeable,reviewDecision,latestReviews,statusCheckRollup']));
       if (!Array.isArray(l)) return null;
-      return l.filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && okNumber((p as Record<string, unknown>).number)).map((p) => ({
-        number: p.number as number, title: String(p.title ?? ''), head: String(p.headRefName ?? ''), draft: p.isDraft === true,
-        mergeable: p.mergeable === 'MERGEABLE' || p.mergeable === 'CONFLICTING' ? p.mergeable : 'UNKNOWN',
-        ci: ciOf(p.statusCheckRollup), reviews: reviewsOf({ reviewDecision: p.reviewDecision, reviews: p.latestReviews }),
-        ...(Array.isArray(p.statusCheckRollup) && p.statusCheckRollup.length ? {} : { noCi: true as const }),
-      }));
+      return myPrOf(l);
     },
     // Les issues ouvertes du dépôt, 100 au plus, dans l'ordre de GitHub (gh issue list) ; null : gh en échec.
     async openIssues(): Promise<GhIssue[] | null> {

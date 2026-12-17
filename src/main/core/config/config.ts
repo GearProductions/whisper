@@ -18,6 +18,7 @@
  *  Utilisé par : app. */
 import type { VibeFlow, VibeLang, VibeTheme } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
+import { ZOOMS } from 'core/appearance';
 
 export type Folder = { dir: string; color: string | null };
 export type Config = {
@@ -166,15 +167,11 @@ export function actionPicks(cfg: Config, id: string): { model?: string; effort?:
   return out;
 }
 
-export function vibeTheme(_cfg: Config): VibeTheme {
-  throw new Error('not implemented');
-}
+export const vibeTheme = (cfg: Config): VibeTheme => (cfg.vibeTheme === 'light' ? 'light' : 'dark');
 
-export function vibeZoom(_cfg: Config): number {
-  throw new Error('not implemented');
-}
+export const vibeZoom = (cfg: Config): number => (ZOOMS.includes(cfg.vibeZoom as number) ? cfg.vibeZoom as number : 100);
 
-export const vibeModulesView =(cfg: Config): 'ide' | 'list' => (cfg.vibeModulesView === 'ide' ? 'ide' : 'list');
+export const vibeModulesView = (cfg: Config): 'ide' | 'list' => (cfg.vibeModulesView === 'ide' ? 'ide' : 'list');
 
 // Les réglages VibeCoder d'un agent : le rôle (créateur par défaut, ou relecteur), la PR suivie
 // (un entier positif, sinon aucune). Une `autonomy` d'avant la 0.12.0 : ignorée.

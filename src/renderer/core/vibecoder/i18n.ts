@@ -85,6 +85,11 @@ type Choices = [string, string][]; // [valeur, libellé]
 export type FixedSettingKey = Exclude<SettingKey, `model:${string}` | `effort:${string}`>;
 export type PaletteAction = 'new-agent' | 'create-branch' | 'branches' | 'stash';
 
+const agoFr = (ms: number): string => (ms < 60000 ? 'à l\'instant' : ms < 3600000 ? `il y a ${Math.floor(ms / 60000)} min`
+  : ms < 86400000 ? `il y a ${Math.floor(ms / 3600000)} h` : `il y a ${Math.floor(ms / 86400000)} j`);
+const agoEn = (ms: number): string => (ms < 60000 ? 'just now' : ms < 3600000 ? `${Math.floor(ms / 60000)} min ago`
+  : ms < 86400000 ? `${Math.floor(ms / 3600000)} h ago` : `${Math.floor(ms / 86400000)} d ago`);
+
 const fr = {
   locale: 'fr-FR',
   steps: {
@@ -158,8 +163,13 @@ const fr = {
   discard: 'Abandonner',
   discardTitle: 'Remettre le texte du disque',
   tooBig: 'Fichier trop gros pour être affiché (plus d\'1 Mo) ou illisible.',
-  ago: (ms: number) => (ms < 60000 ? 'à l\'instant' : ms < 3600000 ? `il y a ${Math.floor(ms / 60000)} min`
-    : ms < 86400000 ? `il y a ${Math.floor(ms / 3600000)} h` : `il y a ${Math.floor(ms / 86400000)} j`),
+  ago: agoFr,
+  // La carte d'une PR (vue des branches) : la CI, la revue et le conflit reprennent myPrs.ci, myPrs.review, myPrs.conflict.
+  prCard: {
+    draft: 'Brouillon',
+    opened: (ms: number) => `ouverte ${agoFr(ms)}`,
+    updated: (ms: number) => `mise à jour ${agoFr(ms)}`,
+  },
   outputs: {
     'questions.md': 'Questions ouvertes', 'align.md': 'Alignement note · forme · invariants', 'review.md': 'Relecture du diff',
     'commit.md': 'Commit proposé', 'checks.json': 'Vérifications', 'ponytail.md': 'Ponytail review', 'pr.json': 'PR ouverte',
@@ -423,8 +433,12 @@ const en: Strings = {
   discard: 'Discard',
   discardTitle: 'Restore the text on disk',
   tooBig: 'File too big to display (over 1 MB) or unreadable.',
-  ago: (ms) => (ms < 60000 ? 'just now' : ms < 3600000 ? `${Math.floor(ms / 60000)} min ago`
-    : ms < 86400000 ? `${Math.floor(ms / 3600000)} h ago` : `${Math.floor(ms / 86400000)} d ago`),
+  ago: agoEn,
+  prCard: {
+    draft: 'Draft',
+    opened: (ms) => `opened ${agoEn(ms)}`,
+    updated: (ms) => `updated ${agoEn(ms)}`,
+  },
   outputs: {
     'questions.md': 'Open questions', 'align.md': 'Alignment note · shape · invariants', 'review.md': 'Diff review',
     'commit.md': 'Proposed commit', 'checks.json': 'Checks', 'ponytail.md': 'Ponytail review', 'pr.json': 'Opened PR',

@@ -32,7 +32,7 @@
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : vibe-coder. */
 import { useEffect, useState } from 'react';
 import { prMatch, reviewAskable, searchMatch, webUrl, type Strings } from 'core/vibecoder';
-import type { VibeArgs, VibeLang, VibeView } from 'technicals/bridge';
+import type { VibeArgs, VibeLang, VibePrCard, VibeView } from 'technicals/bridge';
 import { Icon, IconButton } from './icons';
 import { MarkdownView } from './markdown-view';
 import { PrCard, Run } from './step-parts';
@@ -106,6 +106,31 @@ const S: Record<VibeLang, typeof fr> = {
     worktree: 'A worktree stays on its branch: Pull and Rebase, next to the branch, keep it up to date.',
   },
 };
+
+// La CI et la revue, dans les couleurs des rôles (comme Mes PR) ; undefined : la teinte neutre.
+const CI_STATE = { ok: 'ok', ko: 'ko', pending: 'warn', none: undefined } as const;
+const REVIEW_STATE = { approved: 'ok', changes: 'ko', commented: undefined, none: undefined } as const;
+// Un âge d'après une date ISO ('' ou illisible : rien).
+const age = (date: string, say: (ms: number) => string) => {
+  const ms = Date.now() - Date.parse(date);
+  return Number.isNaN(ms) ? null : say(Math.max(0, ms));
+};
+
+// Sous le titre d'une PR : sa branche, son état en couleur, ses deux âges.
+function CardMeta({ c, t }: { c: VibePrCard; t: Strings }) {
+  const opened = age(c.createdAt, t.prCard.opened);
+  const updated = age(c.updatedAt, t.prCard.updated);
+  return (
+    <span className="vc-pr-card-meta">
+      <span className="vc-mono vc-pr-card-head">{c.head}</span>
+      {c.draft ? <span data-state="idle">{t.prCard.draft}</span> : null}
+      {c.conflict ? <span data-state="ko">{t.myPrs.conflict}</span> : null}
+      {c.ci !== 'none' ? <span data-state={CI_STATE[c.ci]}>{t.myPrs.ci[c.ci]}</span> : null}
+      <span data-state={REVIEW_STATE[c.review]}>{t.myPrs.review[c.review]}</span>
+      {opened || updated ? <span className="vc-pr-card-age">{[opened, updated].filter(Boolean).join(' · ')}</span> : null}
+    </span>
+  );
+}
 
 type Props = { view: VibeView; t: Strings; act: Pick<VibeActs, 'run' | 'set' | 'openLink'>; busy: boolean };
 
@@ -204,7 +229,7 @@ export function BranchesView({ view, t, act, busy }: Props) {
         : !items ? <div className="vc-pr-hint">{s.loading}</div>
         : !items.length ? <div className="vc-pr-hint">{s.none}</div>
         : !foundItems?.length ? <div className="vc-pr-hint">{s.noMatch}</div> : (
-          <ul className="vc-pr-list">
+          <ul className="vc-pr-list vc-pr-cards">
             {foundItems.map((p) => {
               const url = webUrl(p.url);
               return (
@@ -213,6 +238,7 @@ export function BranchesView({ view, t, act, busy }: Props) {
                     <span className="vc-pr-item-number vc-mono">{`#${p.number}`}</span>
                     <span className="vc-pr-item-title">{p.title}</span>
                     {p.author ? <span className="vc-pr-item-author">{p.author}</span> : null}
+                    {p.card ? <CardMeta c={p.card} t={t} /> : null}
                   </button>
                   {askable(p.number) ? (
                     <button type="button" className="vc-mini" disabled={!ready('request-review')}
