@@ -74,26 +74,37 @@ it('le titre seul est visible ; son contexte se montre au clic de Contexte, et s
   expect(q.querySelector('.vc-q-context')).toBeNull();
 });
 
-it('sans contexte : pas de bouton Contexte ; un titre vide : le texte de la question', async () => {
+/** Le texte affiché, sans l'infobulle (.vc-q-tip, cachée tant qu'on ne survole pas). */
+const shown = (el: Element) => { const c = el.cloneNode(true) as Element; c.querySelectorAll('.vc-q-tip').forEach((x) => x.remove()); return c.textContent; };
+
+it('sans contexte : pas de bouton Contexte ; un titre vide : le texte de la question ; le texte entier toujours dans l\'infobulle (la ligne peut être coupée)', async () => {
   await render(withQuestions([{ n: 1, text: 'Q seule ?', title: '', options: [] }, { n: 2, text: 'Q2 ?', title: 'T2', options: [] }]));
   expect(page.querySelector('.vc-q-ctx')).toBeNull();
   const [a, b] = page.querySelectorAll('.vc-q-text');
   expect(a.textContent).toContain('Q seule ?');
-  expect(b.textContent).toContain('T2');
-  expect(b.textContent).not.toContain('Q2 ?');
+  expect(a.querySelector('.vc-q-tip')?.textContent).toBe('Q seule ?');
+  expect(shown(b)).toContain('T2');
+  expect(shown(b)).not.toContain('Q2 ?');
+  expect(b.querySelector('.vc-q-tip')?.textContent).toBe('Q2 ?');
+  expect(page.querySelector('.vc-q-text [title], .vc-q-opt[title]')).toBeNull();
 });
 
-it('un bouton par réponse : son libellé et la marque recommandé, la réponse entière au survol ; sans libellé : la réponse entière', async () => {
+it('un bouton par réponse : son libellé et la marque recommandé, la réponse entière dans l\'infobulle, mise en forme ; sans libellé : la réponse entière', async () => {
   await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Jeter** — *note* : « autre »', 'oui `x`'], recommended: 0 }]));
   const [rec, plain, none] = page.querySelectorAll<HTMLElement>('.vc-q-opt');
   expect(rec.querySelector('strong')?.textContent).toBe('Garder');
   expect(rec.querySelector('.vc-q-rec')?.textContent).toBe('recommandé');
-  expect(rec.getAttribute('title')).toBe(FULL);
-  expect(rec.textContent).not.toContain('plus simple');
-  expect(rec.textContent).not.toContain('le texte');
+  const tip = rec.querySelector('.vc-q-tip')!;
+  expect(tip.getAttribute('role')).toBe('tooltip');
+  expect(tip.textContent).toBe('Garder (recommandé: plus simple) — note, § Forme : « le texte »');
+  expect(tip.querySelector('strong')?.textContent).toBe('Garder');
+  expect(rec.hasAttribute('title')).toBe(false);
+  expect(shown(rec)).not.toContain('plus simple');
+  expect(shown(rec)).not.toContain('le texte');
   expect(plain.querySelector('.vc-q-rec')).toBeNull();
-  expect(plain.textContent).toBe('Jeter');
+  expect(shown(plain)).toBe('Jeter');
   expect(none.textContent).toBe('oui x');
+  expect(none.querySelector('.vc-q-tip')).toBeNull();
   expect(none.querySelector('code')?.textContent).toBe('x');
 });
 

@@ -836,7 +836,7 @@ relire une PR (le relecteur, plus bas) :
    ouvertes s'affichent à part, toutes à la suite, chacune compacte : un titre
    d'une ligne et son badge *important* ou *secondaire*, un peu de contexte en
    langage simple (ce qui se passe, pourquoi choisir) replié derrière *Contexte*,
-   des réponses proposées en boutons courts (le texte complet au survol), la
+   des réponses proposées en boutons courts (le texte complet au survol, dans une infobulle mise en forme), la
    conseillée marquée *recommandé* (avec sa raison dans le texte complet),
    *Conseille-moi* et *Je te laisse trancher*, un champ « Autre » discret pour une
    précision libre (micro, sans *Envoyer* propre), une coche quand la question est

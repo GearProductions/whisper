@@ -13,7 +13,8 @@
  *  Allégé (note 0.16.0-interface-lecture) : les questions restent à la suite, chacune compacte — son titre court sur
  *  une ligne (q.title, sinon q.text) et son badge ; son contexte (q.context) replié derrière un bouton Contexte, qui
  *  se déplie en glissant (aucun contexte : pas de bouton) ; ses réponses en boutons courts (optionLabel : le libellé en
- *  gras ; la marque recommandé visible sur celle que retient q.recommended ; sans libellé : la réponse entière), le texte complet au survol ; Conseille-moi
+ *  gras ; la marque recommandé visible sur celle que retient q.recommended ; sans libellé : la réponse entière), le texte complet au survol
+ *  dans une infobulle du thème (.vc-q-tip, en InlineMd, jamais l'infobulle native : texte brut, illisible) ; Conseille-moi
  *  et Je te laisse trancher ; un champ « Autre » discret (la précision libre) ; une coche qui apparaît quand elle est
  *  répondue. Une barre d'envoi : la progression (« 1 / 2 ») et Envoyer les réponses. Une .vc-q par question et son
  *  data-answered restent (Express+ les lit, F-103). Ce qui part ne change pas : la ligne entière choisie (answersOf).
@@ -91,10 +92,11 @@ function Question({ q, a, s, t, act, pieces, onChange }: QuestionProps) {
   const free = a?.free ?? '';
   const pick = (c: Answer['choice']) => onChange({ choice: c === choice ? null : c, free });
   const md = (text: string) => <InlineMd text={text} t={t} onOpenLink={act.openLink} />;
+  const tip = (text: string) => <span className="vc-q-tip" role="tooltip">{md(text)}</span>;
   return (
     <div className="vc-q" data-answered={choice !== null || !!free.trim() || undefined}>
       <div className="vc-q-text"><span className="vc-q-n">{q.n}</span>
-        <span className="vc-q-name" title={q.text}>{md(q.title || q.text)}</span>
+        <span className="vc-q-name">{md(q.title || q.text)}{tip(q.text)}</span>
         {q.level && <span className="vc-q-level" data-level={q.level}>{t.levels[q.level]}</span>}
         {q.context && <button type="button" className="vc-q-ctx" aria-expanded={open} onClick={() => setOpen(!open)}>{t.context}</button>}
         <span className="vc-q-check" aria-hidden="true">✓</span></div>
@@ -103,16 +105,16 @@ function Question({ q, a, s, t, act, pieces, onChange }: QuestionProps) {
         {q.options.map((o, i) => {
           const label = optionLabel(o);
           return (
-            <button key={i} type="button" className="vc-q-opt" aria-pressed={choice === i} title={label ? o : undefined} onClick={() => pick(i)}>
-              {label ? <><strong>{md(label)}</strong>{q.recommended === i && <span className="vc-q-rec">{s.recommended}</span>}</> : md(o)}
+            <button key={i} type="button" className="vc-q-opt" aria-pressed={choice === i} onClick={() => pick(i)}>
+              {label ? <><strong>{md(label)}</strong>{q.recommended === i && <span className="vc-q-rec">{s.recommended}</span>}{tip(o)}</> : md(o)}
             </button>
           );
         })}
-        <button type="button" className="vc-q-opt vc-q-alt" aria-pressed={choice === 'advise'} title={s.adviseTitle} onClick={() => pick('advise')}>
-          {s.advise}
+        <button type="button" className="vc-q-opt vc-q-alt" aria-pressed={choice === 'advise'} onClick={() => pick('advise')}>
+          {s.advise}{tip(s.adviseTitle)}
         </button>
-        <button type="button" className="vc-q-opt vc-q-alt" aria-pressed={choice === 'decide'} title={s.decideTitle} onClick={() => pick('decide')}>
-          {s.decide}
+        <button type="button" className="vc-q-opt vc-q-alt" aria-pressed={choice === 'decide'} onClick={() => pick('decide')}>
+          {s.decide}{tip(s.decideTitle)}
         </button>
       </div>
       <div className="vc-q-free">
