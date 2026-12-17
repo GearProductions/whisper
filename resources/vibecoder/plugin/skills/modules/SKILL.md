@@ -53,3 +53,7 @@ Never: commit or push; edit a protected test to make it pass; close, kill or res
 ## Answer
 
 In English, first, if any, a line « Failure outside the ticket: <the test or check>, <its output>, base: <the base ref of step 1> — follow the vibecoder:actions skill, § failure outside the ticket » (first, because the end notice the conversation agent receives is cut short: it must see this line and the pointer), then one line per module generated (its files, its tests, who wrote it: Sonnet, or Opus after two failures), then the result of the full suite, then the `[toi]` remarks (code outside the note's contract), then what is left or what you had to decide. Nothing is committed.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

@@ -177,6 +177,30 @@ export const SUMMARY_MAX = 140;
 // Les rubriques `##` de la note, dans l'ordre ; marked : les lignes que l'écran signale (changées, retirées,
 // remarquées, venue d'un cas), qui ouvrent la rubrique qui les contient.
 export function noteSections(md: string, marked: Iterable<number>): NoteSection[] {
-  void md; void marked;
-  throw new Error('not implemented');
+  const lines = md.split(/\r?\n/);
+  const heads: { title: string; line: number }[] = [];
+  let fence = false;
+  lines.forEach((l, i) => {
+    if (/^\s*(```|~~~)/.test(l)) fence = !fence;
+    const h = fence ? null : /^##\s+(.*?)\s*$/.exec(l);
+    if (h) heads.push({ title: h[1], line: i });
+  });
+  const users = USER_SECTIONS.map(norm);
+  const lastUser = heads.map((h) => users.includes(norm(h.title))).lastIndexOf(true);
+  const hit = new Set(marked);
+  return heads.map(({ title, line }, k) => {
+    const end = heads[k + 1]?.line ?? lines.length;
+    const open = lastUser < 0 || users.includes(norm(title)) || [...hit].some((n) => n >= line && n < end);
+    return { title, line, end, summary: summary(lines.slice(line + 1, end)), agents: k > lastUser && lastUser >= 0, open };
+  });
+}
+
+// La première phrase du premier bloc sous un titre (sans sa puce), coupée à SUMMARY_MAX ; '' si rien.
+function summary(body: string[]): string {
+  const start = body.findIndex((l) => l.trim() && !/^\s*(```|~~~|#)/.test(l));
+  if (start < 0) return '';
+  let end = start;
+  while (end < body.length && body[end].trim()) end++;
+  const text = oneLine(body.slice(start, end).join(' ').replace(BULLET, ''));
+  return excerpt(/^.*?[.!?…](?=\s|$)/.exec(text)?.[0] ?? text, SUMMARY_MAX);
 }

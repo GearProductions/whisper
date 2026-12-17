@@ -37,7 +37,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, dialog, Notification } from 'electron';
 import type { AgentEvent, AgentView } from 'shared/bridge';
-import { createAgentRuntime, createSessions, type AgentConfig, type OutgoingMessage, type Sdk } from 'core/agents';
+import { createAgentRuntime, createSessions, writingRule, type AgentConfig, type OutgoingMessage, type Sdk } from 'core/agents';
 import { agentList, agentVibe, folderColors, needsTrust, type Config } from 'core/config';
 import { agentParent, branchOf } from 'core/family';
 import { agentEvents, movedOthers, prsWaitingCount, switcherAgents, waitingCount, type RobotState } from 'core/switcher';
@@ -217,7 +217,7 @@ export function launchOptions(agent: AgentConfig, cfg: Config) {
   const access = robotAccess(agent.id);
   return {
     ...(access && { env: robotEnv(process.env, access.port, access.token) }),
-    command: cfg.agentCommand, instructions: audio ? `${audio}\n\n${rule}` : rule,
+    command: cfg.agentCommand, instructions: [audio, writingRule(), rule].filter(Boolean).join('\n\n'),
     plugins: fs.existsSync(plugin) ? [plugin] : [], dirs: [vibeOutDir(agent.id), projectArtifactsDir(agent.dir)],
   };
 }

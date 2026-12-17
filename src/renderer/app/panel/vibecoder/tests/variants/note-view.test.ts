@@ -9,7 +9,9 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { t } from 'core/vibecoder';
+import { createKept, scoped } from 'core/vibecoder/kept';
 import type { VibeView } from 'technicals/bridge';
+import { KeptScope } from '../../kept-scope';
 import { NoteView } from '../../note-view';
 import type { StepProps } from '../../step-views';
 
@@ -26,6 +28,7 @@ const page = document.createElement('div');
 document.body.append(page);
 const root = createRoot(page);
 const calls: unknown[][] = [];
+let scope: ReturnType<typeof scoped> | null = null;   // l'état gardé, quand un cas le demande
 const text = '# Titre\n\n- premier point\n- second point\n';
 const draw = (over: Partial<VibeView> = {}, mark: 'ok' | 'ko' | null = null, extra: Partial<StepProps> = {}) => act(() => {
   const view = { lang: 'fr', flow: 'review', actions: [{ id: 'comment' }], outputs: {}, questions: [], draft: [], pr: null,
@@ -36,7 +39,8 @@ const draw = (over: Partial<VibeView> = {}, mark: 'ok' | 'ko' | null = null, ext
       set: () => {}, prefill: (...a: unknown[]) => { calls.push(['prefill', ...a]); }, open: () => {}, openLink: () => {},
       follow: () => {}, save: async (...a: unknown[]) => { calls.push(['save', ...a]); return true; }, draft: (...a: unknown[]) => { calls.push(['draft', ...a]); },
       runOp: (...a: unknown[]) => { calls.push(['runOp', ...a]); } }, ...extra } as unknown as StepProps;
-  root.render(createElement(NoteView, props));
+  const el = createElement(NoteView, props);
+  root.render(scope ? createElement(KeptScope.Provider, { value: scope }, el) : el);
 });
 const items = () => [...page.querySelectorAll<HTMLElement>('.vc-md li')].filter((li) => li.textContent?.includes('point') && !li.closest('.vc-draft-list'));
 const button = (label: string, within: ParentNode = page) => [...within.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === label || b.getAttribute('aria-label') === label);
@@ -351,4 +355,114 @@ it('relecteur, une relecture : Valider, À revoir et la remarque sur une ligne, 
   expect(calls).toEqual([['mark', 'note', 'ko']]);
   await act(() => button('Poser une question à l\'agent', items()[1])!.click());
   expect(calls).toEqual([['mark', 'note', 'ko'], ['prefill', 'comment', 'second point']]);
+});
+
+// 0.16.0, la note guidée (docs/tickets/feat/0.16.0-liste-a-faire.md) : la note rendue repliée par rubriques.
+const guided = '# T\n\n## Ce que ça fait\n\nIl fait A.\n\n## Ce que ça touche\n\nLe fichier x. Et plus.\n\n## Forme\n\n- ligne un\n- ligne deux\n';
+const gnote = (over: object = {}) => ({ flow: 'create', note: changedNote({ text: guided, before: null, ...over }) }) as never;
+const head = (title: string) => [...page.querySelectorAll<HTMLElement>('.vc-md h2')].find((h) => h.textContent?.includes(title))!;
+const fold = (title: string) => act(() => { head(title).querySelector<HTMLElement>('.vc-fold')!.click(); });
+const isOpen = (title: string) => head(title).querySelector('.vc-fold')!.getAttribute('aria-expanded') === 'true';
+
+it('ce que ça fait ouverte ; ce que ça touche fermée, avec son résumé', async () => {
+  await fresh();
+  await draw(gnote());
+  expect(isOpen('Ce que ça fait')).toBe(true);
+  expect(page.textContent).toContain('Il fait A.');
+  expect(isOpen('Ce que ça touche')).toBe(false);
+  expect(page.querySelector('.vc-summary')?.textContent).toBe('Le fichier x.');
+  expect(page.textContent).not.toContain('Et plus.');
+  expect(page.querySelector('.vc-md li')).toBeNull();   // la Forme fermée : son résumé seul, pas ses puces
+});
+
+it('une ligne changée dans la Forme : la Forme ouverte, pas les autres', async () => {
+  await fresh();
+  await draw(gnote({ before: guided.replace('ligne deux', 'ligne 2') }));
+  expect(isOpen('Forme')).toBe(true);
+  expect(page.textContent).toContain('ligne deux');
+  expect(isOpen('Ce que ça touche')).toBe(false);
+});
+
+it('un retrait dans la Forme, y compris en fin de note : sa rubrique ouverte, le retrait visible', async () => {
+  await fresh();
+  await draw(gnote({ before: guided.replace('ligne un\n', 'ligne un\n- ancienne\n') }));
+  expect(isOpen('Forme')).toBe(true);
+  expect(removedIn().map((e) => e.textContent)).toEqual(['ancienne']);
+  await fresh();
+  await draw(gnote({ before: `${guided}- tout à la fin\n` }));
+  expect(isOpen('Forme')).toBe(true);
+  expect(removedIn().map((e) => e.textContent)).toEqual(['tout à la fin']);
+  expect(isOpen('Ce que ça touche')).toBe(false);
+});
+
+it('un retrait juste avant un titre : la rubrique d\'avant ouverte, pas celle qui suit', async () => {
+  await fresh();
+  const before = guided.replace('## Forme', 'retiré ici.\n\n## Forme');
+  await draw(gnote({ before }));
+  expect(isOpen('Ce que ça touche')).toBe(true);
+  expect(isOpen('Forme')).toBe(false);
+});
+
+it('Relire : une remarque du brouillon sur un passage ouvre sa rubrique', async () => {
+  await fresh();
+  await draw({ flow: 'review', note: changedNote({ text: guided, before: null }), draft: [{ id: 4, target: 'note: ligne deux', text: 'à revoir' }] } as never);
+  expect(isOpen('Forme')).toBe(true);
+  expect(page.querySelector('.vc-remarks-muted')?.textContent).toBe('à revoir');
+  expect(isOpen('Ce que ça touche')).toBe(false);
+});
+
+it('venue d\'un cas d\'invariant : sa rubrique ouverte, la ligne en vue', async () => {
+  await fresh();
+  const text = '## Ce que ça fait\n\nIl fait A.\n\n## What it must not do\n\n- jamais B\n\n## Forme\n\n- x\n';
+  await draw(gnote({ text }), null, { noteFocus: 'jamais B', goToNote: () => {} });
+  expect(isOpen('What it must not do')).toBe(true);
+  expect(page.querySelector('[data-focus]')?.textContent).toContain('jamais B');
+  expect(isOpen('Forme')).toBe(false);
+});
+
+it('replier puis revenir à l\'étape : l\'état et la coche gardés ; aucun act appelé', async () => {
+  await fresh();
+  scope = scoped(createKept(), 'a', 'note');
+  try {
+    calls.length = 0;
+    await draw(gnote());
+    await fold('Ce que ça fait');
+    await fold('Forme');
+    await act(() => { head('Forme').querySelector<HTMLElement>('.vc-read')!.click(); });
+    await fresh();
+    await draw(gnote());
+    expect(isOpen('Ce que ça fait')).toBe(false);
+    expect(isOpen('Forme')).toBe(true);
+    expect(head('Forme').querySelector('.vc-read')!.getAttribute('aria-pressed')).toBe('true');
+    expect(head('Ce que ça touche').querySelector('.vc-read')!.getAttribute('aria-pressed')).toBe('false');
+    expect(calls).toEqual([]);
+  } finally { scope = null; }
+});
+
+it('une rubrique repliée à la main puis signalée par un changement : l\'état de l\'utilisateur reste ; une autre, jamais touchée, s\'ouvre', async () => {
+  await fresh();
+  await draw(gnote());
+  await fold('Ce que ça fait');
+  await draw(gnote({ before: guided.replace('Il fait A.', 'Il fait Z.').replace('ligne deux', 'ligne 2') }));
+  expect(isOpen('Ce que ça fait')).toBe(false);
+  expect(isOpen('Forme')).toBe(true);
+});
+
+it('Modifier et Brut : la note entière, rubriques fermées comprises', async () => {
+  await fresh();
+  const code = { id: 'n', text: guided, time: 1 };
+  await draw(gnote(), null, { code } as never);
+  expect(page.querySelector('.vc-md li')).toBeNull();
+  await act(() => button('Modifier')!.click());
+  expect(page.querySelector('.cm-editor')?.textContent).toContain('ligne un');
+  expect(page.querySelector('.vc-fold')).toBeNull();
+  await act(() => button('Brut')!.click());
+  expect(page.textContent).toContain('ligne un');
+  expect(page.querySelector('.vc-fold')).toBeNull();
+});
+
+it('le corps de la carte : environ 70 caractères par ligne au plus', () => {
+  const css = fs.readFileSync('src/renderer/app/panel/vibecoder/note-view.css', 'utf8');
+  const rule = /\.vc-note\s+\.vc-md\s*\{([^}]*)\}/.exec(css);
+  expect(rule?.[1]).toMatch(/max-width:\s*7\dch/);
 });

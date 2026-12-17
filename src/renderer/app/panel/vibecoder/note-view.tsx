@@ -51,7 +51,7 @@
  *  Modifier et Brut montrent la note entière. Le corps de la carte : environ 70 caractères par ligne au plus.
  *  Ne connaît pas : le pont (rappels passés), le disque. Utilisé par : step-views. */
 import { useEffect, useMemo, useState } from 'react';
-import { changedLines, excerpt, fileParts, isLive, lineDiff, mustNotLine, mustNotTags, parseMarkdown, placeRemoved, remark, remarksAt, removedGroups } from 'core/vibecoder';
+import { blockQuotes, changedLines, excerpt, fileParts, isLive, lineDiff, mustNotLine, mustNotTags, noteSections, parseMarkdown, placeRemoved, remark, remarksAt, removedGroups } from 'core/vibecoder';
 import type { MustNotMark, VibeLang } from 'technicals/bridge';
 import { CommentBox } from './comment-box';
 import { DraftRemarks } from './draft-remarks';
@@ -175,6 +175,23 @@ export function NoteView(p: StepProps) {
   useEffect(() => { if (p.noteFocus != null) { setKept(p.noteFocus); p.goToNote?.(null); } }, [p.noteFocus]);
   const target = p.noteFocus ?? kept;
   const focus = (raw && diff) || target == null ? undefined : mustNotLine(shown, target) ?? undefined;
+  // La note guidée : les lignes que l'écran signale ouvrent leur rubrique ; les choix de l'utilisateur (replié ou déplié,
+  // lue) gardés par titre pour la session — une rubrique jamais touchée suit noteSections (open), donc s'ouvre si on la signale.
+  const [toggled, setToggled] = useKept<Record<string, boolean>>('sections', {});
+  const [readTitles, setReadTitles] = useKept<Record<string, boolean>>('read', {});
+  const sections = useMemo(() => {
+    const marked = new Set<number>(changed);
+    if (diff) for (const g of removedGroups(diff)) marked.add(Math.max(0, g.at - 1));   // le retrait suit la ligne d'avant : sa rubrique
+    if (review) for (const q of blockQuotes(text)) if (remarksAt(view.draft, itemTarget(q.text)).length) marked.add(q.line);
+    if (focus !== undefined) marked.add(focus);
+    return noteSections(text, marked);
+  }, [text, changed, diff, review, view.draft, focus]);
+  const openTitles = new Set(sections.filter((x) => toggled[x.title] ?? x.open).map((x) => x.title));
+  const folding = {
+    sections, open: openTitles, read: new Set(Object.keys(readTitles).filter((k) => readTitles[k])),
+    onToggle: (title: string) => setToggled((o) => ({ ...o, [title]: !openTitles.has(title) })),
+    onRead: (title: string) => setReadTitles((o) => ({ ...o, [title]: !o[title] })),
+  };
   // La vérification de conception : sa course en cours (isLive), ou en file.
   const dc = view.runs?.find((r) => r.id === 'design-check')?.state;
   const designRun = dc && isLive(dc) ? { state: dc as 'running' | 'asking' | 'stopped', onStop: () => act.runOp('design-check', 'stop') }
@@ -236,7 +253,7 @@ export function NoteView(p: StepProps) {
                 </>
               )
               : editable && d.tooBig ? <div className="vc-empty">{t.tooBig}</div>
-              : <MarkdownView md={note.text} t={t} onOpenLink={act.openLink} onQuote={quote} onComment={comment} changed={changed} tag={tag} focus={focus} onAsk={ask} blockEnd={remarksUnder} itemEnd={remarksUnder} removed={removedAt} />}
+              : <MarkdownView md={note.text} t={t} onOpenLink={act.openLink} onQuote={quote} onComment={comment} changed={changed} tag={tag} focus={focus} onAsk={ask} blockEnd={remarksUnder} itemEnd={remarksUnder} removed={removedAt} folding={folding} />}
           </div>
         </section>
       ) : (

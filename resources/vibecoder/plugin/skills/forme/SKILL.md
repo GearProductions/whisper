@@ -36,3 +36,7 @@ Read first: the note; what `AGENTS.md` (in your context; read it only if absent)
 In `lang`, 1 to 3 lines: the modules (count, in order), the skeletons written, the typecheck result, then your questions if any.
 
 Each question: one or two sentences of plain context first; the user's words, what they see or do; a number (I-xx, T-xx, F-xx), a function or a file name never alone, always with what it designates; options understandable without the code, the recommended one marked « (recommandé) » with its reason in a few words.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

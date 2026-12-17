@@ -243,7 +243,12 @@ l'en-tête de la fenêtre :
   titre par élément, une phrase de contexte, sa source (demande, défaut,
   revue). L'agent l'alimente quand vous lui demandez quelque chose qu'on ne
   fait pas tout de suite, ou qu'il relève un défaut ; vous pouvez le lui
-  demander, ou éditer le fichier, ouvert depuis la vue. Un clic sur un
+  demander, ou éditer le fichier, ouvert depuis la vue. La vue est épurée :
+  ni cadre ni trait, un groupe en en-tête teinté, ses sous-tâches en retrait.
+  Le contexte est coupé à deux lignes, entier au survol. L'état d'un élément
+  lancé est un badge coloré (*en cours* bleu, *à tester* ambre, *fait* vert,
+  *lancé* gris), sa branche à côté ; *Attend : <titre>* est en violet ; la
+  source est une petite pastille. *Mes PR* a la même allure. Un clic sur un
   élément remplit le champ de la **nouvelle demande** : vous le relisez, vous
   l'envoyez, puis le nom de branche proposé et *Créer*, comme d'habitude (sur
   la base ; l'agent du projet qui y est s'affiche). Sans agent sur la base
@@ -288,7 +293,11 @@ l'en-tête de la fenêtre :
   droite de VibeCoder (plus bas). Elle porte son **intitulé** (celui que lui
   donne Claude Code) ; chaque message, son **heure** ; les réponses de l'agent
   sont mises en forme (Markdown : titres, gras, listes, code, liens), avec
-  **▶ Écouter** ; vos messages restent tels que vous les avez écrits. Pendant
+  **▶ Écouter** ; vos messages restent tels que vous les avez écrits. Les
+  actions de l'agent tiennent sur une petite ligne grise, « 12 actions » : un
+  clic la déplie, une ligne par action. Les lignes d'un message font environ
+  70 caractères au plus. Le bloc sous la souris est éclairé, les autres un peu
+  atténués : un guide pour ne pas perdre sa ligne. Pendant
   que l'agent travaille, le fil le suit et l'anime (avec le temps écoulé).
   Les **liens** s'ouvrent dans le navigateur. Les **pièces jointes** de vos
   messages se voient : aperçu des images (clic : en grand), fichiers (clic :
@@ -377,6 +386,13 @@ Cette consigne est un fichier, `consigne-agents.md`, à côté de `config.json` 
 *⚙ Réglages* → *Agents* → *Modifier la consigne des agents*
 l'ouvre dans votre éditeur. Relue à chaque message ; supprimée, elle revient
 par défaut ; vidée, plus de consigne (*Écouter* lit alors la réponse entière).
+
+**Écriture des agents.** L'appli ajoute une règle courte à cette consigne :
+l'essentiel d'abord, en une phrase ; une idée par phrase, 20 mots au plus ;
+ni parenthèses ni points-virgules qui enchaînent les idées ; des blocs de
+trois lignes au plus. Elle s'applique tout de suite, même si votre fichier
+existe déjà : il n'est jamais réécrit. Les actions qui écrivent pour vous la
+suivent. La note porte aussi une phrase de résumé sous chaque titre.
 
 **Commande de lancement** (réglage `agentCommand`, *⚙ Réglages* → *Agents*
 → *Commande de lancement*) : vide, c'est `claude`. À régler
@@ -874,7 +890,13 @@ relire une PR (le relecteur, plus bas) :
    *Modifier* la rend modifiable sur place (*Fermer* garde la modification),
    comme dans Obsidian : ce qu'on tape se met en forme au fil de la frappe (un titre
    apparaît en titre, pas en `#`) ; *Brut* montre le Markdown tel qu'il est
-   dans le fichier, modifiable aussi. Enregistrée par Ctrl+S ou
+   dans le fichier, modifiable aussi. Rendue, la note se lit par rubriques : chaque
+   `##` se replie sur son titre. Les trois qui sont pour vous (*Ce que ça fait*,
+   *Ce que ça ne doit pas faire*, *Où ça casse*) sont ouvertes ; les autres,
+   pour les agents, sont fermées, sauf celle qui porte un changement, un
+   retrait, une remarque ou la ligne d'un cas d'invariant. Fermée, une rubrique
+   montre sa phrase de résumé. Une coche « lue » dure la session, rien n'est
+   écrit. *Modifier* et *Brut* montrent toute la note. Enregistrée par Ctrl+S ou
    *Enregistrer* ; grisée pendant un tour de la conversation ou une action de
    l'agent. La note est le seul texte que vous modifiez à l'écran (0.16.0) : c'est
    votre document ; une bulle de remarque sur une ligne dit quelque chose à l'agent

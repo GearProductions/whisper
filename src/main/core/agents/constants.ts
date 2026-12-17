@@ -19,7 +19,7 @@ export const AUDIO_RULES = [
 
 // La règle d'écriture courte, en une ligne, pour tout ce que l'agent écrit à l'utilisateur.
 export function writingRule(): string {
-  throw new Error('not implemented');
+  return 'L\'essentiel d\'abord, en une phrase. Une idée par phrase, 20 mots au plus. Pas de parenthèses ni de points-virgules qui enchaînent les idées. Des blocs de trois lignes au plus.';
 }
 
 // [valeur, libellé] pour les menus. '' : le réglage par défaut de Claude Code.

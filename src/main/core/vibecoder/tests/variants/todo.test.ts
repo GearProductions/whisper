@@ -23,18 +23,32 @@ const THREE = [
 describe('parseTodo', () => {
   it('trois éléments, dans l’ordre : titre, contexte, branche', () => {
     expect(parseTodo(THREE)).toEqual([
-      { title: 'Réécrire le menu', context: 'Le menu est trop long.', branch: null },
-      { title: 'Corriger le bip', context: 'Il double sur Wayland.', branch: 'fix/bip' },
-      { title: 'Répondre à la revue', context: 'Un nom à changer.', branch: null },
+      { title: 'Réécrire le menu', context: 'Le menu est trop long.', branch: null, origin: 'request' },
+      { title: 'Corriger le bip', context: 'Il double sur Wayland.', branch: 'fix/bip', origin: 'defect' },
+      { title: 'Répondre à la revue', context: 'Un nom à changer.', branch: null, origin: 'review' },
     ]);
   });
   it('le texte avant le premier ## est ignoré ; un fichier vide : aucun', () => {
     expect(parseTodo('# Liste\n\nBlabla\n')).toEqual([]);
     expect(parseTodo('')).toEqual([]);
   });
-  it('la ligne Source est reconnue sans être gardée (ni source, ni contexte) ; une Branche absente : null', () => {
-    const items = parseTodo('## A\nctx\nSource : autre\n\n## B\nctx\nSource : demande\n');
-    expect(items).toEqual([{ title: 'A', context: 'ctx', branch: null }, { title: 'B', context: 'ctx', branch: null }]);
+  it('Source : demande, défaut, revue → request, defect, review ; jamais dans le contexte', () => {
+    const items = parseTodo('## A\nctx\nSource : demande\n\n## B\nSource : défaut\n\n## C\nSource : revue\n');
+    expect(items).toEqual([
+      { title: 'A', context: 'ctx', branch: null, origin: 'request' },
+      { title: 'B', context: '', branch: null, origin: 'defect' },
+      { title: 'C', context: '', branch: null, origin: 'review' },
+    ]);
+  });
+  it('sans ligne Source, ou « Source : autre » : pas d’origin (pas même la clé)', () => {
+    const items = parseTodo('## A\nctx\nSource : autre\n\n## B\nctx\n\n## C\nSource :\n\n## D\nSource : constructor\n');
+    expect(items).toEqual([{ title: 'A', context: 'ctx', branch: null }, { title: 'B', context: 'ctx', branch: null }, { title: 'C', context: '', branch: null }, { title: 'D', context: '', branch: null }]);
+    for (const i of items) expect('origin' in i).toBe(false);
+  });
+  it('Source : casse, espaces et CRLF admis ; la dernière ligne Source l’emporte', () => {
+    expect(parseTodo('## A\r\nSource :  Revue \r\n')[0].origin).toBe('review');
+    expect(parseTodo('## A\nSource:DÉFAUT\n')[0].origin).toBe('defect');
+    expect(parseTodo('## A\nSource : demande\nSource : revue\n')[0].origin).toBe('review');
   });
   it('au-delà de TODO_MAX éléments : les premiers seulement', () => {
     const text = Array.from({ length: TODO_MAX + 5 }, (_, i) => `## T${i}\nSource : demande\n`).join('\n');
@@ -45,7 +59,7 @@ describe('parseTodo', () => {
   });
   it('fins de ligne CRLF et espaces de fin de ligne', () => {
     const items = parseTodo('## A  \r\nctx  \r\nSource : revue \r\nBranche : x/y  \r\n');
-    expect(items).toEqual([{ title: 'A', context: 'ctx', branch: 'x/y' }]);
+    expect(items).toEqual([{ title: 'A', context: 'ctx', branch: 'x/y', origin: 'review' }]);
   });
   it('un ## sans titre n’ouvre pas un élément', () => {
     expect(parseTodo('## A\n##\nSource : demande\n')).toHaveLength(1);
@@ -143,6 +157,21 @@ describe('withBranch', () => {
   });
 });
 
+describe('Source : les réécritures laissent le fichier à l’identique', () => {
+  const text = '## A\nctx\nSource : défaut\n\n## G\nSource : demande\n\n### S\nSource : revue\n\n### T\n\n## Z\nSource : demande\nBranche : z\n';
+  it('withBranch ne touche que la ligne ajoutée', () => {
+    expect(withBranch(text, 'A', 'b')).toBe(text.replace('Source : défaut\n', 'Source : défaut\nBranche : b\n'));
+    expect(withBranch(text, 'S', 'b', 'G')).toBe(text.replace('Source : revue\n', 'Source : revue\nBranche : b\n'));
+  });
+  it('withoutBranch ne retire que l’élément livré, avec sa ligne Source', () => {
+    expect(withoutBranch(text, 'z')).toBe(text.replace('\n## Z\nSource : demande\nBranche : z\n', ''));
+  });
+  it('ni l’un ni l’autre ne change l’origin des autres', () => {
+    const after = parseTodo(withBranch(text, 'A', 'b')!);
+    expect(after.map((i) => i.origin)).toEqual(parseTodo(text).map((i) => i.origin));
+  });
+});
+
 describe('withoutBranch', () => {
   it('l’élément de la branche retiré, les autres intacts', () => {
     const out = withoutBranch(THREE, 'fix/bip')!;
@@ -214,11 +243,15 @@ describe('parseTodo : groupes', () => {
   });
   it('## puis deux ### : un groupe, deux sous-tâches, dans l’ordre ; le ### avant le premier ## est ignoré', () => {
     expect(parseTodo(GROUP)).toEqual([
-      { title: 'Groupe', context: 'Le contexte du groupe.', branch: null, kind: 'group' },
-      { title: 'Un', context: 'Premier.', branch: null, kind: 'sub' },
+      { title: 'Groupe', context: 'Le contexte du groupe.', branch: null, kind: 'group', origin: 'request' },
+      { title: 'Un', context: 'Premier.', branch: null, kind: 'sub', origin: 'request' },
       { title: 'Deux', context: 'Second.', branch: 'feat/deux', kind: 'sub', waits: 'Un' },
       { title: 'Seule', context: 'Une tâche simple.', branch: null },
     ]);
+  });
+  it('une sous-tâche garde sa Source, pas celle de son groupe', () => {
+    const items = parseTodo('## G\nSource : demande\n\n### A\nSource : revue\n\n### B\n\n### C\nSource : défaut\n');
+    expect(items.map((i) => i.origin)).toEqual(['request', 'review', undefined, 'defect']);
   });
   it('## avec Branche avant ses ### : une tâche simple lancée, seule ; ses ### partent avec elle à la fusion', () => {
     const text = '## A\nBranche : x\n### Détail\nplus\n\n## B\n';

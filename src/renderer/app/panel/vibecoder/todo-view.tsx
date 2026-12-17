@@ -18,8 +18,8 @@
  *  plus légères ; une tâche simple entre les deux. Le contexte coupé après deux lignes (« … »), entier dans
  *  l'infobulle de l'élément. Des badges colorés par les rôles du thème : l'état d'un lancé (en cours : accent ; à
  *  tester : ambre ; fait : vert ; lancé seul : gris) et sa branche à côté, en police de code ; « Attend : <titre> » en
- *  violet ; la Source (item.origin) en pastille discrète, une couleur par source, rien sans elle. Grisé : le titre
- *  atténué, le badge lisible. Jamais --vc-wait.
+ *  violet ; la Source (item.origin) en pastille discrète, une couleur par source, rien sans elle (ni pour une issue). Grisé :
+ *  le titre atténué, le badge lisible ; son infobulle dit la raison (state, waits) puis le contexte entier. Jamais --vc-wait.
  *  Issues GitHub (note 0.16.0-a-faire-issues-github) : todo.source 'github', le titre d'une issue précédé de son
  *  numéro (« #42 »), le lien « Ouvrir les issues » (openIssues) au lieu de « Ouvrir le fichier », le même onOpen (le
  *  principal ouvre leur page dans le navigateur) ; aucun élément : emptyIssues, ou issuesUnavailable si gh a échoué sans liste gardée (unavailable).
@@ -43,14 +43,22 @@ export function TodoView({ todo, t, onPick, onOpen }: Props): ReactElement {
         <ul className="vc-todo-list" aria-label={s.title}>
           {todo.items.map((item, rank) => {
             const blocked = todoBlocked(item, todo.onBase, todo.root, todoFree(todo.items, rank).length);
-            // noBase : une fois, au-dessus ; noFree : grisé sans raison
-            const reason = blocked === 'launched' ? s.state(item.state ?? 'launched', item.branch ?? '') : blocked === 'waits' ? s.waits(item.waits ?? '') : null;
+            // noBase : une fois, au-dessus ; noFree : grisé sans raison. L'infobulle : la raison ou le geste, puis le contexte entier.
+            const lead = blocked === 'launched' ? s.state(item.state ?? 'launched', item.branch ?? '') : blocked === 'waits' ? s.waits(item.waits ?? '') : s.pick(item.title);
             return (
-              <li key={rank} className={item.kind === 'sub' ? 'vc-todo-sub' : undefined}>
-                <button type="button" className="vc-todo-item" disabled={blocked !== null} title={s.pick(item.title)} onClick={() => onPick(rank)}>
-                  <span className="vc-todo-title">{named(item)}</span>
+              <li key={rank} className={item.kind === 'group' ? 'vc-todo-group' : item.kind === 'sub' ? 'vc-todo-sub' : 'vc-todo-task'}>
+                <button type="button" className="vc-todo-item" disabled={blocked !== null} title={item.context ? `${lead}\n\n${item.context}` : lead} onClick={() => onPick(rank)}>
+                  <span className="vc-todo-head">
+                    <span className="vc-todo-title">{named(item)}</span>
+                    {item.origin && !item.issue ? <span className="vc-todo-origin" data-origin={item.origin}>{s.origin[item.origin]}</span> : null}
+                  </span>
+                  {item.branch ? (
+                    <span className="vc-todo-meta">
+                      <span className="vc-todo-badge" data-state={item.state ?? 'launched'}>{s.stateLabel[item.state ?? 'launched']}</span>
+                      <code className="vc-todo-branch">{item.branch}</code>
+                    </span>
+                  ) : item.waits ? <span className="vc-todo-meta"><span className="vc-todo-badge" data-kind="waits">{s.waits(item.waits)}</span></span> : null}
                   {item.context ? <span className="vc-todo-context">{item.context}</span> : null}
-                  {reason ? <span className="vc-todo-reason">{reason}</span> : null}
                 </button>
               </li>
             );

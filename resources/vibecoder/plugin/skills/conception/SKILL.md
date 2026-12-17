@@ -77,3 +77,7 @@ Nothing found → leave `questions.md` as it is (do not create it). Never edit t
 ## Answer
 
 In `lang`, 1 to 3 lines: first check or re-check; the number of suggestions written, the most serious first; or « rien de bloquant » (`en`: « nothing blocking ») — the design holds.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

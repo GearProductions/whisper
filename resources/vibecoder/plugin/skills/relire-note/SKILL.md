@@ -30,3 +30,7 @@ Also read: the PR's description (`body` in the JSON); the guide (`docs/dev_guide
 A `##` section for each kind — decisions to discuss, gaps, misclassified lines — each item a list line quoting the note (« … ») and saying why in one or two sentences. Leave out an empty section. Nothing to say → one line saying the note holds.
 
 Change nothing else. Answer in `lang`, 1 to 3 lines: the verdict and the main point.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

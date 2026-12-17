@@ -90,3 +90,7 @@ Warning: nothing observes that reading stops at the limit: a server that reads t
 ## Answer
 
 In English, 1 to 3 lines: files read, cases, how many with a `Warning`.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

@@ -385,6 +385,22 @@
   transform: rotate(45deg);
   animation: vc-tick 0.2s ease-out;
 }
+/* Le guide de lecture : sous la souris, le bloc est éclairé et les autres du même .vc-md s'atténuent (la note, et les
+   messages de l'agent dans le fil). Que l'opacité : rien ne bouge. */
+.vc-md > * { transition: opacity 0.12s; }
+.vc-md:hover > * { opacity: 0.55; }
+.vc-md:hover > :is(:hover, :focus-within) { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .vc-md > * { transition: none; } }
+/* Les rubriques repliables (note rendue) : le titre est un bouton, une coche « lue » au bout ; fermée, le résumé. */
+.vc-md h2:has(> .vc-fold) { display: flex; align-items: baseline; gap: 8px; }
+.vc-fold { display: inline-flex; align-items: baseline; gap: 8px; flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.vc-fold::before { content: "›"; flex: none; width: 10px; color: var(--vc-muted); transition: transform 0.12s; }
+.vc-fold[aria-expanded="true"]::before { transform: rotate(90deg); }
+.vc-read { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 1.5px solid var(--vc-dim); border-radius: 3px; background: none; color: transparent; cursor: pointer; align-self: center; }
+.vc-read svg { width: 12px; height: 12px; }
+.vc-read[aria-pressed="true"] { border-color: var(--vc-ok); background: var(--vc-ok); color: var(--vc-deep); }
+.vc-read:focus-visible, .vc-fold:focus-visible { outline: 2px solid var(--vc-accent); outline-offset: 2px; }
+.vc-md .vc-summary { margin: -4px 0 14px 18px; color: var(--vc-soft); }
 /* 💬 : au survol d'un bloc ou d'un élément de liste (le plus profond), sans décaler le texte. */
 .vc-block { position: relative; padding-right: 28px; }
 .vc-quote {

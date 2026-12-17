@@ -1,21 +1,21 @@
-/* La vue Mes PR (my-prs-view), à l'allure de la vue des branches : une liste en un seul cadre, une ligne par PR
+/* La vue Mes PR (my-prs-view), à l'allure de la vue des branches : une liste sans cadre ni trait, des lignes aérées, une par PR
    (le projet, le titre, la CI, la revue, « prête à fusionner »), le repère d'une PR qui t'attend dans la seule
    couleur réservée à ça (--vc-wait). Sous .vc, couleurs de core/ui/theme.css. */
 
 .vc-myprs-empty { padding: 2px 0; color: var(--vc-muted); font-size: 12.5px; }
-.vc-myprs { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; border: 1px solid var(--vc-sep); border-radius: 10px; overflow: hidden; }
-.vc-myprs li + li { border-top: 1px solid var(--vc-sep-soft); }
+.vc-myprs { display: flex; flex-direction: column; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .vc-myprs-item {
   display: grid;
   grid-template-columns: 8px auto minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 12px;
   width: 100%;
-  min-height: 48px;
+  min-height: 52px;
   box-sizing: border-box;
-  padding: 6px 14px;
+  padding: 8px 14px;
   border: 0;
-  background: var(--vc-card);
+  border-radius: 10px;
+  background: transparent;
   color: var(--vc-text);
   font: 13px/1.4 var(--vc-sans);
   text-align: left;

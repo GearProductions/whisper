@@ -13,8 +13,10 @@ allowed-tools: "Read, Glob, Grep, Write, Edit"
 ## The note
 
 1. The project or user skill `gear-prompt-specs-to-feature-note`: read its `SKILL.md` (`.claude/skills/<name>/` at the repo root, if present) and follow it — dictation cleanup, sections, marks, never inventing, file name, living note. Where it puts the questions in chat, do what « Questions » below says.
+   Whatever it says, right under each `##` title write one short summary sentence (the screen shows it on the folded section: `noteSections` reads the first sentence of the first block under the title), and give the why of a choice as a separate sentence (`Pourquoi : …`, `Why: …` in `en`), not in parentheses.
 2. Without it: the guide (`docs/dev_guide/*.html`: §2, §3.1 to §3.3, A.1; find the sections with `Grep` on `<h[12]>`), else these rules:
-   - one file, `docs/tickets/<type>/<ticket or version>-<slug>.md`, `<type>` = `feat`, `fix`, `refactor` or `chore`, named like the project's other notes; a note for this ticket exists (the file named like the branch, on the disk even if git ignores it, else the one the branch adds or changes) → update it in place: final state only, the why of a choice in parentheses;
+   - one file, `docs/tickets/<type>/<ticket or version>-<slug>.md`, `<type>` = `feat`, `fix`, `refactor` or `chore`, named like the project's other notes; a note for this ticket exists (the file named like the branch, on the disk even if git ignores it, else the one the branch adds or changes) → update it in place: final state only, the why of a choice as a separate sentence (`Pourquoi : …`, `Why: …` in `en`), never in parentheses;
+   - right under each `##` title, one short summary sentence: what a folded section shows;
    - only the sections that serve, titled exactly `## Ce que ça fait`, `## Ce que ça ne doit pas faire`, `## Où ça casse`, `## Ce que ça touche`, `## Forme`, `## Pistes pour plus tard` — whatever `lang`: the screen reads the note by these titles;
    - each « ne doit pas » line ends with its mark: `→ invariant` only if critical, invisible on screen and out of reach of an ordinary test (§3.2: a write to disk, a permission, a leak, money, something irreversible) — usually 0 to 3 lines a ticket, in doubt `→ variant suffit` —, else `→ variant suffit`, `→ vu en review` or `→ structure`;
    - every line comes from the request, the code, an existing note or an artifact the request points to (its path is in the request): never invent a requirement, a number or a module; a path you write exists, or says « à créer ».
@@ -41,3 +43,7 @@ No question → write the file empty: it means « no more questions ». Any answ
 ## Answer
 
 In `lang`: the note's path, then the open questions, one line each.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

@@ -84,24 +84,32 @@ export function MarkdownView({ md, ...given }: Ctx & { md: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.querySelector('[data-focus]')?.scrollIntoView?.({ block: 'center' }); }, [given.focus]);
   const ctx: Full = { ...given, open: { at, set }, quotes };
+  const sections = given.folding?.sections ?? [];
+  const isOpen = (k: number) => given.folding!.open.has(sections[k].title);
   return (
     <div className="vc-md" ref={ref}>
       {blocks.map((b, i) => {
         const end = blocks[i + 1]?.line ?? Infinity;
         const tag = covers[i] ?? undefined;
+        const k = sections.findIndex((s) => b.line >= s.line && b.line < s.end);
+        const head = k >= 0 && sections[k].line === b.line;
+        if (k >= 0 && !head && !isOpen(k)) return null;   // le corps d'une rubrique fermée
+        // un retrait devant un titre de rubrique clôt la précédente : caché avec elle
+        const shown = head ? k === 0 || isOpen(k - 1) : true;
         return (
           <Fragment key={i}>
-            {b.kind === 'list' ? null : <Removed md={ctx.removed?.before.get(b.line)} ctx={ctx} />}
+            {b.kind === 'list' || !shown ? null : <Removed md={ctx.removed?.before.get(b.line)} ctx={ctx} />}
             {b.kind === 'list' || b.kind === 'rule' ? <BlockView b={b} end={end} ctx={ctx} tag={tag} /> : (
               <div className="vc-block" data-changed={touched(ctx, b.line, end) || undefined} data-tag={tag} data-focus={ctx.focus === b.line || undefined}>
                 <BlockView b={b} end={end} ctx={ctx} done={b.line} /><Quote line={b.line} ctx={ctx} />
                 {ctx.quotes.has(b.line) ? ctx.blockEnd?.(ctx.quotes.get(b.line)!) : null}
               </div>
             )}
+            {head && !isOpen(k) && sections[k].summary ? <p className="vc-summary"><InlineMd text={sections[k].summary} t={ctx.t} onOpenLink={ctx.onOpenLink} /></p> : null}
           </Fragment>
         );
       })}
-      <Removed md={ctx.removed?.end} ctx={ctx} />
+      {sections.length && !isOpen(sections.length - 1) ? null : <Removed md={ctx.removed?.end} ctx={ctx} />}
     </div>
   );
 }
@@ -181,7 +189,20 @@ function BlockView({ b, end, ctx, tag, done }: { b: Block; end: number; ctx: Ful
   switch (b.kind) {
     case 'heading': {
       const H = HEADINGS[Math.min(6, Math.max(1, b.level)) - 1];
-      return <H><Lead inline={b.inline} ctx={ctx} /></H>;
+      const f = ctx.folding;
+      const sec = f && b.level === 2 ? f.sections.find((x) => x.line === b.line) : undefined;
+      if (!f || !sec) return <H><Lead inline={b.inline} ctx={ctx} /></H>;
+      const open = f.open.has(sec.title), read = f.read.has(sec.title), { unfold, fold, markRead, read: readLabel } = ctx.t.noteSections;
+      return (
+        <H>
+          <button type="button" className="vc-fold" aria-expanded={open} title={open ? fold : unfold} aria-label={open ? fold : unfold} onClick={() => f.onToggle(sec.title)}>
+            <Lead inline={b.inline} ctx={ctx} />
+          </button>
+          <button type="button" className="vc-read" aria-pressed={read} title={read ? readLabel : markRead} aria-label={read ? readLabel : markRead} onClick={() => f.onRead(sec.title)}>
+            <Icon name="ok" />
+          </button>
+        </H>
+      );
     }
     case 'paragraph': return <p><Inlines inline={b.inline} ctx={ctx} /></p>;
     case 'list': {

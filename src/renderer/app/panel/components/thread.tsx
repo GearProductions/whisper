@@ -41,20 +41,14 @@ function Body({ text, role, openLink }: { text: string; role: Message['role']; o
   );
 }
 
-// Ce que l'agent a fait pendant le tour. Au-delà de TOOLS_SHOWN actions, les
-// dernières seulement ; les autres, à déplier.
-const TOOLS_SHOWN = 6;
+// Ce que l'agent a fait pendant le tour : « 12 actions », fermé ; ouvert, une ligne par action (le texte entier en infobulle).
 function Tools({ tools }: { tools: string[] }) {
-  const line = (t: string, i: number) => <div key={i}>{t}</div>;
-  if (tools.length <= TOOLS_SHOWN) return <div className="tools">{tools.map(line)}</div>;
+  if (!tools.length) return null;
   return (
-    <div className="tools">
-      <details>
-        <summary>{`${tools.length - TOOLS_SHOWN} actions de plus`}</summary>
-        {tools.slice(0, -TOOLS_SHOWN).map(line)}
-      </details>
-      {tools.slice(-TOOLS_SHOWN).map((t, i) => line(t, tools.length - TOOLS_SHOWN + i))}
-    </div>
+    <details className="tools">
+      <summary>{tools.length === 1 ? '1 action' : `${tools.length} actions`}</summary>
+      {tools.map((t, i) => <div key={i} title={t}>{t}</div>)}
+    </details>
   );
 }
 
