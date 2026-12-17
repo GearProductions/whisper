@@ -3458,7 +3458,9 @@ absente (S-72).
   `--limit 100`) —, `--json` avec les **mêmes champs** pour les trois (numéro,
   titre, auteur, adresse, branche, brouillon, conflit, revue, checks, dates de
   création et de mise à jour : ceux de *Mes PR*, 0.16.0), à l'ouverture de la
-  vue ; une liste qui échoue : pas de réponse pour les trois ;
+  vue ; une liste qui échoue avec ces champs (délai, limite de GitHub sur un
+  dépôt chargé) est redemandée avec les champs d'avant (numéro, titre, auteur,
+  adresse) et montrée sans carte d'état ; elle n'efface plus les deux autres ;
   l'état de la PR chargée (`gh pr view <n> --json state`), qui l'emporte sur
   sa fiche.
 - Le **rôle** (F-101) : les personnes de la PR du dossier (`gh pr view
