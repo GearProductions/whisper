@@ -389,9 +389,12 @@ par défaut ; vidée, plus de consigne (*Écouter* lit alors la réponse entièr
 **Écriture des agents.** L'appli ajoute une règle courte à cette consigne :
 l'essentiel d'abord, en une phrase ; une idée par phrase, 20 mots au plus ;
 ni parenthèses ni points-virgules qui enchaînent les idées ; des blocs de
-trois lignes au plus. Elle s'applique tout de suite, même si votre fichier
-existe déjà : il n'est jamais réécrit. Les actions qui écrivent pour vous la
-suivent. La note porte aussi une phrase de résumé sous chaque titre.
+trois lignes au plus. Elle vaut pour ce qui vous est écrit, pas pour le code,
+les commits ni les fichiers que lit l'appli. Elle s'applique tout de suite, même
+si votre fichier existe déjà : il n'est jamais réécrit. Les actions qui écrivent
+pour vous la suivent. La note porte une phrase de résumé sous chaque titre, et
+seulement la conception et le résultat final : ni historique, ni date, ni qui a
+décidé.
 
 **Commande de lancement** (réglage `agentCommand`, *⚙ Réglages* → *Agents*
 → *Commande de lancement*) : vide, c'est `claude`. À régler
