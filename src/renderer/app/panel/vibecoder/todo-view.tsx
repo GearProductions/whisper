@@ -13,6 +13,13 @@
  *  Créer tenue par la page). Un seul autre geste : ouvrir le
  *  fichier dans l'éditeur (onOpen) ; aucun bouton pour ajouter, retirer ou réordonner. Aucun élément : une phrase.
  *  Le texte d'un élément est rendu en texte, jamais comme du HTML.
+ *  Une lecture épurée (note 0.16.0-liste-a-faire), les gestes inchangés : ni cadre ni trait, de l'air (plus entre
+ *  deux groupes) ; un groupe en en-tête de section (titre plus grand, en --vc-title), ses sous-tâches en retrait,
+ *  plus légères ; une tâche simple entre les deux. Le contexte coupé après deux lignes (« … »), entier dans
+ *  l'infobulle de l'élément. Des badges colorés par les rôles du thème : l'état d'un lancé (en cours : accent ; à
+ *  tester : ambre ; fait : vert ; lancé seul : gris) et sa branche à côté, en police de code ; « Attend : <titre> » en
+ *  violet ; la Source (item.origin) en pastille discrète, une couleur par source, rien sans elle. Grisé : le titre
+ *  atténué, le badge lisible. Jamais --vc-wait.
  *  Issues GitHub (note 0.16.0-a-faire-issues-github) : todo.source 'github', le titre d'une issue précédé de son
  *  numéro (« #42 »), le lien « Ouvrir les issues » (openIssues) au lieu de « Ouvrir le fichier », le même onOpen (le
  *  principal ouvre leur page dans le navigateur) ; aucun élément : emptyIssues, ou issuesUnavailable si gh a échoué sans liste gardée (unavailable).

@@ -2,6 +2,10 @@
  *  Markdown par MarkdownView, sans 💬 ; les autres tels quels, avec liens et
  *  blocs de code —, actions de l'agent, pièces jointes, Écouter),
  *  demande d'autorisation, agent au travail.
+ *  Les actions de l'agent d'un message (note 0.16.0-liste-a-faire) : une petite ligne grise, « 1 action »,
+ *  « 12 actions », fermée au départ ; dépliée, une ligne par action, coupée à la largeur (« … »), entière en
+ *  infobulle ; aucune action : rien. La demande d'autorisation (PermissionCard) ne change pas (I-13). Un message
+ *  fait environ 70 caractères par ligne au plus (conversation.css).
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : panel-app. */
 import { useEffect, useState } from 'react';
 import { baseName, isBusy, kindOf } from 'core/conversation';

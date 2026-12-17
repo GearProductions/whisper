@@ -44,6 +44,11 @@
  *  (pr-<n>-note.md) reste au-dessus de la note, sans bouton à elle — ni Relire la note, ni Relancer (Préparer la revue,
  *  au fil d'Ariane, la lance ; la CLI aussi) ; pas encore de relecture : rien à sa place. Juger la note (Valider, À
  *  revoir, les remarques sur ses lignes, Poser une question à l'agent) : inchangé.
+ *  Une lecture guidée (note 0.16.0-liste-a-faire), la note rendue en lecture seulement : ses rubriques `##` se
+ *  replient (noteSections, MarkdownView folding) ; ouvertes au départ, celles de l'utilisateur et celles qui portent
+ *  une ligne signalée (changée, retirée, remarquée au brouillon, venue d'un cas d'invariant) ; les autres fermées.
+ *  L'état replié et la coche « lue », par titre, gardés pour la session (useKept), jamais écrits ni envoyés.
+ *  Modifier et Brut montrent la note entière. Le corps de la carte : environ 70 caractères par ligne au plus.
  *  Ne connaît pas : le pont (rappels passés), le disque. Utilisé par : step-views. */
 import { useEffect, useMemo, useState } from 'react';
 import { changedLines, excerpt, fileParts, isLive, lineDiff, mustNotLine, mustNotTags, parseMarkdown, placeRemoved, remark, remarksAt, removedGroups } from 'core/vibecoder';

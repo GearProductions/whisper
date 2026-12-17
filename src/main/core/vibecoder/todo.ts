@@ -5,7 +5,9 @@
  *  TODO_FILE : le nom du fichier ('a-faire.md'), que le panneau des artefacts ne liste pas (artifactList).
  *  parseTodo(text): VibeTodo[] — les éléments, dans l'ordre ; ce qui précède le premier `##` ignoré ; au plus TODO_MAX
  *  éléments, un titre (TITLE_MAX) et un contexte (CONTEXT_MAX) bornés ; un contexte sur plusieurs lignes tient en une.
- *  La ligne `Source : …` est reconnue sans être gardée (ni dans le contexte, ni dans l'élément : la page ne l'affiche pas).
+ *  La ligne `Source : …` n'entre pas dans le contexte ; sa valeur (note 0.16.0-liste-a-faire) devient origin :
+ *  demande → 'request', défaut → 'defect', revue → 'review' (casse et espaces de fin admis) ; une autre valeur ou
+ *  aucune ligne : pas d'origin. Rien ne change de ce que l'appli écrit (withBranch, withoutBranch).
  *  Les lignes `Dépend de : <titre>` (note 0.16.0-a-faire-worktree-dependances), hors du contexte, une ou plusieurs :
  *  `waits`, le premier de ces titres encore dans la liste (un élément de ce titre, lancé ou non, parmi tous ceux du
  *  fichier, comparé borné comme le titre) ; aucun : absent. Un titre introuvable ne bloque pas ; lui-même ou une

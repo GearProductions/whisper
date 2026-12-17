@@ -15,7 +15,8 @@
  *  bip, comme un agent ; le compteur compte aussi les PR qui attendent (prsWaitingCount ; celle dont la branche a son
  *  agent est portée par son robot, jamais deux fois) ; showMyPrs demandé (takeShowPrs) : AgentsState.showPrs, une fois.
  *  Chaque lancement de Claude Code (tour, sonde) reçoit
- *  le plugin de VibeCoder, la consigne (dont la ligne de la liste À faire, todoRule, les deux rôles : note
+ *  le plugin de VibeCoder, la consigne (la règle d'écriture courte, writingRule, juste après la consigne de
+ *  l'utilisateur, même s'il a déjà son fichier : note 0.16.0-liste-a-faire ; la ligne de la liste À faire, todoRule, les deux rôles : note
  *  0.16.0-a-faire ; celle des issues GitHub pour un projet dont la liste y est, todoSourceOf : note
  *  0.16.0-a-faire-issues-github), le dossier de sorties de l'agent, le dossier d'artefacts de son projet et son
  *  environnement (le port du socket et le jeton du robot, en mémoire : jamais sur le disque ni vers la page ; socket fermé, aucun).
@@ -196,7 +197,7 @@ export function interruptAgent(id: string) {
 }
 
 // Ce que reçoit Claude Code pour cet agent, à chaque tour comme à la sonde : la
-// commande, la consigne (la consigne audio, la ligne du questionnaire, questionsRule,
+// commande, la consigne (la consigne audio, la règle d'écriture courte, writingRule, la ligne du questionnaire, questionsRule,
 // puis celle du rôle, roleRule : celui du dernier relevé, sinon celui de la config ; pour un créateur, celle du parcours,
 // flowRule ; puis, pour les deux, la liste À faire, todoRule ;
 // il change, la consigne aussi, donc launchKey : le processus est relancé au tour suivant), le

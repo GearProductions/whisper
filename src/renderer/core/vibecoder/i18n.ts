@@ -71,6 +71,8 @@
  *  elle-même, sa vérification sans rien trouvé et plus aucune question ouverte.
  *  L'interface pour la lecture (note 0.16.0-interface-lecture) : les réglages Apparence et Taille du texte ; les cartes
  *  des PR (CI, revue, conflit, brouillon, « ouverte il y a… », « mise à jour il y a… », d'après ago).
+ *  Une lecture épurée (note 0.16.0-liste-a-faire) : dans todo, le libellé du badge d'un état (la branche à part),
+ *  celui d'une Source (demande, défaut, revue) ; les rubriques de la note : déplier, replier, marquer lue, lue.
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodoState,

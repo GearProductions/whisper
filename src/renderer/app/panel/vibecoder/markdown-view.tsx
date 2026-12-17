@@ -26,13 +26,19 @@
  *  mis en forme comme le reste (parseMarkdown, jamais de HTML) et barré en rouge (vc-removed), en lecture
  *  seule : ni 💬, ni pastille, ni zone de remarque, ni case ; les numéros de ligne (changed, tag, focus,
  *  les citations) restent ceux du texte actuel.
+ *  Avec folding (note 0.16.0-liste-a-faire : la note rendue), chaque rubrique `##` de folding.sections se replie
+ *  sur son titre, un bouton (onToggle(title)) : fermée, son titre et son résumé seuls, ses blocs ni rendus ni
+ *  retirés ; ouverte, comme avant ; une coche à côté du titre (onRead(title)), cochée si read a son titre. Ce qui
+ *  précède le premier `##` n'est jamais replié. Sans folding : comme avant.
+ *  Le guide de lecture (vibecoder.css) : le bloc sous la souris éclairé, les autres d'un .vc-md légèrement
+ *  atténués — la note, et les messages de l'agent dans le fil.
  *  InlineMd : un texte d'une ligne (réponse proposée, cas limite…) en ligne.
  *  Ne connaît pas : le pont (rappels passés).
  *  Utilisé par : les vues d'étape (note-view en Relire, questions-view, forme-view, invariants-view,
  *  modules-view, review-view, pr-view, branches-view, ecran-view, draft-view, runs-view) ;
  *  components (thread : un message de l'agent, sans onQuote ni onComment). */
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { blockQuotes, parseInline, parseMarkdown, tagCover, untag, type Block, type Inline, type RemovedPlaces, type Strings, type Tag } from 'core/vibecoder';
+import { blockQuotes, parseInline, parseMarkdown, tagCover, untag, type Block, type Inline, type NoteSection, type RemovedPlaces, type Strings, type Tag } from 'core/vibecoder';
 import { CommentBox } from './comment-box';
 import { Icon } from './icons';
 import { TagBadge } from './tag-badge';
@@ -51,6 +57,16 @@ type Ctx = {
   itemEnd?(text: string): ReactNode;   // après le texte d'un élément de liste (son texte brut)
   focus?: number;                  // la ligne (depuis 0) du bloc ou de l'élément à faire défiler et mettre en évidence
   tagged?: boolean;                // les étiquettes [toi] / [agent] en badges, et leur grisé
+  folding?: Folding;               // les rubriques `##` repliables (la note rendue)
+};
+
+// Les rubriques repliables : sections (noteSections) ; open, les titres ouverts ; read, ceux cochés lus.
+export type Folding = {
+  sections: NoteSection[];
+  open: Set<string>;
+  read: Set<string>;
+  onToggle(title: string): void;
+  onRead(title: string): void;
 };
 
 // La zone de commentaire ouverte : la ligne de ce qu'elle cite.

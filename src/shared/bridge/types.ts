@@ -385,7 +385,12 @@ export type VibeTodo = {
   issue?: number;
   // un groupe d'issues dont une sous-issue ouverte est montrée sous un autre groupe : la PR ne ferme pas son issue.
   partial?: true;
+  // Note 0.16.0-liste-a-faire : sa ligne `Source : demande | défaut | revue`, en pastille dans la vue ; absent : pas de
+  // ligne Source, une autre valeur, ou une issue GitHub.
+  origin?: VibeTodoOrigin;
 };
+// demande : l'utilisateur l'a demandé ; défaut : relevé en route par l'agent ; revue : une remarque mise de côté.
+export type VibeTodoOrigin = 'request' | 'defect' | 'review';
 // lancé (sa branche n'existe pas en local) ; en cours (elle existe) ; à tester (sa PR ouverte, Mes PR) ; fait (sa PR
 // fusionnée, d'après le relevé de l'agent sur cette branche) : le plus avancé que disent les sources.
 export type VibeTodoState = 'launched' | 'doing' | 'testing' | 'done';
