@@ -29,7 +29,21 @@
   font: 600 11.5px/22px var(--vc-sans);
   text-align: center;
 }
-.vc-q-name { flex: 1; min-width: 0; overflow: hidden; color: var(--vc-title); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.vc-q-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vc-title);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
 .vc-q-level { flex: none; padding: 0 6px; border-radius: 8px; font: 600 11px/16px var(--vc-sans); }
 .vc-q-level[data-level="important"] { color: var(--vc-important); background: var(--vc-important-bg); }
 .vc-q-level[data-level="secondary"] { color: var(--vc-secondary); background: var(--vc-secondary-bg); }
@@ -49,8 +63,8 @@
 .vc-q :is(.vc-q-name, .vc-q-context, .vc-q-opt) code { padding: 0 4px; border-radius: 4px; background: var(--vc-inline-code-bg); color: var(--vc-inline-code); font: 12px/1.5 var(--vc-mono); }
 
 /* L'infobulle : le texte entier d'un titre ou d'une réponse, une carte du thème sous la ligne (toute sa largeur,
-   pas plus de 64 caractères par ligne), interligne aéré, accent à gauche ; après une courte pause au survol. Placée
-   par rapport à la ligne (.vc-q-text, .vc-q-options) : le « … » du titre ne la coupe pas. */
+   pas plus de 64 caractères par ligne), interligne aéré, accent à gauche. Survolable et sélectionnable (on y copie
+   le texte) ; épinglée au clic : cadre d'accent. Placée par rapport à la ligne (.vc-q-text, .vc-q-options). */
 .vc-q-text, .vc-q-options { position: relative; }
 .vc-q-tip {
   position: absolute;
@@ -67,21 +81,14 @@
   color: var(--vc-text);
   font: 400 13px/1.6 var(--vc-sans);
   white-space: normal;
-  text-align: left;
-  pointer-events: none;
-  visibility: hidden;
-  opacity: 0;
-  transform: translateY(-3px);
-  transition: opacity 0.14s, transform 0.14s, visibility 0s 0.14s;
+  user-select: text;
+  cursor: text;
+  animation: vc-q-tip-in 0.14s ease-out;
 }
+.vc-q-tip[data-pinned] { border-color: var(--vc-accent); }
 .vc-q-text .vc-q-tip { left: 30px; }
 .vc-q-tip strong { color: var(--vc-title); }
-:is(.vc-q-name, .vc-q-opt):is(:hover, :focus-visible) > .vc-q-tip {
-  visibility: visible;
-  opacity: 1;
-  transform: none;
-  transition: opacity 0.16s 0.35s, transform 0.16s 0.35s, visibility 0s 0.35s;
-}
+@keyframes vc-q-tip-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 
 /* Le contexte : une hauteur de 0 à son contenu (grid 0fr → 1fr), à l'ouverture. */
 .vc-q-context { display: grid; grid-template-rows: 1fr; margin: 4px 0 0 30px; animation: vc-q-slide 0.2s ease-out; }
@@ -124,6 +131,6 @@
 .vc-q-count[data-all] { color: var(--vc-ok-text); }
 
 @media (prefers-reduced-motion: reduce) {
-  .vc-q-context { animation: none; }
-  .vc-q-check, .vc-q-opt, .vc-q-tip { transition: none; }
+  .vc-q-context, .vc-q-tip { animation: none; }
+  .vc-q-check, .vc-q-opt { transition: none; }
 }

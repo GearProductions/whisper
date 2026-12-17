@@ -4,7 +4,7 @@
 // reste), « Envoyer les réponses » en bas envoie ; le niveau d'une question en badge ; une réponse en trois parties.
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { t } from 'core/vibecoder';
 import type { VibeView } from 'technicals/bridge';
 import { QuestionsView } from '../../questions-view';
@@ -74,38 +74,79 @@ it('le titre seul est visible ; son contexte se montre au clic de Contexte, et s
   expect(q.querySelector('.vc-q-context')).toBeNull();
 });
 
-/** Le texte affiché, sans l'infobulle (.vc-q-tip, cachée tant qu'on ne survole pas). */
-const shown = (el: Element) => { const c = el.cloneNode(true) as Element; c.querySelectorAll('.vc-q-tip').forEach((x) => x.remove()); return c.textContent; };
+const tipOf = (el: Element | null | undefined) => el?.querySelector<HTMLElement>('.vc-q-tip') ?? null;
+const enter = (el: Element) => el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+const leave = (el: Element) => el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
 
-it('sans contexte : pas de bouton Contexte ; un titre vide : le texte de la question ; le texte entier toujours dans l\'infobulle (la ligne peut être coupée)', async () => {
-  await render(withQuestions([{ n: 1, text: 'Q seule ?', title: '', options: [] }, { n: 2, text: 'Q2 ?', title: 'T2', options: [] }]));
+it('sans contexte : pas de bouton Contexte ; un titre vide : le texte de la question ; le texte entier dans une infobulle du thème, épinglée au clic, fermée par Échap ou un clic ailleurs', async () => {
+  await render(withQuestions([{ n: 1, text: 'Q seule ?', title: '', options: [] }, { n: 2, text: 'Q2 **long** ?', title: 'T2', options: [] }]));
   expect(page.querySelector('.vc-q-ctx')).toBeNull();
   const [a, b] = page.querySelectorAll('.vc-q-text');
   expect(a.textContent).toContain('Q seule ?');
-  expect(a.querySelector('.vc-q-tip')?.textContent).toBe('Q seule ?');
-  expect(shown(b)).toContain('T2');
-  expect(shown(b)).not.toContain('Q2 ?');
-  expect(b.querySelector('.vc-q-tip')?.textContent).toBe('Q2 ?');
+  expect(b.textContent).toContain('T2');
+  expect(b.textContent).not.toContain('long');
+  expect(tipOf(b)).toBeNull();
   expect(page.querySelector('.vc-q-text [title], .vc-q-opt[title]')).toBeNull();
+  const name = b.querySelector<HTMLElement>('.vc-q-name')!;
+  await act(async () => name.click());
+  expect(tipOf(b)?.textContent).toBe('Q2 long ?');
+  expect(tipOf(b)?.querySelector('strong')?.textContent).toBe('long');
+  expect(tipOf(b)?.getAttribute('role')).toBe('tooltip');
+  expect(tipOf(b)?.hasAttribute('data-pinned')).toBe(true);
+  expect(name.contains(tipOf(b))).toBe(false);           // hors du bouton : son texte se sélectionne
+  await act(async () => { tipOf(b)!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+  expect(tipOf(b)).not.toBeNull();                       // un clic dedans la garde (pour copier)
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  expect(tipOf(b)).toBeNull();
+  await act(async () => name.click());
+  await act(async () => { a.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+  expect(tipOf(b)).toBeNull();                           // un clic hors de la question la ferme
+  await act(async () => name.click());
+  await act(async () => name.click());
+  expect(tipOf(b)).toBeNull();                           // un second clic aussi
 });
 
-it('un bouton par réponse : son libellé et la marque recommandé, la réponse entière dans l\'infobulle, mise en forme ; sans libellé : la réponse entière', async () => {
+it('un bouton par réponse : son libellé et la marque recommandé ; la choisir épingle son texte entier, mis en forme ; sans libellé : la réponse entière, pas d\'infobulle', async () => {
   await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Jeter** — *note* : « autre »', 'oui `x`'], recommended: 0 }]));
+  const options = page.querySelector('.vc-q-options')!;
   const [rec, plain, none] = page.querySelectorAll<HTMLElement>('.vc-q-opt');
   expect(rec.querySelector('strong')?.textContent).toBe('Garder');
   expect(rec.querySelector('.vc-q-rec')?.textContent).toBe('recommandé');
-  const tip = rec.querySelector('.vc-q-tip')!;
-  expect(tip.getAttribute('role')).toBe('tooltip');
-  expect(tip.textContent).toBe('Garder (recommandé: plus simple) — note, § Forme : « le texte »');
-  expect(tip.querySelector('strong')?.textContent).toBe('Garder');
-  expect(rec.hasAttribute('title')).toBe(false);
-  expect(shown(rec)).not.toContain('plus simple');
-  expect(shown(rec)).not.toContain('le texte');
+  expect(rec.textContent).not.toContain('plus simple');
+  expect(rec.textContent).not.toContain('le texte');
   expect(plain.querySelector('.vc-q-rec')).toBeNull();
-  expect(shown(plain)).toBe('Jeter');
+  expect(plain.textContent).toBe('Jeter');
   expect(none.textContent).toBe('oui x');
-  expect(none.querySelector('.vc-q-tip')).toBeNull();
   expect(none.querySelector('code')?.textContent).toBe('x');
+  expect(tipOf(options)).toBeNull();
+  await act(async () => rec.click());
+  expect(tipOf(options)?.textContent).toBe('Garder (recommandé: plus simple) — note, § Forme : « le texte »');
+  expect(tipOf(options)?.querySelector('strong')?.textContent).toBe('Garder');
+  expect(rec.contains(tipOf(options))).toBe(false);
+  await act(async () => none.click());
+  expect(tipOf(options)).toBeNull();                     // la réponse sans libellé est déjà entière à l'écran
+});
+
+it('au survol, après une courte pause : l\'infobulle s\'ouvre, reste tant que la souris est sur elle, se ferme après', async () => {
+  vi.useFakeTimers();
+  try {
+    await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Jeter** — *note* : « autre »'] }]));
+    const options = page.querySelector('.vc-q-options')!;
+    const plain = page.querySelectorAll<HTMLElement>('.vc-q-opt')[1];
+    await act(async () => { enter(plain); });
+    expect(tipOf(options)).toBeNull();
+    await act(async () => { vi.advanceTimersByTime(400); });
+    expect(tipOf(options)?.textContent).toBe('Jeter — note : « autre »');
+    expect(tipOf(options)?.hasAttribute('data-pinned')).toBe(false);
+    await act(async () => { leave(plain); enter(tipOf(options)!); vi.advanceTimersByTime(400); });
+    expect(tipOf(options)).not.toBeNull();               // passer sur la carte la garde
+    const card = tipOf(options)!;
+    await act(async () => { leave(card); });
+    await act(async () => { vi.advanceTimersByTime(250); });
+    expect(tipOf(options)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('la marque recommandé suit q.recommended : deux réponses marquées sans recommandée retenue (Express+) n\'en montrent aucune', async () => {
