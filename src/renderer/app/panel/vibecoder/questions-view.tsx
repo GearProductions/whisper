@@ -12,6 +12,13 @@
  *  d'onglet, et le bouton de la prochaine étape envoie les mêmes. Les pièces jointes sont celles du
  *  questionnaire entier (StepPieces, tenues par l'appelant) : une seule liste, montrée dans le champ de
  *  chaque question (Joindre, coller ou déposer partout y ajoute) et envoyée avec « Envoyer les réponses ».
+ *  Allégé (note 0.16.0-interface-lecture) : les questions restent à la suite, chacune compacte — son titre court sur
+ *  une ligne (q.title, sinon q.text) et son badge ; son contexte (q.context) replié derrière un bouton Contexte, qui
+ *  se déplie en glissant (aucun contexte : pas de bouton) ; ses réponses en boutons courts (optionLabel : le libellé en
+ *  gras, la marque recommandé visible ; sans libellé : la réponse entière), le texte complet au survol ; Conseille-moi
+ *  et Je te laisse trancher ; un champ « Autre » discret (la précision libre) ; une coche qui apparaît quand elle est
+ *  répondue. Une barre d'envoi : la progression (« 1 / 2 ») et Envoyer les réponses. Une .vc-q par question et son
+ *  data-answered restent (Express+ les lit, F-103). Ce qui part ne change pas : la ligne entière choisie (answersOf).
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : note-view. */
 import { answersOf, optionParts, type Answer, type Answers, type Strings } from 'core/vibecoder';
 import type { VibeLang, VibeQuestion, VibeView } from 'technicals/bridge';

@@ -69,6 +69,8 @@
  *  Express+ valide la note seul (note 0.16.0-express-plus-validation-auto) : expressPlusRisk, l'avertissement sous la
  *  ligne d'état (la note sera validée sans relecture) ; expressTitle dit qu'en Express+ l'appli valide aussi la note
  *  elle-même, sa vérification sans rien trouvé et plus aucune question ouverte.
+ *  L'interface pour la lecture (note 0.16.0-interface-lecture) : les réglages Apparence et Taille du texte ; les cartes
+ *  des PR (CI, revue, conflit, brouillon, « ouverte il y a… », « mise à jour il y a… », d'après ago).
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodoState,
@@ -253,6 +255,7 @@ const fr = {
     discordMute: 'Autoriser la coupure du micro Discord',
     speakLang: 'Langue du texte', 'speakVoice:fr': 'Voix française', 'speakVoice:en': 'Voix anglaise', speakVolume: 'Volume',
     vibeLang: 'Langue de l\'interface', agentLang: 'Langue de ce qu\'écrivent les agents',
+    vibeTheme: 'Apparence', vibeZoom: 'Taille du texte',
     artifactTextMax: 'Taille au-delà de laquelle un artefact est tronqué (octets)',
     agentCommand: 'Commande de lancement', editorCommand: 'Éditeur', terminalCommand: 'Terminal',
     vibeCommandPrefix: 'Préfixe des commandes du projet et de gh',
@@ -516,6 +519,7 @@ const en: Strings = {
     discordMute: 'Allow muting the Discord microphone',
     speakLang: 'Text language', 'speakVoice:fr': 'French voice', 'speakVoice:en': 'English voice', speakVolume: 'Volume',
     vibeLang: 'Interface language', agentLang: 'Language of what the agents write',
+    vibeTheme: 'Appearance', vibeZoom: 'Text size',
     artifactTextMax: 'Size beyond which an artifact is truncated (bytes)',
     agentCommand: 'Launch command', editorCommand: 'Editor', terminalCommand: 'Terminal',
     vibeCommandPrefix: 'Prefix of the project commands and gh',

@@ -1,11 +1,17 @@
 /* theme — les couleurs, les ombres et les polices de la vue C (maquette « Vibecoder —
    switch d'agents », artefacts maquettes/vue-c/), en variables pour toute la
-   fenêtre : chaque feuille les lit, aucune couleur en dur ailleurs (sauf la
-   coloration du code, le fond blanc d'un artefact HTML). Polices servies avec
+   fenêtre : chaque feuille les lit, aucune couleur en dur ailleurs, coloration du
+   code et fond d'un artefact HTML compris (note 0.16.0-interface-lecture). Deux
+   palettes : la sombre (:root) et la claire (prefers-color-scheme: light, que le
+   principal pose d'après le seul réglage Apparence, jamais le système) ; des
+   variables par rôle, constantes d'un écran à l'autre (important, secondaire,
+   [toi], [agent], états des étapes et des courses, titres teintés, code en ligne)
+   et pour la coloration du code (vc-cx-*, vc-tk-*, CodeMirror), chacune avec sa
+   teinte dans chaque thème. Polices servies avec
    la page (fonts/, licence OFL) : rien du réseau (I-7 ; la page autorise
    font-src 'self').
    --vc-wait : la couleur réservée à « un agent t'attend » (le repère des robots, la palette ; note
-   0.16.0-un-agent-t-attend), qu'aucune autre règle n'emploie.
+   0.16.0-un-agent-t-attend), qu'aucune autre règle n'emploie, dans un thème comme dans l'autre.
    Ne connaît pas : les écrans (leurs feuilles lisent ces variables).
    Utilisé par : app/panel (main.tsx).
    Essai : fonds et traits éclaircis d'un demi-cran (la version sombre :

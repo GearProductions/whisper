@@ -6,10 +6,17 @@
  *  demandée ne lui prend pas le clavier (I-18).
  *  Une conversation à la fois : celle de l'agent affiché (openConversation, où
  *  mène showAgent ; c'est aussi l'agent sélectionné).
- *  Ne connaît pas : le contenu (controllers).
- *  Utilisé par : app. */
+ *  L'apparence (note 0.16.0-interface-lecture) : applyAppearance() pose sur la fenêtre ouverte le thème du réglage
+ *  (nativeTheme.themeSource 'dark' ou 'light', jamais 'system' : la page suit prefers-color-scheme), la paire de
+ *  couleurs de ce thème (WINDOW_COLORS : le fond au chargement et la barre de titre, les seules couleurs hors de
+ *  theme.css, qui renvoient à ses variables) et son zoom (setZoomFactor, vibeZoom) ; appelée à la création et après
+ *  un réglage. Les raccourcis Ctrl + / Ctrl − / Ctrl 0 : les touches reçues par la fenêtre (before-input-event, lues
+ *  par core/appearance zoomMove) changent le palier (nextZoom), le retiennent (vibeZoom) et l'appliquent, une seule
+ *  fois : le zoom du menu par défaut d'Electron, s'il agit encore, est retiré. Rien de propre à un bureau (I-28).
+ *  Ne connaît pas : le contenu (controllers), les paliers et les touches (core/appearance).
+ *  Utilisé par : app, app/controllers (settings : applyAppearance). */
 import { BrowserWindow, app } from 'electron';
-import type { NoticeKind } from 'shared/bridge';
+import type { NoticeKind, VibeTheme } from 'shared/bridge';
 import { agentList } from 'core/config';
 import { pushAgents, runsTab, selectAgent } from 'app/controllers';
 import { loadConfig, page, preload, saveConfig } from 'app/settings';
@@ -17,6 +24,12 @@ import { state } from 'app/state';
 
 const VIBE_SIZE = { width: 1280, height: 820 };   // par défaut
 const VIBE_MIN = { width: 960, height: 600 };
+// Par thème : le fond au chargement (--vc-bg) et la barre de titre (--vc-side, --vc-soft) — les seules couleurs hors de
+// theme.css, qui doivent en suivre les variables.
+export const WINDOW_COLORS: Record<VibeTheme, { background: string; titleBar: string; symbols: string }> = {
+  dark: { background: '#1c1f25', titleBar: '#21252c', symbols: '#a3a9b5' },
+  light: { background: '#1c1f25', titleBar: '#21252c', symbols: '#a3a9b5' },   // à régler sur la palette claire
+};
 
 // Mode « conversation » : le panneau est montré. L'agent affiché (sur sa
 // session en cours) y reçoit ses demandes d'autorisation, dans le fil, et sa
@@ -101,4 +114,9 @@ export function deliverPending() {
 export function conversationNotice(text: string | null, kind?: NoticeKind) {
   state.convNotice = text === null ? null : { kind: kind!, text: String(text) };
   if (state.panel && state.convReady) state.panel.webContents.send('conv:notice', state.convNotice);
+}
+
+// Le thème, ses couleurs et le zoom du réglage, sur la fenêtre ouverte ; aucune : rien.
+export function applyAppearance(): void {
+  throw new Error('not implemented');
 }

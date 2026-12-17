@@ -8,6 +8,11 @@
  *  la réponse de l'utilisateur telle quelle, et pour chaque question qu'il a laissée vide et qui a une réponse
  *  recommandée (VibeQuestion.recommended), cette réponse suivie de « — décidé seul par l'agent (Express+) » (selfAnswers
  *  de shared, la marque dans la langue des agents : markLang, qui finit dans la note ; défaut lang) ; les autres vides. Aucune question vide à remplir ainsi : null, rien ne part.
+ *  Le questionnaire allégé (note 0.16.0-interface-lecture) : optionLabel(option: string): { label: string;
+ *  recommended: boolean } | null — le libellé court d'un bouton : le texte en gras en tête de la réponse proposée
+ *  (`**<libellé>**`, sans ses **) ; recommended : la réponse porte la marque « (recommandé… » ou « (recommended… »
+ *  hors du texte cité « … », comme parseQuestions ; pas de gras en tête : null (le bouton montre la réponse entière).
+ *  La réponse envoyée reste la ligne entière (answerText), jamais ce libellé.
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder (questions-view, vibe-coder : plusAnswers). */
 import { selfAnswers } from 'shared/self-answers';
 import type { VibeLang, VibeQuestion } from 'technicals/bridge';
@@ -43,6 +48,10 @@ const PARTS = /^\*\*([^*]*[^*\s][^*]*)\*\*\s*(\(recomm[ae]nd(?:[^()]|\([^()]*\))
 export function optionParts(option: string): { choice: string; where: string; quote: string } | null {
   const m = PARTS.exec(option.trim());
   return m && { choice: m[2] ? `${m[1].trim()} ${m[2]}` : m[1].trim(), where: m[3].trim(), quote: m[4] };
+}
+
+export function optionLabel(_option: string): { label: string; recommended: boolean } | null {
+  throw new Error('not implemented');
 }
 
 export function plusAnswers(questions: VibeQuestion[], answers: Answers, lang: VibeLang, markLang: VibeLang = lang): string[] | null {

@@ -15,10 +15,13 @@
  *  PR absente de before compte : une PR nouvelle qui attend), d'un projet déjà connu (known : ceux qui avaient une liste au passage d'avant ; la première liste d'un
  *  projet n'est pas un passage).
  *  prsWaitingCount(list): number — les PR qui attendent (ajoutées au compteur de l'icône de l'appli).
+ *  prCard(pr: GhPrItem): VibePrCard — la carte d'une PR de la vue des branches (note 0.16.0-interface-lecture), lue
+ *  comme une de Mes PR : sa branche, ci ('none' sans aucun check), review (reviewOf), conflict (mergeable
+ *  'CONFLICTING'), draft, et ses deux dates telles quelles.
  *  Ne connaît pas : Electron, gh (les listes sont données), le disque, la fenêtre.
- *  Utilisé par : app/controllers/my-prs, app/controllers/agents (prsWaitingCount). */
-import type { AgentView, MyPr, MyPrReview, VibeReviews } from 'shared/bridge';
-import type { GhMyPr } from 'technicals/github';
+ *  Utilisé par : app/controllers/my-prs, app/controllers/agents (prsWaitingCount), core/vibecoder (journey : prCard). */
+import type { AgentView, MyPr, MyPrReview, VibePrCard, VibeReviews } from 'shared/bridge';
+import type { GhMyPr, GhPrItem } from 'technicals/github';
 
 // Un projet et sa dernière liste : son nom (la famille, AgentView.repo), sa page GitHub (null : origine hors GitHub).
 export type RepoPrs = { repo: string; page: string | null; prs: GhMyPr[] };
@@ -60,3 +63,7 @@ export function prEvents(before: MyPr[], after: MyPr[], known: string[]): MyPr[]
 }
 
 export const prsWaitingCount = (list: MyPr[]): number => list.filter((p) => p.waiting).length;
+
+export function prCard(_pr: GhPrItem): VibePrCard {
+  throw new Error('not implemented');
+}

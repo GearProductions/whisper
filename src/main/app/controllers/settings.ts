@@ -5,7 +5,8 @@
  *  TTS, rétablir le son, ouvrir un dossier ou un fichier, quitter), et rend
  *  toujours la page relue. Un réglage de la langue ou d'une action refait le
  *  relevé de VibeCoder (l'écran et `who` suivent) ; celui des agents extérieurs
- *  refait live.json (writeLive : le jeton extérieur tiré ou oublié). Une commande que la page
+ *  refait live.json (writeLive : le jeton extérieur tiré ou oublié) ; celui de l'apparence ou de la taille du texte
+ *  (vibeTheme, vibeZoom) l'applique à la fenêtre (app/windows applyAppearance). Une commande que la page
  *  ne montre pas (ou grisée : rétablir le son pendant une dictée) ne fait rien.
  *  Ne connaît pas : les pages (leurs arguments sont vérifiés par core/settings),
  *  l'écoute (app/ipc).

@@ -192,6 +192,8 @@
  *  Express+ (note 0.16.0-express-plus) : expressPlus, recopié de l'entrée dans la vue (VibeView.expressPlus), n'y
  *  change rien d'autre (l'entrée porte aussi express vrai : pauses, revalidations et actions sont celles de l'express),
  *  hormis la porte de la preuve de l'étape Modules (proofPasses, plus haut).
+ *  L'interface pour la lecture (note 0.16.0-interface-lecture) : les trois listes de PR (github.prs, des GhPrItem lus
+ *  par technicals/github prItems) portent chacune leur carte (VibePrItem.card, prCard de core/switcher).
  *  Ne connaît pas : Electron, le disque, git, gh, si la pause est tenue (holdsPause de vibe-mode : journey dit où le
  *  parcours se tient, le contrôleur décide) (tout est passé ; `exists` dit si
  *  un chemin du dossier de l'agent existe ; les textes des tests, à la tête et à la base, sont lus par

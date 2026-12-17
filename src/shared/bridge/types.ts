@@ -226,7 +226,7 @@ export interface ConvApi {
 export type SettingsCategory = 'dictation' | 'speech' | 'interface' | 'actions' | 'agents' | 'general';
 // Un réglage de la page ; `effort:<id>` et `model:<id>` : ceux d'une action (son id).
 export type SettingKey = 'lang' | 'vocabulary' | 'sound' | 'muteOthers' | 'discordMute' | 'speakLang'
-  | 'speakVoice:fr' | 'speakVoice:en' | 'speakVolume' | 'vibeLang' | 'agentLang' | 'artifactTextMax'
+  | 'speakVoice:fr' | 'speakVoice:en' | 'speakVolume' | 'vibeLang' | 'agentLang' | 'vibeTheme' | 'vibeZoom' | 'artifactTextMax'
   | 'agentCommand' | 'editorCommand' | 'terminalCommand' | 'vibeCommandPrefix' | 'outsideAgents'
   | `model:${string}` | `effort:${string}`;
 export type SettingsInfo = 'whisperModel' | 'agentFound' | 'editor' | 'version';
@@ -246,6 +246,8 @@ export type SettingsOp = { set: SettingKey; value: unknown } | { run: SettingsCo
 /* ---- VibeCoder (dans le panneau) ------------------------------------------------ */
 
 export type VibeLang = 'fr' | 'en';
+// L'apparence de la fenêtre (réglage Apparence, note 0.16.0-interface-lecture) : jamais celle du système.
+export type VibeTheme = 'dark' | 'light';
 // Le rôle, décidé par l'appli d'après la PR (jamais choisi) : créateur, relecteur.
 export type VibeFlow = 'create' | 'review';
 // Un seul parcours, les deux rôles : note → forme → invariants → modules → revue → pr.
@@ -423,7 +425,14 @@ export type VibeTestFile = VibeFile & {
 // level : son importance, lue en tête du titre (`[important]`, `[secondaire]`) et retirée de text ; absent : sans niveau.
 // recommended (note 0.16.0-express-plus) : le rang de la seule réponse proposée marquée « (recommandé…) » ; absent :
 // aucune, ou plus d'une (dans le doute, aucune) ; la réponse garde son texte, marque comprise.
-export type VibeQuestion = { n: number; text: string; options: string[]; level?: 'important' | 'secondary'; recommended?: number };
+// text : le titre et le contexte fondus, comme avant (la clé des réponses en cours) ; title (note
+// 0.16.0-interface-lecture) : la ligne `##` seule, sans numéro ni niveau ; context : les lignes entre le titre et
+// les réponses, jointes ; absent : aucun contexte (pas de bouton Contexte). Absents tous deux : une question écrite
+// à la main (les tests), text sert de titre.
+export type VibeQuestion = {
+  n: number; text: string; options: string[]; level?: 'important' | 'secondary'; recommended?: number;
+  title?: string; context?: string;
+};
 // done null : à vérifier à la main ; manual : une case du § A.3 que l'on coche à la main (`a3:<rang>`, F-102).
 export type VibeCheck = { text: string; done: boolean | null; manual?: boolean };
 // mark : le verdict du relecteur sur ce commit (« commit:<hash> », T-23) ; absent = null.
@@ -491,7 +500,14 @@ export type VibePr = {
   headOid?: string;     // créateur : le commit de tête que gh juge (headRefOid), d'après gh seul ; absent : inconnu
   reviews?: VibeReviews | null;   // créateur : la revue reçue, d'après gh seul ; absent ou null : inconnue
 };
-export type VibePrItem = { number: number; title: string; author: string; url: string };
+// La carte d'une PR de la vue des branches (note 0.16.0-interface-lecture), d'après gh, pour les trois listes : sa
+// branche (head), ses checks ('none' : aucun), la revue reçue, un conflit avec la base, le brouillon, et ses deux
+// dates ISO (ouverte, dernière activité ; '' : inconnue). Absente : une liste écrite à la main (les tests).
+export type VibePrCard = {
+  head: string; ci: VibeCi['state'] | 'none'; review: MyPrReview; conflict: boolean; draft: boolean;
+  createdAt: string; updatedAt: string;
+};
+export type VibePrItem = { number: number; title: string; author: string; url: string; card?: VibePrCard };
 export type VibeComment = { id: number; target: string; text: string };
 // Une commande du projet (onglet Processus) : telle que dans le fichier du projet, son état, la fin de son journal.
 export type VibeProcess = {

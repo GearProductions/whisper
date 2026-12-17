@@ -27,6 +27,9 @@
  *  d'une question (recommended) : la seule de ses réponses proposées marquée « (recommandé » ou « (recommended »
  *  hors du texte cité « … » (`- <réponse> (recommandé: <raison>)`, skill note ; `- **Accepter** (recommandé: <raison>)
  *  — *<où>* : « … »`, skill conception) ; aucune ou plusieurs : pas de recommended ; la réponse garde son texte.
+ *  L'interface pour la lecture (note 0.16.0-interface-lecture) : parseQuestions rend aussi le titre (title : la ligne
+ *  `##`, sans numéro ni niveau) et le contexte (context : les lignes entre le titre et la première réponse, jointes
+ *  par un blanc ; aucune : pas de context) ; text reste le titre et le contexte fondus, comme avant.
  *  L'appli enchaîne les étapes (note 0.16.0-appli-enchaine-etapes) : la lecture des fichiers de retour, pour engine.
  *  returnTags(name: string, text: string): { toi: number; agent: number } — les points étiquetés `[toi]` et `[agent]`
  *  d'un fichier de retour : align.md, preuve.md, ponytail.md, review.md (chaque titre `##` ou ligne de liste qui commence

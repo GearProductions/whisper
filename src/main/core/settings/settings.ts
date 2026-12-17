@@ -7,10 +7,14 @@
  *  whisperModel = le nom du modèle, '' (non installé) ou `downloading:<pourcent>` ;
  *  agentFound = la commande lancée ('claude' par défaut), '' si introuvable ;
  *  editor = son nom, '' si aucun ; version = la version.
+ *  Interface (note 0.16.0-interface-lecture) : Apparence (vibeTheme, une liste : 'dark' Sombre, 'light' Clair ; jamais
+ *  de choix Système) et Taille du texte (vibeZoom, une liste des paliers de core/appearance, valeurs '80' à '150',
+ *  libellés « 80 % »… ; écrite en nombre dans la configuration), après les deux langues.
  *  Les libellés des choix suivent la langue de l'interface (vibeLang) ; ceux des efforts sont ceux de core/vibecoder.
  *  Les micros ne passent pas ici (la page les énumère) ; Pocket TTS absent
  *  et non installable : rien n'est montré.
- *  Ne connaît pas : Electron, le disque, whisper, Pocket TTS (faits passés).
+ *  Ne connaît pas : Electron, le disque, whisper, Pocket TTS (faits passés), la fenêtre (le thème et le zoom
+ *  s'appliquent par app/windows).
  *  Utilisé par : app/controllers (settings). */
 import { DICTATION_LANGS, actionPicks, agentLang, speakVolume, vibeLang, type Config } from 'core/config';
 import { EFFORT } from 'core/vibecoder';

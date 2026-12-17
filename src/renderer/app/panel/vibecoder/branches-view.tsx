@@ -24,6 +24,11 @@
  *  actions, elles, ne changent pas.
  *  Toutes ces actions sont directes (F-114, { direct: true }), grisées avec
  *  leur raison, absentes si le relevé les masque ; le principal revérifie.
+ *  Les cartes (note 0.16.0-interface-lecture) : chaque PR des trois listes en carte lisible — titre, numéro, auteur,
+ *  branche (card.head), l'état en couleur (CI, revue, conflit, brouillon ; les couleurs des rôles de theme.css), et
+ *  l'âge sous ses deux lectures (« ouverte il y a 3 j » d'après card.createdAt, « mise à jour il y a 2 h » d'après
+ *  card.updatedAt : t.ago) ; sans card (une liste écrite à la main), titre, numéro et auteur comme avant. Les gestes
+ *  ne changent pas.
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : vibe-coder. */
 import { useEffect, useState } from 'react';
 import { prMatch, reviewAskable, searchMatch, webUrl, type Strings } from 'core/vibecoder';

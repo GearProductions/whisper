@@ -11,7 +11,9 @@
  *  headRefOid au même `gh pr view`, une chaîne hexadécimale, sinon absent ; note 0.16.0-ci-pr-sans-modele) et la revue qu'elle a reçue (reviews : trois
  *  champs de plus au même `gh pr view`, reviewDecision, reviews, comments, lus par reviewsOf),
  *  les PR ouvertes du dépôt en trois listes (openPrs : les miennes, à relire,
- *  toutes), l'état d'une PR suivie (prState, inchangé : `--json state` seul),
+ *  toutes ; note 0.16.0-interface-lecture : les trois demandent les mêmes champs, ceux de PR_LIST_FIELDS — numéro,
+ *  titre, auteur, adresse, branche, brouillon, conflit, revue, checks, dates — et chaque liste passe par
+ *  prItems(list: unknown[]): GhPrItem[], qui les lit comme myPrs ; openPrs rend alors des GhPrItem[]), l'état d'une PR suivie (prState, inchangé : `--json state` seul),
  *  l'identifiant de l'utilisateur (login), l'auteur et les assignés d'une PR
  *  (prPeople). Mes PR (note 0.16.0-mes-pr) : myPrs(): Promise<GhMyPr[] | null> — un seul `gh pr list --author @me`
  *  (number,title,headRefName,isDraft,mergeable,reviewDecision,latestReviews,statusCheckRollup), chaque PR avec
@@ -51,6 +53,19 @@ export type GhMyPr = {
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'; ci: VibeCi; reviews: VibeReviews;
   noCi?: true;   // aucun check sur la PR (un dépôt sans CI, ou des checks expirés) : ci reste 'pending', jamais vert
 };
+
+// Une PR des trois listes de la vue des branches (openPrs, note 0.16.0-interface-lecture) : comme GhMyPr, plus son
+// auteur (son login), son adresse et ses deux dates ISO (createdAt, updatedAt ; '' : illisible).
+export type GhPrItem = GhMyPr & { author: string; url: string; createdAt: string; updatedAt: string };
+
+// Les champs que les trois listes d'openPrs demandent à `gh pr list --json` (Toutes les PR : plus reviewRequests).
+export const PR_LIST_FIELDS = 'number,title,author,url,headRefName,isDraft,mergeable,reviewDecision,latestReviews,statusCheckRollup,createdAt,updatedAt';
+
+// Une liste de `gh pr list` (les champs de PR_LIST_FIELDS) → ses PR, comme myPrs : une entrée sans numéro écartée,
+// ci par ciOf, reviews par reviewsOf (reviewDecision, latestReviews), mergeable, isDraft, noCi sans aucun check.
+export function prItems(_list: unknown[]): GhPrItem[] {
+  throw new Error('not implemented');
+}
 
 // Une issue ouverte de `gh issue list` (openIssues) : son numéro, son titre, son texte (Markdown, tel quel).
 export type GhIssue = { number: number; title: string; body: string };
