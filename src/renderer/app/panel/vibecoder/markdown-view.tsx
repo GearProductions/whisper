@@ -30,8 +30,6 @@
  *  sur son titre, un bouton (onToggle(title)) : fermée, son titre et son résumé seuls, ses blocs ni rendus ni
  *  retirés ; ouverte, comme avant ; une coche à côté du titre (onRead(title)), cochée si read a son titre. Ce qui
  *  précède le premier `##` n'est jamais replié. Sans folding : comme avant.
- *  Le guide de lecture (vibecoder.css) : le bloc sous la souris éclairé, les autres d'un .vc-md légèrement
- *  atténués — la note, et les messages de l'agent dans le fil.
  *  InlineMd : un texte d'une ligne (réponse proposée, cas limite…) en ligne.
  *  Ne connaît pas : le pont (rappels passés).
  *  Utilisé par : les vues d'étape (note-view en Relire, questions-view, forme-view, invariants-view,

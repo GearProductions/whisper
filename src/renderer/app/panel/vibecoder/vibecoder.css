@@ -385,12 +385,6 @@
   transform: rotate(45deg);
   animation: vc-tick 0.2s ease-out;
 }
-/* Le guide de lecture : sous la souris, le bloc est éclairé et les autres du même .vc-md s'atténuent (la note, et les
-   messages de l'agent dans le fil). Que l'opacité : rien ne bouge. */
-.vc-md > * { transition: opacity 0.12s; }
-.vc-md:hover > * { opacity: 0.55; }
-.vc-md:hover > :is(:hover, :focus-within) { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .vc-md > * { transition: none; } }
 /* Les rubriques repliables (note rendue) : le titre est un bouton, une coche « lue » au bout ; fermée, le résumé. */
 .vc-md h2:has(> .vc-fold) { display: flex; align-items: baseline; gap: 8px; }
 .vc-fold { display: inline-flex; align-items: baseline; gap: 8px; flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

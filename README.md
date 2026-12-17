@@ -296,8 +296,7 @@ l'en-tête de la fenêtre :
   **▶ Écouter** ; vos messages restent tels que vous les avez écrits. Les
   actions de l'agent tiennent sur une petite ligne grise, « 12 actions » : un
   clic la déplie, une ligne par action. Les lignes d'un message font environ
-  70 caractères au plus. Le bloc sous la souris est éclairé, les autres un peu
-  atténués : un guide pour ne pas perdre sa ligne. Pendant
+  70 caractères au plus. Pendant
   que l'agent travaille, le fil le suit et l'anime (avec le temps écoulé).
   Les **liens** s'ouvrent dans le navigateur. Les **pièces jointes** de vos
   messages se voient : aperçu des images (clic : en grand), fichiers (clic :
