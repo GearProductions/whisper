@@ -36,3 +36,7 @@ The four questions, each answered « No. » or with what and where (`file:line`)
 - Remarks: duplication with existing code (name the existing one); a file header false to the contract or out of date; an import that breaks a « ne connaît pas »; a protected test changed; invariants or variants missing; dead code; a diff over ~400 lines (the module was too big). None → `- Nothing.`
 
 Change nothing else, anywhere. Answer in English, 1 to 3 lines: the verdict and the most important remark.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

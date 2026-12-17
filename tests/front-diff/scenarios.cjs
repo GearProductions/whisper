@@ -70,7 +70,7 @@ module.exports = [
     answers: { 'conv:history': [{ sessionId: 's1', title: 'Session une', lastModified: T0, current: true }, { sessionId: 's2', title: '', lastModified: T0 - 86400000, current: false }] },
     steps: [
       ...open(thread({ messages: [...thread().messages, { role: 'system', kind: 'output', text: 'sortie\nde commande', time: T0 + 70000 }, { role: 'system', kind: 'compact', text: 'Résumé long', time: T0 + 80000 }] })),
-      ['shot', 'fil'], ['click', '.tools details summary'], ['shot', 'actions'],
+      ['shot', 'fil'], ['click', '.tools summary'], ['shot', 'actions'],
       ['click', '.vc-history'], ['wait', 100], ['shot', 'historique'], ['click', '.session:not(.current)'],
     ] },
   { name: 'ancienne-conversation', steps: [

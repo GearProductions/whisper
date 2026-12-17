@@ -106,7 +106,7 @@ body {
 .message.assistant { padding: 2px 0 2px 12px; border-left: 2px solid color-mix(in srgb, var(--vc-who-agent) 45%, transparent); }
 .message.assistant .who { color: var(--vc-who-agent); }
 .who { margin-bottom: 4px; font-size: 11px; font-weight: 600; color: var(--vc-muted); }
-.body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.body { max-width: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .body pre, .task pre {
   margin: 8px 0;
   padding: 8px 10px;
@@ -116,13 +116,11 @@ body {
   white-space: pre;
   overflow-x: auto;
 }
-/* Ce que l'agent a fait pendant le tour (fichiers, commandes). */
+/* Ce que l'agent a fait pendant le tour : « 12 actions », fermé ; ouvert, une ligne coupée par action (texte entier en infobulle). */
 .tools { margin-bottom: 6px; font-size: 12px; color: var(--vc-muted); }
-.tools:empty, .message.user .tools, .message.user .listen { display: none; }
-.tools div { white-space: pre-wrap; overflow-wrap: anywhere; }
-.tools div::before { content: "→ "; }
-/* Beaucoup d'actions : les dernières, le reste à déplier. */
-.tools details summary { cursor: pointer; color: var(--vc-faint); }
+.message.user .tools, .message.user .listen { display: none; }
+.tools summary { cursor: pointer; color: var(--vc-faint); }
+.tools div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .listen {
   margin-top: 8px;
   padding: 3px 10px;

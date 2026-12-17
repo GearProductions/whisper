@@ -44,3 +44,7 @@ Read `${CLAUDE_SKILL_DIR}/../aligner/SKILL.md` and follow it once with `<lang> <
 Never touch « Ce que ça fait », « Ce que ça ne doit pas faire », « Où ça casse », « Ce que ça touche », « Pistes pour plus tard » or a label of the note. What remains in `align.md` is only what the aligner raises: a change of contract, or a note that makes a test impossible to write — the developer decides.
 
 Answer in English, 1 to 3 lines: the files, the number of cases, red confirmed (or what passes and why), the alignment — « Aligned. » or what `align.md` raises — and what did not run, if anything (rule « Nothing in the background »).
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

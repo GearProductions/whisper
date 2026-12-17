@@ -635,6 +635,46 @@ describe('la consigne de la conversation', () => {
     expect(instructions.indexOf('<audio>')).toBeLessThan(instructions.indexOf('questions.md'));
   });
 
+  // La règle d'écriture courte (note 0.16.0-liste-a-faire) : ajoutée par l'appli, jamais écrite dans le fichier de la consigne.
+  const instructionsOf = async () => {
+    const { launchOptions } = await import('app/controllers');
+    const { loadConfig } = await import('app/settings');
+    const cfg = loadConfig();
+    return launchOptions(cfg.agents![0] as never, cfg).instructions;
+  };
+
+  it('launchOptions : la consigne porte la règle d’écriture, après la consigne audio et avant le questionnaire', async () => {
+    const { writingRule } = await import('core/agents');
+    const instructions = await instructionsOf();
+    expect(instructions).toContain(writingRule());
+    expect(instructions.indexOf('<audio>')).toBeLessThan(instructions.indexOf(writingRule()));
+    expect(instructions.indexOf(writingRule())).toBeLessThan(instructions.indexOf('questions.md'));
+  });
+
+  it('launchOptions : avec un consigne-agents.md déjà écrit, la règle suit sa consigne et le fichier reste inchangé', async () => {
+    const { writingRule } = await import('core/agents');
+    const file = path.join(fake.userData, 'consigne-agents.md');
+    write(file, 'Ma consigne à moi.\n');
+    const instructions = await instructionsOf();
+    expect(instructions.startsWith(`Ma consigne à moi.\n\n${writingRule()}\n\n`)).toBe(true);
+    expect(fs.readFileSync(file, 'utf8')).toBe('Ma consigne à moi.\n');
+  });
+
+  it('launchOptions : sans consigne (fichier vide), la règle puis les lignes de VibeCoder', async () => {
+    const { writingRule } = await import('core/agents');
+    write(path.join(fake.userData, 'consigne-agents.md'), '');
+    const instructions = await instructionsOf();
+    expect(instructions.startsWith(`${writingRule()}\n\n`)).toBe(true);
+    expect(instructions).toContain('questions.md');
+    expect(instructions).not.toContain('<audio>');
+  });
+
+  it('writingRule tient sur une ligne', async () => {
+    const { writingRule } = await import('core/agents');
+    expect(writingRule()).not.toMatch(/\n/);
+    expect(writingRule().length).toBeGreaterThan(0);
+  });
+
   it('launchOptions : les sorties de l’agent, puis le dossier d’artefacts de son projet', async () => {
     const { launchOptions, projectArtifactsPath } = await import('app/controllers');
     const { loadConfig, vibeOutDir } = await import('app/settings');

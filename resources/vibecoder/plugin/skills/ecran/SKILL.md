@@ -25,3 +25,7 @@ Read: the note (« Ce que ça fait », the lines marked `→ vu en review`), the
 - In the order a user would go; 5 to 20 boxes; nothing a test already proves.
 
 Format: `- [ ] …`, one per line, nothing else. Change nothing else. Answer in `lang`, one line: the number of boxes.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

@@ -23,3 +23,7 @@ Commit nothing.
 ## Answer
 
 In English, first, if any, the line « Failure outside the ticket: <the test or check>, <its output>, base: <the base ref> — follow the vibecoder:actions skill, § failure outside the ticket » (first: the end notice is cut short), then the files written, who wrote them (Sonnet, or Opus after two failures), the typecheck and tests run and their result, then only the `[toi]` remarks (code outside the note's contract). No `[agent]` remark left unapplied.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

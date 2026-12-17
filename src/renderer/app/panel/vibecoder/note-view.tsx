@@ -44,9 +44,14 @@
  *  (pr-<n>-note.md) reste au-dessus de la note, sans bouton à elle — ni Relire la note, ni Relancer (Préparer la revue,
  *  au fil d'Ariane, la lance ; la CLI aussi) ; pas encore de relecture : rien à sa place. Juger la note (Valider, À
  *  revoir, les remarques sur ses lignes, Poser une question à l'agent) : inchangé.
+ *  Une lecture guidée (note 0.16.0-liste-a-faire), la note rendue en lecture seulement : ses rubriques `##` se
+ *  replient (noteSections, MarkdownView folding) ; ouvertes au départ, celles de l'utilisateur et celles qui portent
+ *  une ligne signalée (changée, retirée, remarquée au brouillon, venue d'un cas d'invariant) ; les autres fermées.
+ *  L'état replié et la coche « lue », par titre, gardés pour la session (useKept), jamais écrits ni envoyés.
+ *  Modifier et Brut montrent la note entière. Le corps de la carte : environ 70 caractères par ligne au plus.
  *  Ne connaît pas : le pont (rappels passés), le disque. Utilisé par : step-views. */
 import { useEffect, useMemo, useState } from 'react';
-import { changedLines, excerpt, fileParts, isLive, lineDiff, mustNotLine, mustNotTags, parseMarkdown, placeRemoved, remark, remarksAt, removedGroups } from 'core/vibecoder';
+import { blockQuotes, changedLines, excerpt, fileParts, isLive, lineDiff, mustNotLine, mustNotTags, noteSections, parseMarkdown, placeRemoved, remark, remarksAt, removedGroups } from 'core/vibecoder';
 import type { MustNotMark, VibeLang } from 'technicals/bridge';
 import { CommentBox } from './comment-box';
 import { DraftRemarks } from './draft-remarks';
@@ -170,6 +175,32 @@ export function NoteView(p: StepProps) {
   useEffect(() => { if (p.noteFocus != null) { setKept(p.noteFocus); p.goToNote?.(null); } }, [p.noteFocus]);
   const target = p.noteFocus ?? kept;
   const focus = (raw && diff) || target == null ? undefined : mustNotLine(shown, target) ?? undefined;
+  // La note guidée : les lignes que l'écran signale ouvrent leur rubrique ; les choix de l'utilisateur (replié ou déplié,
+  // lue) gardés par titre pour la session — une rubrique jamais touchée suit noteSections (open), donc s'ouvre si on la signale.
+  // La clé : le chemin de la note et le titre, pour qu'une autre note (ou une Forme réécrite sous un autre fichier) ne reprenne pas l'état d'une rubrique de même titre.
+  const [toggled, setToggled] = useKept<Record<string, boolean>>('sections', {});
+  const [readTitles, setReadTitles] = useKept<Record<string, boolean>>('read', {});
+  const keyOf = (title: string) => `${note?.path ?? ''}\n${title}`;
+  const sections = useMemo(() => {
+    const marked = new Set<number>(changed);
+    if (diff) for (const g of removedGroups(diff)) marked.add(Math.max(0, g.at - 1));   // le retrait suit la ligne d'avant : sa rubrique
+    if (review) for (const q of blockQuotes(text)) if (remarksAt(view.draft, itemTarget(q.text)).length) marked.add(q.line);
+    if (focus !== undefined) marked.add(focus);
+    const list = noteSections(text, marked);
+    return { list, hit: focus === undefined ? undefined : list.find((x) => focus >= x.line && focus < x.end)?.title };
+  }, [text, changed, diff, review, view.draft, focus]);
+  // La ligne d'un cas d'invariant doit se voir : sa rubrique s'ouvre à l'arrivée, même repliée à la main avant
+  // (les rubriques seulement changées ou remarquées gardent le choix de l'utilisateur).
+  useEffect(() => {
+    const k = sections.hit === undefined ? null : keyOf(sections.hit);
+    if (k !== null && k in toggled) setToggled(({ [k]: _, ...o }) => o);
+  }, [sections.hit, focus]);
+  const openTitles = new Set(sections.list.filter((x) => toggled[keyOf(x.title)] ?? x.open).map((x) => x.title));
+  const folding = {
+    sections: sections.list, open: openTitles, read: new Set(sections.list.filter((x) => readTitles[keyOf(x.title)]).map((x) => x.title)),
+    onToggle: (title: string) => setToggled((o) => ({ ...o, [keyOf(title)]: !openTitles.has(title) })),
+    onRead: (title: string) => setReadTitles((o) => ({ ...o, [keyOf(title)]: !o[keyOf(title)] })),
+  };
   // La vérification de conception : sa course en cours (isLive), ou en file.
   const dc = view.runs?.find((r) => r.id === 'design-check')?.state;
   const designRun = dc && isLive(dc) ? { state: dc as 'running' | 'asking' | 'stopped', onStop: () => act.runOp('design-check', 'stop') }
@@ -231,7 +262,7 @@ export function NoteView(p: StepProps) {
                 </>
               )
               : editable && d.tooBig ? <div className="vc-empty">{t.tooBig}</div>
-              : <MarkdownView md={note.text} t={t} onOpenLink={act.openLink} onQuote={quote} onComment={comment} changed={changed} tag={tag} focus={focus} onAsk={ask} blockEnd={remarksUnder} itemEnd={remarksUnder} removed={removedAt} />}
+              : <MarkdownView md={note.text} t={t} onOpenLink={act.openLink} onQuote={quote} onComment={comment} changed={changed} tag={tag} focus={focus} onAsk={ask} blockEnd={remarksUnder} itemEnd={remarksUnder} removed={removedAt} folding={folding} />}
           </div>
         </section>
       ) : (

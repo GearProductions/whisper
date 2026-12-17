@@ -3,6 +3,7 @@
    blocs changés (ni dégradé ni halo), blocs retirés barrés en rouge (vc-removed), marques des lignes « ne doit pas »,
    la note éditable (NoteEditor : vc-note-editor, cm-md-*, ses boutons de
    citation gris, au survol). Sous .vc.
+   La note guidée (rubriques repliables : vibecoder.css) : le corps rendu limité en largeur.
    Ne connaît pas : les autres vues. Utilisé par : note-view, note-editor. */
 
 .vc-note .vc-card-head { min-height: 42px; gap: 8px; }
@@ -15,6 +16,8 @@
 .vc-note-mark { margin-left: auto; display: flex; padding-left: 8px; }
 /* Le haut serré comme les autres cartes : la note commence sous l'en-tête. */
 .vc-note > .vc-card-body { padding: 8px 18px 18px 22px; }
+/* La note rendue se lit à environ 70 caractères par ligne ; l'éditeur et le diff gardent la largeur de la carte. */
+.vc-note .vc-md { max-width: 72ch; }
 
 /* Ce que l'agent vient de changer. */
 .vc-note-changes {

@@ -402,7 +402,8 @@ fichier en attente.
 (« distrobox enter dev -- mise exec -- claude ») : découpée (guillemets
 gérés), les arguments du SDK passent derrière, stdin/stdout tels quels.
 Options : `cwd` = dossier, réglages `user`, `project`, `local`, préréglage
-`claude_code` + la consigne de `consigne-agents.md`, suivie de la ligne
+`claude_code` + la consigne de `consigne-agents.md`, suivie de la règle
+d'écriture (F-60) puis de la ligne
 VibeCoder du questionnaire (une réponse aux questions de la note donnée
 dans la conversation → la note, puis `<sorties>/questions.md` réécrit :
 les skills de VibeCoder ne s'y chargent jamais d'eux-mêmes), de celle du rôle
@@ -452,9 +453,20 @@ le texte seul (forme sous laquelle Claude Code reconnaît une commande
 **F-60 Réponse et audio** : la réponse se termine par `<audio>…</audio>`
 (consigne). Le panneau montre la réponse **sans** ce bloc ; ▶ ne lit que lui.
 Sans bloc : la réponse dépouillée de son formatage. Consigne : fichier relu à
-chaque message ; absent → recréé par défaut ; vide → aucune consigne. Elle
+chaque message ; absent → recréé par défaut ; vide → aucune consigne audio. Elle
 n'est passée qu'aux sessions créées par l'appli (F-58), jamais aux sessions
-Claude Code habituelles.
+Claude Code habituelles. **La règle d'écriture** (0.16.0, note
+`0.16.0-liste-a-faire`) : l'essentiel d'abord, en une phrase ; une idée par
+phrase, 20 mots au plus ; ni parenthèses ni points-virgules qui enchaînent les
+idées ; des blocs de trois lignes au plus ; elle ne vaut que pour ce qui est
+écrit à l'utilisateur (le code, les commits et les fichiers lus par l'appli
+gardent leur format). L'appli l'ajoute (`writingRule`) en
+une ligne juste après la consigne de l'utilisateur, avant les lignes VibeCoder,
+à chaque lancement, même si `consigne-agents.md` existe déjà : le fichier n'est
+jamais réécrit. Les skills des actions qui écrivent pour l'utilisateur (note,
+questions, comptes rendus, fichiers de retour) la portent ; ceux de la note
+demandent aussi une phrase de résumé sous chaque titre `##` (celle que montre
+une rubrique fermée, F-100) et le pourquoi d'un choix en phrase à part.
 
 **F-61 Fin de tour** : demandes restées en attente refusées (« Tour
 terminé ») ; erreurs traduites (« Interrompu. », trop d'étapes, erreur
@@ -496,9 +508,11 @@ HTML, I-40) ; les autres (les vôtres, sorties de commandes, résumé d'une comp
 liens cliquables, blocs ``` en blocs de code ; pièces jointes de vos
 messages (aperçus d'images ≤ 800 px, clic : en grand ; fichiers, clic : montrés
 dans le gestionnaire de fichiers ; sélection jointe, à déplier) ; actions de
-l'agent sur une ligne, chemins raccourcis (`/home/…` et `/var/home/…`) ;
-au-delà de 6 actions, les dernières, le reste à déplier ; longues lignes
-repliées. Commandes affichées telles quelles ; leur sortie et le résumé d'une
+l'agent d'un message en une petite ligne grise, « 12 actions » (« 1 action » ;
+rien s'il n'y en a aucune), fermée ; un clic la déplie en une ligne coupée par
+action, chemins raccourcis (`/home/…` et `/var/home/…`), le texte entier en
+infobulle ; un message fait environ 70 caractères par ligne au plus ; la
+demande d'autorisation (F-73) ne change pas. Commandes affichées telles quelles ; leur sortie et le résumé d'une
 compaction en messages « système » ; les messages que Claude Code s'envoie
 (notifications de tâches de fond) ne sont pas affichés (F-77). Au travail : trois points animés et temps
 écoulé au bas du fil. Le fil reste en bas quand un message arrive, sauf si
@@ -1961,6 +1975,18 @@ créateur ; le relecteur, F-101) :
    de chaque bloc et les pastilles dans une gouttière à droite des lignes,
    le liseré (vert) des changements. *Brut* montre le
    Markdown tel qu'il est dans le fichier, modifiable lui aussi (F-113).
+   **Rubriques repliables** (0.16.0, note `0.16.0-liste-a-faire`) : dans la
+   note rendue, en lecture seulement, chaque rubrique `##` se replie sur son
+   titre (`noteSections`). Les trois de l'utilisateur, *Ce que ça fait*, *Ce que
+   ça ne doit pas faire* et *Où ça casse*, sont ouvertes au départ. Les
+   suivantes (*Ce que ça touche*, *Forme*, *Pistes*…), pour les agents, sont
+   fermées, sauf si l'une porte un changement, un retrait, une remarque de
+   revue ou la ligne d'un cas d'invariant : elle s'ouvre alors d'elle-même.
+   Fermée, elle montre sa phrase de résumé, la première sous son titre (écrite
+   par l'agent, coupée au besoin). Une coche « lue » par rubrique dure la
+   session : oubliée à la fermeture, rien n'est écrit sur le disque. *Modifier* et
+   *Brut* montrent toujours la note entière. Les lignes font environ 70
+   caractères au plus.
    La note reste modifiable à l'écran, seul texte du créateur à l'être (0.16.0) :
    enregistrée au geste, la modification gardée, *Enregistrer* grisé si le
    fichier a changé sur le disque, *Abandonner* ; grisée (le motif en titre,
@@ -2865,10 +2891,11 @@ une ligne, ou pas de réponse → refusé, rien ne bouge.
 
 **F-117 À faire** (0.16.0, notes `0.16.0-a-faire`, `0.16.0-a-faire-worktree-dependances`, `0.16.0-a-faire-groupes-etat` et `0.16.0-a-faire-issues-github` ; reprend à la main le tableau des défauts T-x du plan d'action) : une **liste par projet** de ce qu'il reste à faire, visible dans VibeCoder ; un projet : le dépôt, ses worktrees et leurs robots, comme le dossier d'artefacts (F-95).
 - **Le fichier** : `a-faire.md`, à la racine du dossier d'artefacts du projet, hors dépôt : une seule liste pour le dépôt et ses worktrees, ni commit ni conflit pour ajouter ou retirer un élément. Il n'est pas listé dans le panneau des artefacts (un `a-faire.md` d'un sous-dossier, lui, reste un artefact) : la vue *À faire* est son seul accès. Le fichier ou la racine est un lien : aucun élément, rien d'écrit (I-37).
-- **La forme** : du Markdown, un titre `##` par élément, sa phrase de contexte, puis `Source : demande | défaut | revue` (l'agent l'écrit ; l'appli la reconnaît sans la garder ni l'envoyer à la page) et `Branche : …` une fois lancé ; l'ordre du fichier est l'ordre de la liste, bornée (les premiers éléments seulement). Un élément est court : une demande de l'utilisateur, un défaut vu par l'agent, une remarque de revue écartée.
+- **La forme** : du Markdown, un titre `##` par élément, sa phrase de contexte, puis `Source : demande | défaut | revue` (l'agent l'écrit ; l'appli la lit dans `origin`, `request`, `defect` ou `review`, pour la pastille de la vue, sans qu'elle entre dans le contexte ; une autre valeur : pas d'`origin`) et `Branche : …` une fois lancé ; l'ordre du fichier est l'ordre de la liste, bornée (les premiers éléments seulement). Un élément est court : une demande de l'utilisateur, un défaut vu par l'agent, une remarque de revue écartée.
 - **Des groupes et des sous-tâches** (note `0.16.0-a-faire-groupes-etat`) : un `##` suivi de `###` est un **groupe** ; ses `###` sont ses **sous-tâches**, chacune comme un élément (titre, contexte, `Source`, `Dépend de`, `Branche`). Un `##` sans `###` reste une tâche simple : une liste sans `###` se lit et se lance comme avant, sans migration. **Deux niveaux** : un `####` n'ouvre rien (une ligne de contexte), un `###` avant le premier `##` est ignoré. Un `##` qui porte déjà sa ligne `Branche : …` reste une tâche simple lancée : les `###` ajoutés sous lui partent avec lui à la fusion. La consigne de l'agent dit les `###`.
 - **Qui l'alimente** : l'agent, par ses outils ordinaires (lire, écrire, modifier le fichier), quand l'utilisateur lui demande quelque chose qu'on ne fait pas tout de suite ou qu'il relève un défaut en route ; une ligne « VibeCoder: » de sa consigne (créateur comme relecteur) lui dit où est le fichier du projet, sa forme et quand l'alimenter. Aucune commande de plus dans la CLI. L'utilisateur, en le demandant à l'agent ou en éditant le fichier, ouvert depuis la vue (créé vide s'il manque) : aucun bouton d'ajout, de retrait ni d'ordre.
-- **L'icône et la vue** : une icône dans l'en-tête, à côté de *Mes PR* (F-55), enfoncée vue ouverte, le nombre d'éléments en infobulle ; son clic ouvre la **vue *À faire*** au centre, à la place de l'étape comme *Mes PR* ; un second clic, ou Échap, la referme, ainsi qu'une étape, la vue des branches, les Artefacts ou *Mes PR*. Elle montre la liste du projet de l'agent affiché : une ligne par élément (titre et contexte ; la source n'est ni gardée ni affichée), grisée quand l'élément est lancé (sa branche dite sur sa ligne) ou qu'il attend une dépendance (*attend : <titre>* sur sa ligne) ; les sous-tâches en retrait sous leur groupe, le groupe grisé quand il n'a plus de sous-tâche libre (ni lancée ni en attente), sans raison ; l'état d'un élément lancé sur sa ligne (voir *L'état déduit*) ; aucun bouton de plus, le même clic sur un groupe, une sous-tâche ou une tâche simple ; aucun agent du projet sur la copie principale (la racine retirée, seuls ses worktrees ouverts) ni sur la base : les éléments non lancés grisés, la raison dite une seule fois au-dessus ; une phrase s'il n'y a aucun élément ; pas d'autre geste que l'ouverture du fichier. Le texte d'un élément n'est jamais inséré comme du HTML.
+- **L'icône et la vue** : une icône dans l'en-tête, à côté de *Mes PR* (F-55), enfoncée vue ouverte, le nombre d'éléments en infobulle ; son clic ouvre la **vue *À faire*** au centre, à la place de l'étape comme *Mes PR* ; un second clic, ou Échap, la referme, ainsi qu'une étape, la vue des branches, les Artefacts ou *Mes PR*. Elle montre la liste du projet de l'agent affiché : une ligne par élément (titre et contexte ; la Source en pastille), grisée quand l'élément est lancé (sa branche dite sur sa ligne) ou qu'il attend une dépendance (*attend : <titre>* sur sa ligne) ; les sous-tâches en retrait sous leur groupe, le groupe grisé quand il n'a plus de sous-tâche libre (ni lancée ni en attente), sans raison ; l'état d'un élément lancé sur sa ligne (voir *L'état déduit*) ; aucun bouton de plus, le même clic sur un groupe, une sous-tâche ou une tâche simple ; aucun agent du projet sur la copie principale (la racine retirée, seuls ses worktrees ouverts) ni sur la base : les éléments non lancés grisés, la raison dite une seule fois au-dessus ; une phrase s'il n'y a aucun élément ; pas d'autre geste que l'ouverture du fichier. Le texte d'un élément n'est jamais inséré comme du HTML.
+- **Une vue épurée** (0.16.0, note `0.16.0-liste-a-faire`) : ni cadre ni trait, l'espace sépare les éléments, plus grand entre deux groupes ; un élément cliquable prend un fond doux au survol. Un groupe est un en-tête de section teinté (`--vc-title`), son contexte dessous, ses sous-tâches en retrait et plus légères ; une tâche simple a le poids d'une ligne ordinaire. Le contexte est coupé à deux lignes (« … ») ; l'infobulle de l'élément le montre entier. L'état d'un élément lancé est un **badge** coloré, sa branche à côté en police de code : *en cours* en accent, *à tester* en ambre, *fait* en vert, *lancé* en gris. *Attend : <titre>* est en violet, jamais en `--vc-wait`, réservé à « un agent t'attend ». La **Source** est une petite pastille (demande, défaut, revue), une couleur chacune ; une issue, une ligne sans Source ou une autre valeur : aucune. Un élément grisé a son titre atténué et son badge reste lisible. Les couleurs sont des rôles de `theme.css`. *Mes PR* a la même allure : ni cadre ni trait, plus d'air ; ce qu'elle montre et ses gestes ne changent pas.
 - **Le clic sur un élément** remplit le champ de la **nouvelle demande** (F-110) : son titre, puis sa phrase de contexte. L'utilisateur le relit et l'envoie ; viennent alors le nom de branche proposé et *Créer ici* ou *Dans un nouveau worktree*, comme aujourd'hui : rien ne part, aucune branche ni note ne naît sans ce clic (I-2). Si l'agent affiché n'est pas sur la base, la demande va à l'agent du projet qui est sur la base (le plus souvent le parent des worktrees), affiché pour l'occasion ; aucun sur la base : voir *Sans agent sur la base* ci-dessous.
 - **Sans agent sur la base** (note `0.16.0-a-faire-worktree-dependances`) : le clic montre l'agent racine de la famille (la copie principale ; un worktree ne crée pas de worktree), sans rien lui envoyer, et tient dans la carte *Créer* qui existe déjà, côté page seulement, un nom de branche tiré du titre (minuscules, sans accents, tirets, borné ; modifiable) avec *Nouveau worktree* pour seul choix : aucun bouton de plus. *Nouveau worktree* (`new-worktree`, qui gagne l'argument `todo`) crée le worktree depuis `origin/<base>` rapatriée, ouvre l'enfant (la question de confiance, I-41), puis écrit `Branche : …` sous l'élément ; le principal revoit le rang sur son dernier relevé et exige le nom saisi : un élément lancé, en attente d'une dépendance ou d'un rang inconnu est refusé, rien n'est créé. Le dossier, la branche et la conversation de la racine, la demande qu'elle retient, ne sont pas touchés ; rien n'est envoyé à l'enfant. La page retient le nom envoyé et le texte de l'élément (pris dans son relevé) : le premier agent montré sur cette branche a son champ rempli, une fois ; l'utilisateur le relit et l'envoie (*Rédiger la note*, I-2). La carte est oubliée quand l'agent affiché change, ou quand l'élément de son rang n'a plus le même texte au relevé (la liste a bougé) ; la page n'attend l'agent de la branche que dans la famille de la racine, et l'oublie si *Nouveau worktree* échoue. **Annuler** : une petite croix au bout de la carte (infobulle et libellé *Annuler*) et Échap dans le champ du nom oublient cette carte seulement (pas la demande retenue) : rien n'est créé ni envoyé, l'élément reste lançable. Un agent du projet sur la base : rien ne change. Aucun agent du projet sur la copie principale : rien d'où partir, les éléments non lancés restent grisés.
 - **Dépend de** : une ligne `Dépend de : <titre>` sous un élément (une ou plusieurs, hors du contexte, jamais prise pour `Branche`). Tant que l'élément de ce titre est dans la liste du projet (lancé ou non : pas encore livré), celui qui en dépend est grisé, *attend : <titre>* (le premier de ces titres encore dans la liste) ; il se débloque quand l'autre disparaît (sa PR fusionnée). Un titre introuvable ne bloque pas ; lui-même ou une boucle : les éléments restent grisés, la raison montre le souci, on corrige le fichier. `Dépend de` vise un groupe ou une sous-tâche par son titre : un groupe reste dans la liste, donc bloque ce qui en dépend, tant qu'une de ses sous-tâches n'est pas livrée. Une ligne `Dépend de` sous le titre d'un groupe (avant ses `###`) bloque le groupe et toutes ses sous-tâches, lancées ensemble ou une à une. Pas de dépendance vers un autre projet ni une PR. Le principal refuse un élément qui attend (`new-request` avec son rang : la demande part, *Créer* n'écrit rien ; `new-worktree` : refusé). La consigne de l'agent dit la ligne.
@@ -3187,9 +3214,12 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   l'envoi de fin d'action prend alors le relais. Quitter Express+ avant que l'envoi
   de fin d'action parte, même en file derrière une autre action, l'annule ; une
   demande de l'utilisateur en file n'est jamais retirée, et prend la place de
-  l'envoi de l'appli. Le skill `note` recopie la
-  marque dans la note, pour qu'on la voie après coup : c'est ce qui dit ce que
-  l'agent a décidé seul, le journal du moteur (F-92) ne change pas. La vérification de
+  l'envoi de l'appli. Le skill `note` écrit la décision
+  dans la note comme une autre, sans la marque : la note est la conception et le
+  résultat final, sans historique (0.16.0) ; seule une décision sur un invariant,
+  sous sa ligne « → invariant », garde la marque, que le moteur lit là. La réponse
+  de la course dit ce que l'agent a décidé seul ; le journal du moteur (F-92) ne
+  change pas. La vérification de
   conception repart d'elle-même, comme aujourd'hui, une fois toutes les questions
   tranchées, jusqu'à ce qu'elle ne trouve plus rien. **Express+ valide la note
   seul** (0.16.0, I-67 changée en Express+ seulement) : quand une vérification
@@ -3221,7 +3251,9 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   jamais une autorisation (F-73), un test protégé, des droits élargis, une dépense,
   l'irréversible, un ajout que la demande ne fait pas (le plus petit périmètre
   gagne), ni (`conception`) un changement de direction, sauf pour défaire un ajout
-  « décidé seul par l'agent » et revenir à la demande : ces questions, et celles
+  « décidé seul par l'agent » et revenir à la demande (reconnu à sa marque, donc
+  seulement sous une ligne « → invariant » ; ailleurs, la question revient à
+  l'utilisateur) : ces questions, et celles
   sans option recommandée, reviennent à l'utilisateur ; une raison technique qui se
   vérifie (une contradiction, ce qui casserait ou ne servirait à rien) justifie la
   marque. **Après la validation aussi, Express+ décide seul** (décision du 9 déc.) :

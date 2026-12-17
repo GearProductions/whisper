@@ -32,3 +32,7 @@ Say nothing about the history of the commits (their order, the first commit, one
 One finding per `## <title>` heading (a short title naming the problem), in order of seriousness; under it, its detail: `file:line` — what — why, in a few lines. The page splits the findings on the `##` headings outside code blocks; a text before the first heading is an introduction, keep it to one line or none. No finding: a single line without a heading saying the code holds (e.g. « No finding. »), nothing else.
 
 Change nothing. Answer in English, 1 to 3 lines: the number of findings and the most serious.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

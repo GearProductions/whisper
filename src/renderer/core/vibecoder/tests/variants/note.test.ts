@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changedLines, excerpt, foldDiff, lineDiff, mustNotLine, mustNotTags, parseMarkdown, placeRemoved, removedGroups, type DiffLine } from 'core/vibecoder';
+import { changedLines, excerpt, foldDiff, lineDiff, mustNotLine, mustNotTags, noteSections, parseMarkdown, placeRemoved, removedGroups, SUMMARY_MAX, type DiffLine } from 'core/vibecoder';
 
 const same = (text: string): DiffLine => ({ kind: 'same', text });
 const added = (text: string): DiffLine => ({ kind: 'added', text });
@@ -246,6 +246,88 @@ describe('mustNotLine', () => {
 
   it('une rubrique qui suit un autre titre ## : la suite de la dernière puce ne la franchit pas', () => {
     expect(mustNotLine('## Ce que ça ne doit pas faire\n- A\n## Forme\ntexte', 'A texte')).toBeNull();
+  });
+});
+
+describe('noteSections', () => {
+  const md = [
+    '# 0.16.0 — Note',                          // 0
+    'Avant le premier titre.',                  // 1
+    '## Ce que ça fait',                        // 2
+    'Il lit la note. Et plus.',                 // 3
+    '## Ce que ça ne doit pas faire',           // 4
+    '- Écrire dans la note',                    // 5
+    '## Où ça casse',                           // 6
+    'Si le fichier manque.',                    // 7
+    '## Forme',                                 // 8
+    'Un module.',                               // 9
+    '### Détail',                               // 10
+    'x',                                        // 11
+    '```',                                      // 12
+    '## pas un titre',                          // 13
+    '```',                                      // 14
+    '## Pistes pour plus tard',                 // 15
+    'Plus tard.',                               // 16
+  ].join('\n');
+
+  it('trois rubriques de l\'utilisateur ouvertes, Forme et Pistes fermées', () => {
+    const s = noteSections(md, []);
+    expect(s.map((x) => [x.title, x.open, x.agents])).toEqual([
+      ['Ce que ça fait', true, false],
+      ['Ce que ça ne doit pas faire', true, false],
+      ['Où ça casse', true, false],
+      ['Forme', false, true],
+      ['Pistes pour plus tard', false, true],
+    ]);
+  });
+
+  it('la ligne (depuis 0) du titre et celle du ## suivant, la dernière : le nombre de lignes', () => {
+    expect(noteSections(md, []).map((x) => [x.line, x.end])).toEqual([[2, 4], [4, 6], [6, 8], [8, 15], [15, 17]]);
+  });
+
+  it('une ligne signalée dans la Forme : la Forme ouverte (pas les Pistes)', () => {
+    const s = noteSections(md, new Set([11]));
+    expect(s.map((x) => x.open)).toEqual([true, true, true, true, false]);
+    expect(noteSections(md, [15])[4].open).toBe(true);
+  });
+
+  it('un ### ou un ## dans un bloc de code n\'ouvre pas de rubrique', () => {
+    expect(noteSections(md, []).map((x) => x.title)).not.toContain('Détail');
+    expect(noteSections(md, []).map((x) => x.title)).not.toContain('pas un titre');
+  });
+
+  it('ce qui précède le premier ## n\'est pas une rubrique ; sans ## : aucune', () => {
+    expect(noteSections(md, [1])[0].line).toBe(2);
+    expect(noteSections('# T\ntexte', [])).toEqual([]);
+    expect(noteSections('', [])).toEqual([]);
+  });
+
+  it('résumé : la première phrase sous le titre', () => {
+    const s = noteSections(md, []);
+    expect(s.map((x) => x.summary)).toEqual(['Il lit la note.', 'Écrire dans la note', 'Si le fichier manque.', 'Un module.', 'Plus tard.']);
+  });
+
+  it('résumé : coupé à SUMMARY_MAX avec « … » ; sur plusieurs lignes ; après des lignes vides', () => {
+    const long = noteSections(`## Forme\n\n${'mot '.repeat(60)}fin`, [])[0].summary;
+    expect(long).toHaveLength(SUMMARY_MAX);
+    expect(long.endsWith('…')).toBe(true);
+    expect(noteSections('## Forme\n\nUne phrase\nsur deux lignes. Autre.', [])[0].summary).toBe('Une phrase sur deux lignes.');
+    expect(noteSections('## Forme', [])[0].summary).toBe('');
+  });
+
+  it('aucune des trois rubriques de l\'utilisateur : rien de fermé', () => {
+    const s = noteSections('## A\nx\n## B\ny', []);
+    expect(s.map((x) => [x.open, x.agents])).toEqual([[true, false], [true, false]]);
+  });
+
+  it('titres sans accents ni casse, fins de ligne CRLF', () => {
+    const s = noteSections('## ou ca casse\r\nx\r\n## Forme\r\ny', []);
+    expect(s.map((x) => [x.open, x.agents, x.title])).toEqual([[true, false, 'ou ca casse'], [false, true, 'Forme']]);
+  });
+
+  it('agents : seulement après la dernière rubrique de l\'utilisateur présente (pas avant)', () => {
+    const s = noteSections('## Forme\nx\n## Ce que ça fait\ny\n## Où ça casse\nz\n## Pistes\nw', []);
+    expect(s.map((x) => [x.open, x.agents])).toEqual([[false, false], [true, false], [true, false], [false, true]]);
   });
 });
 

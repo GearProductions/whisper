@@ -71,3 +71,7 @@ The list of §1, as the screen reads it: it is what ranges each test under its r
 `HEAD` (a PR): the same file, the same format, written in `<out>` only, never in the branch. The tests of files from before the PR count, as for `WORKTREE`; the PR's tests come from the range, the others from reading the invariant test files of the folder. Still nothing fixed.
 
 Answer in English, 1 to 3 lines: the number of gaps fixed and the number left, and the most serious one left.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

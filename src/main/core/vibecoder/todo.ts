@@ -5,7 +5,9 @@
  *  TODO_FILE : le nom du fichier ('a-faire.md'), que le panneau des artefacts ne liste pas (artifactList).
  *  parseTodo(text): VibeTodo[] — les éléments, dans l'ordre ; ce qui précède le premier `##` ignoré ; au plus TODO_MAX
  *  éléments, un titre (TITLE_MAX) et un contexte (CONTEXT_MAX) bornés ; un contexte sur plusieurs lignes tient en une.
- *  La ligne `Source : …` est reconnue sans être gardée (ni dans le contexte, ni dans l'élément : la page ne l'affiche pas).
+ *  La ligne `Source : …` n'entre pas dans le contexte ; sa valeur (note 0.16.0-liste-a-faire) devient origin :
+ *  demande → 'request', défaut → 'defect', revue → 'review' (casse et espaces de fin admis) ; une autre valeur ou
+ *  aucune ligne : pas d'origin. Rien ne change de ce que l'appli écrit (withBranch, withoutBranch).
  *  Les lignes `Dépend de : <titre>` (note 0.16.0-a-faire-worktree-dependances), hors du contexte, une ou plusieurs :
  *  `waits`, le premier de ces titres encore dans la liste (un élément de ce titre, lancé ou non, parmi tous ceux du
  *  fichier, comparé borné comme le titre) ; aucun : absent. Un titre introuvable ne bloque pas ; lui-même ou une
@@ -45,7 +47,7 @@
  *  sous-issues en lignes `- [ ] #<n>` ; jamais modifier, fermer ni commenter une issue ; le fichier n'est pas nommé.
  *  Ne connaît pas : le disque, Electron, git, gh, la page, le dossier des artefacts (le chemin est passé).
  *  Utilisé par : core/vibecoder (artifacts : TODO_FILE), app/controllers (todo, vibecoder, agents : todoRule). */
-import type { VibeTodo } from 'shared/bridge';
+import type { VibeTodo, VibeTodoOrigin } from 'shared/bridge';
 
 export const TODO_FILE = 'a-faire.md';
 export const TODO_MAX = 200;   // les premiers éléments seulement
@@ -53,6 +55,8 @@ export const TITLE_MAX = 200;
 export const CONTEXT_MAX = 500;
 
 type Section = VibeTodo & { deps: string[]; start: number; end: number; last: number; parent?: Section };   // lignes [start, end) ; last : sa dernière non vide ; parent : le groupe d'une sous-tâche
+
+const ORIGINS = new Map<string, VibeTodoOrigin>([['demande', 'request'], ['défaut', 'defect'], ['revue', 'review']]);
 
 const field = (name: string, line: string) => new RegExp(`^${name}[ \\t]*:[ \\t]*(.*?)\\s*$`).exec(line)?.[1];
 
@@ -86,7 +90,8 @@ function sections(text: string) {
     const branch = field('Branche', line);
     const dep = field('Dépend de', line);
     if (dep !== undefined) { if (dep) cur.deps.push(dep.slice(0, TITLE_MAX).trim()); return; }   // la ligne Dépend de : ni contexte ni Branche
-    if (field('Source', line) !== undefined) return;   // la ligne Source : reconnue (ni contexte ni lue : la page ne l'affiche pas)
+    const source = field('Source', line);
+    if (source !== undefined) { cur.origin = ORIGINS.get(source.toLowerCase()) ?? cur.origin; return; }   // la ligne Source : ni contexte ni Branche
     if (branch !== undefined) cur.branch = branch || null;
     else cur.context = `${cur.context} ${line.trim()}`.trim().slice(0, CONTEXT_MAX);
   });
@@ -96,9 +101,9 @@ function sections(text: string) {
 export function parseTodo(text: string): VibeTodo[] {
   const { items } = sections(text);
   const titles = new Set(items.map((i) => i.title));   // tous ceux du fichier, même au-delà de TODO_MAX
-  return items.slice(0, TODO_MAX).map(({ title, context, branch, deps, kind, parent }) => {
+  return items.slice(0, TODO_MAX).map(({ title, context, branch, deps, kind, parent, origin }) => {
     const waits = (parent ? [...deps, ...parent.deps] : deps).find((d) => titles.has(d));   // une sous-tâche : les siens, puis ceux de son groupe
-    return { title, context, branch, ...(kind && { kind }), ...(waits !== undefined && { waits }) };
+    return { title, context, branch, ...(kind && { kind }), ...(origin && { origin }), ...(waits !== undefined && { waits }) };
   });
 }
 

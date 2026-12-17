@@ -5,10 +5,17 @@
  *  autour des changements, la marque de chaque ligne de « Ce que ça ne doit
  *  pas faire », la ligne d'une de ces puces (pour y aller depuis un cas d'invariant), un extrait
  *  d'une ligne (la cible d'une remarque).
- *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder (note-view, invariants-view). */
+ *  Les rubriques repliables (note 0.16.0-liste-a-faire) : noteSections(md, marked): NoteSection[] — une par titre
+ *  `##` (ni `###`, ni un `##` dans un bloc de code ; ce qui précède le premier n'en est pas une), sa ligne et sa fin ;
+ *  summary, la première phrase de son premier bloc, coupée à SUMMARY_MAX avec « … » (la phrase de résumé que
+ *  l'agent écrit sous le titre ; sans elle, ce qui vient d'abord) ; agents, après la dernière des USER_SECTIONS
+ *  présentes (aucune : aucune rubrique d'agents) ; open, au départ : une rubrique de l'utilisateur, ou une qui
+ *  contient une ligne de marked.
+ *  Ne connaît pas : le DOM, React, l'état replié ni la coche (la vue les tient).
+ *  Utilisé par : app/panel/vibecoder (note-view, invariants-view). */
 import type { MustNotMark } from 'technicals/bridge';
 import type { DiffLine } from './diff';
-import type { Block } from './markdown';
+import { parseMarkdown, type Block } from './markdown';
 
 // Les lignes du texte actuel (depuis 0) ajoutées ou changées dans le diff ; une ligne vide ne compte pas.
 export function changedLines(diff: DiffLine[]): Set<number> {
@@ -155,4 +162,48 @@ export function mustNotLine(md: string, text: string): number | null {
 export function excerpt(text: string, max: number): string {
   const line = oneLine(text);
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
+// Note 0.16.0-liste-a-faire : une rubrique `##` de la note, repliable dans la note rendue.
+// title : son titre tel quel (la clé de son état replié et de sa coche) ; line : la ligne du titre, end : celle du
+// `##` suivant (ou le nombre de lignes) ; summary : la phrase qu'elle montre fermée ; agents : elle vient après
+// « Où ça casse » ; open : son état au départ.
+export type NoteSection = { title: string; line: number; end: number; summary: string; agents: boolean; open: boolean };
+
+// Les trois rubriques de l'utilisateur, titrées ainsi quelle que soit la langue (le skill note).
+export const USER_SECTIONS = ['Ce que ça fait', 'Ce que ça ne doit pas faire', 'Où ça casse'] as const;
+export const SUMMARY_MAX = 140;
+
+// Les rubriques `##` de la note, dans l'ordre ; marked : les lignes que l'écran signale (changées, retirées,
+// remarquées, venue d'un cas), qui ouvrent la rubrique qui les contient.
+export function noteSections(md: string, marked: Iterable<number>): NoteSection[] {
+  const lines = md.split(/\r?\n/);
+  // Les titres que le rendu verra : les blocs `##` de parseMarkdown, comme markdown-view les retrouve par leur ligne.
+  const heads = parseMarkdown(md).flatMap((b) => (b.kind === 'heading' && b.level === 2 ? [{ title: b.inline.map((x) => x.text).join(''), line: b.line }] : []));
+  const users = USER_SECTIONS.map(norm);
+  const lastUser = heads.map((h) => users.includes(norm(h.title))).lastIndexOf(true);
+  const hit = new Set(marked);
+  return heads.map(({ title, line }, k) => {
+    const end = heads[k + 1]?.line ?? lines.length;
+    const open = lastUser < 0 || users.includes(norm(title)) || [...hit].some((n) => n >= line && n < end);
+    return { title, line, end, summary: summary(lines.slice(line + 1, end)), agents: k > lastUser && lastUser >= 0, open };
+  });
+}
+
+// La première phrase du premier bloc sous un titre (sans sa puce), coupée à SUMMARY_MAX ; '' si rien.
+function summary(body: string[]): string {
+  let start = 0;
+  for (; start < body.length; start++) {
+    const l = body[start];
+    const fence = /^\s*(```+|~~~+)/.exec(l);
+    if (fence) {   // un bloc de code : tout, jusqu'à sa clôture (ou la fin)
+      const close = body.findIndex((x, k) => k > start && x.trim().startsWith(fence[1]));
+      start = close < 0 ? body.length : close;
+    } else if (l.trim() && !/^\s*#/.test(l)) break;
+  }
+  if (start >= body.length) return '';
+  let end = start;
+  while (end < body.length && body[end].trim()) end++;
+  const text = oneLine(body.slice(start, end).join(' ').replace(BULLET, ''));
+  return excerpt(/^.*?[.!?…](?=\s|$)/.exec(text)?.[0] ?? text, SUMMARY_MAX);
 }

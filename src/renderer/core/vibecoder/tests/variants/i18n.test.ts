@@ -305,6 +305,35 @@ describe('l\'interface pour la lecture', () => {
   });
 });
 
+// 0.16.0 : une lecture épurée (docs/tickets/feat/0.16.0-liste-a-faire.md).
+describe('une lecture épurée : badges d\'état, pastilles de Source, rubriques de la note', () => {
+  const states = ['doing', 'done', 'launched', 'testing'];
+  const origins = ['defect', 'request', 'review'];
+
+  it('le badge d\'un état (sans la branche) : un libellé par état, dans les deux langues', () => {
+    expect(Object.keys(t('fr').todo.stateLabel).sort()).toEqual(states);
+    expect(Object.keys(t('en').todo.stateLabel).sort()).toEqual(states);
+    expect(Object.values(t('fr').todo.stateLabel)).toEqual(['Lancé', 'En cours', 'À tester', 'Fait']);
+    expect(Object.values(t('en').todo.stateLabel)).toEqual(['Started', 'In progress', 'To test', 'Done']);
+  });
+
+  it('la pastille d\'une Source : demande, défaut, revue ; request, defect, review', () => {
+    expect(Object.keys(t('fr').todo.origin).sort()).toEqual(origins);
+    expect(Object.keys(t('en').todo.origin).sort()).toEqual(origins);
+    expect([t('fr').todo.origin.request, t('fr').todo.origin.defect, t('fr').todo.origin.review]).toEqual(['demande', 'défaut', 'revue']);
+    expect([t('en').todo.origin.request, t('en').todo.origin.defect, t('en').todo.origin.review]).toEqual(['request', 'defect', 'review']);
+  });
+
+  it('les rubriques de la note : déplier, replier, marquer lue, lue, non vides et propres à chaque langue', () => {
+    const keys = ['fold', 'markRead', 'read', 'unfold'];
+    for (const lang of ['fr', 'en'] as const) {
+      expect(Object.keys(t(lang).noteSections).sort()).toEqual(keys);
+      for (const text of Object.values(t(lang).noteSections)) expect(text.length).toBeGreaterThan(1);
+    }
+    expect(Object.values(t('fr').noteSections)).not.toEqual(Object.values(t('en').noteSections));
+  });
+});
+
 describe('les phrases de la ligne d\'état : une seule copie, celle de shared/status-line', () => {
   it('t(lang) rend celles de phrases(lang)', () => {
     for (const lang of ['fr', 'en'] as const) {

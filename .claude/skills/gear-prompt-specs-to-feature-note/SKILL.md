@@ -26,7 +26,7 @@ Read `AGENTS.md` too: its layers (`app/`, `core/`, `helpers/`, `technicals/`, in
 
 - Fix obvious transcription errors, using the repo's vocabulary: names from `AGENTS.md`, `README.md`, file and folder names (`Grep`/`Glob` to check a term). A doubtful fix → keep the word and ask in chat.
 - Drop hesitations, repetitions and abandoned ideas; keep the last version of each decision.
-- Final state only, no history (« on avait dit… » goes away). The why of a choice, when the user gave one, in parentheses.
+- Final state only, no history: the note is the design and the final result, read beyond VibeCoder. « On avait dit… », a change of direction, a date, who decided, « essayé » go away; a dropped idea disappears. The why of a choice, when the user gave one, as a separate sentence (`Pourquoi : …`), never in parentheses.
 - French, short sentences, present tense, technical terms in backticks. UI labels as in the app (in French here), in italics.
 
 ## Steps
@@ -51,6 +51,8 @@ In the repo, as the guide says (§2): `docs/tickets/<type>/<version>-<slug>.md`,
 
 A note for this ticket already exists (`Glob` `docs/tickets/*/*-<slug>.md`, or a note on the same subject among those of the version) → it is a living note: update it in place with `Edit`, keep what the prompt doesn't change, and list in chat what the prompt replaced.
 
+Right under each `##` title, one short summary sentence: it is what a folded section shows in the app (`noteSections` reads the first sentence of the first block under the title).
+
 Layout (template A.1, empty sections removed, no front matter):
 
 ```
@@ -74,3 +76,7 @@ Questions ouvertes : (à régler en appel, §2)
 À vérifier : <corrected terms you were unsure of, or « Forme à poser : c'est toi qui nommes les modules (§2). »>
 ```
 Omit a line with nothing to say.
+
+## Writing for the user
+
+The note, the questions and the chat output: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most.

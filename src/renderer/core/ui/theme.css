@@ -11,7 +11,7 @@
    la page (fonts/, licence OFL) : rien du réseau (I-7 ; la page autorise
    font-src 'self').
    Les rôles (--vc-important, --vc-secondary, --vc-who-toi, --vc-who-agent, --vc-title,
-   --vc-heading, --vc-inline-code) : une couleur et son fond, la même d'un écran à l'autre. Les états
+   --vc-heading, --vc-inline-code, --vc-source-request/defect/review : la Source d'un élément À faire) : une couleur et son fond, la même d'un écran à l'autre. Les états
    (étapes, courses) : --vc-ok, --vc-warn, --vc-ko, --vc-idle, --vc-accent, --vc-active.
    --vc-wait : la couleur réservée à « un agent t'attend » (le repère des robots, la palette ; note
    0.16.0-un-agent-t-attend), qu'aucune autre règle n'emploie, dans un thème comme dans l'autre.
@@ -104,6 +104,9 @@
   --vc-heading: #c9a2ee;         /* rubriques, titres h3 et plus */
   --vc-inline-code: #e8a07e;     /* `code` en ligne */
   --vc-inline-code-bg: #2a2530;
+  --vc-source-request: #ef7ac0;  /* la Source d'un élément À faire : demande, défaut, revue */
+  --vc-source-defect: #ef8a8a;
+  --vc-source-review: #e8a07e;
   /* Coloration du code (vc-cx-* : CodeMirror et aperçus ; vc-tk-* : pseudo-code des invariants). */
   --vc-cx-keyword: #ff7b72;
   --vc-cx-string: #a5d6ff;
@@ -198,6 +201,9 @@
     --vc-heading: #6a2fa8;
     --vc-inline-code: #93360f;
     --vc-inline-code-bg: #e3d6cc;
+    --vc-source-request: #9e1f6c;
+    --vc-source-defect: #9e2020;
+    --vc-source-review: #93360f;
     --vc-cx-keyword: #c41f2b;
     --vc-cx-string: #0a3069;
     --vc-cx-comment: #57606a;

@@ -52,3 +52,7 @@ Written once, at the end, with `Write`; one `##` per line of the note, in its or
 Nothing else written, anywhere: no other file in `out`, none in the project.
 
 Answer in English, 1 to 3 lines: lines proved out of lines in the note, the `[toi]` ones with their reason in a few words, and what did not run.
+
+## Writing for the user
+
+The files and the answer above: the essential first, in one sentence. One idea per sentence, 20 words at most. No parentheses, no semicolons chaining ideas. Blocks of three lines at most. A format the app reads stays as written.

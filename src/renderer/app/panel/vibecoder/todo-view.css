@@ -1,34 +1,83 @@
-/* La vue À faire (todo-view), à l'allure de Mes PR : une liste en un seul cadre, une ligne par élément (le titre, sa
-   phrase de contexte), grisée ; une sous-tâche en retrait sous son groupe ; la raison d'une ligne lancée sur elle, celle de toute la liste au-dessus ; le lien qui
-   ouvre le fichier. Sous .vc, couleurs de
+/* La vue À faire (todo-view), épurée : ni cadre ni trait, l'espace sépare ; un groupe en en-tête (titre plus grand,
+   --vc-title), ses sous-tâches en retrait et plus légères, une tâche simple entre les deux ; le contexte coupé à deux
+   lignes (entier dans l'infobulle) ; badges d'état, de dépendance et de Source par les rôles du thème (jamais
+   --vc-wait). Grisé : le titre atténué, jamais la ligne entière, pour que le badge reste lisible. Sous .vc, couleurs de
    core/ui/theme.css. */
 
-.vc-todo { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.vc-todo { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
 .vc-todo-empty { padding: 2px 0; color: var(--vc-muted); font-size: 12.5px; }
-.vc-todo-list { display: flex; flex-direction: column; align-self: stretch; list-style: none; margin: 0; padding: 0; border: 1px solid var(--vc-sep); border-radius: 10px; overflow: hidden; }
-.vc-todo-list li + li { border-top: 1px solid var(--vc-sep-soft); }
+.vc-todo-reason { margin: 0; font-size: 12px; color: var(--vc-muted); font-style: italic; }
+.vc-todo-list { display: flex; flex-direction: column; gap: 2px; align-self: stretch; list-style: none; margin: 0; padding: 0; }
+.vc-todo-list li.vc-todo-group:not(:first-child) { margin-top: 14px; }
+
 .vc-todo-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: baseline;
-  gap: 2px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   width: 100%;
-  min-height: 48px;
+  min-width: 0;
   box-sizing: border-box;
-  padding: 6px 14px;
+  padding: 6px 10px;
   border: 0;
-  background: var(--vc-card);
+  border-radius: var(--vc-radius);
+  background: none;
   color: var(--vc-text);
   font: 13px/1.4 var(--vc-sans);
   text-align: left;
   cursor: pointer;
   transition: background-color 0.12s;
 }
-.vc-todo-sub .vc-todo-item { padding-left: 34px; }
 .vc-todo-item:hover:not(:disabled) { background: var(--vc-hover); }
-.vc-todo-item:disabled { cursor: default; opacity: 0.6; }
-.vc-todo-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.vc-todo-context, .vc-todo-reason { grid-column: 1 / -1; font-size: 12px; color: var(--vc-soft); }
-.vc-todo-reason { margin: 0; font-size: 12px; color: var(--vc-muted); font-style: italic; }
-.vc-todo-open { padding: 0; border: 0; background: none; color: var(--vc-link); font: 12.5px var(--vc-sans); cursor: pointer; }
+.vc-todo-item:disabled { cursor: default; }
+.vc-todo-item:disabled .vc-todo-title { opacity: 0.55; }
+
+.vc-todo-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.vc-todo-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.vc-todo-group .vc-todo-title { font-size: 15px; font-weight: 700; color: var(--vc-title); }
+.vc-todo-sub .vc-todo-item { padding-left: 30px; }
+.vc-todo-sub .vc-todo-title { font-weight: 400; font-size: 12.5px; }
+
+.vc-todo-context {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--vc-soft);
+}
+.vc-todo-sub .vc-todo-context { color: var(--vc-muted); }
+
+.vc-todo-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.vc-todo-badge, .vc-todo-origin {
+  flex: none;
+  max-width: 100%;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 16%, transparent);
+}
+.vc-todo-badge { --tint: var(--vc-secondary); font-weight: 600; }
+.vc-todo-badge[data-state='doing'] { --tint: var(--vc-accent); }
+.vc-todo-badge[data-state='testing'] { --tint: var(--vc-warn); }
+.vc-todo-badge[data-state='done'] { --tint: var(--vc-ok-text); }
+.vc-todo-badge[data-kind='waits'] { --tint: var(--vc-violet); }
+.vc-todo-origin { --tint: var(--vc-secondary); font-size: 10.5px; line-height: 16px; background: color-mix(in srgb, var(--tint) 10%, transparent); }
+.vc-todo-origin[data-origin='request'] { --tint: var(--vc-source-request); }
+.vc-todo-origin[data-origin='defect'] { --tint: var(--vc-source-defect); }
+.vc-todo-origin[data-origin='review'] { --tint: var(--vc-source-review); }
+.vc-todo-branch {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 11.5px var(--vc-mono);
+  color: var(--vc-soft);
+}
+
+.vc-todo-open { padding: 0 10px; border: 0; background: none; color: var(--vc-link); font: 12.5px var(--vc-sans); cursor: pointer; }
 .vc-todo-open:hover { text-decoration: underline; }

@@ -71,9 +71,12 @@
  *  elle-même, sa vérification sans rien trouvé et plus aucune question ouverte.
  *  L'interface pour la lecture (note 0.16.0-interface-lecture) : les réglages Apparence et Taille du texte ; les cartes
  *  des PR (CI, revue, conflit, brouillon, « ouverte il y a… », « mise à jour il y a… », d'après ago).
+ *  Une lecture épurée (note 0.16.0-liste-a-faire) : dans todo, stateLabel (le badge d'un état, la branche à part ; state
+ *  reste pour la raison d'un élément grisé) et origin (la pastille d'une Source : demande, défaut, revue) ; noteSections :
+ *  unfold, fold, markRead, read (les rubriques de la note).
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
-  AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodoState,
+  AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodoOrigin, VibeTodoState,
 } from 'technicals/bridge';
 import { phrases } from 'shared/status-line';
 import type { MenuEntry } from './artifact-clipboard';
@@ -351,6 +354,8 @@ const fr = {
     empty: 'Rien à faire pour ce projet.',
     state: (state: VibeTodoState, branch: string) => (
       { launched: 'Lancé :', doing: 'En cours ·', testing: 'À tester ·', done: 'Fait ·' }[state] + ` ${branch}`),
+    stateLabel: { launched: 'Lancé', doing: 'En cours', testing: 'À tester', done: 'Fait' } as Record<VibeTodoState, string>,
+    origin: { request: 'demande', defect: 'défaut', review: 'revue' } as Record<VibeTodoOrigin, string>,
     waits: (title: string) => `Attend : ${title}`,
     noBase: 'Aucun agent du projet sur la copie principale',
     openFile: 'Ouvrir le fichier',
@@ -359,6 +364,8 @@ const fr = {
     issuesUnavailable: 'Liste des issues indisponible (GitHub ne répond pas).',
     pick: (title: string) => `Lancer « ${title} »`,
   },
+  // Les rubriques repliables de la note rendue (note 0.16.0-liste-a-faire).
+  noteSections: { unfold: 'Déplier', fold: 'Replier', markRead: 'Marquer comme lue', read: 'Lue' },
 };
 
 export type Strings = typeof fr;
@@ -611,6 +618,8 @@ const en: Strings = {
     empty: 'Nothing to do for this project.',
     state: (state, branch) => (
       { launched: 'Started:', doing: 'In progress ·', testing: 'To test ·', done: 'Done ·' }[state] + ` ${branch}`),
+    stateLabel: { launched: 'Started', doing: 'In progress', testing: 'To test', done: 'Done' },
+    origin: { request: 'request', defect: 'defect', review: 'review' },
     waits: (title) => `Waiting for: ${title}`,
     noBase: 'No agent of the project on the main copy',
     openFile: 'Open the file',
@@ -619,6 +628,7 @@ const en: Strings = {
     issuesUnavailable: 'Issue list unavailable (GitHub does not answer).',
     pick: (title) => `Start “${title}”`,
   },
+  noteSections: { unfold: 'Unfold', fold: 'Fold', markRead: 'Mark as read', read: 'Read' },
 };
 
 const STRINGS: Record<VibeLang, Strings> = { fr, en };

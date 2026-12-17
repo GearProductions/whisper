@@ -4,7 +4,7 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
-import { t } from 'core/vibecoder';
+import { noteSections, t } from 'core/vibecoder';
 import { MarkdownView } from '../../markdown-view';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -214,4 +214,95 @@ it('removed : focus et changed visent les lignes du texte actuel', async () => {
   expect([...page.querySelectorAll('[data-focus]')].map((e) => e.textContent)).toEqual(['b']);
   expect([...page.querySelectorAll('[data-changed]')].map((e) => e.textContent)).toEqual(['a']);
   expect(page.querySelector('.vc-removed [data-focus], .vc-removed [data-changed]')).toBeNull();
+});
+
+// folding : les rubriques `##` repliables (note 0.16.0-liste-a-faire).
+const NOTE = 'Intro.\n\n## A\n\nPremier a. Suite.\n\n- item a\n\n## B\n\nTexte b.\n\n## C\n\n## D\n\nTexte d.';
+const fold = (open: string[], read: string[] = [], over: Record<string, unknown> = {}) => {
+  const calls: string[] = [];
+  const folding = {
+    sections: noteSections(NOTE, []), open: new Set(open), read: new Set(read),
+    onToggle: (x: string) => calls.push(`toggle:${x}`), onRead: (x: string) => calls.push(`read:${x}`),
+  };
+  return { calls, props: { md: NOTE, folding, ...over } };
+};
+const texts = () => [...page.querySelectorAll('.vc-md > *')].map((k) => k.textContent);
+
+it('folding, fermée : son titre et son résumé, aucun de ses blocs', async () => {
+  await draw(fold(['B']).props);
+  expect(page.textContent).not.toContain('Premier a. Suite.');
+  expect(page.textContent).not.toContain('item a');
+  expect([...page.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('A')]));
+  expect(page.querySelector('.vc-summary')?.textContent).toBe('Premier a.');
+  expect(page.textContent).toContain('Texte b.');
+});
+
+it('folding, fermée : ni retrait, ni marque, ni 💬 de ses blocs ; ouverte : comme avant', async () => {
+  const props = { ...fold(['B', 'D']).props, ...marks, ...gone([[4, 'Ancien a.'], [6, 'Ancien item.'], [10, 'Ancien b.']], 'Fin.') };
+  await draw({ ...props, changed: new Set([4, 6]) });
+  expect(page.textContent).not.toContain('Ancien a.');
+  expect(page.textContent).not.toContain('Ancien item.');
+  expect(page.textContent).toContain('Ancien b.');
+  expect(page.textContent).toContain('Fin.');
+  expect(page.querySelector('[data-changed]')).toBeNull();
+  await draw({ ...props, folding: fold(['B']).props.folding });   // la dernière fermée : le retrait de fin avec elle
+  expect(page.textContent).not.toContain('Fin.');
+  await draw({ ...props, folding: fold(['A', 'B', 'C', 'D']).props.folding, changed: new Set([4, 6]) });
+  expect(page.textContent).toContain('Ancien a.');
+  expect(page.textContent).toContain('Ancien item.');
+  expect([...page.querySelectorAll('[data-changed]')].map((e) => e.textContent)).toEqual(['Premier a. Suite.', 'item a']);
+  expect(page.querySelectorAll('.vc-quote').length).toBeGreaterThan(0);
+  expect(page.querySelector('.vc-summary')).toBeNull();
+});
+
+it('folding : un clic sur le titre appelle onToggle(titre), la coche onRead(titre)', async () => {
+  const { calls, props } = fold(['A']);
+  await draw(props);
+  const heads = [...page.querySelectorAll<HTMLElement>('h2')];
+  await act(() => { heads[1].querySelector<HTMLElement>('.vc-fold')!.click(); });
+  await act(() => { heads[1].querySelector<HTMLElement>('.vc-read')!.click(); });
+  expect(calls).toEqual(['toggle:B', 'read:B']);
+});
+
+it('folding : libellé Déplier fermée, Replier ouverte ; la coche cochée seulement si lue', async () => {
+  await draw(fold(['A'], ['B']).props);
+  const [a, b] = [...page.querySelectorAll<HTMLElement>('h2')];
+  expect(a.querySelector('.vc-fold')?.getAttribute('aria-label')).toBe('Replier');
+  expect(a.querySelector('.vc-fold')?.getAttribute('aria-expanded')).toBe('true');
+  expect(b.querySelector('.vc-fold')?.getAttribute('aria-label')).toBe('Déplier');
+  expect(b.querySelector('.vc-fold')?.getAttribute('aria-expanded')).toBe('false');
+  expect(a.querySelector('.vc-read')?.getAttribute('aria-pressed')).toBe('false');
+  expect(b.querySelector('.vc-read')?.getAttribute('aria-pressed')).toBe('true');
+  expect(b.querySelector('.vc-read')?.getAttribute('aria-label')).toBe('Lue');
+});
+
+it('folding : ce qui précède le premier ## n\'est jamais replié', async () => {
+  await draw(fold([]).props);
+  expect(page.textContent).toContain('Intro.');
+  await draw({ md: 'Seul.\n\n## A\n\ntexte', folding: { ...fold([]).props.folding, sections: noteSections('Seul.\n\n## A\n\ntexte', []) } });
+  expect(page.textContent).toContain('Seul.');
+  expect(page.querySelectorAll('p:not(.vc-summary)')).toHaveLength(1);   // « Seul. » ; « texte » n'est que le résumé
+});
+
+it('folding : une rubrique sans bloc (titre seul), la dernière, et deux fermées de suite', async () => {
+  await draw(fold([]).props);
+  expect([...page.querySelectorAll('h2')].map((h) => h.textContent)).toHaveLength(4);
+  expect(page.querySelectorAll('.vc-summary')).toHaveLength(3);   // C n'a pas de résumé
+  expect([...page.querySelectorAll('p:not(.vc-summary)')].map((p) => p.textContent)).toEqual(['Intro.']);
+  await draw(fold(['D']).props);
+  expect(page.querySelectorAll('.vc-summary')).toHaveLength(2);
+  expect([...page.querySelectorAll('p:not(.vc-summary)')].map((p) => p.textContent)).toEqual(['Intro.', 'Texte d.']);
+});
+
+it('folding : un titre `##` dans un bloc de code ne coupe pas la rubrique', async () => {
+  const md = '## A\n\n```\n## faux\n```\n\nSuite.';
+  await draw({ md, folding: { ...fold([]).props.folding, sections: noteSections(md, []), open: new Set(['A']) } });
+  expect(page.querySelectorAll('h2')).toHaveLength(1);
+  expect(page.textContent).toContain('Suite.');
+});
+
+it('sans folding : rendu inchangé, pas de bouton de repli ni de coche', async () => {
+  await draw({ md: NOTE });
+  expect(page.querySelector('.vc-fold, .vc-read, .vc-summary')).toBeNull();
+  expect(texts().join('')).toContain('Texte d.');
 });

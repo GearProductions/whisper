@@ -26,13 +26,17 @@
  *  mis en forme comme le reste (parseMarkdown, jamais de HTML) et barré en rouge (vc-removed), en lecture
  *  seule : ni 💬, ni pastille, ni zone de remarque, ni case ; les numéros de ligne (changed, tag, focus,
  *  les citations) restent ceux du texte actuel.
+ *  Avec folding (note 0.16.0-liste-a-faire : la note rendue), chaque rubrique `##` de folding.sections se replie
+ *  sur son titre, un bouton (onToggle(title)) : fermée, son titre et son résumé seuls, ses blocs ni rendus ni
+ *  retirés ; ouverte, comme avant ; une coche à côté du titre (onRead(title)), cochée si read a son titre. Ce qui
+ *  précède le premier `##` n'est jamais replié. Sans folding : comme avant.
  *  InlineMd : un texte d'une ligne (réponse proposée, cas limite…) en ligne.
  *  Ne connaît pas : le pont (rappels passés).
  *  Utilisé par : les vues d'étape (note-view en Relire, questions-view, forme-view, invariants-view,
  *  modules-view, review-view, pr-view, branches-view, ecran-view, draft-view, runs-view) ;
  *  components (thread : un message de l'agent, sans onQuote ni onComment). */
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { blockQuotes, parseInline, parseMarkdown, tagCover, untag, type Block, type Inline, type RemovedPlaces, type Strings, type Tag } from 'core/vibecoder';
+import { blockQuotes, parseInline, parseMarkdown, tagCover, untag, type Block, type Inline, type NoteSection, type RemovedPlaces, type Strings, type Tag } from 'core/vibecoder';
 import { CommentBox } from './comment-box';
 import { Icon } from './icons';
 import { TagBadge } from './tag-badge';
@@ -51,6 +55,16 @@ type Ctx = {
   itemEnd?(text: string): ReactNode;   // après le texte d'un élément de liste (son texte brut)
   focus?: number;                  // la ligne (depuis 0) du bloc ou de l'élément à faire défiler et mettre en évidence
   tagged?: boolean;                // les étiquettes [toi] / [agent] en badges, et leur grisé
+  folding?: Folding;               // les rubriques `##` repliables (la note rendue)
+};
+
+// Les rubriques repliables : sections (noteSections) ; open, les titres ouverts ; read, ceux cochés lus.
+export type Folding = {
+  sections: NoteSection[];
+  open: Set<string>;
+  read: Set<string>;
+  onToggle(title: string): void;
+  onRead(title: string): void;
 };
 
 // La zone de commentaire ouverte : la ligne de ce qu'elle cite.
@@ -68,24 +82,32 @@ export function MarkdownView({ md, ...given }: Ctx & { md: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.querySelector('[data-focus]')?.scrollIntoView?.({ block: 'center' }); }, [given.focus]);
   const ctx: Full = { ...given, open: { at, set }, quotes };
+  const sections = given.folding?.sections ?? [];
+  const isOpen = (k: number) => given.folding!.open.has(sections[k].title);
   return (
     <div className="vc-md" ref={ref}>
       {blocks.map((b, i) => {
         const end = blocks[i + 1]?.line ?? Infinity;
         const tag = covers[i] ?? undefined;
+        const k = sections.findIndex((s) => b.line >= s.line && b.line < s.end);
+        const head = k >= 0 && sections[k].line === b.line;
+        if (k >= 0 && !head && !isOpen(k)) return null;   // le corps d'une rubrique fermée
+        // un retrait devant un titre de rubrique clôt la précédente : caché avec elle
+        const shown = head ? k === 0 || isOpen(k - 1) : true;
         return (
           <Fragment key={i}>
-            {b.kind === 'list' ? null : <Removed md={ctx.removed?.before.get(b.line)} ctx={ctx} />}
+            {b.kind === 'list' || !shown ? null : <Removed md={ctx.removed?.before.get(b.line)} ctx={ctx} />}
             {b.kind === 'list' || b.kind === 'rule' ? <BlockView b={b} end={end} ctx={ctx} tag={tag} /> : (
               <div className="vc-block" data-changed={touched(ctx, b.line, end) || undefined} data-tag={tag} data-focus={ctx.focus === b.line || undefined}>
                 <BlockView b={b} end={end} ctx={ctx} done={b.line} /><Quote line={b.line} ctx={ctx} />
                 {ctx.quotes.has(b.line) ? ctx.blockEnd?.(ctx.quotes.get(b.line)!) : null}
               </div>
             )}
+            {head && !isOpen(k) && sections[k].summary ? <p className="vc-summary"><InlineMd text={sections[k].summary} t={ctx.t} onOpenLink={ctx.onOpenLink} /></p> : null}
           </Fragment>
         );
       })}
-      <Removed md={ctx.removed?.end} ctx={ctx} />
+      {sections.length && !isOpen(sections.length - 1) ? null : <Removed md={ctx.removed?.end} ctx={ctx} />}
     </div>
   );
 }
@@ -165,7 +187,19 @@ function BlockView({ b, end, ctx, tag, done }: { b: Block; end: number; ctx: Ful
   switch (b.kind) {
     case 'heading': {
       const H = HEADINGS[Math.min(6, Math.max(1, b.level)) - 1];
-      return <H><Lead inline={b.inline} ctx={ctx} /></H>;
+      const f = ctx.folding;
+      const sec = f && b.level === 2 ? f.sections.find((x) => x.line === b.line) : undefined;
+      if (!f || !sec) return <H><Lead inline={b.inline} ctx={ctx} /></H>;
+      const open = f.open.has(sec.title), read = f.read.has(sec.title), { unfold, fold, markRead, read: readLabel } = ctx.t.noteSections;
+      return (
+        <H>
+          <button type="button" className="vc-fold" aria-expanded={open} title={open ? fold : unfold} aria-label={open ? fold : unfold} onClick={() => f.onToggle(sec.title)} />
+          <span className="vc-fold-title"><Lead inline={b.inline} ctx={ctx} /></span>
+          <button type="button" className="vc-read" aria-pressed={read} title={read ? readLabel : markRead} aria-label={read ? readLabel : markRead} onClick={() => f.onRead(sec.title)}>
+            <Icon name="ok" />
+          </button>
+        </H>
+      );
     }
     case 'paragraph': return <p><Inlines inline={b.inline} ctx={ctx} /></p>;
     case 'list': {
