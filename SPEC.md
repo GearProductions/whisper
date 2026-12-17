@@ -3214,9 +3214,12 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   l'envoi de fin d'action prend alors le relais. Quitter Express+ avant que l'envoi
   de fin d'action parte, même en file derrière une autre action, l'annule ; une
   demande de l'utilisateur en file n'est jamais retirée, et prend la place de
-  l'envoi de l'appli. Le skill `note` recopie la
-  marque dans la note, pour qu'on la voie après coup : c'est ce qui dit ce que
-  l'agent a décidé seul, le journal du moteur (F-92) ne change pas. La vérification de
+  l'envoi de l'appli. Le skill `note` écrit la décision
+  dans la note comme une autre, sans la marque : la note est la conception et le
+  résultat final, sans historique (0.16.0) ; seule une décision sur un invariant,
+  sous sa ligne « → invariant », garde la marque, que le moteur lit là. La réponse
+  de la course dit ce que l'agent a décidé seul ; le journal du moteur (F-92) ne
+  change pas. La vérification de
   conception repart d'elle-même, comme aujourd'hui, une fois toutes les questions
   tranchées, jusqu'à ce qu'elle ne trouve plus rien. **Express+ valide la note
   seul** (0.16.0, I-67 changée en Express+ seulement) : quand une vérification
@@ -3248,7 +3251,9 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   jamais une autorisation (F-73), un test protégé, des droits élargis, une dépense,
   l'irréversible, un ajout que la demande ne fait pas (le plus petit périmètre
   gagne), ni (`conception`) un changement de direction, sauf pour défaire un ajout
-  « décidé seul par l'agent » et revenir à la demande : ces questions, et celles
+  « décidé seul par l'agent » et revenir à la demande (reconnu à sa marque, donc
+  seulement sous une ligne « → invariant » ; ailleurs, la question revient à
+  l'utilisateur) : ces questions, et celles
   sans option recommandée, reviennent à l'utilisateur ; une raison technique qui se
   vérifie (une contradiction, ce qui casserait ou ne servirait à rien) justifie la
   marque. **Après la validation aussi, Express+ décide seul** (décision du 9 déc.) :
