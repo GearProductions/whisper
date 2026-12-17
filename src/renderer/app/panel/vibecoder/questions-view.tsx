@@ -14,7 +14,8 @@
  *  une ligne (q.title, sinon q.text) et son badge ; son contexte (q.context) replié derrière un bouton Contexte, qui
  *  se déplie en glissant (aucun contexte : pas de bouton) ; ses réponses en boutons courts (optionLabel : le libellé en
  *  gras ; la marque recommandé visible sur celle que retient q.recommended ; sans libellé : la réponse entière), le texte complet
- *  dans une infobulle du thème (.vc-q-tip, en InlineMd, jamais l'infobulle native : texte brut, illisible) : au survol après une
+ *  dans une infobulle du thème (.vc-q-tip, en Markdown aéré : tipMarkdown puis MarkdownView ; jamais l'infobulle native :
+ *  texte brut, illisible) : au survol après une
  *  courte pause, elle reste ouverte tant que la souris est sur le déclencheur ou sur elle ; un clic sur le titre ou une réponse
  *  l'épingle (choisir une réponse montre donc son texte entier), un second clic, Échap ou un clic hors de la question la ferme ;
  *  son texte se sélectionne et se copie (hors du bouton, une seule à la fois par question) ; Conseille-moi
@@ -23,9 +24,9 @@
  *  data-answered restent (Express+ les lit, F-103). Ce qui part ne change pas : la ligne entière choisie (answersOf).
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : note-view. */
 import { useEffect, useRef, useState } from 'react';
-import { answersOf, optionLabel, type Answer, type Answers, type Strings } from 'core/vibecoder';
+import { answersOf, optionLabel, tipMarkdown, type Answer, type Answers, type Strings } from 'core/vibecoder';
 import type { VibeLang, VibeQuestion, VibeView } from 'technicals/bridge';
-import { InlineMd } from './markdown-view';
+import { InlineMd, MarkdownView } from './markdown-view';
 import type { VibeActs } from './step-views';
 import { PromptField } from './prompt-field';
 import { Run, type StepPieces } from './step-parts';
@@ -129,7 +130,9 @@ function Question({ q, a, s, t, act, pieces, onChange }: QuestionProps) {
   const { tip, box, hover, keep, pin, close } = useTip();
   const tipText = (k: TipKey) => (k === 'q' ? q.text : k === 'advise' ? s.adviseTitle : k === 'decide' ? s.decideTitle : q.options[k]);
   const card = (shown: boolean) => tip && shown && (
-    <div className="vc-q-tip" role="tooltip" data-pinned={tip.pinned || undefined} {...keep}>{md(tipText(tip.key))}</div>
+    <div className="vc-q-tip" role="tooltip" data-pinned={tip.pinned || undefined} {...keep}>
+      <MarkdownView md={tipMarkdown(tipText(tip.key))} t={t} onOpenLink={act.openLink} />
+    </div>
   );
   /** Une réponse : la choisir et épingler son texte entier ; sans libellé (déjà entière à l'écran), pas d'infobulle. */
   const option = (c: Exclude<TipKey, 'q'>, full: boolean) => ({

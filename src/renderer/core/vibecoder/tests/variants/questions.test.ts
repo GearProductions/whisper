@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answersOf, answerText, optionLabel, plusAnswers } from 'core/vibecoder';
+import { answersOf, answerText, optionLabel, plusAnswers, tipMarkdown } from 'core/vibecoder';
 
 const q = { n: 1, text: 'Quelle taille par défaut ?', options: ['1280 × 820', '1440 × 900'] };
 
@@ -86,5 +86,27 @@ describe('plusAnswers (Express+, le passage pendant qu’un questionnaire attend
     expect(plusAnswers([open], {}, 'fr')).toBeNull();
     expect(plusAnswers([rec], { 'Où ?': { choice: 0, free: '' } }, 'fr')).toBeNull();
     expect(plusAnswers([], {}, 'fr')).toBeNull();
+  });
+});
+
+describe('tipMarkdown : une ligne d\'agent en Markdown aéré pour l\'infobulle', () => {
+  it('libellé en gras sur sa ligne, raison recommandée en citation, un paragraphe par « — »', () => {
+    expect(tipMarkdown('**Garder** (recommandé: plus simple) — *note, § Forme* : « le texte »'))
+      .toBe('**Garder**\n\n> *Recommandé* : plus simple\n\n*note, § Forme* : « le texte »');
+  });
+
+  it('sans raison, sans libellé, en anglais : ce qu\'il y a', () => {
+    expect(tipMarkdown('**Keep** (recommended) — it works')).toBe('**Keep**\n\n> *Recommended*\n\nit works');
+    expect(tipMarkdown('oui `x`')).toBe('oui `x`');
+  });
+
+  it('un morceau long : des paragraphes de quelques phrases, coupés aux fins de phrase seulement', () => {
+    const s = 'Une première phrase assez longue pour remplir la moitié du paragraphe, avec des mots. ';
+    const md = tipMarkdown(`${s}${s}${s}Fin.`);
+    const ps = md.split('\n\n');
+    expect(ps.length).toBeGreaterThan(1);
+    expect(ps.every((p) => /[.]$/.test(p))).toBe(true);
+    expect(ps.join(' ')).toBe(`${s}${s}${s}Fin.`.replace(/\s+/g, ' ').trim());
+    expect(tipMarkdown('Version 1.2 du fichier a.ts. Ensuite.')).toBe('Version 1.2 du fichier a.ts. Ensuite.');
   });
 });

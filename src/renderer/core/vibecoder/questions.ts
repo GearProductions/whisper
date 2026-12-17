@@ -10,6 +10,10 @@
  *  gras en tête : null (le bouton montre la réponse entière). La marque « recommandé » d'un bouton n'est pas lue ici :
  *  la vue lit VibeQuestion.recommended (celle que parseQuestions retient, une seule par question).
  *  La réponse envoyée reste la ligne entière (answerText), jamais ce libellé.
+ *  tipMarkdown(text: string): string — le texte d'une infobulle du questionnaire, une ligne d'agent remise en Markdown
+ *  aéré (l'affichage seulement, rien de ce qui part ne change) : le libellé en gras en tête sur sa ligne, la raison
+ *  « (recommandé: …) » en citation, puis un paragraphe par morceau séparé de « — » ; un morceau long coupé en
+ *  paragraphes de quelques phrases (~180 caractères), aux fins de phrase.
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder (questions-view, vibe-coder : plusAnswers). */
 import { selfAnswers } from 'shared/self-answers';
 import type { VibeLang, VibeQuestion } from 'technicals/bridge';
@@ -47,4 +51,28 @@ export function plusAnswers(questions: VibeQuestion[], answers: Answers, lang: V
   const self = selfAnswers(questions, markLang);
   const texts = given.map((g, i) => g || self?.[i] || '');
   return texts.some((t, i) => t !== given[i]) ? texts : null;
+}
+
+// L'infobulle : une ligne d'agent en paragraphes (libellé, raison recommandée, un paragraphe par « — », les longs
+// coupés aux fins de phrase).
+const SENTENCE_END = /(?<=[.!?…])\s+(?=[A-ZÀ-ÖØ-Þ«*_`])/;
+const PARAGRAPH = 180;
+export function tipMarkdown(text: string): string {
+  let rest = text.replace(/\s+/g, ' ').trim();
+  const head: string[] = [];
+  const label = /^\*\*([^*]*[^*\s][^*]*)\*\*\s*/.exec(rest);
+  if (label) { head.push(`**${label[1].trim()}**`); rest = rest.slice(label[0].length); }
+  const rec = /^\((recommandé|recommended)\s*(?::\s*([^)]*))?\)\s*/i.exec(rest);
+  if (rec) { head.push(`> *${rec[1][0].toUpperCase()}${rec[1].slice(1)}*${rec[2]?.trim() ? ` : ${rec[2].trim()}` : ''}`); rest = rest.slice(rec[0].length); }
+  rest = rest.replace(/^[—–]\s*/, '');
+  const body = rest.split(/\s+[—–]\s+/).filter(Boolean).flatMap((chunk) => {
+    const out: string[] = [];
+    for (const sentence of chunk.split(SENTENCE_END)) {
+      const last = out.length - 1;
+      if (last >= 0 && out[last].length + sentence.length < PARAGRAPH) out[last] += ` ${sentence}`;
+      else out.push(sentence);
+    }
+    return out;
+  });
+  return [...head, ...body].join('\n\n');
 }

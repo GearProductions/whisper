@@ -106,7 +106,7 @@ it('sans contexte : pas de bouton Contexte ; un titre vide : le texte de la ques
   expect(tipOf(b)).toBeNull();                           // un second clic aussi
 });
 
-it('un bouton par réponse : son libellé et la marque recommandé ; la choisir épingle son texte entier, mis en forme ; sans libellé : la réponse entière, pas d\'infobulle', async () => {
+it('un bouton par réponse : son libellé et la marque recommandé ; la choisir épingle son texte entier, en Markdown aéré ; sans libellé : la réponse entière, pas d\'infobulle', async () => {
   await render(withQuestions([{ n: 1, text: 'Q ?', options: [FULL, '**Jeter** — *note* : « autre »', 'oui `x`'], recommended: 0 }]));
   const options = page.querySelector('.vc-q-options')!;
   const [rec, plain, none] = page.querySelectorAll<HTMLElement>('.vc-q-opt');
@@ -120,8 +120,10 @@ it('un bouton par réponse : son libellé et la marque recommandé ; la choisir 
   expect(none.querySelector('code')?.textContent).toBe('x');
   expect(tipOf(options)).toBeNull();
   await act(async () => rec.click());
-  expect(tipOf(options)?.textContent).toBe('Garder (recommandé: plus simple) — note, § Forme : « le texte »');
+  const paragraphs = [...tipOf(options)!.querySelectorAll('p')].map((p) => p.textContent);
+  expect(paragraphs).toEqual(['Garder', 'Recommandé : plus simple', 'note, § Forme : « le texte »']);   // aéré : tipMarkdown
   expect(tipOf(options)?.querySelector('strong')?.textContent).toBe('Garder');
+  expect(tipOf(options)?.querySelector('blockquote')?.textContent).toBe('Recommandé : plus simple');
   expect(rec.contains(tipOf(options))).toBe(false);
   await act(async () => none.click());
   expect(tipOf(options)).toBeNull();                     // la réponse sans libellé est déjà entière à l'écran
@@ -136,7 +138,7 @@ it('au survol, après une courte pause : l\'infobulle s\'ouvre, reste tant que l
     await act(async () => { enter(plain); });
     expect(tipOf(options)).toBeNull();
     await act(async () => { vi.advanceTimersByTime(400); });
-    expect(tipOf(options)?.textContent).toBe('Jeter — note : « autre »');
+    expect(tipOf(options)?.textContent).toBe('Jeternote : « autre »');
     expect(tipOf(options)?.hasAttribute('data-pinned')).toBe(false);
     await act(async () => { leave(plain); enter(tipOf(options)!); vi.advanceTimersByTime(400); });
     expect(tipOf(options)).not.toBeNull();               // passer sur la carte la garde
