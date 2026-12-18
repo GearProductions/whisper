@@ -295,7 +295,10 @@ l'en-tête de la fenêtre :
   sont mises en forme (Markdown : titres, gras, listes, code, liens), avec
   **▶ Écouter** ; vos messages restent tels que vous les avez écrits. Les
   actions de l'agent tiennent sur une petite ligne grise, « 12 actions » : un
-  clic la déplie, une ligne par action. Les lignes d'un message font environ
+  clic la déplie, une ligne par action. Un **avis de fin d'action** (et le réveil
+  du moteur) n'est plus une bulle « Vous » : une ligne fine fermée par avis,
+  « Vérifier la conception · terminée », qu'un clic ouvre en entier ; une pastille
+  signale un échec ou des appels refusés. Les lignes d'un message font environ
   70 caractères au plus. Pendant
   que l'agent travaille, le fil le suit et l'anime (avec le temps écoulé).
   Les **liens** s'ouvrent dans le navigateur. Les **pièces jointes** de vos
@@ -314,9 +317,10 @@ l'en-tête de la fenêtre :
   brouillon par agent. Le **micro**, en bas à droite avant *Envoyer* :
   maintenu, il dicte dans ce champ (à relire, compléter, envoyer). **Pièces
   jointes** : glisser-déposer ou **Ctrl+V** (images envoyées à Claude —
-  réduites au-delà de 2576 px ou 3,75 Mpx, le maximum des modèles : une capture en 1440p passe entière —, autres fichiers par leur chemin, que l'agent
+  réduites par l'appli au-delà de 2576 px ou 3,75 Mpx, le maximum des modèles : une capture n'est jamais refusée —, autres fichiers par leur chemin, que l'agent
   lit lui-même) ; le **trombone**, au début du champ : choisir des images ou
-  fichiers. Pendant que l'agent travaille, on écrit mais on
+  fichiers (une image que l'appli refuse, ou de plus de 50 Mio, part par son
+  chemin : Claude la lit). Pendant que l'agent travaille, on écrit mais on
   n'envoie pas.
 - **Commandes de Claude Code** : un champ qui commence par **« / »** propose les
   commandes de l'agent — celles de Claude Code (`/compact`, `/context`…), ses

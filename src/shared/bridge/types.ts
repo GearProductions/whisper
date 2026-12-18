@@ -46,7 +46,13 @@ export type Message = {
   time?: number | null;
   tools?: string[];
   audio?: boolean;
+  notices?: ThreadNotice[];   // un message de VibeCoder (avis de fin, réveil du moteur) : une ligne repliée par avis
 };
+
+// Une ligne de VibeCoder dans le fil (readNotices, main/core/vibecoder) : fermée, elle dit l'action et son issue
+// (« Vérifier la conception · terminée ») ; ouverte, l'avis entier tel qu'il est parti. alert : la pastille d'une
+// issue qui compte (« en échec », « Appels refusés »), dans la langue de l'avis ; null : aucune.
+export type ThreadNotice = { summary: string; text: string; alert: string | null };
 
 export type ContextUse = { used: number | null; max: number };
 

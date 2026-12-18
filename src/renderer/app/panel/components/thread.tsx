@@ -6,13 +6,17 @@
  *  « 12 actions », fermée au départ ; dépliée, une ligne par action, coupée à la largeur (« … »), entière en
  *  infobulle ; aucune action : rien. La demande d'autorisation (PermissionCard) ne change pas (I-13). Un message
  *  fait environ 70 caractères par ligne au plus (conversation.css).
- *  Ne connaît pas : le pont (rappels passés). Utilisé par : panel-app. */
-import { useEffect, useState } from 'react';
+ *  Un message de VibeCoder (Message.notices, note 0.16.0-fil-et-captures) : ni bulle ni « Vous », une petite ligne
+ *  fine d'une autre couleur par avis (NoticeLines), fermée au départ, qui dit l'action et son issue ; sa pastille
+ *  (alert) se voit fermée ; un clic la déplie : l'avis entier, en texte (jamais de HTML).
+ *  Ne connaît pas : le pont (rappels passés), la forme d'un avis (le principal l'a reconnu).
+ *  Utilisé par : panel-app. */
+import { useEffect, useState, type ReactElement } from 'react';
 import { baseName, isBusy, kindOf } from 'core/conversation';
 import { Linkified } from 'core/ui';
 import { t as strings } from 'core/vibecoder';
 import { clock, elapsed, fullDate } from 'helpers';
-import type { Decision, Message, Thread as ThreadData } from 'technicals/bridge';
+import type { Decision, Message, Thread as ThreadData, ThreadNotice } from 'technicals/bridge';
 import { MarkdownView } from 'app/panel/vibecoder';
 import { PermissionCard } from './permission-card';
 
@@ -52,6 +56,20 @@ function Tools({ tools }: { tools: string[] }) {
   );
 }
 
+// Les lignes de VibeCoder d'un message : une par avis, fermées, comme « 12 actions » ; une pastille si alert.
+export function NoticeLines({ notices }: { notices: ThreadNotice[] }): ReactElement {
+  return (
+    <div className="notices">
+      {notices.map((n, i) => (
+        <details key={i} className="notice">
+          <summary title={n.summary}>{n.summary}{n.alert ? <b className="alert">{n.alert}</b> : null}</summary>
+          <div className="notice-text">{n.text}</div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 function who(m: Message, data: ThreadData) {
   if (m.role === 'user') return 'Vous';
   if (m.role === 'system') return m.kind === 'compact' ? 'Contexte compacté' : 'Sortie de la commande';
@@ -59,6 +77,7 @@ function who(m: Message, data: ThreadData) {
 }
 
 function MessageView({ m, index, data, act }: { m: Message; index: number; data: ThreadData; act: ThreadActions }) {
+  if (m.notices?.length) return <NoticeLines notices={m.notices} />;
   const body = <Body text={m.text} role={m.role} openLink={act.openLink} />;
   return (
     <article className={`message ${m.role}`}>

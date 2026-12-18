@@ -22,12 +22,20 @@
  *  un refus ne fait pas échouer la course) et ses sous-agents finis sans qu'aucun tour ne relise leur
  *  réponse (unreadLine). Les courses à l'écran ne portent plus de demande
  *  d'autorisation : une course ne demande rien (runViews sans pending).
- *  Ne connaît pas : Electron, le disque, le runtime des agents (tout est passé).
+ *  L'inverse de endNotice pour le fil (note 0.16.0-fil-et-captures) : readNotices(text): ThreadNotice[] | null —
+ *  un message fait d'avis de fin seuls (une ligne chacun, en français ou en anglais), ou le réveil du moteur
+ *  (l'appel du skill vibe, puis la raison et les avis, une ligne chacun : l'appel n'est pas rendu, la deuxième
+ *  ligne est l'une des raisons du moteur, isWakeReason de wake) → une ligne de VibeCoder par avis ; tout autre message → null
+ *  (un message écrit par l'utilisateur reste le sien). La pastille : en échec, ou une réponse qui commence par
+ *  les appels refusés (denialLine).
+ *  Ne connaît pas : Electron, le disque, le runtime des agents (tout est passé), la page.
  *  Utilisé par : core/vibecoder (journey), core/commands (REQUEST_ARGS : le schéma de
- *  run.start), app/controllers (runs : lockCode, endNotice ; vibecoder : lockCode ; module-code). */
-import type { VibeArgs, VibeLang, VibeModule, VibeRun, VibeRunProgress } from 'shared/bridge';
+ *  run.start), app/controllers (runs : lockCode, endNotice ; vibecoder : lockCode ; module-code ;
+ *  conversation : readNotices). */
+import type { ThreadNotice, VibeArgs, VibeLang, VibeModule, VibeRun, VibeRunProgress } from 'shared/bridge';
 import type { Denial } from 'core/agents';
 import { targetModule, type ActionDef } from './actions';
+import { isWakeReason } from './wake';
 
 export type RunState = VibeRun['state'];
 export type Run = {
@@ -172,6 +180,36 @@ export function endNotice(run: Run, def: Pick<ActionDef, 'label'> | undefined, l
   const said = `${T.notice} ${T.quote(def?.label ?? run.id)} ${how}${reply ? ` — ${reply}` : ''}`;
   return `${said}${/[.!?…]$/.test(said) ? '' : '.'}`;
 }
+
+// Un message du fil relu comme des lignes de VibeCoder (avis de fin, réveil du moteur), une par avis ; null :
+// un autre message, montré comme avant.
+export function readNotices(text: string): ThreadNotice[] | null {
+  let lines = text.trim().split(/\r?\n/).map((l) => l.trim());
+  let reason: ThreadNotice | null = null;
+  if (/^\/vibecoder:vibe(--\w+)*(\s|$)/.test(lines[0])) {   // le réveil : sans l'appel, la 2e ligne est une raison du moteur
+    if (lines.length < 2 || !isWakeReason(lines[1])) return null;   // pas une raison du moteur : le message de l'utilisateur
+    reason = { summary: lines[1], text: lines[1], alert: null };
+    lines = lines.slice(2);
+  }
+  const read = lines.map(readNotice);
+  if (read.some((n) => !n) || (!reason && !read.length)) return null;
+  return [...(reason ? [reason] : []), ...(read as ThreadNotice[])];
+}
+
+// Une ligne d'avis de fin relue (la forme d'endNotice, dans l'une ou l'autre langue) ; null : une autre ligne.
+function readNotice(line: string): ThreadNotice | null {
+  if (!/[.!?…]$/.test(line)) return null;
+  for (const T of Object.values(TEXT)) {
+    const [open, close] = T.quote('\0').split('\0');
+    const m = new RegExp(`^${esc(T.notice)} ${esc(open)}(.+?)${esc(close)} (${esc(T.end.done)}|${esc(T.end.failed)})(?: — (.*))?\\.?$`).exec(line);
+    if (!m) continue;
+    const failed = m[2] === T.end.failed;
+    return { summary: `${m[1]} · ${m[2]}`, text: line, alert: failed ? m[2] : m[3]?.startsWith(T.denied + T.colon) ? T.denied : null };
+  }
+  return null;
+}
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Les arguments qu'un run.start garde (le schéma de run.start) ; jamais direct (F-114 : un clic seulement) ;
 // buildMessage vérifie encore chacun.

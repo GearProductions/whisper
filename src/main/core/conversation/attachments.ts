@@ -1,7 +1,11 @@
 /** attachments — le contexte joint à un message : images (envoyées à Claude,
  *  réduites si besoin), autres fichiers (par leur chemin : l'agent les lit
  *  lui-même), texte sélectionné. Le message composé, et l'inverse pour le
- *  panneau (le retrouver dans la transcription).
+ *  panneau (le retrouver dans la transcription). Une image choisie au
+ *  trombone que prepareImage refuse, ou de plus de 50 Mio, part comme un
+ *  fichier joint, par son chemin : Claude la lit et la réduit lui-même. Seule
+ *  une image venue de la page peut encore être refusée (« Image illisible ou
+ *  trop lourde ») ; les bornes de nombre restent (note 0.16.0-fil-et-captures).
  *  Ne connaît pas : le disque ni le décodage des images (passés).
  *  Utilisé par : app/controllers/conversation. */
 import path from 'node:path';
@@ -52,7 +56,8 @@ export type DraftTools = {
 
 // Un brouillon (le champ du panneau) → { message: { text, images } } ou
 // { error }. Une image désignée par son chemin (trombone du panneau) part en
-// image ; les autres fichiers, par leur chemin.
+// image ; refusée par prepareImage ou de plus de 50 Mio, par son chemin, comme
+// les autres fichiers.
 const IMAGE_FILE = /\.(png|jpe?g|gif|webp)$/i;
 const IMAGE_MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 export function prepareDraft(draft: unknown, { prepareImage, files: disk }: DraftTools):
@@ -61,16 +66,20 @@ export function prepareDraft(draft: unknown, { prepareImage, files: disk }: Draf
   const text = typeof d.text === 'string' ? d.text.trim() : '';
   const selection = typeof d.selection === 'string' ? d.selection.slice(0, SELECTION_MAX) : '';
   const paths = (Array.isArray(d.files) ? d.files : []).filter((f): f is string => typeof f === 'string' && path.isAbsolute(f));
-  const list: DraftImage[] = Array.isArray(d.images) ? [...d.images] : [];
+  const list: DraftImage[] = Array.isArray(d.images) ? d.images : [];
   const others: string[] = [];
+  const fromDisk: PreparedImage[] = [];
   for (const f of paths) {
     if (!IMAGE_FILE.test(f)) { others.push(f); continue; }
+    let img: PreparedImage | null = null;
     try {
-      if (disk.size(f) > IMAGE_INPUT_MAX) return { error: `Image trop lourde : ${path.basename(f)}.` };
-      list.push({ name: path.basename(f), type: IMAGE_MIME[path.extname(f).slice(1).toLowerCase()], data: disk.read(f) });
+      if (disk.size(f) <= IMAGE_INPUT_MAX) {
+        img = prepareImage({ name: path.basename(f), type: IMAGE_MIME[path.extname(f).slice(1).toLowerCase()], data: disk.read(f) });
+      }
     } catch { return { error: `Image introuvable : ${path.basename(f)}.` }; }
+    if (img) fromDisk.push(img); else others.push(f);
   }
-  if (others.length > FILES_MAX || list.length > IMAGES_MAX) {
+  if (others.length > FILES_MAX || list.length + fromDisk.length > IMAGES_MAX) {
     return { error: `Trop de pièces jointes (${IMAGES_MAX} images et ${FILES_MAX} fichiers au plus).` };
   }
   const ready: PreparedImage[] = [];
@@ -79,6 +88,7 @@ export function prepareDraft(draft: unknown, { prepareImage, files: disk }: Draf
     if (!one) return { error: `Image illisible ou trop lourde : ${String((img && img.name) || 'image')}.` };
     ready.push(one);
   }
+  ready.push(...fromDisk);
   const message = composeMessage(text, selection, others);
   if (!message && !ready.length) return { error: 'Message vide.' };
   return { message: { text: message, images: ready } };

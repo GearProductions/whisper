@@ -337,7 +337,8 @@
 .vc-md :is(h4, h5, h6) { font-size: 13.5px; }
 .vc-md p { margin: 0 0 12px; }
 .vc-md :is(ul, ol) { margin: 0 0 14px; padding-left: 22px; }
-.vc-md li { position: relative; margin: 6px 0; padding-right: 28px; }
+/* L'écart entre deux lignes est un padding, pas une marge : aucune zone morte au survol d'une ligne à l'autre. */
+.vc-md li { position: relative; margin: 0; padding: 3px 28px 3px 0; }
 .vc-md li > :is(ul, ol) { margin: 4px 0 0; }
 .vc-md li.vc-task { list-style: none; }
 /* Le code dans le texte (souvent un chemin, un nom) : une teinte à part, pour le repérer d'un coup d'œil. */
