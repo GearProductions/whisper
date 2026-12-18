@@ -19,6 +19,7 @@ import { shell } from 'electron';
 import { permissionView, prepareDraft, relativeTo, splitComposed, taskViews, toolSummary, withSent } from 'core/conversation';
 import { agentColor, agentList } from 'core/config';
 import { showableFile, webUrl } from 'core/guards';
+import { readNotices } from 'core/vibecoder';
 import { tail } from 'helpers';
 import { prepareImage, thumbnail } from 'technicals/images';
 import { loadConfig, updateAgent } from 'app/settings';
@@ -91,7 +92,9 @@ export async function refreshConversation() {
     tasks,
     messages: shown.map((m) => {
       const { text, selection: context, files } = m.role === 'user' ? splitComposed(m.text) : { text: m.text, selection: '', files: [] };
+      const notices = m.role === 'user' ? readNotices(m.text) : null;
       return {
+        ...(notices && { notices }),
         role: m.role, kind: 'kind' in m ? m.kind : null, text, context, files, time: m.time || null, audio: 'audio' in m && !!m.audio,
         images: ('images' in m ? m.images : []).map(thumbnail).filter(Boolean),
         tools: ('tools' in m ? m.tools : []).map((t) => toolSummary(agent.dir, t.tool, t.input)),

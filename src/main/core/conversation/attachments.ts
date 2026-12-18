@@ -66,16 +66,20 @@ export function prepareDraft(draft: unknown, { prepareImage, files: disk }: Draf
   const text = typeof d.text === 'string' ? d.text.trim() : '';
   const selection = typeof d.selection === 'string' ? d.selection.slice(0, SELECTION_MAX) : '';
   const paths = (Array.isArray(d.files) ? d.files : []).filter((f): f is string => typeof f === 'string' && path.isAbsolute(f));
-  const list: DraftImage[] = Array.isArray(d.images) ? [...d.images] : [];
+  const list: DraftImage[] = Array.isArray(d.images) ? d.images : [];
   const others: string[] = [];
+  const fromDisk: PreparedImage[] = [];
   for (const f of paths) {
     if (!IMAGE_FILE.test(f)) { others.push(f); continue; }
+    let img: PreparedImage | null = null;
     try {
-      if (disk.size(f) > IMAGE_INPUT_MAX) return { error: `Image trop lourde : ${path.basename(f)}.` };
-      list.push({ name: path.basename(f), type: IMAGE_MIME[path.extname(f).slice(1).toLowerCase()], data: disk.read(f) });
+      if (disk.size(f) <= IMAGE_INPUT_MAX) {
+        img = prepareImage({ name: path.basename(f), type: IMAGE_MIME[path.extname(f).slice(1).toLowerCase()], data: disk.read(f) });
+      }
     } catch { return { error: `Image introuvable : ${path.basename(f)}.` }; }
+    if (img) fromDisk.push(img); else others.push(f);
   }
-  if (others.length > FILES_MAX || list.length > IMAGES_MAX) {
+  if (others.length > FILES_MAX || list.length + fromDisk.length > IMAGES_MAX) {
     return { error: `Trop de pièces jointes (${IMAGES_MAX} images et ${FILES_MAX} fichiers au plus).` };
   }
   const ready: PreparedImage[] = [];
@@ -84,6 +88,7 @@ export function prepareDraft(draft: unknown, { prepareImage, files: disk }: Draf
     if (!one) return { error: `Image illisible ou trop lourde : ${String((img && img.name) || 'image')}.` };
     ready.push(one);
   }
+  ready.push(...fromDisk);
   const message = composeMessage(text, selection, others);
   if (!message && !ready.length) return { error: 'Message vide.' };
   return { message: { text: message, images: ready } };

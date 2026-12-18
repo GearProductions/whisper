@@ -512,7 +512,15 @@ l'agent d'un message en une petite ligne grise, « 12 actions » (« 1 action »
 rien s'il n'y en a aucune), fermée ; un clic la déplie en une ligne coupée par
 action, chemins raccourcis (`/home/…` et `/var/home/…`), le texte entier en
 infobulle ; un message fait environ 70 caractères par ligne au plus ; la
-demande d'autorisation (F-73) ne change pas. Commandes affichées telles quelles ; leur sortie et le résumé d'une
+demande d'autorisation (F-73) ne change pas. **Lignes de VibeCoder** : un
+message de l'utilisateur fait d'avis de fin de course seuls (la forme de `endNotice`, en
+français ou en anglais), ou le réveil du moteur (un appel du skill vibe sur plus d'une ligne :
+l'appel n'est pas montré, la 2e ligne est la raison, puis un avis par ligne), n'a ni bulle ni
+« Vous » : une ligne fine fermée, d'une autre couleur, par avis, « <action> · <issue> » ; un clic
+l'ouvre, l'avis entier en texte. Une pastille la marque quand la course est *en échec* ou que sa
+réponse commence par « Appels refusés ». Tout autre message est montré comme avant ; le texte
+envoyé à l'agent ne change pas. Passer d'une ligne de liste à la suivante n'éclaire jamais le
+bloc parent entre les deux (l'écart est un padding, pas une marge), dans la note comme dans le fil. Commandes affichées telles quelles ; leur sortie et le résumé d'une
 compaction en messages « système » ; les messages que Claude Code s'envoie
 (notifications de tâches de fond) ne sont pas affichés (F-77). Au travail : trois points animés et temps
 écoulé au bas du fil. Le fil reste en bas quand un message arrive, sauf si
@@ -548,7 +556,7 @@ l'écran restent au repos.
 **F-69 Pièces jointes** : glisser-déposer et Ctrl+V (images PNG, JPEG, GIF,
 WebP envoyées en image ; autres fichiers par leur **chemin**, l'agent les lit
 lui-même ; un fichier sans chemin est refusé) ; le trombone du champ ouvre directement le choix
-d'images ou de fichiers (une image choisie part en image). Images réduites au maximum que lisent les modèles (2576 px sur le grand côté, 3,75 Mpx : une capture 2560×1440 passe entière), ≤ 3,75 Mo (PNG, sinon JPEG 85) ;
+d'images ou de fichiers (une image choisie part en image, ou par son chemin si le principal la refuse ou si elle dépasse 50 Mio : Claude la lit et la réduit). **La page réduit** une image collée ou déposée, par un canvas, au maximum que lisent les modèles (2576 px sur le grand côté, 3,75 Mpx : une capture 2560×1440 passe entière) : un PNG est toujours redessiné, en JPEG 85 s'il dépasse 3,75 Mio ; un GIF, un JPEG ou un WebP qui tient (côté, surface, 3,75 Mio) part tel quel, comme une image que le navigateur ne lit pas. Le principal laisse passer telle quelle une image qu'il ne sait pas décoder, d'un format accepté et de 3,75 Mio au plus (Claude la réduit) ; au-delà, « Image illisible ou trop lourde » : une capture n'y arrive plus ;
 ≤ 20 images (et, depuis l'écran, 64 Mio décodés au total : au-delà, le refus « Pièces jointes trop lourdes », avant le socket), ≤ 50 fichiers, sélection ≤ 100 000 caractères (la pièce
 `selection`, qu'une commande du socket peut encore donner : le trombone ne la
 lit plus). Le message

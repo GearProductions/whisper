@@ -58,8 +58,16 @@ function Tools({ tools }: { tools: string[] }) {
 
 // Les lignes de VibeCoder d'un message : une par avis, fermées, comme « 12 actions » ; une pastille si alert.
 export function NoticeLines({ notices }: { notices: ThreadNotice[] }): ReactElement {
-  void notices;
-  throw new Error('not implemented');
+  return (
+    <div className="notices">
+      {notices.map((n, i) => (
+        <details key={i} className="notice">
+          <summary title={n.summary}>{n.summary}{n.alert ? <b className="alert">{n.alert}</b> : null}</summary>
+          <div className="notice-text">{n.text}</div>
+        </details>
+      ))}
+    </div>
+  );
 }
 
 function who(m: Message, data: ThreadData) {
@@ -69,6 +77,7 @@ function who(m: Message, data: ThreadData) {
 }
 
 function MessageView({ m, index, data, act }: { m: Message; index: number; data: ThreadData; act: ThreadActions }) {
+  if (m.notices?.length) return <NoticeLines notices={m.notices} />;
   const body = <Body text={m.text} role={m.role} openLink={act.openLink} />;
   return (
     <article className={`message ${m.role}`}>

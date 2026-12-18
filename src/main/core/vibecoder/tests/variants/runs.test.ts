@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockedBy, codeLock, lockCode, REQUEST_ARGS, denialLine, unreadLine, endNotice, ownRun, remainingModules, runKey, runModule, runPhase, runTasks, runViews, type ActionDef, type Run } from 'core/vibecoder';
+import { blockedBy, codeLock, lockCode, REQUEST_ARGS, denialLine, unreadLine, endNotice, readNotices, ownRun, remainingModules, runKey, runModule, runPhase, runTasks, runViews, type ActionDef, type Run } from 'core/vibecoder';
 
 const A = (id: string, step: ActionDef['step'], reads = false, kind: ActionDef['kind'] = 'send'): ActionDef =>
   ({ id, flow: 'create', step, kind, needs: 'none', label: `L-${id}`, hint: '', text: `/vibecoder:${id}`, reads });
@@ -110,6 +110,72 @@ describe('endNotice : l\'avis de fin', () => {
   it('une longue réponse : 300 caractères au plus', () => {
     const notice = endNotice(run('forme', { state: 'done', reply: 'x'.repeat(1000) }), FORME, 'fr');
     expect(notice).toBe(`VibeCoder : « L-forme » terminée — ${'x'.repeat(299)}…`);
+  });
+});
+
+describe('readNotices : les avis relus pour le fil', () => {
+  const notice = (state: Run['state'], reply: string, lang: 'fr' | 'en' = 'fr', id = 'forme') =>
+    endNotice(run(id, { state, reply }), A(id, 'forme'), lang);
+  const CALL = '/vibecoder:vibe fr /out/a1 note=docs/t.md';
+
+  it('endNotice relu, en français et en anglais : « <action> · terminée »', () => {
+    expect(readNotices(notice('done', 'Forme posée.'))).toEqual([
+      { summary: 'L-forme · terminée', text: 'VibeCoder : « L-forme » terminée — Forme posée.', alert: null },
+    ]);
+    expect(readNotices(notice('done', '', 'en'))).toEqual([
+      { summary: 'L-forme · finished', text: 'VibeCoder: “L-forme” finished.', alert: null },
+    ]);
+  });
+
+  it('en échec, ou une réponse qui commence par les appels refusés : pastille', () => {
+    const denied = (lang: 'fr' | 'en') => denialLine([{ tool: 'Bash', target: 'rm -rf x' } as never], lang);
+    expect(readNotices(notice('failed', 'boum'))?.[0]).toMatchObject({ summary: 'L-forme · en échec', alert: 'en échec' });
+    expect(readNotices(notice('failed', '', 'en'))?.[0].alert).toBe('failed');
+    expect(readNotices(notice('done', `${denied('fr')} Reste fait.`))?.[0]).toMatchObject({ summary: 'L-forme · terminée', alert: 'Appels refusés' });
+    expect(readNotices(notice('done', `${denied('en')} Rest done.`, 'en'))?.[0].alert).toBe('Calls denied');
+    expect(readNotices(notice('done', `Fini. ${denied('fr')}`))?.[0].alert).toBeNull();
+  });
+
+  it('un message de trois avis : trois lignes, dans l\'ordre', () => {
+    const lines = [notice('done', 'a', 'fr', 'forme'), notice('failed', 'b', 'fr', 'checks'), notice('done', '', 'fr', 'ponytail')];
+    expect(readNotices(lines.join('\n'))?.map((n) => [n.summary, n.text])).toEqual([
+      ['L-forme · terminée', lines[0]], ['L-checks · en échec', lines[1]], ['L-ponytail · terminée', lines[2]],
+    ]);
+  });
+
+  it('le réveil : la raison puis un avis par ligne, sans l\'appel', () => {
+    const reason = 'La course « checks » a échoué.';
+    const wake = [CALL, reason, notice('done', 'a'), notice('failed', 'b')].join('\n');
+    expect(readNotices(wake)?.map((n) => [n.summary, n.alert])).toEqual([
+      [reason, null], ['L-forme · terminée', null], ['L-forme · en échec', 'en échec'],
+    ]);
+    expect(readNotices(wake)?.[0].text).toBe(reason);
+  });
+
+  it('le réveil : la raison se reconnaît à sa place, pas à son texte ; sans avis, une seule ligne', () => {
+    expect(readNotices(`${CALL}\nN\'importe quoi.`)).toEqual([{ summary: 'N\'importe quoi.', text: 'N\'importe quoi.', alert: null }]);
+    expect(readNotices(`/vibecoder:vibe--opus--high fr /o\r\nRaison.\r\n${notice('done', '')}\r\n`)?.map((n) => n.summary))
+      .toEqual(['Raison.', 'L-forme · terminée']);
+  });
+
+  it('l\'appel du skill vibe seul, sur une ligne : null', () => {
+    expect([readNotices(CALL), readNotices(`${CALL}\n`), readNotices('/vibecoder:vibe')]).toEqual([null, null, null]);
+  });
+
+  it('un message de l\'utilisateur, même qui imite un avis en partie : null', () => {
+    const real = notice('done', 'a');
+    expect([
+      readNotices(''), readNotices('   '), readNotices('Bonjour'),
+      readNotices(`Bonjour\n${real}`), readNotices(`${real}\nMerci`), readNotices(`${real}\n\n${real}`),
+      readNotices('VibeCoder : « x » presque'), readNotices(real.replace('terminée', 'fichue')),
+      readNotices(`${real} et la suite`.replace('.', '')), readNotices(`Rappel : ${real}`),
+      readNotices(`/vibecoder:vibes\nRaison.`), readNotices(`/vibecoder:aligner\nRaison.`), readNotices(`Texte\n${CALL}\nRaison.`),
+      readNotices(`${CALL}\nRaison.\nun avis que je tape`),
+    ]).toEqual(Array(14).fill(null));
+  });
+
+  it('un seul avis : une ligne ; espaces autour et fin de ligne CRLF tolérés', () => {
+    expect(readNotices(`  ${notice('done', 'a')}  \r\n`)).toHaveLength(1);
   });
 });
 

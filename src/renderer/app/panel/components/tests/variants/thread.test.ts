@@ -81,3 +81,70 @@ it('un message système (sortie d’une commande, compaction) reste tel quel', a
   const compact = await withTools(undefined, { role: 'system', kind: 'compact', text: 'résumé' });
   expect(compact.page.querySelector('details summary')?.textContent).toBe('Résumé de la conversation précédente');
 });
+
+// Les lignes de VibeCoder (note 0.16.0-fil-et-captures) : un message à notices n'est ni une bulle ni « Vous ».
+async function withNotices(notices: Message['notices'], extra: Partial<Message> = {}) {
+  const data: Thread = { key: 'k', live: false, name: 'Agent', color: '#888', title: 'T', status: 'idle',
+    messages: [{ role: 'user', text: 'VibeCoder — texte brut', time: 0, notices, ...extra }] };
+  const page = document.createElement('div');
+  const root = createRoot(page);
+  await act(async () => { root.render(createElement(ThreadContent, { data, act: noop })); });
+  return page;
+}
+const A = { summary: 'Vérifier la conception · terminée', text: 'VibeCoder — Vérifier la conception est terminée.\nRien à signaler.', alert: null };
+const B = { summary: 'Relire la branche · terminée', text: 'VibeCoder — Relire la branche est terminée.', alert: 'en échec' };
+const click = (el: Element) => act(async () => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
+
+it('un message à notices : aucune bulle ni « Vous », une ligne par avis', async () => {
+  const page = await withNotices([A, B]);
+  expect(page.querySelector('.message')).toBeNull();
+  expect(page.querySelector('.who')).toBeNull();
+  expect(page.textContent).not.toContain('Vous');
+  expect(page.querySelectorAll('.notice')).toHaveLength(2);
+});
+
+it('fermée : « <action> · terminée » ; ouverte : l’avis entier, en texte', async () => {
+  const page = await withNotices([A]);
+  const line = page.querySelector('.notice') as HTMLDetailsElement;
+  expect(line.hasAttribute('open')).toBe(false);
+  expect(line.querySelector('summary')?.textContent).toBe('Vérifier la conception · terminée');
+  await click(line.querySelector('summary')!);
+  expect(line.hasAttribute('open')).toBe(true);
+  expect(line.querySelector('.notice-text')?.textContent).toBe(A.text);
+});
+
+it('un avis qui contient du HTML : du texte, aucun élément', async () => {
+  const page = await withNotices([{ ...A, text: '<img src=x onerror=alert(1)> <b>gras</b>' }]);
+  expect(page.querySelector('.notice-text')?.textContent).toBe('<img src=x onerror=alert(1)> <b>gras</b>');
+  expect(page.querySelector('.notice-text')?.children).toHaveLength(0);
+});
+
+it('une pastille : visible fermée ; aucune : rien', async () => {
+  const page = await withNotices([A, B]);
+  const [calm, failed] = [...page.querySelectorAll('.notice')] as HTMLDetailsElement[];
+  expect(failed.hasAttribute('open')).toBe(false);
+  expect(failed.querySelector('summary .alert')?.textContent).toBe('en échec');
+  expect(calm.querySelector('.alert')).toBeNull();
+});
+
+it('plusieurs avis : chaque pastille reste à sa ligne', async () => {
+  const C = { ...A, summary: 'Autre · terminée', alert: 'Appels refusés' };
+  const page = await withNotices([B, A, C]);
+  const alerts = [...page.querySelectorAll('.notice')].map((n) => n.querySelector('.alert')?.textContent ?? null);
+  expect(alerts).toEqual(['en échec', null, 'Appels refusés']);
+});
+
+it('un résumé très long : une ligne coupée, entier en infobulle', async () => {
+  const long = 'Vérifier ' + 'la conception '.repeat(30) + '· terminée';
+  const page = await withNotices([{ ...A, summary: long }]);
+  expect(page.querySelector('.notice summary')?.getAttribute('title')).toBe(long);
+});
+
+it('un message sans notices (ou à liste vide) : montré comme avant', async () => {
+  for (const notices of [undefined, []]) {
+    const page = await withNotices(notices);
+    expect(page.querySelector('.message.user .who')?.textContent).toContain('Vous');
+    expect(page.querySelector('.body')?.textContent).toBe('VibeCoder — texte brut');
+    expect(page.querySelector('.notice')).toBeNull();
+  }
+});

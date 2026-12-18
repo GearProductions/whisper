@@ -183,9 +183,32 @@ export function endNotice(run: Run, def: Pick<ActionDef, 'label'> | undefined, l
 // Un message du fil relu comme des lignes de VibeCoder (avis de fin, réveil du moteur), une par avis ; null :
 // un autre message, montré comme avant.
 export function readNotices(text: string): ThreadNotice[] | null {
-  void text;
-  throw new Error('not implemented');
+  let lines = text.trim().split(/\r?\n/).map((l) => l.trim());
+  let reason: ThreadNotice | null = null;
+  if (/^\/vibecoder:vibe(--\w+)*(\s|$)/.test(lines[0])) {   // le réveil : sans l'appel, la raison est la 2e ligne
+    if (lines.length < 2) return null;
+    reason = { summary: lines[1], text: lines[1], alert: null };
+    lines = lines.slice(2);
+  }
+  const read = lines.map(readNotice);
+  if (read.some((n) => !n) || (!reason && !read.length)) return null;
+  return [...(reason ? [reason] : []), ...(read as ThreadNotice[])];
 }
+
+// Une ligne d'avis de fin relue (la forme d'endNotice, dans l'une ou l'autre langue) ; null : une autre ligne.
+function readNotice(line: string): ThreadNotice | null {
+  if (!/[.!?…]$/.test(line)) return null;
+  for (const T of Object.values(TEXT)) {
+    const [open, close] = T.quote('\0').split('\0');
+    const m = new RegExp(`^${esc(T.notice)} ${esc(open)}(.+?)${esc(close)} (${esc(T.end.done)}|${esc(T.end.failed)})(?: — (.*))?\\.?$`).exec(line);
+    if (!m) continue;
+    const failed = m[2] === T.end.failed;
+    return { summary: `${m[1]} · ${m[2]}`, text: line, alert: failed ? m[2] : m[3]?.startsWith(T.denied + T.colon) ? T.denied : null };
+  }
+  return null;
+}
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Les arguments qu'un run.start garde (le schéma de run.start) ; jamais direct (F-114 : un clic seulement) ;
 // buildMessage vérifie encore chacun.

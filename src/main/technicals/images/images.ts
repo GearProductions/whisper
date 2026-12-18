@@ -1,8 +1,8 @@
 /** images — les images d'une conversation : préparer une image jointe pour
  *  Claude (réduite si besoin, dans un format accepté), faire l'aperçu d'une
  *  image du fil. Une image qu'il ne sait pas décoder, d'un format accepté et de
- *  3,75 Mio au plus, part telle quelle : Claude la réduit lui-même (note
- *  0.16.0-fil-et-captures) ; au-delà, ou d'un autre format : null.
+ *  3,75 Mio au plus et dont les octets sont ceux de son type, part telle quelle :
+ *  Claude la réduit lui-même (note 0.16.0-fil-et-captures) ; sinon : null.
  *  Ne connaît pas : les conversations, d'où vient l'image (collée, déposée, au trombone).
  *  Utilisé par : app/controllers/conversation (par core/conversation, prepareDraft). */
 import { createHash } from 'node:crypto';
@@ -15,6 +15,13 @@ const IMAGE_SIDE = 2576;
 const IMAGE_PIXELS = 3.75e6;
 const IMAGE_BYTES = 3.75 * 1024 * 1024; // ~5 Mo une fois en base64 : la limite par image
 const IMAGE_MAX_INPUT = 50 * 1024 * 1024;
+// L'en-tête (lu en latin1) de chaque format accepté : l'API refuse une image dont les octets ne sont pas ceux de son type.
+const MAGIC: Record<string, RegExp> = {
+  'image/png': /^\x89PNG\r\n\x1a\n/,
+  'image/jpeg': /^\xff\xd8\xff/,
+  'image/gif': /^GIF8[79]a/,
+  'image/webp': /^RIFF[\s\S]{4}WEBP/,
+};
 
 // L'échelle d'une image de width × height : 1 si elle tient (côté et surface), sinon de quoi y tenir.
 export const imageScale = (width: number, height: number): number =>
@@ -34,8 +41,9 @@ export function prepareImage(img: ImageInput | null | undefined): PreparedImage 
   const type = String(img!.type || '');
   const keep = IMAGE_TYPES.includes(type) && buf.length <= IMAGE_BYTES;
   const image = nativeImage.createFromBuffer(buf);
-  // Illisible ici : GIF et WebP (qu'Electron ne décode pas) passent tels quels ; un PNG ou un JPEG est abîmé.
-  if (image.isEmpty()) return keep && ['image/gif', 'image/webp'].includes(type) ? { mediaType: type, data: buf.toString('base64') } : null;
+  // Illisible ici (GIF, WebP, ou un PNG/JPEG qu'Electron ne décode pas) : tel quel si accepté, assez léger et dont
+  // les octets sont ceux du type déclaré, Claude le réduit.
+  if (image.isEmpty()) return keep && MAGIC[type].test(buf.toString('latin1', 0, 12)) ? { mediaType: type, data: buf.toString('base64') } : null;
   const { width, height } = image.getSize();
   const scale = imageScale(width, height);
   if (scale === 1 && keep) return { mediaType: type, data: buf.toString('base64') };

@@ -121,6 +121,11 @@ body {
 .message.user .tools, .message.user .listen { display: none; }
 .tools summary { cursor: pointer; color: var(--vc-faint); }
 .tools div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Les lignes de VibeCoder (NoticeLines) : une ligne fine par avis, fermée, d'une autre couleur que le fil ; la pastille (alert) se voit fermée. */
+.notices { margin: 0 0 10px; font-size: 12px; color: var(--vc-muted); }
+.notice summary { cursor: pointer; color: var(--vc-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice .alert { margin-left: 8px; padding: 0 6px; border-radius: 8px; font-weight: 600; color: var(--vc-warn); background: var(--vc-warn-deep); border: 1px solid var(--vc-warn-edge); }
+.notice-text { max-width: 70ch; margin: 2px 0 4px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .listen {
   margin-top: 8px;
   padding: 3px 10px;
