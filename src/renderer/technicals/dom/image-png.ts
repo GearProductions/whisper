@@ -34,6 +34,10 @@ export async function imagePng(file: File): Promise<{ type: string; data: ArrayB
     bitmap.close();
     const png = await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer();
     if (png.byteLength <= MAX_BYTES) return { type: 'image/png', data: png };
+    // Le JPEG n'a pas de transparence : sans fond, les pixels transparents deviendraient noirs.
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, w, h);
     const jpeg = await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 })).arrayBuffer();
     return { type: 'image/jpeg', data: jpeg };
   } catch { /* l'originale */ }
