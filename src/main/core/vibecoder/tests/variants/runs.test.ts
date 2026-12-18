@@ -152,10 +152,17 @@ describe('readNotices : les avis relus pour le fil', () => {
     expect(readNotices(wake)?.[0].text).toBe(reason);
   });
 
-  it('le réveil : la raison se reconnaît à sa place, pas à son texte ; sans avis, une seule ligne', () => {
-    expect(readNotices(`${CALL}\nN\'importe quoi.`)).toEqual([{ summary: 'N\'importe quoi.', text: 'N\'importe quoi.', alert: null }]);
-    expect(readNotices(`/vibecoder:vibe--opus--high fr /o\r\nRaison.\r\n${notice('done', '')}\r\n`)?.map((n) => n.summary))
-      .toEqual(['Raison.', 'L-forme · terminée']);
+  it('le réveil : sa 2e ligne est une raison du moteur, en français ou en anglais ; sans avis, une seule ligne', () => {
+    const docs = 'La revue est faite et la PR pas encore ouverte : mets la documentation en accord avec ce qui est livré, puis l\'appli ouvrira la PR.';
+    expect(readNotices(`${CALL}\n${docs}`)).toEqual([{ summary: docs, text: docs, alert: null }]);
+    expect(readNotices(`/vibecoder:vibe--opus--high fr /o\r\nponytail.md carries [agent] points to settle.\r\n${notice('done', '')}\r\n`)?.map((n) => n.summary))
+      .toEqual(['ponytail.md carries [agent] points to settle.', 'L-forme · terminée']);
+  });
+
+  it('l\'appel du skill vibe tapé à la main, suivi d\'un texte qui n\'est pas une raison du moteur : null, le message reste le sien', () => {
+    expect(readNotices(`${CALL}\nN\'importe quoi.`)).toBeNull();
+    expect(readNotices(`${CALL}\nRegarde la note, puis ${notice('done', 'a')}`)).toBeNull();
+    expect(readNotices(`${CALL}\nLa course « checks » a échoué. Et aussi autre chose.`)).toBeNull();
   });
 
   it('l\'appel du skill vibe seul, sur une ligne : null', () => {
@@ -169,8 +176,8 @@ describe('readNotices : les avis relus pour le fil', () => {
       readNotices(`Bonjour\n${real}`), readNotices(`${real}\nMerci`), readNotices(`${real}\n\n${real}`),
       readNotices('VibeCoder : « x » presque'), readNotices(real.replace('terminée', 'fichue')),
       readNotices(`${real} et la suite`.replace('.', '')), readNotices(`Rappel : ${real}`),
-      readNotices(`/vibecoder:vibes\nRaison.`), readNotices(`/vibecoder:aligner\nRaison.`), readNotices(`Texte\n${CALL}\nRaison.`),
-      readNotices(`${CALL}\nRaison.\nun avis que je tape`),
+      readNotices(`/vibecoder:vibes\nLa course « x » a échoué.`), readNotices(`/vibecoder:aligner\nLa course « x » a échoué.`), readNotices(`Texte\n${CALL}\nLa course « x » a échoué.`),
+      readNotices(`${CALL}\nLa course « x » a échoué.\nun avis que je tape`),
     ]).toEqual(Array(14).fill(null));
   });
 

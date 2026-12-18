@@ -24,8 +24,8 @@
  *  d'autorisation : une course ne demande rien (runViews sans pending).
  *  L'inverse de endNotice pour le fil (note 0.16.0-fil-et-captures) : readNotices(text): ThreadNotice[] | null —
  *  un message fait d'avis de fin seuls (une ligne chacun, en français ou en anglais), ou le réveil du moteur
- *  (l'appel du skill vibe, puis la raison et les avis, une ligne chacun : l'appel n'est pas rendu, la raison
- *  se reconnaît à sa place, la deuxième ligne) → une ligne de VibeCoder par avis ; tout autre message → null
+ *  (l'appel du skill vibe, puis la raison et les avis, une ligne chacun : l'appel n'est pas rendu, la deuxième
+ *  ligne est l'une des raisons du moteur, isWakeReason de wake) → une ligne de VibeCoder par avis ; tout autre message → null
  *  (un message écrit par l'utilisateur reste le sien). La pastille : en échec, ou une réponse qui commence par
  *  les appels refusés (denialLine).
  *  Ne connaît pas : Electron, le disque, le runtime des agents (tout est passé), la page.
@@ -35,6 +35,7 @@
 import type { ThreadNotice, VibeArgs, VibeLang, VibeModule, VibeRun, VibeRunProgress } from 'shared/bridge';
 import type { Denial } from 'core/agents';
 import { targetModule, type ActionDef } from './actions';
+import { isWakeReason } from './wake';
 
 export type RunState = VibeRun['state'];
 export type Run = {
@@ -185,8 +186,8 @@ export function endNotice(run: Run, def: Pick<ActionDef, 'label'> | undefined, l
 export function readNotices(text: string): ThreadNotice[] | null {
   let lines = text.trim().split(/\r?\n/).map((l) => l.trim());
   let reason: ThreadNotice | null = null;
-  if (/^\/vibecoder:vibe(--\w+)*(\s|$)/.test(lines[0])) {   // le réveil : sans l'appel, la raison est la 2e ligne
-    if (lines.length < 2) return null;
+  if (/^\/vibecoder:vibe(--\w+)*(\s|$)/.test(lines[0])) {   // le réveil : sans l'appel, la 2e ligne est une raison du moteur
+    if (lines.length < 2 || !isWakeReason(lines[1])) return null;   // pas une raison du moteur : le message de l'utilisateur
     reason = { summary: lines[1], text: lines[1], alert: null };
     lines = lines.slice(2);
   }
