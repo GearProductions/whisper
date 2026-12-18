@@ -22,10 +22,17 @@
  *  un refus ne fait pas échouer la course) et ses sous-agents finis sans qu'aucun tour ne relise leur
  *  réponse (unreadLine). Les courses à l'écran ne portent plus de demande
  *  d'autorisation : une course ne demande rien (runViews sans pending).
- *  Ne connaît pas : Electron, le disque, le runtime des agents (tout est passé).
+ *  L'inverse de endNotice pour le fil (note 0.16.0-fil-et-captures) : readNotices(text): ThreadNotice[] | null —
+ *  un message fait d'avis de fin seuls (une ligne chacun, en français ou en anglais), ou le réveil du moteur
+ *  (l'appel du skill vibe, puis la raison et les avis, une ligne chacun : l'appel n'est pas rendu, la raison
+ *  se reconnaît à sa place, la deuxième ligne) → une ligne de VibeCoder par avis ; tout autre message → null
+ *  (un message écrit par l'utilisateur reste le sien). La pastille : en échec, ou une réponse qui commence par
+ *  les appels refusés (denialLine).
+ *  Ne connaît pas : Electron, le disque, le runtime des agents (tout est passé), la page.
  *  Utilisé par : core/vibecoder (journey), core/commands (REQUEST_ARGS : le schéma de
- *  run.start), app/controllers (runs : lockCode, endNotice ; vibecoder : lockCode ; module-code). */
-import type { VibeArgs, VibeLang, VibeModule, VibeRun, VibeRunProgress } from 'shared/bridge';
+ *  run.start), app/controllers (runs : lockCode, endNotice ; vibecoder : lockCode ; module-code ;
+ *  conversation : readNotices). */
+import type { ThreadNotice, VibeArgs, VibeLang, VibeModule, VibeRun, VibeRunProgress } from 'shared/bridge';
 import type { Denial } from 'core/agents';
 import { targetModule, type ActionDef } from './actions';
 
@@ -171,6 +178,13 @@ export function endNotice(run: Run, def: Pick<ActionDef, 'label'> | undefined, l
   const reply = flat.length > REPLY_MAX ? `${flat.slice(0, REPLY_MAX - 1)}…` : flat;
   const said = `${T.notice} ${T.quote(def?.label ?? run.id)} ${how}${reply ? ` — ${reply}` : ''}`;
   return `${said}${/[.!?…]$/.test(said) ? '' : '.'}`;
+}
+
+// Un message du fil relu comme des lignes de VibeCoder (avis de fin, réveil du moteur), une par avis ; null :
+// un autre message, montré comme avant.
+export function readNotices(text: string): ThreadNotice[] | null {
+  void text;
+  throw new Error('not implemented');
 }
 
 // Les arguments qu'un run.start garde (le schéma de run.start) ; jamais direct (F-114 : un clic seulement) ;

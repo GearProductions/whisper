@@ -10,6 +10,8 @@
  *  suivies au rythme du fil tant qu'une tourne et que le panneau est visible.
  *  Chaque conversation envoyée relance le relevé de VibeCoder (controllers/vibecoder).
  *  L'agent affiché retiré : le premier qui reste prend sa place, sinon c'est l'accueil.
+ *  Un message de VibeCoder (avis de fin, réveil du moteur) part au fil avec ses lignes
+ *  (Message.notices, par readNotices de core/vibecoder) ; un autre message, sans.
  *  Ne connaît pas : la fenêtre elle-même (windows/panel-window).
  *  Utilisé par : app/ipc, controllers/agents (prepareMessage : controllers/vibecoder). */
 import fs from 'node:fs';

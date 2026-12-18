@@ -1,7 +1,11 @@
 /** attachments — le contexte joint à un message : images (envoyées à Claude,
  *  réduites si besoin), autres fichiers (par leur chemin : l'agent les lit
  *  lui-même), texte sélectionné. Le message composé, et l'inverse pour le
- *  panneau (le retrouver dans la transcription).
+ *  panneau (le retrouver dans la transcription). Une image choisie au
+ *  trombone que prepareImage refuse, ou de plus de 50 Mio, part comme un
+ *  fichier joint, par son chemin : Claude la lit et la réduit lui-même. Seule
+ *  une image venue de la page peut encore être refusée (« Image illisible ou
+ *  trop lourde ») ; les bornes de nombre restent (note 0.16.0-fil-et-captures).
  *  Ne connaît pas : le disque ni le décodage des images (passés).
  *  Utilisé par : app/controllers/conversation. */
 import path from 'node:path';
@@ -52,7 +56,8 @@ export type DraftTools = {
 
 // Un brouillon (le champ du panneau) → { message: { text, images } } ou
 // { error }. Une image désignée par son chemin (trombone du panneau) part en
-// image ; les autres fichiers, par leur chemin.
+// image ; refusée par prepareImage ou de plus de 50 Mio, par son chemin, comme
+// les autres fichiers.
 const IMAGE_FILE = /\.(png|jpe?g|gif|webp)$/i;
 const IMAGE_MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 export function prepareDraft(draft: unknown, { prepareImage, files: disk }: DraftTools):

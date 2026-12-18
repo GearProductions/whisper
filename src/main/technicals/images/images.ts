@@ -1,7 +1,10 @@
 /** images — les images d'une conversation : préparer une image jointe pour
  *  Claude (réduite si besoin, dans un format accepté), faire l'aperçu d'une
- *  image du fil.
- *  Ne connaît pas : les conversations. Utilisé par : app/controllers/conversation. */
+ *  image du fil. Une image qu'il ne sait pas décoder, d'un format accepté et de
+ *  3,75 Mio au plus, part telle quelle : Claude la réduit lui-même (note
+ *  0.16.0-fil-et-captures) ; au-delà, ou d'un autre format : null.
+ *  Ne connaît pas : les conversations, d'où vient l'image (collée, déposée, au trombone).
+ *  Utilisé par : app/controllers/conversation (par core/conversation, prepareDraft). */
 import { createHash } from 'node:crypto';
 import { nativeImage } from 'electron';
 
@@ -20,8 +23,9 @@ export const imageScale = (width: number, height: number): number =>
 export type ImageInput = { name?: string; type?: string; data?: unknown };
 export type PreparedImage = { mediaType: string; data: string };
 
-// Image collée ou déposée → { mediaType, data (base64) } pour Claude, ou null.
+// Une image → { mediaType, data (base64) } pour Claude, ou null.
 // Trop grande (côté ou poids) ou d'un format refusé : réduite et réencodée.
+// Illisible ici : telle quelle si elle est d'un format accepté et de 3,75 Mio au plus, sinon null.
 export function prepareImage(img: ImageInput | null | undefined): PreparedImage | null {
   const raw = img && img.data;
   const buf = Buffer.isBuffer(raw) ? raw : raw instanceof ArrayBuffer ? Buffer.from(raw)
