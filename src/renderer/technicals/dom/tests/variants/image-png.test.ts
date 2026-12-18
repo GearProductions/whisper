@@ -16,11 +16,15 @@ afterEach(() => vi.unstubAllGlobals());
 // Un navigateur factice : l'image lue fait width × height ; le canvas rend `png` ou `jpeg` selon le type demandé.
 function browser(o: { width?: number; height?: number; ok?: boolean; png?: ArrayBuffer; jpeg?: ArrayBuffer } = {}) {
   const { width = 4, height = 3, ok = true, png = PNG, jpeg = JPG } = o;
-  const seen = { canvases: [] as { width: number; height: number }[], drawn: [] as unknown[][], types: [] as string[] };
+  const seen = { canvases: [] as { width: number; height: number }[], drawn: [] as unknown[][], types: [] as string[], filled: [] as string[] };
   vi.stubGlobal('createImageBitmap', async () => { if (!ok) throw new Error('illisible'); return { width, height, close() {} }; });
   vi.stubGlobal('OffscreenCanvas', class {
     constructor(public width: number, public height: number) { seen.canvases.push(this); }
-    getContext() { return { drawImage: (...a: unknown[]) => seen.drawn.push(a) }; }
+    getContext() {
+      const ctx = { fillStyle: '', globalCompositeOperation: 'source-over', drawImage: (...a: unknown[]) => seen.drawn.push(a),
+        fillRect: () => seen.filled.push(`${ctx.globalCompositeOperation} ${ctx.fillStyle}`) };
+      return ctx;
+    }
     async convertToBlob(t: { type: string }) {
       seen.types.push(t.type);
       return { type: t.type, arrayBuffer: async () => (t.type === 'image/jpeg' ? jpeg : png) };
@@ -67,6 +71,7 @@ it('un PNG réduit plus lourd que 3,75 Mio : en JPEG', async () => {
   const out = await imagePng(file('image/png'));
   expect(out).toEqual({ type: 'image/jpeg', data: JPG });
   expect(b.types).toEqual(['image/png', 'image/jpeg']);
+  expect(b.filled).toEqual(['destination-over white']);   // un fond blanc sous le transparent, avant le JPEG seulement
 });
 
 it('un PNG réduit de 3,75 Mio pile : gardé en PNG', async () => {
