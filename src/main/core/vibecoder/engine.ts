@@ -77,7 +77,8 @@ export type EngineMemory = {
   woke: string | null;      // la clé du dernier réveil
   wakes?: string[];         // les clés de chaque réveil fait depuis le départ du moteur ; absent : aucun
   refused?: Record<string, number>;   // l'heure du refus en cours de chaque geste (start, validate), prise quand il arrive : le nom du réveil ; absent : aucun refus
-  ciHead?: string;          // le commit de tête jugé par gh (view.pr.headOid) quand ci a été lancé la dernière fois
+  prTried?: string;         // le dernier commit de la branche quand la PR a été lancée la dernière fois ; absent : jamais
+  ciHead?: string;         // le commit de tête jugé par gh (view.pr.headOid) quand ci a été lancé la dernière fois
 };
 
 export type EngineInput = {
@@ -97,6 +98,8 @@ const OUTSIDE = /Failure outside the ticket|Échec hors du ticket/i;
 const DECISION = Object.values(MARK).map((m) => m.trim());
 // Le réveil de cette clé est déjà parti : le dernier (memory.woke), ou l'un de ceux faits depuis le départ du moteur (memory.wakes).
 export const woke = (memory: EngineMemory, key: string) => memory.woke === key || !!memory.wakes?.includes(key);
+// La clé du refus d'une action directe (la PR) : datée par le dernier commit de la branche.
+export const directRefusalKey = (action: string, view: VibeView) => `refused:${action}:${view.commits.at(-1)?.hash ?? ''}`;
 
 export function engineMove(o: EngineInput): EngineMove {
   const { view, memory } = o;
@@ -223,8 +226,9 @@ export function engineMove(o: EngineInput): EngineMove {
   // réveillé : un nouvel essai.
   const direct = view.actions.find((a) => a.id === 'pr')?.direct?.last;
   if (action === 'pr' && direct && !direct.ok && direct.time >= memory.since) {
-    const key = `refused:pr:${view.commits.at(-1)?.hash ?? ''}`;
-    if (!woke(memory, key) && memory.wakes?.some((k) => k.startsWith('refused:pr:'))) return start('pr');
+    const key = directRefusalKey('pr', view);
+    // un nouvel essai seulement si le commit a changé depuis le dernier essai (un échec asynchrone du même essai : réveillé, pas relancé)
+    if (!woke(memory, key) && memory.prTried !== view.commits.at(-1)?.hash && memory.wakes?.some((k) => k.startsWith('refused:pr:'))) return start('pr');
     return wake('failed', key, direct.line);
   }
   if (action === 'pr' && !memory.docs) return wake('docs', 'docs', 'pr');

@@ -37,7 +37,7 @@
 import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { actionPicks, agentLang, vibeLang, type Config } from 'core/config';
-import { buildMessage, DIRECT_ONLY, engineMove, wakeText, woke, type EngineMemory, type EngineMove } from 'core/vibecoder';
+import { buildMessage, DIRECT_ONLY, directRefusalKey, engineMove, wakeText, woke, type EngineMemory, type EngineMove } from 'core/vibecoder';
 import { vibeActions, vibeOutDir } from 'app/settings';
 import { sendToAgent } from './agents';
 import { promptPrefix } from './processes';
@@ -89,14 +89,16 @@ export function engineStep(agent: AgentConfig, view: VibeView, cfg: Config): voi
     // le dernier commit de la branche (refused:pr:<commit>) et non retentée tant que ce commit est le même ; un nouveau commit
     // permet un nouvel essai, et un nouveau refus réveille de nouveau ; « grisée » ou en cours : retentée au relevé suivant.
     if (DIRECT_ONLY.includes(d.id)) {
-      const key = `refused:${d.id}:${view.commits.at(-1)?.hash ?? ''}`;
+      const key = directRefusalKey(d.id, view);
       if (woke(memory, key)) return;
       const r = runDirect(agent, d, {}, view, cfg);
+      if (r.ok || (r.reason !== 'disabled' && r.reason !== 'busy')) memory.prTried = view.commits.at(-1)?.hash;
       if (!r.ok && r.reason !== 'disabled' && r.reason !== 'busy') wakeUp(agent, view, cfg, memory, { kind: 'wake', why: 'stuck', key, about: d.id });
       return;
     }
     const { sent, held } = autoStart(agent, d, {}, view, cfg, new Set());
     if (!sent.ok && !held) { if (sent.reason !== 'disabled') refused(move.action); return; }
+    delete memory.refused?.[move.action];
     if (move.action === 'ci') memory.ciHead = view.pr?.headOid;
     if (move.green) memory.green.push(...move.green);
     if (move.action === 'align') memory.resumed = false;
