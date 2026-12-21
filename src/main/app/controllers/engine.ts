@@ -22,6 +22,9 @@
  *  Un refus est daté : memory.refused retient l'heure de chaque refus au moment où il arrive (pas recalculée à chaque relevé), et le
  *  réveil la porte dans sa clé (refused:<geste>:<heure>) ; le même refus réveille une fois ; le tour du réveil fini, le geste est
  *  retenté, et un refus de plus, daté de nouveau, réveille de nouveau ; accepté, l'heure est oubliée.
+ *  Exception, la PR (action directe) : son refus est daté par le dernier commit de la branche, clé refused:pr:<commit>, sans
+ *  memory.refused ; le même refus sur le même commit réveille une fois et la PR n'est pas retentée ; un nouveau commit permet un
+ *  nouvel essai, et un nouveau refus réveille de nouveau.
  *  La mémoire, par agent, en mémoire (engineMemory de controllers/runs, oubliée avec l'agent) : posée quand le moteur passe en route (vibeOn, quel que soit le geste : Reprendre,
  *  la note validée, le passage en express à une pause), since à cet instant et resumed vrai ; resumed retombe une fois
  *  align parti ; green, docs et woke suivent les gestes joués ; oubliée quand le moteur n'est plus en route. Reprendre
@@ -83,10 +86,14 @@ export function engineStep(agent: AgentConfig, view: VibeView, cfg: Config): voi
   else if (move.kind === 'start') {
     const d = vibeActions(vibeLang(cfg)).find((a) => a.id === move.action);
     if (!d) return refused(move.action);
-    // Une action directe (la PR) : runDirect, jamais un modèle ; refusée (la base…) : le modèle réveillé une fois pour ce refus (daté),
-    // retentée le tour du réveil fini ; « grisée » ou une action directe en cours : retentée au relevé suivant.
+    // Une action directe (la PR) : runDirect, jamais un modèle ; refusée (la base…) : le modèle réveillé une fois pour ce refus, daté par
+    // le dernier commit de la branche (refused:pr:<commit>) et non retentée tant que ce commit est le même ; un nouveau commit
+    // permet un nouvel essai, et un nouveau refus réveille de nouveau ; « grisée » ou en cours : retentée au relevé suivant.
     if (DIRECT_ONLY.includes(d.id)) {
-      attempt(d.id, () => { const r = runDirect(agent, d, {}, view, cfg); return !r.ok && r.reason !== 'disabled' && r.reason !== 'busy'; });
+      const key = `refused:${d.id}:${view.commits.at(-1)?.hash ?? ''}`;
+      if (woke(memory, key)) return;
+      const r = runDirect(agent, d, {}, view, cfg);
+      if (!r.ok && r.reason !== 'disabled' && r.reason !== 'busy') wakeUp(agent, view, cfg, memory, { kind: 'wake', why: 'stuck', key, about: d.id });
       return;
     }
     const { sent, held } = autoStart(agent, d, {}, view, cfg, new Set());

@@ -29,7 +29,8 @@
  *    (returnTags : align.md, preuve.md hors des deux exceptions, ponytail.md, review.md, checks.json, ci.md — ci.md
  *    seulement tant que gh dit la CI rouge) ; la dernière course en échec, ou dont la réponse commence par « Appels
  *    refusés » (« Calls denied ») ; la PR directe (pr) refusée ou en échec depuis le départ du moteur (son dernier
- *    résultat au relevé, view.actions : failed, about porte sa ligne ; pas relancée) ; des remarques [agent] de
+ *    résultat au relevé, view.actions : failed, about porte sa ligne ; clé refused:pr:<dernier commit de la branche> : pas relancée
+ *    tant que le commit est le même, un nouveau commit après un refus réveillé : start pr) ; des remarques [agent] de
  *    ponytail.md à trancher, une vérification rouge [agent], une CI rouge [agent] ; une ligne « Failure
  *    outside the ticket » dans la réponse de modules ; l'action à lancer est celle qui vient de finir sans faire
  *    avancer le parcours (stuck : pas relancée) ; la revue faite, avant pr, la documentation (docs, une fois :
@@ -217,9 +218,15 @@ export function engineMove(o: EngineInput): EngineMove {
   if (action === 'note' || action === 'answers') return WAIT;   // la note est à l'utilisateur
   if (!action) return current === null ? WAIT : wake('stuck', `stuck:${current}:${last?.end ?? memory.since}`, current);
   if (last?.id === action) return wake('stuck', `stuck:${action}:${last.end}`, action);
-  // La PR directe refusée ou en échec depuis le départ du moteur : le modèle juge une fois, elle n'est pas relancée.
+  // La PR directe refusée ou en échec depuis le départ du moteur : datée par le dernier commit de la branche (refused:pr:<commit>,
+  // la clé du contrôleur), le modèle juge une fois et elle n'est pas relancée sur ce commit ; un autre commit depuis un refus
+  // réveillé : un nouvel essai.
   const direct = view.actions.find((a) => a.id === 'pr')?.direct?.last;
-  if (action === 'pr' && direct && !direct.ok && direct.time >= memory.since) return wake('failed', `failed:pr:${direct.time}`, direct.line);
+  if (action === 'pr' && direct && !direct.ok && direct.time >= memory.since) {
+    const key = `refused:pr:${view.commits.at(-1)?.hash ?? ''}`;
+    if (!woke(memory, key) && memory.wakes?.some((k) => k.startsWith('refused:pr:'))) return start('pr');
+    return wake('failed', key, direct.line);
+  }
   if (action === 'pr' && !memory.docs) return wake('docs', 'docs', 'pr');
   return start(action);
 }

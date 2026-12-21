@@ -610,9 +610,20 @@ describe('la PR directe refusée ou en échec depuis le départ du moteur', () =
     expect(move({ ...scene, memory: { docs: true, woke: (woke as { key: string }).key } })).toEqual({ kind: 'wait' });
   });
 
-  it('un autre échec (une autre heure) : un autre réveil', () => {
+  // Le refus est daté par le dernier commit de la branche (refused:pr:<commit>), pas par l'heure.
+  it('le même refus sur le même commit, à une autre heure : un seul réveil, pas de nouvel essai', () => {
     const first = move(noPr(failed('Push refusé', AT))) as { key: string };
-    expect(move({ ...noPr(failed('Push refusé', AT + 1)), memory: { docs: true, woke: first.key } })).toMatchObject({ kind: 'wake', why: 'failed' });
+    expect(first.key).toMatch(/^refused:pr:[0-9a-f]{40}$/);
+    expect(move({ ...noPr(failed('Push refusé', AT + 1)), memory: { docs: true, woke: first.key, wakes: [first.key] } })).toEqual({ kind: 'wait' });
+  });
+
+  it('un nouveau commit après le refus réveillé : un nouvel essai (le nouveau refus réveille de nouveau : controllers/engine.test.ts)', () => {
+    const first = move(noPr(failed('Push refusé', AT))) as { key: string };
+    const commit = (v: VibeView): VibeView => ({ ...v, commits: [...v.commits, { hash: 'e'.repeat(40), subject: 'correction', fixup: false, files: [] }] });
+    const memory = { docs: true, woke: first.key, wakes: [first.key] };
+
+    // le commit de plus : un nouvel essai part (la PR n'a pas encore rendu de nouveau résultat)
+    expect(move({ ...noPr(compose(failed('Push refusé', AT), commit)), memory })).toEqual(start('pr'));
   });
 
   it('un échec d’avant le départ du moteur, ou un résultat réussi : la PR est lancée', () => {

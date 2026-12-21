@@ -276,40 +276,48 @@ describe('la PR et la CI sans modèle', () => {
     expect(turns('/vibecoder:ci')).toHaveLength(1);
   });
 
-  it('pr refusée : le même refus, relevé après relevé (le tour du réveil en cours), un seul réveil ; l’heure du refus est retenue', async () => {
-    const { step, runDirect, memory } = await atPr({ ok: false, error: 'base', reason: 'action' });
-    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+  it('pr refusée : le même refus, relevé après relevé (le tour du réveil en cours), un seul réveil daté par le commit de tête', async () => {
+    const { base, step, runDirect, memory } = await atPr({ ok: false, error: 'base', reason: 'action' });
 
     step(prStep);
     await settle();
-    now.mockReturnValue(2_000);
     step(prStep);
     step(prStep);
     await settle();
 
     expect(wakes()).toHaveLength(1);
     expect(runDirect).toHaveBeenCalledTimes(1);
-    expect(memory().refused).toEqual({ pr: 1_000 });
-    expect(memory().wakes).toContain('refused:pr:1000');
-    now.mockRestore();
+    expect(memory().wakes).toContain(`refused:pr:${base.commits.at(-1)!.hash}`);
   });
 
-  it('pr refusée, le tour du réveil fini, retentée et refusée de nouveau : un nouveau refus, un nouveau réveil', async () => {
-    const { step, runDirect, memory } = await atPr({ ok: false, error: 'base', reason: 'action' });
-    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+  it('pr refusée, le tour du réveil fini, relevé de nouveau sur le même commit : pas de nouvel essai, pas de nouveau réveil', async () => {
+    const { step, runDirect } = await atPr({ ok: false, error: 'base', reason: 'action' });
 
     step(prStep);
     await settle();
     wakes()[0].end(true);
     await settle();
-    now.mockReturnValue(2_000);
     step(prStep);
+    await settle();
+
+    expect(runDirect).toHaveBeenCalledTimes(1);
+    expect(wakes()).toHaveLength(1);
+  });
+
+  it('pr refusée, un nouveau commit, refusée de nouveau : un nouvel essai, un nouveau réveil', async () => {
+    const { base, step, runDirect, memory } = await atPr({ ok: false, error: 'base', reason: 'action' });
+    const next = { hash: 'f'.repeat(40), subject: 'correction', fixup: false, files: [] };
+
+    step(prStep);
+    await settle();
+    wakes()[0].end(true);
+    await settle();
+    step({ ...prStep, commits: [...base.commits, next] });
     await settle();
 
     expect(runDirect).toHaveBeenCalledTimes(2);
     expect(wakes()).toHaveLength(2);
-    expect(memory().wakes).toEqual(expect.arrayContaining(['refused:pr:1000', 'refused:pr:2000']));
-    now.mockRestore();
+    expect(memory().wakes).toEqual(expect.arrayContaining([`refused:pr:${base.commits.at(-1)!.hash}`, `refused:pr:${next.hash}`]));
   });
 
   it('pr refusée « grisée » : retentée au relevé suivant, aucun réveil', async () => {
