@@ -8,8 +8,13 @@
  *  waitingLine(view: VibeView): string | null — la phrase de la ligne quand l'agent attend l'utilisateur (yours), sauf
  *  « Demandez la note » et « Choisissez la PR à relire » : un agent au repos n'attend personne ; sinon null (le système
  *  travaille, ou un relevé en erreur).
+ *  Ce qui attend un geste (note 0.16.0-parcours-entre-tickets) : awaitsUser(run: VibeRun): boolean — une action arrêtée
+ *  qui attend Garder ou Annuler (stopped), ou une permission (asking) ; la pastille de l'onglet Actions. Une action
+ *  arrêtée (stopped) passe avant tout dans statusLine, les deux rôles, le relevé sans erreur : yours, la phrase
+ *  line.held (phrases), qui renvoie à l'onglet Actions — jamais « reprenez ».
  *  Ne connaît pas : le DOM, React, Electron, le pont, la conversation et les courses d'un agent (core/switcher les ajoute).
- *  Utilisé par : main/core/switcher (waitOf), renderer/core/vibecoder (re-exportée par son barrel : breadcrumb). */
+ *  Utilisé par : main/core/switcher (waitOf), renderer/core/vibecoder (re-exportée par son barrel : breadcrumb ; screen :
+ *  awaitsUser). */
 import type { VibeRun, VibeStepId, VibeTestFile, VibeView } from 'shared/bridge';
 import { caseKeys } from 'shared/test-cases';
 import { phrases, type StatusPhrases } from './phrases';
@@ -29,6 +34,11 @@ function verdicts(files: VibeTestFile[]): { total: number; ok: number; ko: numbe
 // Les actions qui tournent : en cours ou en attente d'autorisation (la page les reprend : renderer/core/vibecoder/screen).
 export const isRunning = (r: VibeRun) => r.state === 'running' || r.state === 'asking';
 export const running = (runs: VibeRun[] = []) => runs.filter(isRunning);
+
+// Une action qui attend un geste de l'utilisateur : arrêtée (Garder ou Annuler) ou une permission demandée.
+export function awaitsUser(_run: VibeRun): boolean {
+  throw new Error('not implemented');
+}
 
 // Le relecteur : chaque arrêt d'après son état au relevé (steps), jamais recalculé ici.
 function reviewerLine(view: VibeView): StatusLine {

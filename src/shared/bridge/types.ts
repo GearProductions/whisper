@@ -492,6 +492,7 @@ export type VibeRun = {
   reply: string;               // sa réponse (Markdown), '' tant qu'elle n'a rien dit
   permission: { tool: string; target: string } | null;   // toujours null : une course ne demande plus rien (0.15.0) ; gardé pour run list (CLI) et les invariants qui le citent
   progress?: VibeRunProgress;  // son avancement, quand le fil de l'agent le donne ; absent : inconnu
+  branch?: string | null;      // la branche où elle est née (Run.branch) ; absente ou null : inconnue
 };
 export type VibeRunOp = 'stop' | 'keep' | 'undo' | 'allow' | 'always' | 'deny';
 

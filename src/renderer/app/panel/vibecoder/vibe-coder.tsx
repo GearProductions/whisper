@@ -83,6 +83,10 @@
  *  L'express visible (note 0.16.0-express-visible) : en créateur, le fil reçoit onCite — la bulle d'une décision du
  *  journal cite son texte dans le champ par l'action comment (act.prefill), comme une ligne de la note ; rien
  *  n'est envoyé. Le relecteur : pas de onCite.
+ *  Le parcours entre deux tickets (note 0.16.0-parcours-entre-tickets) : l'onglet Actions porte une pastille (classe
+ *  vc-tab-dot, vibecoder.css ; infobulle et nom lu : runsWaiting) tant qu'une action attend un geste de l'utilisateur
+ *  (awaitsUser de core/vibecoder : arrêtée, ou une permission), onglet ouvert ou fermé ; plus aucune : plus de pastille.
+ *  Le compteur reste celui des actions vivantes.
  *  Ne connaît pas : le pont (rappels passés), le contenu de la conversation.
  *  Utilisé par : panel-app. */
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';

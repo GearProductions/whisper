@@ -13,10 +13,11 @@
  *    inchangée, I-66), puis le relevé suivant lance commit-modules ;
  *  - wake : un message à la conversation de l'agent (sendToAgent ; refusé, elle travaille : retenté au relevé suivant,
  *    rien de retenu) — le gabarit de l'action vibe (le skill de décision, buildMessage comme startAction) suivi de
- *    wakeText (la situation, les avis gardés : peekNotices puis, l'envoi parti, takeNotices de controllers/runs) ; parti : sa clé retenue (memory.woke),
- *    pas deux réveils pour la même situation ;
+ *    wakeText (la situation, les avis gardés : peekNotices puis, l'envoi parti, takeNotices de controllers/runs) ; parti : sa clé retenue (memory.woke,
+ *    et ajoutée à memory.wakes : chaque réveil depuis le départ du moteur ; note 0.16.0-parcours-entre-tickets),
+ *    pas deux réveils pour la même situation, même quand deux situations alternent ;
  *  - un start ou un validate refusé autrement que « grisé » (ou une définition d'action introuvable) : le modèle est réveillé
-    une fois (why stuck, clé refused:<geste>), sinon le même geste serait retenté à chaque relevé sans rien dire ;
+    une fois (why stuck, clé refused:<geste>, retenue dans memory.wakes comme les autres), sinon le même geste serait retenté à chaque relevé sans rien dire ;
   - wait : rien.
  *  La mémoire, par agent, en mémoire (engineMemory de controllers/runs, oubliée avec l'agent) : posée quand le moteur passe en route (vibeOn, quel que soit le geste : Reprendre,
  *  la note validée, le passage en express à une pause), since à cet instant et resumed vrai ; resumed retombe une fois

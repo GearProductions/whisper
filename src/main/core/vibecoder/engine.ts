@@ -34,6 +34,11 @@
  *    outside the ticket » dans la réponse de modules ; l'action à lancer est celle qui vient de finir sans faire
  *    avancer le parcours (stuck : pas relancée) ; la revue faite, avant pr, la documentation (docs, une fois :
  *    memory.docs) ; la CI au vert d'après gh (final, une fois, sans course).
+ *  Une fois par situation (note 0.16.0-parcours-entre-tickets) : memory.wakes retient la clé de chaque réveil fait depuis
+ *  le départ du moteur (memory.woke : la dernière, comme avant) ; un réveil dont la clé y est déjà : wait. Deux situations
+ *  ouvertes ensemble réveillent chacune le modèle une fois, puis le moteur attend. La preuve : proofPasses reçoit les tests
+ *  d'invariants que la branche crée (base null) ; une ligne de la note et une ligne de stayedGreen se comparent par
+ *  invariantLine de note (jusqu'à « → invariant »).
  *  Une course finie avant memory.since (le départ du moteur) ne compte pas. align.md « Aligné. » ou sans [toi] : la
  *  suite, sans course de plus.
  *  wakeText(move, lang: VibeLang, notices: string[]): string — la situation jointe au gabarit du skill vibe (le skill de
@@ -67,6 +72,7 @@ export type EngineMemory = {
   green: string[];          // les lignes « → invariant » déjà reprises une fois après un test resté vert
   docs: boolean;            // le réveil de la documentation déjà fait
   woke: string | null;      // la clé du dernier réveil
+  wakes?: string[];         // les clés de chaque réveil fait depuis le départ du moteur ; absent : aucun
   ciHead?: string;          // le commit de tête jugé par gh (view.pr.headOid) quand ci a été lancé la dernière fois
 };
 

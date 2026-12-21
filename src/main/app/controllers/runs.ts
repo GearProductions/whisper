@@ -116,6 +116,10 @@
  *  La revue essentielle (note 0.16.0-revue-essentielle) : viewLocks lit le catalogue tel que le rôle du relevé le lance
  *  (roleDefs de core/vibecoder) — en relecteur, l'alignement en cours est une lecture : il ne retient pas les autres
  *  lectures, et elles ne le retiennent pas ; startRun reçoit sa définition déjà passée par roleDefs (controllers/vibecoder).
+ *  La branche d'une course (note 0.16.0-parcours-entre-tickets) : startRun retient la branche où elle naît (Run.branch :
+ *  celle du dernier relevé de l'agent, <sorties>/.branche de followBranch ; inconnue : null) ; rebranchRuns(agentId, from,
+ *  to) : la base quittée pour la branche que Rédiger la note crée, ses courses nées sur la base suivent cette branche.
+ *  forgetStepRuns retiré : une course d'une autre branche reste à l'onglet Actions, le parcours l'ignore (journey).
  *  Ne connaît pas : la page, les fenêtres.
  *  Utilisé par : controllers/vibecoder (releaseWaits), controllers/agents,
  *  controllers/module-code, controllers/commands (runOp, runEnd, queuedOf), controllers/engine (engineMemory, peekNotices, takeNotices, wakeSent,
@@ -714,8 +718,15 @@ export function viewLocks(view: VibeView, defs: ActionDef[]) {
   ].map((id) => ({ id, reads: !!launched.find((d) => d.id === id)?.reads }));
 }
 
+// La branche quittée est la base (followBranch : Rédiger la note part de la base et crée la branche) : les courses de l'agent nées
+// sur `from` prennent `to`, celles d'une autre branche gardent la leur (note 0.16.0-parcours-entre-tickets).
+export function rebranchRuns(_agentId: string, _from: string, _to: string): void {
+  throw new Error('not implemented');
+}
+
 // Une branche quittée (followBranch) : ses courses finies des étapes (modules, invariants, align) oubliées, pour qu'elles ne comptent
-// pas pour le ticket suivant du même agent (la journey les lit : generated, written).
+// pas pour le ticket suivant du même agent (la journey les lit : generated, written). Retirée par la note 0.16.0-parcours-entre-tickets :
+// l'étiquette de branche de chaque course (Run.branch, ofBranch) la remplace, une course finie après le changement comprise.
 export function forgetStepRuns(agentId: string) {
   for (const [key, r] of all.get(agentId) ?? []) {
     if (!['modules', 'invariants', 'align'].includes(r.id) || r.state !== 'done') continue;

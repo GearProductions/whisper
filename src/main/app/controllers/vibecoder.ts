@@ -77,7 +77,12 @@
  *  branche ; l'état de la PR suivie (60 s en cache, demandés en
  *  fond : le relevé ne les attend pas ; ↻ les redemande) et les PR ouvertes du
  *  dépôt, les miennes, à relire, toutes (setVibe({ prs })). Les sorties et les validations suivent la
- *  branche (followBranch), dans les deux rôles.
+ *  branche (followBranch), dans les deux rôles ; les courses aussi (note 0.16.0-parcours-entre-tickets) : la base quittée,
+ *  celles nées sur la base suivent la nouvelle branche (rebranchRuns de controllers/runs) ; une autre branche quittée, rien
+ *  n'est oublié, chaque course garde sa branche (le parcours ignore celles d'une autre). La porte de la preuve de
+ *  validateVibe (proofPasses) reçoit les tests d'invariants que la branche crée (view.invariants, base null) : en
+ *  Express+, une rubrique [toi] sur un test protégé ne passe pas. L'envoi seul des réponses en Express+ (decide) passe
+ *  par selfAnswers, qui ne répond jamais à une question touchant un fichier protégé (touchesProtected).
  *  Le rôle (créateur 'create', relecteur 'review' : VibeView.flow) ne se choisit pas : chaque relevé
  *  le recalcule (core/vibecoder vibeRole) d'après la PR du dossier (la PR suivie si le dossier est
  *  sur sa tête ou son robot, sinon la PR ouverte de la branche), ses personnes et mon identifiant (gh,

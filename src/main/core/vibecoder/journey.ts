@@ -194,6 +194,14 @@
  *  hormis la porte de la preuve de l'étape Modules (proofPasses, plus haut).
  *  L'interface pour la lecture (note 0.16.0-interface-lecture) : les trois listes de PR (github.prs, des GhPrItem lus
  *  par technicals/github prItems) portent chacune leur carte (VibePrItem.card, prCard de core/switcher).
+ *  Le parcours entre deux tickets du même agent (note 0.16.0-parcours-entre-tickets), en créateur :
+ *  - seules comptent les courses nées sur la branche du relevé (ofBranch de runs, repo.branch ; VibeRun.branch) :
+ *    generated (Générer les modules finie), written (la dernière course Écrire les invariants ou Vérifier l'alignement
+ *    finie, plus la première trouvée) ; runs reste entier à l'écran, running entier pour les retenues ;
+ *  - la Forme n'est pas faite tant qu'une course forme de cette branche travaille (running, asking), même si la note a
+ *    déjà des modules ;
+ *  - la porte de la preuve (proofPasses) reçoit les tests d'invariants que la branche crée (base null) : en Express+,
+ *    une rubrique [toi] sur un test protégé ne passe pas.
  *  Ne connaît pas : Electron, le disque, git, gh, si la pause est tenue (holdsPause de vibe-mode : journey dit où le
  *  parcours se tient, le contrôleur décide) (tout est passé ; `exists` dit si
  *  un chemin du dossier de l'agent existe ; les textes des tests, à la tête et à la base, sont lus par

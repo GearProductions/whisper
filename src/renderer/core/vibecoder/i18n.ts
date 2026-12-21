@@ -74,6 +74,8 @@
  *  Une lecture épurée (note 0.16.0-liste-a-faire) : dans todo, stateLabel (le badge d'un état, la branche à part ; state
  *  reste pour la raison d'un élément grisé) et origin (la pastille d'une Source : demande, défaut, revue) ; noteSections :
  *  unfold, fold, markRead, read (les rubriques de la note).
+ *  Le parcours entre deux tickets (note 0.16.0-parcours-entre-tickets) : runsWaiting, l'infobulle et le nom lu de la
+ *  pastille de l'onglet Actions (une action attend un geste : Garder ou Annuler, une permission).
  *  Ne connaît pas : le DOM, React. Utilisé par : app/panel/vibecoder, app/panel (panel-app). */
 import type {
   AgentActivity, AgentView, MyPr, SettingKey, SettingsCategory, SettingsCommand, SettingsInfo, VibeFlow, VibeLang, VibeRun, VibeStepId, VibeTodoOrigin, VibeTodoState,
@@ -211,6 +213,7 @@ const fr = {
   procsTitle: 'Les commandes qui lancent le projet (serveur, front, services) : lancées par l\'appli, arrêtées à sa sortie',
   runsOf: (live: number) => (live ? `Actions (${live})` : 'Actions'),
   runsTitle: 'Les actions lancées, chacune dans sa propre conversation, à côté de celle-ci',
+  runsWaiting: 'Une action attend votre geste : Garder ou Annuler, ou une permission',
   runsRunning: (n: number) => (n > 1 ? `${n} actions en cours` : `${n} action en cours`),
   noRuns: 'Aucune action lancée.',
   runState: {
@@ -484,6 +487,7 @@ const en: Strings = {
   procsTitle: 'The commands that start the project (server, front, services): started by the app, stopped when it quits',
   runsOf: (live) => (live ? `Actions (${live})` : 'Actions'),
   runsTitle: 'The started actions, each in its own conversation, beside this one',
+  runsWaiting: 'An action is waiting for you: Keep or Undo, or a permission',
   runsRunning: (n) => `${n} action${n === 1 ? '' : 's'} running`,
   noRuns: 'No action started.',
   runState: {

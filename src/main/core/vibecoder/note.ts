@@ -11,9 +11,12 @@
  *  Les questions ouvertes ne sont pas dans la note (<sorties>/questions.md).
  *  Sa conception (noteDesign) : « Ce que ça fait » et les rubriques qui la suivent,
  *  hors la Forme — la source de l'étape Forme (note 0.15.0-ecran-statuts).
+ *  La ligne d'une règle (note 0.16.0-parcours-entre-tickets) : invariantLine(text: string): string — le texte d'une ligne de
+ *  « Ce que ça ne doit pas faire » coupé juste après sa marque « → invariant » (la flèche et le mot gardés) : une décision
+ *  écrite dessous, que parseNote colle à la ligne, ne compte pas ; une ligne sans cette marque : telle quelle.
  *  Ne connaît pas : Electron, le disque, git (texte et chemins passés).
  *  Utilisé par : core/vibecoder (journey : parseNote ; step-checks, marks, journey : noteDesign), app/controllers/vibecoder
- *  (branchNoteKey, locateNote, parseNote). */
+ *  (branchNoteKey, locateNote, parseNote), core/vibecoder (outputs, engine : invariantLine). */
 import type { MustNotMark } from 'shared/bridge';
 import { oneLine } from 'helpers';
 
@@ -65,6 +68,11 @@ export function parseNote(md: string): NoteFacts {
 // rien à écrire sans elles).
 export function hasInvariantLines(text: string): boolean {
   return parseNote(text).mustNot.some((m) => m.mark === 'invariant');
+}
+
+// La ligne d'une règle coupée après « → invariant » : voir l'en-tête.
+export function invariantLine(_text: string): string {
+  throw new Error('not implemented');
 }
 
 // La conception de la note : de « Ce que ça fait » (son titre compris) à la fin, chaque rubrique ## avec son titre,

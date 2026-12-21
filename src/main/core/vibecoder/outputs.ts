@@ -23,6 +23,12 @@
  *  jamais une ligne sans rubrique, ni une rubrique sans étiquette ou sous une étiquette inconnue. proofOf ne change pas :
  *  la ligne [toi] reste « non prouvée » dans le relevé. Elle ne lit pas la note : la décision de l'accepter non prouvée,
  *  écrite sous sa ligne « → invariant », est l'affaire du skill vibe.
+ *  Le parcours entre deux tickets (note 0.16.0-parcours-entre-tickets) : proofOf et proofPasses comparent une ligne de la
+ *  note et le titre d'une rubrique par invariantLine de note (jusqu'à « → invariant ») : une décision écrite dessous ne
+ *  cache plus la rubrique. proofPasses(md, lines, expressPlus, created?: string[]) : en Express+, une rubrique [toi] dont
+ *  une ligne `vert : <fichier>` nomme un fichier hors de created (les tests d'invariants que la branche crée ; absent :
+ *  aucun) ne passe pas — elle demande de toucher un test protégé, la décision revient à l'utilisateur ; hors Express+ :
+ *  inchangée.
  *  Express+ (note 0.16.0-express-plus) : parseQuestions(md: string): VibeQuestion[] lit aussi la réponse recommandée
  *  d'une question (recommended) : la seule de ses réponses proposées marquée « (recommandé » ou « (recommended »
  *  hors du texte cité « … » (`- <réponse> (recommandé: <raison>)`, skill note ; `- **Accepter** (recommandé: <raison>)
@@ -211,7 +217,8 @@ export function proofOf(md: string | null, lines: string[]): VibeProof {
 
 // La porte de la preuve des modules (step.validate, l'étape Modules faite) : voir l'en-tête ; en Express+, une rubrique [toi] passe.
 // Hors 'ok' et 'none', en Express+ : chaque ligne de la note a au moins une rubrique, toutes sous une étiquette connue.
-export function proofPasses(md: string | null, lines: string[], expressPlus: boolean): boolean {
+// created : les tests d'invariants que la branche crée ; une rubrique [toi] dont la ligne `vert : <fichier>` en nomme un autre ne passe pas.
+export function proofPasses(md: string | null, lines: string[], expressPlus: boolean, _created: string[] = []): boolean {
   const state = proofOf(md, lines).state;
   if (state === 'ok' || state === 'none') return true;
   if (!expressPlus || md === null) return false;
