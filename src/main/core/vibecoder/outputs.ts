@@ -48,12 +48,13 @@
  *  rouge sur la copie intacte, aucun mutant qui compte, un fichier d'avant la branche) : absent.
  *  ciState(md: string): 'ok' | 'ko' | 'pending' | null — l'état que dit la première ligne de ci.md (✓, ✗, ⏳, après son
  *  étiquette) ; aucun des trois : null.
- *  Ne connaît pas : le disque (textes passés), git, les skills.
+ *  Ne connaît pas : le disque (textes passés), git, la note entière (les lignes seules), les skills.
  *  Utilisé par : core/vibecoder (journey : proofOf, proofPasses ; self-answers ; engine : returnTags, stayedGreen,
  *  ciState), app/controllers (vibecoder : proofPasses, worktrees, agents). */
 import path from 'node:path';
 import { okRef } from 'helpers';
 import type { ReadingCase, VibeCheck, VibeProof, VibeProofLine, VibeQuestion } from 'shared/bridge';
+import { invariantLine } from './note';
 
 // Les noms fixes. S'y ajoutent, par PR : pr-<n>.json, pr-<n>-note.md,
 // pr-<n>-commits.md, pr-<n>-review.json, pr-<n>-worktree.json ; et les lectures
@@ -200,7 +201,8 @@ function rubrics(md: string): { label: string | undefined; line: string; detail:
   return out.map((r) => ({ ...r, detail: r.detail.join('\n').trim() }));
 }
 
-const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
+// Une ligne de la note et un titre de rubrique se comparent coupés après « → invariant », à l'espace près.
+const norm = (s: string) => invariantLine(s).trim().replace(/\s+/g, ' ');
 
 // L'état de la preuve pour les lignes « → invariant » de la note (leur texte) ; md null : pas de preuve.md.
 // Une ligne se compare à l'espace près ; une ligne n'est prouvée que si toutes ses rubriques le sont.
@@ -218,14 +220,15 @@ export function proofOf(md: string | null, lines: string[]): VibeProof {
 // La porte de la preuve des modules (step.validate, l'étape Modules faite) : voir l'en-tête ; en Express+, une rubrique [toi] passe.
 // Hors 'ok' et 'none', en Express+ : chaque ligne de la note a au moins une rubrique, toutes sous une étiquette connue.
 // created : les tests d'invariants que la branche crée ; une rubrique [toi] dont la ligne `vert : <fichier>` en nomme un autre ne passe pas.
-export function proofPasses(md: string | null, lines: string[], expressPlus: boolean, _created: string[] = []): boolean {
+export function proofPasses(md: string | null, lines: string[], expressPlus: boolean, created: string[] = []): boolean {
   const state = proofOf(md, lines).state;
   if (state === 'ok' || state === 'none') return true;
   if (!expressPlus || md === null) return false;
   const all = rubrics(md);
   return lines.every((line) => {
     const mine = all.filter((r) => norm(r.line) === norm(line));
-    return mine.length > 0 && mine.every((r) => ['prouvé', 'proved', 'toi'].includes(r.label ?? ''));
+    return mine.length > 0 && mine.every((r) => ['prouvé', 'proved', 'toi'].includes(r.label ?? '')
+      && !(r.label === 'toi' && r.detail.split('\n').some((l) => { const f = GREEN.exec(l)?.[1]; return f !== undefined && !created.includes(f); })));
   });
 }
 

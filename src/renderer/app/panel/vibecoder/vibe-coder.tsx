@@ -91,7 +91,7 @@
  *  Utilisé par : panel-app. */
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { isBusy, piecesArg, revoke, titleOf, withAttached, withPieces, type Piece } from 'core/conversation';
-import { artifactResult, convWidth, isLive, plusAnswers, proposedVerdict, scoped, t as strings, takesConversation, type Answers, type Kept, type Strings } from 'core/vibecoder';
+import { artifactResult, awaitsUser, convWidth, isLive, plusAnswers, proposedVerdict, scoped, t as strings, takesConversation, type Answers, type Kept, type Strings } from 'core/vibecoder';
 import type { Thread, VibeCode, VibeStepId, VibeView } from 'technicals/bridge';
 import type { Drafts } from './file-draft';
 import { ArtifactsView } from './artifacts-view';
@@ -305,6 +305,7 @@ function Screen({ view, thread, act: given, tasks, tasksOpen, contextOpen, onGau
             </button>
             <button type="button" role="tab" className="vc-tab" aria-selected={pane === 'runs'} title={t.runsTitle} onClick={() => setPane('runs')}>
               {t.runsOf(live)}
+              {runs.some(awaitsUser) ? <span className="vc-tab-dot" role="img" title={t.runsWaiting} aria-label={t.runsWaiting} /> : null}
             </button>
             <button type="button" role="tab" className="vc-tab" aria-selected={tasksOpen && !pane} title={t.tasksTitle}
               onClick={() => { setPane(null); if (!tasksOpen) onTasks(); }}>

@@ -333,7 +333,52 @@ describe('les fichiers de retour', () => {
   });
 });
 
+// Un réveil par situation, le moteur en route : memory.wakes retient la clé de chaque réveil depuis son départ (note 0.16.0-parcours-entre-tickets).
+describe('un réveil par situation : memory.wakes', () => {
+  const align = { read: true, outputs: { 'align.md': '## [toi] a\n' }, runs: [run('align', 'done')] };
+  const both = revue({ 'ponytail.md': '- src/hello.ts:L3 [agent] — dead: x — y\n', 'checks.json': CHECKS_AGENT }, { memory: { docs: false } });
+  const key = (m: EngineMove) => (m as { key: string }).key;
+
+  it('un fichier de retour réécrit (nouvelle clé) : réveillé de nouveau, même avec l’ancienne clé dans wakes', () => {
+    const first = key(move(align));
+    expect(move({ ...align, memory: { woke: 'autre', wakes: [first] } })).toEqual({ kind: 'wait' });
+    expect(move({ ...align, time: AT + 1, memory: { woke: 'autre', wakes: [first] } })).toMatchObject({ kind: 'wake', why: 'question', about: 'align.md' });
+  });
+
+  it('moteur reparti (wakes absent) : la même situation réveille', () => {
+    const first = key(move(align));
+    expect(move({ ...align, memory: { woke: null } })).toMatchObject({ kind: 'wake', key: first });
+    expect(move({ ...align, memory: { woke: null, wakes: [] } })).toMatchObject({ kind: 'wake', key: first });
+  });
+
+  it('deux situations ouvertes : chacune réveille une fois, puis le moteur attend, quel que soit le dernier réveil', () => {
+    const first = key(move(both));
+    const second = key(move({ ...both, memory: { docs: false, woke: first, wakes: [first] } }));
+    expect(second).toBeDefined();
+    expect(second).not.toEqual(first);
+    // alternées : la première situation, après la seconde, n'est pas réveillée de nouveau
+    expect(move({ ...both, memory: { docs: false, woke: second, wakes: [first, second] } })).toEqual({ kind: 'wait' });
+    expect(move({ ...both, memory: { docs: false, woke: first, wakes: [first, second] } })).toEqual({ kind: 'wait' });
+  });
+
+  it('des appels refusés jugés, puis une autre situation : les appels refusés ne réveillent pas de nouveau', () => {
+    const denied = `denied:checks:${AT - 5_000}`;
+    const scene = { ...both, runs: [run('checks', 'done', 'Appels refusés : Bash(rm).'), run('ponytail', 'done')] };
+    expect(move({ ...scene, memory: { docs: false, woke: 'autre', wakes: [denied] } })).not.toMatchObject({ key: denied });
+    expect(move({ ...scene, memory: { docs: false, woke: 'autre' } })).toMatchObject({ kind: 'wake', why: 'denied', key: denied });
+  });
+});
+
 describe('la preuve : valider les modules, le test resté vert', () => {
+  it('un test resté vert, une décision écrite sous sa ligne : align repris (la ligne se compare coupée après « → invariant »)', () => {
+    const green = { note: NOTE_DECIDED, outputs: { 'preuve.md': GREEN }, runs: [run('prove', 'done')] };
+    const decided = lineOf(NOTE_DECIDED);
+    expect(move(green)).toEqual({ kind: 'start', action: 'align', green: [decided] });
+    // en route, la ligne déjà reprise : pas de seconde reprise, ni réveil entre align et read-invariants
+    expect(move({ ...green, runs: [run('align', 'done')], memory: { green: [decided] } })).toEqual(start('read-invariants'));
+    expect(move({ ...green, runs: [run('prove', 'done')], read: true, memory: { green: [decided] } })).toMatchObject({ kind: 'wake', why: 'question', about: 'preuve.md' });
+  });
+
   const proved = { rhythm: 'express' as const, outputs: { 'preuve.md': PROVED }, runs: [run('prove', 'done')] };
 
   it('preuve passée, modules pas validés : valider ; validés : commit-modules', () => {

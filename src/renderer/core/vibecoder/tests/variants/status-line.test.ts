@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { statusLine, waitingLine } from 'core/vibecoder';
-import { phrases } from 'shared/status-line';
+import { awaitsUser, phrases } from 'shared/status-line';
 import type { VibeCi, VibeNote, VibePause, VibeRun, VibeStepId, VibeView } from 'technicals/bridge';
 
 const IDS: VibeStepId[] = ['note', 'forme', 'invariants', 'modules', 'revue', 'pr'];
@@ -123,8 +123,8 @@ describe('statusLine', () => {
     expect(statusLine(view('modules', { vibe: true, runs: [run({ id: 'x', label: 'Prouver', state: 'asking' })] }))?.text).toBe('Le système travaille : Prouver');
   });
 
-  it('une course finie, arrêtée ou en échec n\'est pas ce que le système fait', () => {
-    const done = [run({ state: 'done' }), run({ state: 'failed' }), run({ state: 'stopped' })];
+  it('une course finie ou en échec n\'est pas ce que le système fait (une arrêtée : line.held, plus bas)', () => {
+    const done = [run({ state: 'done' }), run({ state: 'failed' })];
     expect(statusLine(view('modules', { vibe: true, runs: done }))?.text).toBe('Le système écrit les modules');
   });
 
@@ -251,8 +251,8 @@ describe('statusLine du correctif express', () => {
     expect(noNote({ runs: [fix({ progress: progress('Test') })], lang: 'en' })?.text).toBe('The system is working: Correctif express · Test');
   });
 
-  it('sans note ni PR, le correctif fini, arrêté ou en échec : « Demandez la note », comme avant', () => {
-    for (const state of ['done', 'failed', 'stopped'] as const) {
+  it('sans note ni PR, le correctif fini ou en échec : « Demandez la note », comme avant (arrêté : line.held)', () => {
+    for (const state of ['done', 'failed'] as const) {
       expect(noNote({ runs: [fix({ state })] })).toEqual({ text: 'Demandez la note à l\'agent, dans la conversation', yours: true });
     }
   });
@@ -382,6 +382,67 @@ describe('statusLine du relecteur', () => {
     expect(en('revue', { screen: [{ text: 'a', done: false }] })).toBe('Try the app: 1 box to tick');
     expect(en('pr')).toBe('Publish the review');
     expect(en(null)).toBe('The review is published');
+  });
+});
+
+// 0.16.0 : le parcours entre deux tickets (docs/tickets/fix/0.16.0-parcours-entre-tickets.md), l'action arrêtée d'abord.
+describe('une action arrêtée passe avant toute autre phrase', () => {
+  const held = { text: 'Une action arrêtée attend : Garder ou Annuler, dans l’onglet Actions', yours: true };
+  const stopped = (over: Partial<VibeRun> = {}) => run({ state: 'stopped', ...over });
+
+  it('la note validée : line.held, à l\'utilisateur', () => {
+    expect(statusLine(view('modules', { runs: [stopped()] }))).toEqual(held);
+    expect(statusLine(view('modules', { runs: [stopped()], lang: 'en' }))).toEqual({ text: phrases('en').line.held, yours: true });
+  });
+
+  it('le moteur en route : line.held, pas l\'étape', () => {
+    expect(statusLine(view('modules', { vibe: true, runs: [stopped()] }))).toEqual(held);
+  });
+
+  it('le correctif express en cours : line.held, pas « le système travaille »', () => {
+    const fix = run({ id: 'express-fix', label: 'Correctif express' });
+    expect(statusLine(view('modules', { runs: [fix, stopped()] }))).toEqual(held);
+    expect(statusLine(view('note', { note: null, runs: [stopped(), fix] }))).toEqual(held);
+  });
+
+  it('avant les questions, la pause, la PR et l\'absence de note', () => {
+    expect(statusLine(view('note', { note: null, runs: [stopped()] }))).toEqual(held);
+    expect(statusLine(view('note', { questions: [q(1)], runs: [stopped()] }))).toEqual(held);
+    expect(statusLine(view('forme', { pause: 'invariants', runs: [stopped()] }))).toEqual(held);
+    expect(statusLine(view('pr', { pr: ok, runs: [stopped()] }))).toEqual(held);
+  });
+
+  it('le relecteur : line.held aussi', () => {
+    expect(statusLine(rview('note', { runs: [stopped()] }))).toEqual(held);
+    expect(statusLine(rview('note', { pr: null, runs: [stopped()] }))).toEqual(held);
+  });
+
+  it('un relevé en erreur : aucune ligne, même avec une action arrêtée', () => {
+    expect(statusLine(view('modules', { error: 'boom', runs: [stopped()] }))).toBeNull();
+  });
+
+  it('une course asking, finie ou en échec : la ligne d\'avant', () => {
+    expect(statusLine(view('modules', { runs: [run({ state: 'asking' })] }))).toEqual({ text: 'Le système est arrêté : reprenez', yours: true });
+    expect(statusLine(view('modules', { runs: [run({ state: 'failed' }), run({ state: 'done' })] }))?.text).toBe('Le système est arrêté : reprenez');
+  });
+
+  it('aucune course : la ligne d\'avant', () => {
+    expect(statusLine(view('modules', { runs: [] }))?.text).toBe('Le système est arrêté : reprenez');
+  });
+
+  it('waitingLine la reprend : à l\'utilisateur, la même phrase', () => {
+    expect(waitingLine(view('modules', { vibe: true, runs: [stopped()] }))).toBe(held.text);
+    expect(waitingLine(view('note', { note: null, runs: [stopped()] }))).toBe(held.text);
+    expect(waitingLine(rview('note', { pr: null, runs: [stopped()] }))).toBe(held.text);
+  });
+});
+
+describe('awaitsUser', () => {
+  it('vrai pour stopped et asking, faux sinon', () => {
+    const at = (state: VibeRun['state']) => awaitsUser(run({ state }));
+    expect(at('stopped')).toBe(true);
+    expect(at('asking')).toBe(true);
+    for (const state of ['running', 'done', 'failed', 'kept', 'undone'] as const) expect(at(state)).toBe(false);
   });
 });
 

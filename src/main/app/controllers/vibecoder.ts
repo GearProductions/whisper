@@ -351,7 +351,7 @@ import { dropTodo, markIssues, markTodo, openTodo, todoSourceOf, todoView } from
 import { createWorktree } from './recipe';
 import { SOCKET_DOWN, screenSend, socketDown } from './socket';
 import { engineStep } from './engine';
-import { expressOn, expressPlusOn, forgetStepRuns, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stopGraces, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
+import { expressOn, expressPlusOn, lockingRuns, pauseVibe, rebranchRuns, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stopGraces, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
 import { openChild, prWorktreeReady, removeWorktreeChild, showWorktree, syncWorktrees, wantWorktree, worktreeParent, worktreeState } from './worktrees';
 
 const VIBE_MS = 4000;          // le relevé régulier, panneau visible
@@ -682,9 +682,8 @@ export function followBranch(out: string, branch: string, base: string, agentId?
         fs.writeFileSync(path.join(keep, MARKS_FILE), JSON.stringify(store.marks[agentId] ?? {}));
         delete store.marks[agentId];
         saveVibeStore(store);
-        forgetStepRuns(agentId);   // ses courses finies des étapes ne comptent pas pour le ticket suivant (journey : generated, written)
       }
-    }
+    } else if (prev && agentId) rebranchRuns(agentId, prev, branch);   // la base quittée : ses courses suivent la branche que la note crée
     const saved = slug(branch);
     if (!fs.existsSync(saved)) return;
     for (const name of BRANCH_OUTPUTS) {
@@ -1803,7 +1802,8 @@ export function validateVibe(agent: AgentConfig, step: unknown, verdict: unknown
   // Les modules : par la preuve qui passe seulement (proofPasses : 'ok', ou 'none' sans ligne « → invariant »), en express aussi ;
   // en Express+, une rubrique [toi] passe aussi. preuve.md est relu sur le disque, les lignes sont celles du dernier relevé.
   const unproved = step === 'modules' && verdict === 'ok' && view.proof
-    && !proofPasses(readFile(path.join(vibeOutDir(agent.id), 'preuve.md')), view.proof.lines.map((l) => l.line), expressPlusOn(agent.id));
+    && !proofPasses(readFile(path.join(vibeOutDir(agent.id), 'preuve.md')), view.proof.lines.map((l) => l.line), expressPlusOn(agent.id),
+      view.invariants.filter((f) => f.base === null).map((f) => f.path));
   if (unproved || !markStep(agent, view, step, verdict, 'system')) return { ...fail(lang, 'action'), reason: 'not-offered', why: notValidated(agent, view, step, !!unproved) };
   refreshVibe({ now: true });
   return { ok: true };

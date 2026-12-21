@@ -36,9 +36,7 @@ export const isRunning = (r: VibeRun) => r.state === 'running' || r.state === 'a
 export const running = (runs: VibeRun[] = []) => runs.filter(isRunning);
 
 // Une action qui attend un geste de l'utilisateur : arrêtée (Garder ou Annuler) ou une permission demandée.
-export function awaitsUser(_run: VibeRun): boolean {
-  throw new Error('not implemented');
-}
+export const awaitsUser = (r: VibeRun) => r.state === 'stopped' || r.state === 'asking';
 
 // Le relecteur : chaque arrêt d'après son état au relevé (steps), jamais recalculé ici.
 function reviewerLine(view: VibeView): StatusLine {
@@ -80,6 +78,8 @@ function prLine(view: VibeView, l: StatusPhrases['line'], allDone: boolean): Sta
 
 export function statusLine(view: VibeView): StatusLine | null {
   if (view.error) return null;
+  // une action arrêtée attend Garder ou Annuler : avant toute autre phrase, les deux rôles (jamais « reprenez »)
+  if (view.runs?.some((r) => r.state === 'stopped')) return { text: phrases(view.lang).line.held, yours: true };
   if (view.flow === 'review') return reviewerLine(view);
   const s = phrases(view.lang);
   const l = s.line;

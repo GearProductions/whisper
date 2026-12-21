@@ -37,6 +37,9 @@ import { promptPrefix } from './processes';
 import { conversationBusy, engineMemory as memories, expressOn, expressPlusOn, peekNotices, releasedPause, takeNotices, vibeOn, wakeSent } from './runs';
 import { autoStart, runDirect, validateVibe } from './vibecoder';
 
+// Le réveil de cette clé est déjà parti : le dernier, ou l'un de ceux depuis le départ du moteur.
+const woke = (memory: EngineMemory, key: string) => memory.woke === key || !!memory.wakes?.includes(key);
+
 // Le réveil du modèle : le gabarit de l'action vibe, la situation et les avis gardés (pris une fois l'envoi parti).
 function wakeUp(agent: AgentConfig, view: VibeView, cfg: Config, memory: EngineMemory, move: Extract<EngineMove, { kind: 'wake' }>): void {
   const d = vibeActions(vibeLang(cfg)).find((a) => a.id === 'vibe');
@@ -48,6 +51,7 @@ function wakeUp(agent: AgentConfig, view: VibeView, cfg: Config, memory: EngineM
   takeNotices(agent.id);
   wakeSent(agent.id);
   memory.woke = move.key;
+  (memory.wakes ??= []).push(move.key);
   if (move.why === 'docs') memory.docs = true;
 }
 
@@ -64,7 +68,7 @@ export function engineStep(agent: AgentConfig, view: VibeView, cfg: Config): voi
   // retenté à chaque relevé sans rien faire ni dire.
   const refused = (about: string) => {
     const key = `refused:${about}`;
-    if (memory.woke !== key) wakeUp(agent, view, cfg, memory, { kind: 'wake', why: 'stuck', key, about });
+    if (!woke(memory, key)) wakeUp(agent, view, cfg, memory, { kind: 'wake', why: 'stuck', key, about });
   };
   if (move.kind === 'validate') { if (!validateVibe(agent, 'modules', 'ok').ok) refused('validate'); }
   else if (move.kind === 'start') {
@@ -73,7 +77,7 @@ export function engineStep(agent: AgentConfig, view: VibeView, cfg: Config): voi
     // Une action directe (la PR) : runDirect, jamais un modèle ; refusée (la base…) : le modèle réveillé une fois (memory.woke tient la
     // clé), pas relancée au relevé suivant ; « grisée » ou une action directe en cours : retentée.
     if (DIRECT_ONLY.includes(d.id)) {
-      if (memory.woke === `refused:${d.id}`) return;
+      if (woke(memory, `refused:${d.id}`)) return;
       const r = runDirect(agent, d, {}, view, cfg);
       if (!r.ok && r.reason !== 'disabled' && r.reason !== 'busy') refused(d.id);
       return;

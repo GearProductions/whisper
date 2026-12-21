@@ -71,8 +71,9 @@ export function hasInvariantLines(text: string): boolean {
 }
 
 // La ligne d'une règle coupée après « → invariant » : voir l'en-tête.
-export function invariantLine(_text: string): string {
-  throw new Error('not implemented');
+export function invariantLine(text: string): string {
+  const m = /(?:→|->)\s*invariant\w*/i.exec(text);
+  return m ? text.slice(0, m.index + m[0].length) : text;
 }
 
 // La conception de la note : de « Ce que ça fait » (son titre compris) à la fin, chaque rubrique ## avec son titre,

@@ -4,7 +4,7 @@
  *  - wait : le moteur pas en route (mode halted ou off), la pause du relevé tenue (holdsPause de vibe-mode : rythme,
  *    pause relâchée), la conversation qui travaille (busy), une course en cours (view.runs : running, asking) ou en
  *    file (view.queued) — checks et la ponytail review : la suite attend la fin des deux —, la dernière course
- *    arrêtée (ni relancée ni réveil), ou un réveil déjà fait pour cette situation (memory.woke : sa clé) ;
+ *    arrêtée (ni relancée ni réveil), ou un réveil déjà fait pour cette situation (sa clé : memory.woke ou memory.wakes) ;
  *  - start : la prochaine action de l'étape en cours (l'action primary du relevé), comme un clic, sans argument (ni
  *    texte, ni modèle, ni effort : ceux de l'action ; green : l'align d'un test resté vert porte les lignes qu'il reprend) — forme, invariants, read-invariants, commit-prepare, commit,
  *    modules, prove, commit-modules, checks, fixups, pr, ci ; à une pause que le rythme ne tient pas (express, ou celle
@@ -52,6 +52,7 @@ import type { VibeLang, VibePause, VibeRun, VibeView } from 'shared/bridge';
 import { MARK } from 'shared/self-answers';
 import { readCount } from 'shared/test-cases';
 import { holdsPause, type VibeMode } from './vibe-mode';
+import { invariantLine } from './note';
 import { ciState, proofOf, proofPasses, returnTags, stayedGreen } from './outputs';
 import { LOCKING } from './runs';
 import { REASON } from './wake';
@@ -89,7 +90,7 @@ export type EngineInput = {
 const WAIT: EngineMove = { kind: 'wait' };
 const DENIED = /^\s*(?:Appels refusés|Calls denied)/;
 const OUTSIDE = /Failure outside the ticket|Échec hors du ticket/i;
-const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
+const norm = (s: string) => invariantLine(s).trim().replace(/\s+/g, ' ');   // une ligne de la note ou de preuve.md, coupée après « → invariant »
 // La décision prise seule en Express+, telle que la note la marque (une seule marque : celle des réponses envoyées seules).
 const DECISION = Object.values(MARK).map((m) => m.trim());
 
@@ -101,7 +102,9 @@ export function engineMove(o: EngineInput): EngineMove {
   if (o.busy || view.queued?.length || view.questions.length || runs.some((r) => LOCKING.includes(r.state))) return WAIT;
 
   const start = (action: string, green?: string[]): EngineMove => ({ kind: 'start', action, ...(green && { green }) });
-  const wake = (why: EngineWake, key: string, about: string): EngineMove => (memory.woke === key ? WAIT : { kind: 'wake', why, key, about });
+  // Un réveil dont la clé est celle du dernier (woke) ou de l'un de ceux faits depuis le départ du moteur (wakes) : déjà fait.
+  const woke = (key: string) => memory.woke === key || !!memory.wakes?.includes(key);
+  const wake = (why: EngineWake, key: string, about: string): EngineMove => (woke(key) ? WAIT : { kind: 'wake', why, key, about });
   // Un ci.md écrit avant le départ de la dernière course ci n'est pas le sien (elle a fini sans le réécrire) : absent.
   const lastCi = runs.filter((r) => r.id === 'ci').sort((a, b) => b.since - a.since)[0];
   const out = (name: string) => {
@@ -118,7 +121,7 @@ export function engineMove(o: EngineInput): EngineMove {
     // Appels refusés : le modèle juge une fois ; son tour fini sans question (travail complet), le parcours reprend. Incomplet :
     // il pose une question bloquante (questions.md), qui retient le moteur.
     const denied = `denied:${last.id}:${last.since}`;
-    if (DENIED.test(last.reply) && memory.woke !== denied) return wake('denied', denied, last.id);
+    if (DENIED.test(last.reply) && !woke(denied)) return wake('denied', denied, last.id);
     if (last.id === 'modules' && OUTSIDE.test(last.reply)) return wake('outside', `outside:${last.since}`, 'modules');
   }
 
@@ -151,7 +154,7 @@ export function engineMove(o: EngineInput): EngineMove {
   const remarks = relevant['ponytail.md'] && points('ponytail.md');
   if (remarks && remarks.agent) {
     const key = `settle:ponytail.md:${remarks.time}`;
-    if (memory.woke !== key && !memory.docs) return wake('settle', key, 'ponytail.md');
+    if (!woke(key) && !memory.docs) return wake('settle', key, 'ponytail.md');
   }
   const red = relevant['checks.json'] && points('checks.json');
   if (red && red.agent) return wake('settle', `settle:checks.json:${red.time}`, 'checks.json');
@@ -173,12 +176,12 @@ export function engineMove(o: EngineInput): EngineMove {
       }
     });
     const md = out('preuve.md')?.text ?? null;
-    if (proofPasses(md, lines, false)) return { kind: 'validate' };
+    const created = view.invariants.filter((f) => f.base === null).map((f) => f.path);
+    if (proofPasses(md, lines, false, created)) return { kind: 'validate' };
     const proof = md === null ? null : proofOf(md, lines);
     if (proof && proof.state === 'blocked') {
       const open = proof.lines.filter((l) => !l.proved && !(o.expressPlus && decidedLines.has(l.line))).map((l) => l.line);
-      if (o.expressPlus && proofPasses(md, lines, true) && !open.length) return { kind: 'validate' };
-      const created = view.invariants.filter((f) => f.base === null).map((f) => f.path);
+      if (o.expressPlus && proofPasses(md, lines, true, created) && !open.length) return { kind: 'validate' };
       const green = stayedGreen(md!, created).map(norm);
       const had = (l: string) => memory.green.some((g) => norm(g) === norm(l));
       if (open.length && open.every((l) => green.includes(norm(l)) && !had(l))) return start('align', open);

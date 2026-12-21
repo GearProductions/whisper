@@ -22,12 +22,16 @@ export const MARK: Record<VibeLang, string> = {
 };
 
 // La question touche un fichier protégé : voir l'en-tête.
-export function touchesProtected(_q: VibeQuestion): boolean {
-  throw new Error('not implemented');
+const PROTECTED = /tests\/invariants|src\/preload|src\/shared\/bridge\/channels\.ts|\btests?\s+prot[ée]g[ée]e?s?|\bprotected\s+tests?/i;
+
+export function touchesProtected(q: VibeQuestion): boolean {
+  // Le texte contient déjà le titre et le contexte ; les chemins Windows (\) sont lus comme les autres.
+  return PROTECTED.test([q.text, q.title, q.context, ...q.options].join('\n').replace(/\\/g, '/'));
 }
 
 export function selfAnswers(questions: VibeQuestion[], lang: VibeLang): string[] | null {
   const answers = questions.map((q) => {
+    if (touchesProtected(q)) return '';
     const option = q.recommended === undefined ? undefined : q.options[q.recommended];
     return option === undefined ? '' : option + MARK[lang];
   });

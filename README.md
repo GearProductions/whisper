@@ -537,6 +537,8 @@ autre, dont la note est restée chez lui : « pas de note », sans reproche.
   changé : vérifiez-la, puis validez-la », sans bouton ; le moteur attend votre
   validation, les étapes faites le restent. Revalidée, tant que le changement n'est
   pas commité : « La note est validée : reprenez pour que le système l'applique ».
+  Une action arrêtée qui attend *Garder* ou *Annuler* passe avant toute autre phrase : la ligne
+  vous renvoie à l'onglet *Actions* et attend, au lieu de dire « reprenez ».
   Un ✓ d'étape que vous avez retiré : la ligne le dit, sans bouton. Le relecteur a la sienne (« Préparez la revue », « Lisez la note, puis jugez-la », « 3 tests à juger », « Essayez l'appli », « Publiez la revue »…), avec à côté son seul bouton, **Préparer la revue** (à tous les arrêts, grisé quand il n'y a rien à lancer) ;
 - dessous, sur toute la largeur, l'étape choisie — la note du ticket, ce
   que les skills ont produit —, avec son en-tête (son nom, son badge d'état, ses
@@ -587,7 +589,8 @@ sa longueur (pleine : rien n'est ajouté) ; une autre zone qui n'en a pas (un
 compléter puis envoyer.
 
 L'onglet **Actions** suit chaque action lancée : qui travaille, son état,
-depuis quand, sa réponse ; pour *Générer les modules*, son avancement (la
+depuis quand, sa réponse ; une pastille sur l'onglet, ouvert ou non, dit qu'une action
+attend votre geste (*Garder* ou *Annuler* après un arrêt, ou une permission) ; pour *Générer les modules*, son avancement (la
 vague en cours, les modules faits sur le total, les corrections renvoyées, une relance
 Opus), lu dans le flux de l'agent : un champ absent ne montre que moins, l'état n'en
 dépend pas. *Arrêter* (là, ou à côté du bouton) l'arrête à tout moment ;
@@ -847,7 +850,11 @@ code ne se modifie plus à l'écran ; à la
 ligne du cas : zed, VS Code, Cursor, VSCodium). Le code d'une PR se lit dans votre éditeur, sur sa branche.
 
 **Le parcours** — les étapes du guide, les mêmes pour créer une feature et pour
-relire une PR (le relecteur, plus bas) :
+relire une PR (le relecteur, plus bas). Seules les courses de la branche courante
+comptent : celles du ticket précédent, finies avant ou après le changement de branche,
+ne font passer aucune étape (une course née sur la base suit la branche que *Rédiger la
+note* crée). La Forme n'est pas faite tant que *Poser la forme* travaille, même si la
+note a déjà ses modules :
 
 1. **Note** : sans note, l'écran ne montre qu'une phrase, qui vous renvoie à l'agent
    (« Demandez la note à l'agent, dans la conversation », sans *Rédiger la note* ni
@@ -1435,7 +1442,8 @@ pause, un arrêt à la main, un redémarrage de l'appli : le moteur ne repart ja
 tout seul) ; plus rien n'attend vos validations autres que celle de la note. Le moteur en route
 joue aussi quand le panneau est caché ou l'écran verrouillé, pour chacun de vos agents, affiché ou
 non : à la fin de chaque course, et, pour ce que GitHub change sans prévenir (la CI), une fois par
-minute. Les deux
+minute. Le moteur ne réveille le modèle
+qu'une fois par situation : tant que rien n'a changé, il attend. Les deux
 premiers rythmes ne diffèrent que par leurs pauses, le troisième est l'express plus
 un envoi :
 
@@ -1483,8 +1491,12 @@ un envoi :
   l'orchestrateur ou une action pose en route et qui a une option recommandée est
   tranchée par l'appli de la même façon (marquée « décidé seul par l'agent
   (Express+) »), et les invariants aussi, y compris un invariant non prouvé ou un
-  test protégé resté vert : l'IA les tranche, sa décision écrite dans la note, et
-  les modules sont validés même avec une rubrique `[toi]` dans la preuve. Vous
+  test protégé resté vert (sauf si la preuve demande de le toucher, ci-dessous) : l'IA les tranche, sa décision écrite dans la note, et
+  les modules sont validés même avec une rubrique `[toi]` dans la preuve. **Jamais
+  seule sur un fichier protégé** : une question qui touche un test d'invariants
+  (`tests/invariants/`), `src/preload/` ou `src/shared/bridge/channels.ts` reste pour vous,
+  avant comme après la validation de la note, et une preuve bloquée qui demande de toucher un
+  test protégé arrête Express+ : l'étape Modules ne passe pas. Vous
   n'êtes sollicité que pour les questions que l'IA ne peut pas trancher ; si elle a
   mal compris, dites-le dans la conversation. La note, avec ce que l'IA a décidé
   seule, reste à relire en review ; jamais de fusion, de publication ni de push en

@@ -222,7 +222,7 @@ import { json, parseChecklist, parseQuestions, parseReading, proofOf, proofPasse
 import { ELSEWHERE, onBase, onPr, placeReason, placeShown, type PlaceState } from './place';
 import { toPrepare } from './readings';
 import { canAssign, unassignable, type PrPeople } from './role';
-import { blockedBy, codeLock, LOCKING, ownRun } from './runs';
+import { blockedBy, codeLock, LOCKING, ofBranch, ownRun } from './runs';
 import { stepChecks, stepContents, type CheckedStep } from './step-checks';
 import { syncReason } from './sync';
 import { blobSha, caseBlocks, caseLines, caseReading, caseTitles, isInvariantTest, type ReadingRecord } from './test-files';
@@ -474,7 +474,9 @@ export function vibeView(input: JourneyInput): VibeView {
   // prouver), ou, en Express+, avec une rubrique [toi] (proofPasses). Elle ne dépend que d'eux : le code corrigé ensuite ne la périme pas.
   const proofLines = (facts?.mustNot ?? []).filter((m) => m.mark === 'invariant').map((m) => m.text);
   const proof = proofOf(out('preuve.md'), proofLines);
-  const proved = proofPasses(out('preuve.md'), proofLines, !!input.expressPlus);
+  // Les tests d'invariants que la branche crée (base null) : en Express+, une rubrique [toi] sur un autre ne passe pas.
+  const created = input.tests.filter((t) => t.base === null && isInvariantTest(t.path)).map((t) => t.path);
+  const proved = proofPasses(out('preuve.md'), proofLines, !!input.expressPlus, created);
 
   // Les tests de la branche (ceux qui ont des cas) : invariants et variants.
   const tests = input.tests.map((t) => ({ ...t, cases: caseTitles(t.text), lines: caseLines(t.text) })).filter((t) => t.cases.length);
@@ -532,7 +534,9 @@ export function vibeView(input: JourneyInput): VibeView {
   const begun = modules.some((m) => m.started);
   const stillOk = (s: VibeMarkState) => s === 'ok' || (begun && s === 'changed');
   // Générer les modules est finie : une course finie, ou un module commencé (l'appli relancée oublie ses courses).
-  const generated = begun || input.runs.some((r) => r.id === 'modules' && r.state === 'done');
+  // Seules comptent les courses nées sur la branche du relevé (runs reste entier pour l'écran).
+  const mine = ofBranch(input.runs, repo?.branch ?? null);
+  const generated = begun || mine.some((r) => r.id === 'modules' && r.state === 'done');
   const casesOk = invariants.every((f) => Object.values(f.marks).every(stillOk));
   // Les tests de l'étape Invariants : ceux qu'un commit porte avec la note (le premier, ses fixups repliés).
   const stepTests = invariants.filter((f) => !!note && commits.some((c) => noteIn(c) && c.files.includes(f.path)));
@@ -613,7 +617,8 @@ export function vibeView(input: JourneyInput): VibeView {
     // faire les étapes suivantes ; la Note elle-même n'est faite que pour sa conception d'aujourd'hui, modules commencés compris.
     const noteHeld = !!note?.filled && !questions.length && stillOk(note.mark);
     const noteDone = noteHeld && note?.mark === 'ok';
-    const formeDone = !!note && modules.length > 0;
+    // Pas faite tant qu'une course forme de la branche travaille, même si la note a déjà des modules.
+    const formeDone = !!note && modules.length > 0 && !mine.some((r) => r.id === 'forme' && (r.state === 'running' || r.state === 'asking'));
     // La note (sa Forme comprise) commitée puis modifiée : la Forme n'est faite qu'une fois ce changement commité
     // (Préparer le commit : un fixup de son commit, un nouveau commit une fois la PR ouverte), note et Forme revalidées.
     // Une fois un module commencé, le parcours ne recule plus : une retouche de la note ou d'un test d'invariant fait
@@ -628,7 +633,8 @@ export function vibeView(input: JourneyInput): VibeView {
     const aligned = alignMd !== null && toiCount(alignMd) === 0;
     // Les tests écrits : ceux de la branche, ou, sans test (la règle déjà observée par un test existant), la dernière course
     // Écrire les invariants ou Vérifier l'alignement finie, ou ✓ Rien à écrire.
-    const written = invariants.length > 0 || input.runs.find((r) => r.id === 'invariants' || r.id === 'align')?.state === 'done' || note?.nothingMark === 'ok';
+    const lastWrite = mine.filter((r) => r.id === 'invariants' || r.id === 'align').reduce<VibeRun | null>((a, r) => (!a || r.since > a.since ? r : a), null);
+    const written = invariants.length > 0 || lastWrite?.state === 'done' || note?.nothingMark === 'ok';
     done = {
       note: noteDone,
       forme: formeDone && !reopens,

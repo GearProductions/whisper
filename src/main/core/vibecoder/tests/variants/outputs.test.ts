@@ -403,6 +403,66 @@ describe('proofPasses : la porte de la preuve des modules', () => {
   });
 });
 
+describe('proofOf et proofPasses : la ligne retrouvée sous sa décision, la porte et les tests créés', () => {
+  const DECIDED = `${L1}\n  Décision : accepté non prouvé, décidé seul (Express+).`;
+  const proved = (l: string) => `## [prouvé] ${l}\n\nMutant.\n`;
+  const green = (...files: string[]) => `## [toi] ${L1}\n\nRaison.\n${files.join('\n')}\n`;
+
+  it('une décision écrite sous la ligne : la rubrique est retrouvée, la preuve ok', () => {
+    expect(proofOf(proved(L1), [DECIDED]).state).toBe('ok');
+    expect(proofPasses(proved(L1), [DECIDED], false)).toBe(true);
+    // et l'inverse : le titre de la rubrique porte la décision
+    expect(proofOf(proved(`${L1} Décision : x`), [L1]).state).toBe('ok');
+  });
+
+  it('Express+, [toi] « vert : » sur un test créé par la branche : passe', () => {
+    expect(proofPasses(green('vert : a/tests/invariants/x.test.ts'), [L1], true, ['a/tests/invariants/x.test.ts'])).toBe(true);
+  });
+
+  it('Express+, [toi] « vert : » sur un autre fichier, ou created absent : ne passe pas', () => {
+    expect(proofPasses(green('vert : a/tests/invariants/x.test.ts'), [L1], true, ['b/tests/invariants/y.test.ts'])).toBe(false);
+    expect(proofPasses(green('vert : a/tests/invariants/x.test.ts'), [L1], true)).toBe(false);
+  });
+
+  it('Express+, [toi] sans ligne « vert : » : passe, comme avant', () => {
+    expect(proofPasses(green(), [L1], true)).toBe(true);
+    expect(proofPasses(green(), [L1], true, [])).toBe(true);
+  });
+
+  it('hors Express+ : created ne change rien', () => {
+    const md = green('vert : a/tests/invariants/x.test.ts');
+    for (const created of [undefined, [], ['a/tests/invariants/x.test.ts']]) expect(proofPasses(md, [L1], false, created)).toBe(false);
+    expect(proofPasses(proved(L1), [L1], false, [])).toBe(true);
+  });
+
+  it('plusieurs lignes « vert : », un fichier d’avant parmi des créés : ne passe pas', () => {
+    const md = green('vert : a.test.ts', 'vert : b.test.ts');
+    expect(proofPasses(md, [L1], true, ['a.test.ts', 'b.test.ts'])).toBe(true);
+    expect(proofPasses(md, [L1], true, ['a.test.ts'])).toBe(false);
+  });
+
+  it('`green:` en anglais, le chemin entre accents graves', () => {
+    expect(proofPasses(green('green: `a.test.ts`'), [L1], true, ['a.test.ts'])).toBe(true);
+    expect(proofPasses(green('green: `a.test.ts`'), [L1], true, [])).toBe(false);
+    expect(proofPasses(green('vert : `a.test.ts`'), [L1], true, ['a.test.ts'])).toBe(true);
+  });
+
+  it('une rubrique [prouvé] qui cite « vert : » : created ne la regarde pas', () => {
+    expect(proofPasses(`## [prouvé] ${L1}\n\nMutant.\nvert : a.test.ts\n`, [L1], true, [])).toBe(true);
+  });
+
+  it('une rubrique [toi] d’une autre ligne que celles de la note : ignorée', () => {
+    const md = proved(L1) + `## [toi] Autre. → invariant\n\nR.\nvert : a.test.ts\n`;
+    expect(proofPasses(md, [L1], true, [])).toBe(true);
+  });
+
+  it('une rubrique [toi] sous la décision, le test d’avant la branche : ne passe pas', () => {
+    const md = green('vert : a.test.ts');
+    expect(proofPasses(md, [DECIDED], true, [])).toBe(false);
+    expect(proofPasses(md, [DECIDED], true, ['a.test.ts'])).toBe(true);
+  });
+});
+
 describe('returnTags : les points [toi] et [agent] d’un fichier de retour', () => {
   const NONE = { toi: 0, agent: 0 };
 

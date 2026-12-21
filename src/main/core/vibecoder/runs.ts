@@ -56,9 +56,8 @@ export type Run = {
 };
 
 // Les courses nées sur `branch`, dans leur ordre ; sans branche connue : gardées ; branch null : toutes.
-export function ofBranch<T extends { branch?: string | null }>(_runs: T[], _branch: string | null): T[] {
-  throw new Error('not implemented');
-}
+export const ofBranch = <T extends { branch?: string | null }>(runs: T[], branch: string | null): T[] =>
+  branch === null ? runs : runs.filter((r) => !r.branch || r.branch === branch);
 
 // Les états qui retiennent les autres : en cours, une autorisation attend, arrêtée pas encore tranchée.
 export const LOCKING: RunState[] = ['running', 'asking', 'stopped'];
@@ -138,6 +137,7 @@ export function runViews(runs: Run[], defs: Shown[]): VibeRun[] {
     return {
       id: r.id, label: def?.label ?? r.id, who: def?.who ?? 'agent', state: r.state, since: r.since, end: r.end,
       reply: r.reply, permission: null, ...(r.progress && { progress: r.progress }),
+      ...(r.branch && { branch: r.branch }),
     };
   });
 }

@@ -699,7 +699,7 @@ describe('l’avancement d’une course (note 0.13.0)', () => {
     expect(runsOf(agent).find((r) => r.id === 'forme')?.progress).toBeUndefined();
   });
 
-  it('une course modules finie sur une autre branche ne compte pas : quitter la branche l’oublie (followBranch)', async () => {
+  it('une course modules finie sur une autre branche reste à l’onglet Actions : quitter la branche ne l’oublie pas (followBranch ; le parcours l’ignore, ofBranch)', async () => {
     const { startRun, runsOf, followBranch } = await open();
     const { loadConfig, vibeActions } = await import('app/settings');
     const { agentList, vibeLang } = await import('core/config');
@@ -712,7 +712,7 @@ describe('l’avancement d’une course (note 0.13.0)', () => {
     await settle();
     expect(runsOf(agent).map((r) => [r.id, r.state])).toEqual([['modules', 'done']]);
     followBranch(out, 'feat/b', 'origin/main', agent.id);
-    expect(runsOf(agent)).toEqual([]);
+    expect(runsOf(agent).map((r) => [r.id, r.state])).toEqual([['modules', 'done']]);
   });
 
   it('modules : le processus meurt en cours de course, l’avancement atteint reste', async () => {
@@ -1984,5 +1984,103 @@ describe('les avis de fin gardés, le moteur en route', () => {
     request('une question')!.finish('réponse');
     await settle();
     expect(notices()).toHaveLength(1);
+  });
+});
+
+// Les courses suivent leur branche (note fix/0.16.0-parcours-entre-tickets) : Run.branch, celle du dernier relevé de l'agent à
+// son départ ; la base quittée pour la branche que Rédiger la note crée, ses courses la suivent ; une autre branche quittée,
+// rien n'est oublié (le parcours ne compte que celles de sa branche : ofBranch).
+describe('les courses suivent leur branche', () => {
+  const A = 'feat/0.9.0-essai';
+  let repoDir = '';
+  const branchOf = async () => (await runsNow()).map((r) => [r.id, r.branch ?? null]);
+  // Le dossier de l'agent sur `name` (créée si besoin), le relevé refait à neuf.
+  async function checkout(name: string) {
+    const { refreshVibe } = await import('app/controllers');
+    try { git(repoDir, 'checkout', '-q', name); } catch { git(repoDir, 'checkout', '-q', '-b', name); }
+    await refreshVibe({ now: true, fresh: true });
+    await settle();
+  }
+  async function start(id: string) {
+    const { startRun } = await import('app/controllers');
+    const { loadConfig, vibeActions } = await import('app/settings');
+    const { agentList, vibeLang } = await import('core/config');
+    const cfg = loadConfig();
+    const def = vibeActions(vibeLang(cfg)).find((d) => d.id === id)!;
+    expect(startRun(agentList(cfg)[0], def, { text: `/vibecoder:${id}`, images: [] }, cfg)).toEqual({ ok: true });
+    await settle();
+  }
+  beforeEach(() => { repoDir = path.join(fake.userData, 'projet'); });
+
+  it('une course retient la branche du dernier relevé de l’agent, une autre branche quittée ne l’oublie pas', async () => {
+    await open();
+    await start('modules');
+    expect(await branchOf()).toEqual([['modules', A]]);
+    await checkout('feat/b');
+    turn('/vibecoder:modules')!.finish('fait');   // passée sur B, finie ensuite
+    await settle();
+    expect(await branchOf()).toEqual([['modules', A]]);
+    const { ofBranch } = await import('core/vibecoder');
+    expect(ofBranch(await runsNow(), 'feat/b')).toEqual([]);
+  });
+
+  it('partie de la base, la note crée feat/x : la course compte sur feat/x', async () => {
+    await open();
+    await checkout('main');
+    await start('forme');
+    expect(await branchOf()).toEqual([['forme', 'main']]);
+    await checkout('feat/x');
+    expect(await branchOf()).toEqual([['forme', 'feat/x']]);
+  });
+
+  it('A quittée puis reprise : ses courses comptent de nouveau sur A', async () => {
+    await open();
+    await start('modules');
+    turn('/vibecoder:modules')!.finish('fait');   // finie sur A : forgetStepRuns l'oubliait en la quittant
+    await settle();
+    await checkout('feat/b');
+    await checkout(A);
+    const { ofBranch } = await import('core/vibecoder');
+    expect(ofBranch(await runsNow(), A).map((r) => [r.id, r.branch])).toEqual([['modules', A]]);
+  });
+
+  it('une course d’une autre branche reste à l’onglet Actions (runsOf, VibeView.runs)', async () => {
+    const { lastView } = await open();
+    await start('ponytail');
+    await checkout('feat/b');
+    expect((await runsNow()).map((r) => r.id)).toEqual(['ponytail']);
+    expect(lastView('a1')!.runs).toMatchObject([{ id: 'ponytail', branch: A }]);
+  });
+
+  it('la base quittée : seules les courses nées sur la base suivent, celles d’une autre branche gardent la leur', async () => {
+    await open();
+    await start('ponytail');          // née sur A
+    turn('/vibecoder:ponytail')!.finish('a');
+    await settle();
+    await checkout('main');
+    await start('ci');                // née sur la base
+    await checkout('feat/x');
+    expect((await branchOf()).sort()).toEqual([['ci', 'feat/x'], ['ponytail', A]]);
+  });
+
+  it('branche inconnue au départ (aucun relevé) : null, et la base quittée n’y touche pas', async () => {
+    const { startRun, rebranchRuns } = await import('app/controllers');
+    const { loadConfig, vibeActions } = await import('app/settings');
+    const { agentList, vibeLang } = await import('core/config');
+    const cfg = loadConfig();
+    const def = vibeActions(vibeLang(cfg)).find((d) => d.id === 'ci')!;
+    expect(startRun(agentList(cfg)[0], def, { text: '/vibecoder:ci', images: [] }, cfg)).toEqual({ ok: true });
+    rebranchRuns('a1', 'main', 'feat/x');
+    expect(await branchOf()).toEqual([['ci', null]]);
+  });
+
+  it('rebranchRuns ne touche que l’agent donné', async () => {
+    const { rebranchRuns } = await open();
+    await checkout('main');
+    await start('ci');
+    rebranchRuns('a2', 'main', 'feat/x');
+    expect(await branchOf()).toEqual([['ci', 'main']]);
+    rebranchRuns('a1', 'main', 'feat/x');
+    expect(await branchOf()).toEqual([['ci', 'feat/x']]);
   });
 });
