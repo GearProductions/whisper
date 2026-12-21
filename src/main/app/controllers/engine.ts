@@ -13,11 +13,19 @@
  *    inchangée, I-66), puis le relevé suivant lance commit-modules ;
  *  - wake : un message à la conversation de l'agent (sendToAgent ; refusé, elle travaille : retenté au relevé suivant,
  *    rien de retenu) — le gabarit de l'action vibe (le skill de décision, buildMessage comme startAction) suivi de
- *    wakeText (la situation, les avis gardés : peekNotices puis, l'envoi parti, takeNotices de controllers/runs) ; parti : sa clé retenue (memory.woke),
- *    pas deux réveils pour la même situation ;
+ *    wakeText (la situation, les avis gardés : peekNotices puis, l'envoi parti, takeNotices de controllers/runs) ; parti : sa clé retenue (memory.woke,
+ *    et ajoutée à memory.wakes : chaque réveil depuis le départ du moteur ; note 0.16.0-parcours-entre-tickets),
+ *    pas deux réveils pour la même situation, même quand deux situations alternent ;
  *  - un start ou un validate refusé autrement que « grisé » (ou une définition d'action introuvable) : le modèle est réveillé
-    une fois (why stuck, clé refused:<geste>), sinon le même geste serait retenté à chaque relevé sans rien dire ;
+    une fois (why stuck, clé refused:<geste>:<heure du refus>, retenue dans memory.wakes comme les autres), sinon le même geste serait retenté à chaque relevé sans rien dire ;
   - wait : rien.
+ *  Un refus est daté : memory.refused retient l'heure de chaque refus au moment où il arrive (pas recalculée à chaque relevé), et le
+ *  réveil la porte dans sa clé (refused:<geste>:<heure>) ; le geste est retenté à chaque relevé, et tant qu'il reste refusé c'est le
+ *  même refus (même heure, un seul réveil, pas un par tour) ; accepté, l'heure est oubliée, et un refus d'après est daté de nouveau
+ *  et réveille de nouveau.
+ *  Exception, la PR (action directe) : son refus est daté par le dernier commit de la branche, clé refused:pr:<commit>, sans
+ *  memory.refused ; le même refus sur le même commit réveille une fois et la PR n'est pas retentée ; un nouveau commit permet un
+ *  nouvel essai, et un nouveau refus réveille de nouveau.
  *  La mémoire, par agent, en mémoire (engineMemory de controllers/runs, oubliée avec l'agent) : posée quand le moteur passe en route (vibeOn, quel que soit le geste : Reprendre,
  *  la note validée, le passage en express à une pause), since à cet instant et resumed vrai ; resumed retombe une fois
  *  align parti ; green, docs et woke suivent les gestes joués ; oubliée quand le moteur n'est plus en route. Reprendre
@@ -29,7 +37,7 @@
 import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { actionPicks, agentLang, vibeLang, type Config } from 'core/config';
-import { buildMessage, DIRECT_ONLY, engineMove, wakeText, type EngineMemory, type EngineMove } from 'core/vibecoder';
+import { buildMessage, DIRECT_ONLY, directRefusalKey, engineMove, wakeText, woke, type EngineMemory, type EngineMove } from 'core/vibecoder';
 import { vibeActions, vibeOutDir } from 'app/settings';
 import { sendToAgent } from './agents';
 import { promptPrefix } from './processes';
@@ -47,6 +55,7 @@ function wakeUp(agent: AgentConfig, view: VibeView, cfg: Config, memory: EngineM
   takeNotices(agent.id);
   wakeSent(agent.id);
   memory.woke = move.key;
+  (memory.wakes ??= []).push(move.key);
   if (move.why === 'docs') memory.docs = true;
 }
 
@@ -61,24 +70,35 @@ export function engineStep(agent: AgentConfig, view: VibeView, cfg: Config): voi
   });
   // Un refus durable (autre que « grisé », retenté au relevé suivant) réveille le modèle, une fois : sinon le même geste serait
   // retenté à chaque relevé sans rien faire ni dire.
+  // Daté au moment où il arrive : l'heure tenue dans la mémoire (le même refus, relevé après relevé, garde la sienne).
   const refused = (about: string) => {
-    const key = `refused:${about}`;
-    if (memory.woke !== key) wakeUp(agent, view, cfg, memory, { kind: 'wake', why: 'stuck', key, about });
+    const at = ((memory.refused ??= {})[about] ??= Date.now());
+    const key = `refused:${about}:${at}`;
+    if (!woke(memory, key)) wakeUp(agent, view, cfg, memory, { kind: 'wake', why: 'stuck', key, about });
   };
-  if (move.kind === 'validate') { if (!validateVibe(agent, 'modules', 'ok').ok) refused('validate'); }
+  // Le geste tenté, retenté à chaque relevé : refusé, c'est le même refus tant qu'il ne passe pas (même heure, donc même clé : un seul
+  // réveil, pas un par tour) ; accepté, l'heure est oubliée, et un refus d'après est un nouveau refus.
+  const attempt = (about: string, isRefused: () => boolean) => {
+    if (isRefused()) refused(about); else delete memory.refused?.[about];
+  };
+  if (move.kind === 'validate') attempt('validate', () => !validateVibe(agent, 'modules', 'ok').ok);
   else if (move.kind === 'start') {
     const d = vibeActions(vibeLang(cfg)).find((a) => a.id === move.action);
     if (!d) return refused(move.action);
-    // Une action directe (la PR) : runDirect, jamais un modèle ; refusée (la base…) : le modèle réveillé une fois (memory.woke tient la
-    // clé), pas relancée au relevé suivant ; « grisée » ou une action directe en cours : retentée.
+    // Une action directe (la PR) : runDirect, jamais un modèle ; refusée (la base…) : le modèle réveillé une fois pour ce refus, daté par
+    // le dernier commit de la branche (refused:pr:<commit>) et non retentée tant que ce commit est le même ; un nouveau commit
+    // permet un nouvel essai, et un nouveau refus réveille de nouveau ; « grisée » ou en cours : retentée au relevé suivant.
     if (DIRECT_ONLY.includes(d.id)) {
-      if (memory.woke === `refused:${d.id}`) return;
+      const key = directRefusalKey(d.id, view);
+      if (woke(memory, key)) return;
       const r = runDirect(agent, d, {}, view, cfg);
-      if (!r.ok && r.reason !== 'disabled' && r.reason !== 'busy') refused(d.id);
+      if (r.ok || (r.reason !== 'disabled' && r.reason !== 'busy')) memory.prTried = view.commits.at(-1)?.hash;
+      if (!r.ok && r.reason !== 'disabled' && r.reason !== 'busy') wakeUp(agent, view, cfg, memory, { kind: 'wake', why: 'stuck', key, about: d.id });
       return;
     }
     const { sent, held } = autoStart(agent, d, {}, view, cfg, new Set());
     if (!sent.ok && !held) { if (sent.reason !== 'disabled') refused(move.action); return; }
+    delete memory.refused?.[move.action];
     if (move.action === 'ci') memory.ciHead = view.pr?.headOid;
     if (move.green) memory.green.push(...move.green);
     if (move.action === 'align') memory.resumed = false;

@@ -765,8 +765,11 @@ par l'🕘 Historique (F-67).
   s'arrête et ses demandes sont refusées jusqu'à sa validation par l'utilisateur,
   la Forme, les Invariants et les Modules faits le restent. Revalidée, tant que
   son changement n'est pas commité : « La note est validée : reprenez pour que le
-  système l'applique ». Le moteur arrêté hors d'une pause dit qu'il l'est et
-  de reprendre. Le parcours fini — la PR verte et chaque étape faite, la PR
+  système l'applique ». **Une action arrêtée passe avant toute autre phrase** (0.16.0) : quand
+  une course arrêtée attend *Garder* ou *Annuler* (`stopped`), la ligne le dit, renvoie à
+  l'onglet *Actions* et attend l'utilisateur, jamais « reprenez » (*Reprendre* est masqué
+  tant que la course attend), le moteur en route ou non, la note validée ou non. Le moteur
+  arrêté hors d'une pause dit qu'il l'est et de reprendre. Le parcours fini — la PR verte et chaque étape faite, la PR
   fusionnée, ou fermée — : la ligne seule, sans *Reprendre* (il n'y a rien à
   reprendre ; une étape pas faite, la CI en cours, en échec ou inconnue : le
   bouton reste). **Le correctif express** (0.16.0, `express-fix`, F-58) : une course en cours passe avant tout, « Demandez la note » compris, et la ligne la dit comme une course du moteur, son étape avec (« Le système travaille : Correctif express · Code ») ; sur une branche sans note qui a une PR (le correctif fini, le dossier resté sur sa branche), la ligne dit l'état de la PR et de sa CI, comme après le parcours, au lieu de « Demandez la note » ; verte, fusionnée ou fermée, il n'y a rien à reprendre. **Le repère *Express*** (créateur, 0.16.0) : à côté de la ligne d'état, bien visible, il montre le rythme et reste l'interrupteur (F-103). **Le journal du moteur** (créateur, 0.16.0) : sous la ligne d'état, replié, un clic le déplie ; il apparaît dès qu'une étape est faite. Il montre les étapes faites, chacune avec son résultat en une ligne (ses faits ; à la Revue : « 10 remarques, 9 appliquées, 1 écartée »), puis **les décisions que le système a prises seul**, par source : les rubriques `[agent]` encore ouvertes d'`align.md` et de `ci.md`, et les remarques `[agent]` de `ponytail.md` que `apply` n'a pas appliquées (seulement une fois `apply` passé) ; jamais un `[toi]`, qui reste une question pour l'utilisateur. Chaque décision a sa bulle 💬 qui la cite dans le champ de la conversation, par l'action `comment` : rien n'est envoyé (I-2). Il se calcule dans la page d'après le relevé et les comptes rendus déjà sur le disque, sans canal ni commande de plus ni rien de stocké, et survit à un redémarrage ; ce que le système a corrigé après un échec n'y est pas (ces comptes rendus ne gardent que leur dernier état : les commits de la branche le disent). **Le relecteur a la sienne** : ce que le système est en train de lire, ou ce qu'il attend de lui, d'après ce que le relevé sait déjà (la PR chargée ou non, les lectures en cours, la note jugée, les tests jugés, les cases du plan cochées, la revue publiée) — « choisissez la PR à relire », « passez sur la branche de la PR », « préparez la revue », « lisez la note, puis jugez-la », « n tests à juger », « essayez l'appli » (n cases du plan pas cochées), « publiez la revue », la revue publiée dite, aucune ligne sur un relevé en erreur —, avec à côté son seul bouton, *Préparer la revue* (F-101), à tous les arrêts, grisé avec sa raison en infobulle quand il n'y a rien à lancer, absent sans PR chargée ; ni *Express*, ni *Arrêter*, ni *Reprendre* ;
@@ -1628,7 +1631,11 @@ conversation ; note `0.9.0-actions-independantes.md`).
   course ; les corrections, les appels `SendMessage` ; Opus, un appel
   `Agent` avec `model: "opus"`. Gardé après la fin de la course. Un champ
   absent du flux : l'onglet en montre moins ; l'avancement ne décide jamais
-  de l'état d'une course et ne la bloque pas.
+  de l'état d'une course et ne la bloque pas. **La pastille** (0.16.0) : tant
+  qu'une course attend un geste de l'utilisateur, *arrêtée* (*Garder* ou *Annuler*) ou
+  qui demande une permission (`asking`), l'onglet porte une pastille, onglet ouvert ou
+  fermé, avec une infobulle qui le dit ; elle disparaît une fois le geste fait. Le compteur
+  reste celui des actions vivantes.
 - **Le signal** : une course qui finit ou échoue se
   signale sur le robot de son agent seulement si elle attend l'utilisateur :
   *en échec*, ou qui a écrit des questions (le repère, F-55, avec la
@@ -1949,7 +1956,12 @@ TypeScript.
 **F-100 Le parcours** (la branche du dossier de l'agent ; les étapes du guide,
 § 4.1 ; le même écran pour créer une feature et pour relire une PR, F-101).
 L'étape en cours est la première qui n'est pas faite (ci-dessous, pour le
-créateur ; le relecteur, F-101) :
+créateur ; le relecteur, F-101). **Seules les courses de la branche courante
+comptent** (0.16.0, note `0.16.0-parcours-entre-tickets`) : chaque course retient
+la branche où elle est née, et le parcours ignore celles d'une autre, finies avant
+ou après le changement de branche ; une course sans branche connue compte. Une
+course née sur la base suit la branche que *Rédiger la note* crée depuis elle. Les
+marques restent rangées par branche, une branche quittée puis reprise les retrouve :
 1. **Note** — faite : « Ce que ça fait » rédigée, aucune question ouverte
    (`questions.md` vide), la note validée (F-102). Le questionnaire suit
    `questions.md` seul, quel que soit le chemin des réponses (*Envoyer les
@@ -2126,7 +2138,9 @@ créateur ; le relecteur, F-101) :
    branche est créée, puis la note s'écrit. Sur une autre branche, la note
    ne propose jamais de nouvelle branche.
 2. **Forme** — faite : au moins un module dans la rubrique « Forme » (aucune
-   validation à la main : le système la valide, F-102), et la note sans changement pas commité depuis qu'un commit de la branche la
+   validation à la main : le système la valide, F-102), pas tant qu'une course
+   `forme` (*Poser la forme*) travaille (en cours ou demande d'autorisation), même si la
+   note a déjà des modules : les squelettes ne sont pas encore posés, et la note sans changement pas commité depuis qu'un commit de la branche la
    porte. Commitée puis modifiée (la note ou sa Forme, à la main ou par
    l'agent) : l'étape n'est plus faite (son en-tête ne dit plus « note modifiée
    depuis son commit » : « modifiée depuis la validation » ou « à revoir : la note
@@ -2311,7 +2325,7 @@ créateur ; le relecteur, F-101) :
    sur Modules malgré la validation. La liste des modules reste indicative : ce que l'écran
    montre de chacun (commencé, à générer, ses fichiers) et le module que *Générer les
    modules* prend en premier ne retiennent pas le parcours. La prochaine action de l'étape :
-   *Générer les modules* tant qu'aucune de ses courses n'est finie et qu'aucun module n'est
+   *Générer les modules* tant qu'aucune de ses courses (de la branche) n'est finie et qu'aucun module n'est
    commencé (l'appli relancée oublie ses courses), puis *Prouver les invariants* tant que
    la preuve ne passe pas, puis *Commiter les modules* (grisée tant que l'étape n'est pas
    validée) ; l'étape faite, la Revue suit et *Générer les modules* n'est plus relancée. Les faits de l'étape : le nombre de modules. Un module dont le squelette est déjà son contrat
@@ -2453,12 +2467,16 @@ créateur ; le relecteur, F-101) :
    chargement ni au démarrage ; sinon il est écarté et un autre est essayé. Sa
    sortie, `preuve.md` : une rubrique par ligne « → invariant », `## [prouvé]`
    (`## [proved]`) et son mutant, ou `## [toi]` et sa raison ; « Rien à
-   prouver. » sans ligne. La preuve a lieu à l'étape Modules, mais
+   prouver. » sans ligne. L'appli retrouve la rubrique d'une ligne par son texte jusqu'à
+   « → invariant » seulement : une décision écrite dessous, en sous-puce ou en simple
+   suite indentée, par un skill ou à la main, ne la cache pas. La preuve a lieu à l'étape Modules, mais
    son résultat ne s'affiche qu'à l'étape Invariants, sous chaque ligne « → invariant »
    (*prouvée*, *non prouvée*), jamais à l'étape Modules (0.16.0). L'étape Modules n'est pas faite
    sans preuve qui passe : une preuve absente, en échec, ou avec une rubrique
    `[toi]` la laisse pas faite, en express aussi, et sauf en Express+ où une rubrique `[toi]`
-   passe, jamais une rubrique absente ni une étiquette inconnue (I-66) ; une preuve passée le
+   passe, jamais une rubrique absente ni une étiquette inconnue, ni une rubrique `[toi]`
+   qui demande de toucher un test protégé (I-66 ; reconnue à sa ligne « vert : <fichier> »
+   quand ce fichier existait à la base de la branche, pas un test que le ticket crée) ; une preuve passée le
    reste quand le code change ensuite (une correction après l'essai à
    l'écran), seule une nouvelle course la remplace.
    - *Droits* : une action en lecture, le contrôle des fichiers de l'appli lui
@@ -3119,7 +3137,17 @@ reprend. **L'appli enchaîne elle-même** (0.16.0, note
 l'étape en cours, la pause, la preuve, les fichiers de retour par `outputs`) et rend
 un geste que `controllers/engine` joue : attendre, lancer l'action suivante comme un
 clic (le modèle et l'effort de toujours), valider les modules quand la preuve passe
-(I-66), ou réveiller le modèle, une fois par situation. À une pause que le rythme ne
+(I-66), ou réveiller le modèle, **une fois par situation** : le moteur retient la clé de
+chaque réveil fait depuis son départ (`EngineMemory.wakes`), pas seulement le dernier, et
+une situation déjà réveillée attend tant que rien n'a changé (un fichier de retour
+réécrit change la clé). Deux situations ouvertes ensemble (les points `[agent]` de
+`checks.json` et de `ponytail.md`) ne se relancent donc plus l'une l'autre ; le moteur
+reparti, tout est réveillé de nouveau. Le rappel unique de la documentation, avant la PR, est une
+autre situation. Un refus est daté dans la clé de son réveil : un refus de valider
+une étape par l'heure où il arrive (le même refus retenté garde la sienne, un geste
+accepté l'oublie), une étape bloquée par la fin de sa dernière course, un refus
+d'ouvrir la PR par le dernier commit de la branche ; la PR n'est retentée qu'après
+un nouveau commit, jamais à chaque relevé sur le même. À une pause que le rythme ne
 tient pas, l'action d'après : `commit-prepare` après les invariants, `checks` après
 les modules. **Panneau caché, écran verrouillé, agent affiché ou non** (0.16.0, note
 `0.16.0-moteur-panneau-cache`) : le moteur en route joue de même, pour chaque agent dont il
@@ -3279,11 +3307,23 @@ diffèrent que par leurs pauses, le troisième est l'express plus un envoi :
   actions ne connaissent pas le rythme, ils posent leurs questions comme avant. La
   note que ces réponses changent perd son ✓, est revérifiée et revalidée seule
   (plus haut). **Même les invariants** : un invariant non prouvé, un test protégé
-  d'avant la branche resté vert, l'IA les tranche elle-même, sa décision écrite dans
+  d'avant la branche resté vert (sauf si la preuve demande de le toucher, ci-dessous), l'IA les tranche elle-même, sa décision écrite dans
   la note sous la ligne « → invariant » (jamais dans son texte : sa rubrique de
   preuve ne la retrouverait plus) et marquée « décidé seul par l'agent (Express+) » ;
   la validation des modules admet alors une rubrique `[toi]` (I-66 changée en
-  Express+). La note, avec ce que l'IA a décidé seule, reste à relire par les
+  Express+). **Jamais seul sur un fichier protégé** (0.16.0, note
+  `0.16.0-parcours-entre-tickets`) : une question qui touche un test protégé
+  (`tests/invariants/`), `src/preload/` ou `src/shared/bridge/channels.ts` reste à
+  l'utilisateur en Express+, **ni avant ni après la validation de la note** : l'appli
+  n'envoie jamais seule la réponse d'une telle question, recommandée ou non
+  (`selfAnswers`, `shared/self-answers`, la seule porte des réponses seules), qu'elle
+  reconnaît à ses chemins cités dans le titre, le contexte ou une réponse, ou à un
+  texte qui parle de test protégé, en français ou en anglais ; les autres questions du
+  même questionnaire partent. Les skills `note`, `vibe` et `conception` ne marquent de
+  même jamais de réponse recommandée sur elle (la première garde ; la
+  reconnaissance du texte par l'appli est la seconde). Une preuve bloquée (une rubrique `[toi]` de `preuve.md` qui demande de
+  toucher un test protégé) n'est jamais admise seule non plus : l'étape Modules ne
+  passe pas et la décision revient à l'utilisateur (I-66). La note, avec ce que l'IA a décidé seule, reste à relire par les
   développeurs en review ; les règles fixes de l'appli ne changent pas (jamais
   fusionner, publier, ni pousser en force). **Express+ est juste un mode rapide** : le
   modèle et l'effort de chaque action sont ceux des autres rythmes (son skill, le
@@ -4143,7 +4183,12 @@ leur état de départ, la preuve comparée au dossier de travail et à l'index) 
 `src/main/core/vibecoder/tests/invariants/proof.test.ts` (le parcours : une ligne non prouvée
 laisse l'étape Modules pas faite, express compris) et
 `src/main/app/controllers/tests/invariants/proof-gate.test.ts` (la CLI : `step.validate`
-refuse les modules sans preuve qui passe, en express aussi) ; I-67 :
+refuse les modules sans preuve qui passe, en express aussi), puis
+`proof-protected.test.ts` (même dossier `core/vibecoder`) et
+`proof-gate-protected.test.ts` (même dossier `controllers`) : en Express+, une preuve bloquée sur
+un test protégé ne passe pas ; F-103, les réponses seules d'Express+ :
+`self-answers-protected.test.ts` (les deux dossiers : jamais de réponse seule sur un fichier
+protégé) et un réveil par situation, `engine-wakes.test.ts` (les deux dossiers) ; I-67 :
 `src/main/core/vibecoder/tests/invariants/note-by-user.test.ts` (les fonctions pures) et
 `src/main/app/controllers/tests/invariants/note-by-user.test.ts` (le vrai principal, express
 compris) ; I-46 :
@@ -4583,7 +4628,9 @@ sont retirés en 0.14.0.)*
   tranche elle-même l'invariant non prouvé, sa décision écrite dans la note, et la
   validation des modules admet une rubrique `[toi]` (la ligne reste non prouvée dans
   le relevé), jamais une rubrique absente, une étiquette inconnue ni l'absence de
-  `preuve.md` ; au rythme par défaut et en express, rien ne change.
+  `preuve.md`, et jamais une rubrique `[toi]` qui demande de toucher un test protégé
+  (sa ligne « vert : <fichier> » nomme un fichier d'avant la branche) : l'étape Modules
+  ne passe pas, la décision revient à l'utilisateur ; au rythme par défaut et en express, rien ne change.
 - **I-67** (0.16.0) La note n'est **validée que par l'utilisateur** hors d'Express+,
   et sa conception n'est jamais changée par le système, quel que soit le rythme :
   ni le relevé, ni les validations du système, ni la fin d'une vérification, ni

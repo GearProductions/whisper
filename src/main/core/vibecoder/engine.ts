@@ -4,7 +4,7 @@
  *  - wait : le moteur pas en route (mode halted ou off), la pause du relevé tenue (holdsPause de vibe-mode : rythme,
  *    pause relâchée), la conversation qui travaille (busy), une course en cours (view.runs : running, asking) ou en
  *    file (view.queued) — checks et la ponytail review : la suite attend la fin des deux —, la dernière course
- *    arrêtée (ni relancée ni réveil), ou un réveil déjà fait pour cette situation (memory.woke : sa clé) ;
+ *    arrêtée (ni relancée ni réveil), ou un réveil déjà fait pour cette situation (sa clé : memory.woke ou memory.wakes) ;
  *  - start : la prochaine action de l'étape en cours (l'action primary du relevé), comme un clic, sans argument (ni
  *    texte, ni modèle, ni effort : ceux de l'action ; green : l'align d'un test resté vert porte les lignes qu'il reprend) — forme, invariants, read-invariants, commit-prepare, commit,
  *    modules, prove, commit-modules, checks, fixups, pr, ci ; à une pause que le rythme ne tient pas (express, ou celle
@@ -29,11 +29,19 @@
  *    (returnTags : align.md, preuve.md hors des deux exceptions, ponytail.md, review.md, checks.json, ci.md — ci.md
  *    seulement tant que gh dit la CI rouge) ; la dernière course en échec, ou dont la réponse commence par « Appels
  *    refusés » (« Calls denied ») ; la PR directe (pr) refusée ou en échec depuis le départ du moteur (son dernier
- *    résultat au relevé, view.actions : failed, about porte sa ligne ; pas relancée) ; des remarques [agent] de
+ *    résultat au relevé, view.actions : failed, about porte sa ligne ; clé refused:pr:<dernier commit de la branche> : pas relancée
+ *    tant que le commit est le même, un nouveau commit après un refus réveillé : start pr) ; des remarques [agent] de
  *    ponytail.md à trancher, une vérification rouge [agent], une CI rouge [agent] ; une ligne « Failure
  *    outside the ticket » dans la réponse de modules ; l'action à lancer est celle qui vient de finir sans faire
  *    avancer le parcours (stuck : pas relancée) ; la revue faite, avant pr, la documentation (docs, une fois :
  *    memory.docs) ; la CI au vert d'après gh (final, une fois, sans course).
+ *  Une étape bloquée est datée par la fin de la dernière course finie depuis le départ du moteur (stuck:<étape>:<fin>) : un
+ *  nouveau blocage, après une autre course, réveille de nouveau, le même une seule fois.
+ *  Une fois par situation (note 0.16.0-parcours-entre-tickets) : memory.wakes retient la clé de chaque réveil fait depuis
+ *  le départ du moteur (memory.woke : la dernière, comme avant) ; un réveil dont la clé y est déjà : wait. Deux situations
+ *  ouvertes ensemble réveillent chacune le modèle une fois, puis le moteur attend. La preuve : proofPasses reçoit les tests
+ *  d'invariants que la branche crée (base null) ; une ligne de la note et une ligne de stayedGreen se comparent par
+ *  invariantLine de note (jusqu'à « → invariant »).
  *  Une course finie avant memory.since (le départ du moteur) ne compte pas. align.md « Aligné. » ou sans [toi] : la
  *  suite, sans course de plus.
  *  wakeText(move, lang: VibeLang, notices: string[]): string — la situation jointe au gabarit du skill vibe (le skill de
@@ -47,7 +55,7 @@ import type { VibeLang, VibePause, VibeRun, VibeView } from 'shared/bridge';
 import { MARK } from 'shared/self-answers';
 import { readCount } from 'shared/test-cases';
 import { holdsPause, type VibeMode } from './vibe-mode';
-import { ciState, proofOf, proofPasses, returnTags, stayedGreen } from './outputs';
+import { ciState, norm, proofOf, proofPasses, returnTags, stayedGreen } from './outputs';
 import { LOCKING } from './runs';
 import { REASON } from './wake';
 
@@ -67,7 +75,10 @@ export type EngineMemory = {
   green: string[];          // les lignes « → invariant » déjà reprises une fois après un test resté vert
   docs: boolean;            // le réveil de la documentation déjà fait
   woke: string | null;      // la clé du dernier réveil
-  ciHead?: string;          // le commit de tête jugé par gh (view.pr.headOid) quand ci a été lancé la dernière fois
+  wakes?: string[];         // les clés de chaque réveil fait depuis le départ du moteur ; absent : aucun
+  refused?: Record<string, number>;   // l'heure du refus en cours de chaque geste (start, validate), prise quand il arrive : le nom du réveil ; absent : aucun refus
+  prTried?: string;         // le dernier commit de la branche quand la PR a été lancée la dernière fois ; absent : jamais
+  ciHead?: string;         // le commit de tête jugé par gh (view.pr.headOid) quand ci a été lancé la dernière fois
 };
 
 export type EngineInput = {
@@ -83,9 +94,12 @@ export type EngineInput = {
 const WAIT: EngineMove = { kind: 'wait' };
 const DENIED = /^\s*(?:Appels refusés|Calls denied)/;
 const OUTSIDE = /Failure outside the ticket|Échec hors du ticket/i;
-const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
 // La décision prise seule en Express+, telle que la note la marque (une seule marque : celle des réponses envoyées seules).
 const DECISION = Object.values(MARK).map((m) => m.trim());
+// Le réveil de cette clé est déjà parti : le dernier (memory.woke), ou l'un de ceux faits depuis le départ du moteur (memory.wakes).
+export const woke = (memory: EngineMemory, key: string) => memory.woke === key || !!memory.wakes?.includes(key);
+// La clé du refus d'une action directe (la PR) : datée par le dernier commit de la branche.
+export const directRefusalKey = (action: string, view: VibeView) => `refused:${action}:${view.commits.at(-1)?.hash ?? ''}`;
 
 export function engineMove(o: EngineInput): EngineMove {
   const { view, memory } = o;
@@ -95,7 +109,8 @@ export function engineMove(o: EngineInput): EngineMove {
   if (o.busy || view.queued?.length || view.questions.length || runs.some((r) => LOCKING.includes(r.state))) return WAIT;
 
   const start = (action: string, green?: string[]): EngineMove => ({ kind: 'start', action, ...(green && { green }) });
-  const wake = (why: EngineWake, key: string, about: string): EngineMove => (memory.woke === key ? WAIT : { kind: 'wake', why, key, about });
+  // Un réveil dont la clé est celle du dernier (woke) ou de l'un de ceux faits depuis le départ du moteur (wakes) : déjà fait.
+  const wake = (why: EngineWake, key: string, about: string): EngineMove => (woke(memory, key) ? WAIT : { kind: 'wake', why, key, about });
   // Un ci.md écrit avant le départ de la dernière course ci n'est pas le sien (elle a fini sans le réécrire) : absent.
   const lastCi = runs.filter((r) => r.id === 'ci').sort((a, b) => b.since - a.since)[0];
   const out = (name: string) => {
@@ -112,7 +127,7 @@ export function engineMove(o: EngineInput): EngineMove {
     // Appels refusés : le modèle juge une fois ; son tour fini sans question (travail complet), le parcours reprend. Incomplet :
     // il pose une question bloquante (questions.md), qui retient le moteur.
     const denied = `denied:${last.id}:${last.since}`;
-    if (DENIED.test(last.reply) && memory.woke !== denied) return wake('denied', denied, last.id);
+    if (DENIED.test(last.reply) && !woke(memory, denied)) return wake('denied', denied, last.id);
     if (last.id === 'modules' && OUTSIDE.test(last.reply)) return wake('outside', `outside:${last.since}`, 'modules');
   }
 
@@ -145,7 +160,7 @@ export function engineMove(o: EngineInput): EngineMove {
   const remarks = relevant['ponytail.md'] && points('ponytail.md');
   if (remarks && remarks.agent) {
     const key = `settle:ponytail.md:${remarks.time}`;
-    if (memory.woke !== key && !memory.docs) return wake('settle', key, 'ponytail.md');
+    if (!woke(memory, key) && !memory.docs) return wake('settle', key, 'ponytail.md');
   }
   const red = relevant['checks.json'] && points('checks.json');
   if (red && red.agent) return wake('settle', `settle:checks.json:${red.time}`, 'checks.json');
@@ -167,12 +182,12 @@ export function engineMove(o: EngineInput): EngineMove {
       }
     });
     const md = out('preuve.md')?.text ?? null;
-    if (proofPasses(md, lines, false)) return { kind: 'validate' };
+    const created = view.invariants.filter((f) => f.base === null).map((f) => f.path);
+    if (proofPasses(md, lines, false, created)) return { kind: 'validate' };
     const proof = md === null ? null : proofOf(md, lines);
     if (proof && proof.state === 'blocked') {
       const open = proof.lines.filter((l) => !l.proved && !(o.expressPlus && decidedLines.has(l.line))).map((l) => l.line);
-      if (o.expressPlus && proofPasses(md, lines, true) && !open.length) return { kind: 'validate' };
-      const created = view.invariants.filter((f) => f.base === null).map((f) => f.path);
+      if (o.expressPlus && proofPasses(md, lines, true, created) && !open.length) return { kind: 'validate' };
       const green = stayedGreen(md!, created).map(norm);
       const had = (l: string) => memory.green.some((g) => norm(g) === norm(l));
       if (open.length && open.every((l) => green.includes(norm(l)) && !had(l))) return start('align', open);
@@ -204,11 +219,18 @@ export function engineMove(o: EngineInput): EngineMove {
   let action = next ?? null;
   if (action === 'vibe') action = view.pause === 'invariants' ? (out('commit.md') ? 'commit' : 'commit-prepare') : 'checks';
   if (action === 'note' || action === 'answers') return WAIT;   // la note est à l'utilisateur
-  if (!action) return current === null ? WAIT : wake('stuck', `stuck:${current}`, current);
-  if (last?.id === action) return wake('stuck', `stuck:${action}:${last.since}`, action);
-  // La PR directe refusée ou en échec depuis le départ du moteur : le modèle juge une fois, elle n'est pas relancée.
+  if (!action) return current === null ? WAIT : wake('stuck', `stuck:${current}:${last?.end ?? memory.since}`, current);
+  if (last?.id === action) return wake('stuck', `stuck:${action}:${last.end}`, action);
+  // La PR directe refusée ou en échec depuis le départ du moteur : datée par le dernier commit de la branche (refused:pr:<commit>,
+  // la clé du contrôleur), le modèle juge une fois et elle n'est pas relancée sur ce commit ; un autre commit depuis un refus
+  // réveillé : un nouvel essai.
   const direct = view.actions.find((a) => a.id === 'pr')?.direct?.last;
-  if (action === 'pr' && direct && !direct.ok && direct.time >= memory.since) return wake('failed', `failed:pr:${direct.time}`, direct.line);
+  if (action === 'pr' && direct && !direct.ok && direct.time >= memory.since) {
+    const key = directRefusalKey('pr', view);
+    // un nouvel essai seulement si le commit a changé depuis le dernier essai (un échec asynchrone du même essai : réveillé, pas relancé)
+    if (!woke(memory, key) && memory.prTried !== view.commits.at(-1)?.hash && memory.wakes?.some((k) => k.startsWith('refused:pr:'))) return start('pr');
+    return wake('failed', key, direct.line);
+  }
   if (action === 'pr' && !memory.docs) return wake('docs', 'docs', 'pr');
   return start(action);
 }

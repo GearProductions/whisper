@@ -14,6 +14,7 @@ export type StatusPhrases = {
     working: string; run: (what: string) => string; step: Record<VibeStepId, string>;
     pause: { invariants: string; modules: string }; relook: string; toReview: (n: number) => string;
     ciRunning: string; ciFailed: string; ciUnknown: string; green: string; merged: string; closed: string; stopped: string;
+    held: string;   // une action arrêtée attend Garder ou Annuler (note 0.16.0-parcours-entre-tickets)
   };
   review: {
     choosePr: string; switchBranch: string; reading: (what: string) => string; prepare: string; judgeNote: string;
@@ -58,6 +59,7 @@ const fr: StatusPhrases = {
     merged: 'La PR est fusionnée',
     closed: 'La PR est fermée, sans avoir été fusionnée',
     stopped: 'Le système est arrêté : reprenez',
+    held: 'Une action arrêtée attend : Garder ou Annuler, dans l’onglet Actions',
   },
   review: {
     choosePr: 'Choisissez la PR à relire, dans la vue des branches',
@@ -110,6 +112,7 @@ const en: StatusPhrases = {
     merged: 'The PR is merged',
     closed: 'The PR is closed, not merged',
     stopped: 'The system is stopped: resume',
+    held: 'A stopped action is waiting: Keep or Undo, in the Actions tab',
   },
   review: {
     choosePr: 'Pick the PR to review, in the branch view',

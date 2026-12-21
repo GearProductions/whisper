@@ -233,6 +233,22 @@ describe('lancer la prochaine action, sans argument', () => {
     expect(stuck).toMatchObject({ kind: 'wake', why: 'stuck', about: 'prove' });
   });
 
+  it('étape bloquée : la fin de la course dans la clé ; la même fin, un réveil ; une autre fin, un nouveau réveil', () => {
+    const first = move({ runs: [run('prove', 'done')], patch: primary('prove') }) as { key: string };
+    expect(first.key).toBe(`stuck:prove:${AT}`);
+    expect(move({ runs: [run('prove', 'done')], patch: primary('prove'), memory: { woke: first.key, wakes: [first.key] } })).toEqual({ kind: 'wait' });
+    const again = move({ runs: [run('prove', 'done', 'Fait.', AT + 1_000)], patch: primary('prove'), memory: { woke: first.key, wakes: [first.key] } });
+    expect(again).toMatchObject({ kind: 'wake', why: 'stuck', about: 'prove', key: `stuck:prove:${AT + 1_000}` });
+  });
+
+  it('étape en cours sans action : la fin de la dernière course finie dans la clé, un nouveau blocage réveille de nouveau', () => {
+    const first = move({ runs: [run('prove', 'done')], patch: primary(null) }) as { key: string };
+    expect(first.key).toMatch(new RegExp(`^stuck:[a-z-]+:${AT}$`));
+    expect(move({ runs: [run('prove', 'done')], patch: primary(null), memory: { wakes: [first.key] } })).toEqual({ kind: 'wait' });
+    expect(move({ runs: [run('prove', 'done', 'Fait.', AT + 1_000)], patch: primary(null), memory: { wakes: [first.key] } }))
+      .toMatchObject({ kind: 'wake', why: 'stuck' });
+  });
+
   it('note et answers : la main de l’utilisateur, attendre', () => {
     expect(move({ patch: primary('answers') })).toEqual({ kind: 'wait' });
     expect(move({ patch: primary('note') })).toEqual({ kind: 'wait' });
@@ -333,7 +349,52 @@ describe('les fichiers de retour', () => {
   });
 });
 
+// Un réveil par situation, le moteur en route : memory.wakes retient la clé de chaque réveil depuis son départ (note 0.16.0-parcours-entre-tickets).
+describe('un réveil par situation : memory.wakes', () => {
+  const align = { read: true, outputs: { 'align.md': '## [toi] a\n' }, runs: [run('align', 'done')] };
+  const both = revue({ 'ponytail.md': '- src/hello.ts:L3 [agent] — dead: x — y\n', 'checks.json': CHECKS_AGENT }, { memory: { docs: false } });
+  const key = (m: EngineMove) => (m as { key: string }).key;
+
+  it('un fichier de retour réécrit (nouvelle clé) : réveillé de nouveau, même avec l’ancienne clé dans wakes', () => {
+    const first = key(move(align));
+    expect(move({ ...align, memory: { woke: 'autre', wakes: [first] } })).toEqual({ kind: 'wait' });
+    expect(move({ ...align, time: AT + 1, memory: { woke: 'autre', wakes: [first] } })).toMatchObject({ kind: 'wake', why: 'question', about: 'align.md' });
+  });
+
+  it('moteur reparti (wakes absent) : la même situation réveille', () => {
+    const first = key(move(align));
+    expect(move({ ...align, memory: { woke: null } })).toMatchObject({ kind: 'wake', key: first });
+    expect(move({ ...align, memory: { woke: null, wakes: [] } })).toMatchObject({ kind: 'wake', key: first });
+  });
+
+  it('deux situations ouvertes : chacune réveille une fois, puis le moteur attend, quel que soit le dernier réveil', () => {
+    const first = key(move(both));
+    const second = key(move({ ...both, memory: { docs: false, woke: first, wakes: [first] } }));
+    expect(second).toBeDefined();
+    expect(second).not.toEqual(first);
+    // alternées : la première situation, après la seconde, n'est pas réveillée de nouveau
+    expect(move({ ...both, memory: { docs: false, woke: second, wakes: [first, second] } })).toEqual({ kind: 'wait' });
+    expect(move({ ...both, memory: { docs: false, woke: first, wakes: [first, second] } })).toEqual({ kind: 'wait' });
+  });
+
+  it('des appels refusés jugés, puis une autre situation : les appels refusés ne réveillent pas de nouveau', () => {
+    const denied = `denied:checks:${AT - 5_000}`;
+    const scene = { ...both, runs: [run('checks', 'done', 'Appels refusés : Bash(rm).'), run('ponytail', 'done')] };
+    expect(move({ ...scene, memory: { docs: false, woke: 'autre', wakes: [denied] } })).not.toMatchObject({ key: denied });
+    expect(move({ ...scene, memory: { docs: false, woke: 'autre' } })).toMatchObject({ kind: 'wake', why: 'denied', key: denied });
+  });
+});
+
 describe('la preuve : valider les modules, le test resté vert', () => {
+  it('un test resté vert, une décision écrite sous sa ligne : align repris (la ligne se compare coupée après « → invariant »)', () => {
+    const green = { note: NOTE_DECIDED, outputs: { 'preuve.md': GREEN }, runs: [run('prove', 'done')] };
+    const decided = lineOf(NOTE_DECIDED);
+    expect(move(green)).toEqual({ kind: 'start', action: 'align', green: [decided] });
+    // en route, la ligne déjà reprise : pas de seconde reprise, ni réveil entre align et read-invariants
+    expect(move({ ...green, runs: [run('align', 'done')], memory: { green: [decided] } })).toEqual(start('read-invariants'));
+    expect(move({ ...green, runs: [run('prove', 'done')], read: true, memory: { green: [decided] } })).toMatchObject({ kind: 'wake', why: 'question', about: 'preuve.md' });
+  });
+
   const proved = { rhythm: 'express' as const, outputs: { 'preuve.md': PROVED }, runs: [run('prove', 'done')] };
 
   it('preuve passée, modules pas validés : valider ; validés : commit-modules', () => {
@@ -549,9 +610,20 @@ describe('la PR directe refusée ou en échec depuis le départ du moteur', () =
     expect(move({ ...scene, memory: { docs: true, woke: (woke as { key: string }).key } })).toEqual({ kind: 'wait' });
   });
 
-  it('un autre échec (une autre heure) : un autre réveil', () => {
+  // Le refus est daté par le dernier commit de la branche (refused:pr:<commit>), pas par l'heure.
+  it('le même refus sur le même commit, à une autre heure : un seul réveil, pas de nouvel essai', () => {
     const first = move(noPr(failed('Push refusé', AT))) as { key: string };
-    expect(move({ ...noPr(failed('Push refusé', AT + 1)), memory: { docs: true, woke: first.key } })).toMatchObject({ kind: 'wake', why: 'failed' });
+    expect(first.key).toMatch(/^refused:pr:[0-9a-f]{40}$/);
+    expect(move({ ...noPr(failed('Push refusé', AT + 1)), memory: { docs: true, woke: first.key, wakes: [first.key] } })).toEqual({ kind: 'wait' });
+  });
+
+  it('un nouveau commit après le refus réveillé : un nouvel essai (le nouveau refus réveille de nouveau : controllers/engine.test.ts)', () => {
+    const first = move(noPr(failed('Push refusé', AT))) as { key: string };
+    const commit = (v: VibeView): VibeView => ({ ...v, commits: [...v.commits, { hash: 'e'.repeat(40), subject: 'correction', fixup: false, files: [] }] });
+    const memory = { docs: true, woke: first.key, wakes: [first.key] };
+
+    // le commit de plus : un nouvel essai part (la PR n'a pas encore rendu de nouveau résultat)
+    expect(move({ ...noPr(compose(failed('Push refusé', AT), commit)), memory })).toEqual(start('pr'));
   });
 
   it('un échec d’avant le départ du moteur, ou un résultat réussi : la PR est lancée', () => {

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { branchNoteKey, findNote, locateNote, noteDesign, noteKey, parseNote } from 'core/vibecoder';
+import { branchNoteKey, findNote, invariantLine, locateNote, noteDesign, noteKey, parseNote } from 'core/vibecoder';
 
 // Une vraie note du dépôt (0.7.0) : sa Forme est un bloc de code « chemin  contrat ».
 const ROOT = path.resolve(__dirname, '../../../../../..');
@@ -445,5 +445,37 @@ describe('branchNoteKey : la clé de la note pour le relevé', () => {
     expect(locateNote(changed, ['docs/tickets/fix/teams-admins.md'], branchNoteKey('fix/teams'), 'fix/teams')).toBeNull();
     expect(findNote(changed, branchNoteKey('fix/teams'), 'fix/teams')).toBeNull();
     expect(findNote([...changed, 'docs/tickets/chore/teams.md'], branchNoteKey('fix/teams'), 'fix/teams')).toBe('docs/tickets/chore/teams.md');
+  });
+});
+
+describe('invariantLine : la ligne d\'une règle, sans ce qui suit « → invariant »', () => {
+  const rule = 'Perdre la preuve d\'une ligne. → invariant';
+
+  it('une décision collée après « → invariant » est retirée', () => {
+    expect(invariantLine(`${rule} Décision : on garde le test X.`)).toBe(rule);
+  });
+
+  it('« → invariant » seul en fin de ligne : la ligne entière', () => {
+    expect(invariantLine(rule)).toBe(rule);
+  });
+
+  it('« → variant suffit » : la ligne telle quelle', () => {
+    const line = 'Perdre une ligne. → variant suffit Décision : rien.';
+    expect(invariantLine(line)).toBe(line);
+  });
+
+  it('la flèche ASCII « -> invariant » est coupée de même', () => {
+    expect(invariantLine('Perdre une ligne. -> invariant Décision : X.')).toBe('Perdre une ligne. -> invariant');
+  });
+
+  it('sans marque : telle quelle ; un pluriel « invariants » garde son mot entier', () => {
+    expect(invariantLine('Une règle sans marque.')).toBe('Une règle sans marque.');
+    expect(invariantLine('Règle. → invariants Décision : X.')).toBe('Règle. → invariants');
+  });
+
+  it('parseNote garde la décision collée à la ligne : invariantLine la retire', () => {
+    const { mustNot } = parseNote('# T\n\n## Ce que ça ne doit pas faire\n\n- Règle. → invariant\n  Décision : X.\n');
+    expect(mustNot[0].text).toBe('Règle. → invariant Décision : X.');
+    expect(invariantLine(mustNot[0].text)).toBe('Règle. → invariant');
   });
 });

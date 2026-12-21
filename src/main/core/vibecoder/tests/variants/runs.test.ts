@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockedBy, codeLock, lockCode, REQUEST_ARGS, denialLine, unreadLine, endNotice, readNotices, ownRun, remainingModules, runKey, runModule, runPhase, runTasks, runViews, type ActionDef, type Run } from 'core/vibecoder';
+import { blockedBy, codeLock, ofBranch, lockCode, REQUEST_ARGS, denialLine, unreadLine, endNotice, readNotices, ownRun, remainingModules, runKey, runModule, runPhase, runTasks, runViews, type ActionDef, type Run } from 'core/vibecoder';
 
 const A = (id: string, step: ActionDef['step'], reads = false, kind: ActionDef['kind'] = 'send'): ActionDef =>
   ({ id, flow: 'create', step, kind, needs: 'none', label: `L-${id}`, hint: '', text: `/vibecoder:${id}`, reads });
@@ -93,6 +93,28 @@ describe('runViews : progress', () => {
     const progress = { wave: 2, done: 3, total: 5, fixes: 1, opus: false };
     const v = runViews([run('forme', { progress, since: 2 }), run('ponytail', { since: 1 })], DEFS);
     expect([v[0].progress, 'progress' in v[1]]).toEqual([progress, false]);
+  });
+});
+
+describe('ofBranch : les courses d\'une branche', () => {
+  const mixed = [run('forme', { branch: 'a' }), run('ponytail', { branch: 'b' }), run('checks', { branch: 'a' }), run('vibe')];
+  const ids = (rs: Run[]) => rs.map((r) => r.id);
+
+  it('deux branches mêlées : seules celles de la branche demandée', () => {
+    expect(ids(ofBranch(mixed.slice(0, 3), 'a'))).toEqual(['forme', 'checks']);
+  });
+
+  it('une course sans branche (absente ou null) : gardée', () => {
+    expect(ids(ofBranch([run('forme', { branch: 'b' }), run('vibe'), run('checks', { branch: null })], 'a'))).toEqual(['vibe', 'checks']);
+  });
+
+  it('branche null : toutes, dans leur ordre', () => {
+    expect(ids(ofBranch(mixed, null))).toEqual(['forme', 'ponytail', 'checks', 'vibe']);
+  });
+
+  it('runViews : la branche recopiée, absente si inconnue', () => {
+    const v = runViews([run('forme', { branch: 'a', since: 2 }), run('ponytail', { since: 1 }), run('checks', { branch: null, since: 0 })], DEFS);
+    expect([v[0].branch, 'branch' in v[1], 'branch' in v[2]]).toEqual(['a', false, false]);
   });
 });
 

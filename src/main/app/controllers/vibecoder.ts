@@ -77,7 +77,12 @@
  *  branche ; l'état de la PR suivie (60 s en cache, demandés en
  *  fond : le relevé ne les attend pas ; ↻ les redemande) et les PR ouvertes du
  *  dépôt, les miennes, à relire, toutes (setVibe({ prs })). Les sorties et les validations suivent la
- *  branche (followBranch), dans les deux rôles.
+ *  branche (followBranch), dans les deux rôles ; les courses aussi (note 0.16.0-parcours-entre-tickets) : la base quittée,
+ *  celles nées sur la base suivent la nouvelle branche (rebranchRuns de controllers/runs) ; une autre branche quittée, rien
+ *  n'est oublié, chaque course garde sa branche (le parcours ignore celles d'une autre). La porte de la preuve de
+ *  validateVibe (proofPasses) reçoit les tests d'invariants que la branche crée (view.invariants, base null) : en
+ *  Express+, une rubrique [toi] sur un test protégé ne passe pas. L'envoi seul des réponses en Express+ (decide) passe
+ *  par selfAnswers, qui ne répond jamais à une question touchant un fichier protégé (touchesProtected).
  *  Le rôle (créateur 'create', relecteur 'review' : VibeView.flow) ne se choisit pas : chaque relevé
  *  le recalcule (core/vibecoder vibeRole) d'après la PR du dossier (la PR suivie si le dossier est
  *  sur sa tête ou son robot, sinon la PR ouverte de la branche), ses personnes et mon identifiant (gh,
@@ -346,7 +351,7 @@ import { dropTodo, markIssues, markTodo, openTodo, todoSourceOf, todoView } from
 import { createWorktree } from './recipe';
 import { SOCKET_DOWN, screenSend, socketDown } from './socket';
 import { engineStep } from './engine';
-import { expressOn, expressPlusOn, forgetStepRuns, lockingRuns, pauseVibe, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stopGraces, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
+import { expressOn, expressPlusOn, lockingRuns, pauseVibe, rebranchRuns, viewLocks, queueStart, queuedOf, releaseWaits, releasedPause, runsOf, runsTab, setExpress, skillMd, startRun, stopGraces, stoppedByNote, vibeOn, vibeStart, vibeStop } from './runs';
 import { openChild, prWorktreeReady, removeWorktreeChild, showWorktree, syncWorktrees, wantWorktree, worktreeParent, worktreeState } from './worktrees';
 
 const VIBE_MS = 4000;          // le relevé régulier, panneau visible
@@ -677,9 +682,8 @@ export function followBranch(out: string, branch: string, base: string, agentId?
         fs.writeFileSync(path.join(keep, MARKS_FILE), JSON.stringify(store.marks[agentId] ?? {}));
         delete store.marks[agentId];
         saveVibeStore(store);
-        forgetStepRuns(agentId);   // ses courses finies des étapes ne comptent pas pour le ticket suivant (journey : generated, written)
       }
-    }
+    } else if (prev && agentId && !fs.existsSync(slug(branch))) rebranchRuns(agentId, prev, branch);   // la base quittée vers une branche neuve (sans sorties rangées) : ses courses la suivent
     const saved = slug(branch);
     if (!fs.existsSync(saved)) return;
     for (const name of BRANCH_OUTPUTS) {
@@ -1798,7 +1802,8 @@ export function validateVibe(agent: AgentConfig, step: unknown, verdict: unknown
   // Les modules : par la preuve qui passe seulement (proofPasses : 'ok', ou 'none' sans ligne « → invariant »), en express aussi ;
   // en Express+, une rubrique [toi] passe aussi. preuve.md est relu sur le disque, les lignes sont celles du dernier relevé.
   const unproved = step === 'modules' && verdict === 'ok' && view.proof
-    && !proofPasses(readFile(path.join(vibeOutDir(agent.id), 'preuve.md')), view.proof.lines.map((l) => l.line), expressPlusOn(agent.id));
+    && !proofPasses(readFile(path.join(vibeOutDir(agent.id), 'preuve.md')), view.proof.lines.map((l) => l.line), expressPlusOn(agent.id),
+      view.invariants.filter((f) => f.base === null).map((f) => f.path));
   if (unproved || !markStep(agent, view, step, verdict, 'system')) return { ...fail(lang, 'action'), reason: 'not-offered', why: notValidated(agent, view, step, !!unproved) };
   refreshVibe({ now: true });
   return { ok: true };

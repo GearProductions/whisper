@@ -3151,3 +3151,69 @@ describe('l\'étape Modules : un chemin à accolades de la Forme', () => {
     expect([status(v).modules, action(v, 'modules')?.hidden]).toEqual(['done', true]);
   });
 });
+
+// Le parcours entre deux tickets du même agent (0.16.0-parcours-entre-tickets) : seules comptent les courses de la branche du relevé.
+describe('le parcours de la branche seule : les courses d\'une autre branche ne comptent pas', () => {
+  const MINE = 'feat/G2-1-bouton';   // la branche de repo()
+  const born = (id: string, state: 'running' | 'asking' | 'done' | 'failed', since: number, branch?: string | null) =>
+    ({ id, label: id, who: 'agent', state, since, end: state === 'running' || state === 'asking' ? null : since + 1, reply: '', permission: null,
+      ...(branch !== undefined && { branch }) });
+
+  it('Générer les modules finie sur une autre branche : proposée ; sur la branche, ou sans branche connue : finie', () => {
+    expect(primary(vibeView(ready({ runs: [born('modules', 'done', 4, 'autre')] })))).toBe('modules');
+    expect(primary(vibeView(ready({ runs: [born('modules', 'done', 4, MINE)] })))).toBe('prove');
+    expect(primary(vibeView(ready({ runs: [born('modules', 'done', 4)] })))).toBe('prove');
+  });
+
+  it('Écrire les invariants finie sur une autre branche, sans test : pas faits ; sur la branche : faits', () => {
+    const at = (run: ReturnType<typeof born>) => status(vibeView(input({ note, marks: NOTE_OK, runs: [run] }))).invariants;
+    expect(at(born('invariants', 'done', 4, 'autre'))).toBe('current');
+    expect(at(born('align', 'done', 4, 'autre'))).toBe('current');
+    expect(at(born('invariants', 'done', 4, MINE))).toBe('done');
+  });
+
+  it('une course sans branche : comptée, comme avant', () => {
+    expect(status(vibeView(input({ note, marks: NOTE_OK, runs: [born('invariants', 'done', 4, null)] }))).invariants).toBe('done');
+    expect(status(vibeView(input({ note, marks: NOTE_OK, runs: [born('align', 'done', 4)] }))).invariants).toBe('done');
+  });
+
+  it('pas de dépôt (repo null) : toutes les courses comptent', () => {
+    const v = vibeView(input({ note, marks: NOTE_OK, repo: null, runs: [born('invariants', 'done', 4, 'autre')] }));
+    expect(status(v).invariants).toBe('done');
+  });
+
+  it('Vérifier l\'alignement finie puis Écrire les invariants en échec : la dernière compte, pas faits ; dans l\'ordre ou à l\'envers', () => {
+    const align = born('align', 'done', 4, MINE), failed = born('invariants', 'failed', 6, MINE);
+    for (const runs of [[align, failed], [failed, align]]) expect(status(vibeView(input({ note, marks: NOTE_OK, runs }))).invariants).toBe('current');
+    // l'inverse : l'échec d'abord, l'alignement fini ensuite
+    const later = born('align', 'done', 8, MINE);
+    for (const runs of [[failed, later], [later, failed]]) expect(status(vibeView(input({ note, marks: NOTE_OK, runs }))).invariants).toBe('done');
+  });
+
+  it('la dernière course de la branche compte, pas celle d\'une autre branche plus récente', () => {
+    const runs = [born('align', 'done', 4, MINE), born('invariants', 'failed', 6, 'autre')];
+    expect(status(vibeView(input({ note, marks: NOTE_OK, runs }))).invariants).toBe('done');
+  });
+
+  it('Poser la forme en cours (running ou asking) sur la branche, la note a des modules : la Forme n\'est pas faite', () => {
+    for (const state of ['running', 'asking'] as const) {
+      const v = vibeView(input({ note, marks: NOTE_OK, runs: [born('forme', state, 4, MINE)] }));
+      expect([status(v).forme, status(v).invariants]).toEqual(['current', 'todo']);
+    }
+  });
+
+  it('Poser la forme finie, ou en cours sur une autre branche : la Forme est faite', () => {
+    for (const run of [born('forme', 'done', 4, MINE), born('forme', 'failed', 4, MINE), born('forme', 'running', 4, 'autre')]) {
+      expect(status(vibeView(input({ note, marks: NOTE_OK, runs: [run] }))).forme).toBe('done');
+    }
+  });
+
+  it('Poser la forme en cours sans branche connue : comptée', () => {
+    expect(status(vibeView(input({ note, marks: NOTE_OK, runs: [born('forme', 'running', 4)] }))).forme).toBe('current');
+  });
+
+  it('runs reste entier à l\'écran', () => {
+    const runs = [born('modules', 'done', 4, 'autre'), born('forme', 'done', 2, MINE)];
+    expect(vibeView(ready({ runs })).runs).toEqual(runs);
+  });
+});

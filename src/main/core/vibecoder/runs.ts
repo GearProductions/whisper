@@ -28,10 +28,13 @@
  *  ligne est l'une des raisons du moteur, isWakeReason de wake) → une ligne de VibeCoder par avis ; tout autre message → null
  *  (un message écrit par l'utilisateur reste le sien). La pastille : en échec, ou une réponse qui commence par
  *  les appels refusés (denialLine).
+ *  La branche d'une course (note 0.16.0-parcours-entre-tickets) : Run.branch, celle où elle est née (absente : inconnue),
+ *  recopiée par runViews (VibeRun.branch). ofBranch(runs, branch): les courses nées sur cette branche, dans leur ordre ;
+ *  une course sans branche connue reste (on ne sait pas d'où elle vient) ; branch null : toutes.
  *  Ne connaît pas : Electron, le disque, le runtime des agents (tout est passé), la page.
  *  Utilisé par : core/vibecoder (journey), core/commands (REQUEST_ARGS : le schéma de
  *  run.start), app/controllers (runs : lockCode, endNotice ; vibecoder : lockCode ; module-code ;
- *  conversation : readNotices). */
+ *  conversation : readNotices ; runs, followBranch : Run.branch), core/vibecoder (journey : ofBranch). */
 import type { ThreadNotice, VibeArgs, VibeLang, VibeModule, VibeRun, VibeRunProgress } from 'shared/bridge';
 import type { Denial } from 'core/agents';
 import { targetModule, type ActionDef } from './actions';
@@ -49,7 +52,12 @@ export type Run = {
   module: string | null;       // le chemin (Forme) du module qu'elle génère, '*' : tous, null : aucun
   total?: number | null;       // les modules restants au départ (action modules), null : sans objet
   progress?: VibeRunProgress;  // son avancement d'après le fil de l'agent, absent : inconnu
+  branch?: string | null;      // la branche où elle est née (celle de la base suit la branche que Rédiger la note crée), absente ou null : inconnue
 };
+
+// Les courses nées sur `branch`, dans leur ordre ; sans branche connue : gardées ; branch null : toutes.
+export const ofBranch = <T extends { branch?: string | null }>(runs: T[], branch: string | null): T[] =>
+  branch === null ? runs : runs.filter((r) => !r.branch || r.branch === branch);
 
 // Les états qui retiennent les autres : en cours, une autorisation attend, arrêtée pas encore tranchée.
 export const LOCKING: RunState[] = ['running', 'asking', 'stopped'];
@@ -129,6 +137,7 @@ export function runViews(runs: Run[], defs: Shown[]): VibeRun[] {
     return {
       id: r.id, label: def?.label ?? r.id, who: def?.who ?? 'agent', state: r.state, since: r.since, end: r.end,
       reply: r.reply, permission: null, ...(r.progress && { progress: r.progress }),
+      ...(r.branch && { branch: r.branch }),
     };
   });
 }

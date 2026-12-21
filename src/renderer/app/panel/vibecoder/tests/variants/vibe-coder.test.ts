@@ -413,3 +413,43 @@ it('créateur : son bouton du moteur, ses six étapes, pas de Préparer la revue
   expect(page.querySelector('.vc-crumbs [data-tone="vibe"]')?.textContent).toBe('Reprendre');
   expect(prepareButton()).toBeNull();
 });
+
+// ---- 0.16.0 : le parcours entre deux tickets (docs/tickets/fix/0.16.0-parcours-entre-tickets.md) : la pastille de l'onglet Actions ----
+describe('la pastille de l\'onglet Actions (une course attend un geste)', () => {
+  const runsTab = () => [...page.querySelectorAll<HTMLElement>('.vc-side-tabs .vc-tab')].find((b) => b.textContent?.startsWith('Actions'))!;
+  const dot = () => runsTab().querySelector('.vc-tab-dot');
+  const withRuns = (agentId: string, states: string[]) => ({ ...view, agentId, runs: states.map((state, i) => ({ id: `r${i}`, label: `R${i}`, state, since: 1 })) }) as unknown as VibeView;
+
+  for (const state of ['stopped', 'asking']) {
+    it(`une course ${state} : la pastille, son titre runsWaiting, le compteur des vivantes`, async () => {
+      await leave();
+      await draw({ view: withRuns(`dot-${state}`, [state]) });
+      expect(dot()).not.toBeNull();
+      expect(dot()?.getAttribute('title')).toBe(fr.runsWaiting);
+      expect(runsTab().textContent).toContain(fr.runsOf(state === 'asking' ? 1 : 0));
+    });
+  }
+
+  it('onglet Actions ouvert : la pastille reste', async () => {
+    await leave();
+    await draw({ view: withRuns('dot-open', ['stopped']), acts: { follow: noop, set: noop, refresh: noop } });
+    await act(() => { runsTab().click(); });
+    expect(runsTab().getAttribute('aria-selected')).toBe('true');
+    expect(dot()).not.toBeNull();
+  });
+
+  it('running seulement : le compteur, pas de pastille', async () => {
+    await leave();
+    await draw({ view: withRuns('dot-running', ['running', 'done', 'failed']) });
+    expect(dot()).toBeNull();
+    expect(runsTab().textContent).toContain(fr.runsOf(1));
+  });
+
+  it('gardée ou annulée : plus de pastille', async () => {
+    await leave();
+    await draw({ view: withRuns('dot-over', ['stopped']) });
+    expect(dot()).not.toBeNull();
+    await draw({ view: withRuns('dot-over', ['kept', 'undone']) });
+    expect(dot()).toBeNull();
+  });
+});

@@ -116,6 +116,10 @@
  *  La revue essentielle (note 0.16.0-revue-essentielle) : viewLocks lit le catalogue tel que le rôle du relevé le lance
  *  (roleDefs de core/vibecoder) — en relecteur, l'alignement en cours est une lecture : il ne retient pas les autres
  *  lectures, et elles ne le retiennent pas ; startRun reçoit sa définition déjà passée par roleDefs (controllers/vibecoder).
+ *  La branche d'une course (note 0.16.0-parcours-entre-tickets) : startRun retient la branche où elle naît (Run.branch :
+ *  celle du dernier relevé de l'agent, <sorties>/.branche de followBranch ; inconnue : null) ; rebranchRuns(agentId, from,
+ *  to) : la base quittée pour la branche que Rédiger la note crée, ses courses nées sur la base suivent cette branche.
+ *  forgetStepRuns retiré : une course d'une autre branche reste à l'onglet Actions, le parcours l'ignore (journey).
  *  Ne connaît pas : la page, les fenêtres.
  *  Utilisé par : controllers/vibecoder (releaseWaits), controllers/agents,
  *  controllers/module-code, controllers/commands (runOp, runEnd, queuedOf), controllers/engine (engineMemory, peekNotices, takeNotices, wakeSent,
@@ -395,6 +399,7 @@ export function startRun(
     id: def.id, key, since: Date.now(), end: null, state: 'running', reply: '', reads: !!def.reads, seen: false, tasks: 0, noticed: null, module,
     total: def.id === 'modules' ? remainingModules(lastView(agent.id)?.modules ?? []) : null,
     sessionId: def.id === 'answers' ? runs.get(key)?.sessionId ?? null : null, guard: guardOf(def.id, agent.dir),
+    branch: lastView(agent.id)?.repo?.branch ?? null,   // la branche où elle naît (le parcours ne compte que les siennes : ofBranch)
   };
   if (def.id === 'commit') run.head = { dir: agent.dir, before: gitRun(agent.dir)(['rev-parse', 'HEAD']) };
   if (def.id === 'commit-modules') fs.rmSync(path.join(vibeOutDir(agent.id), 'commit-message.txt'), { force: true });   // le message de ce passage, écrit à neuf
@@ -714,14 +719,10 @@ export function viewLocks(view: VibeView, defs: ActionDef[]) {
   ].map((id) => ({ id, reads: !!launched.find((d) => d.id === id)?.reads }));
 }
 
-// Une branche quittée (followBranch) : ses courses finies des étapes (modules, invariants, align) oubliées, pour qu'elles ne comptent
-// pas pour le ticket suivant du même agent (la journey les lit : generated, written).
-export function forgetStepRuns(agentId: string) {
-  for (const [key, r] of all.get(agentId) ?? []) {
-    if (!['modules', 'invariants', 'align'].includes(r.id) || r.state !== 'done') continue;
-    stopGrace(r); dropTmp(r); agents.forget(entryId(agentId, r.key));
-    all.get(agentId)!.delete(key);
-  }
+// La branche quittée est la base (followBranch : Rédiger la note part de la base et crée la branche) : les courses de l'agent nées
+// sur `from` prennent `to`, celles d'une autre branche gardent la leur (note 0.16.0-parcours-entre-tickets).
+export function rebranchRuns(agentId: string, from: string, to: string): void {
+  for (const r of mine(agentId)) if (r.branch === from) r.branch = to;
 }
 
 // L'agent oublié (retiré, nouvelle session, robot d'un worktree retiré) : ses courses fermées et oubliées.
