@@ -2467,7 +2467,9 @@ marques restent rangées par branche, une branche quittée puis reprise les retr
    chargement ni au démarrage ; sinon il est écarté et un autre est essayé. Sa
    sortie, `preuve.md` : une rubrique par ligne « → invariant », `## [prouvé]`
    (`## [proved]`) et son mutant, ou `## [toi]` et sa raison ; « Rien à
-   prouver. » sans ligne. La preuve a lieu à l'étape Modules, mais
+   prouver. » sans ligne. L'appli retrouve la rubrique d'une ligne par son texte jusqu'à
+   « → invariant » seulement : une décision écrite dessous, en sous-puce ou en simple
+   suite indentée, par un skill ou à la main, ne la cache pas. La preuve a lieu à l'étape Modules, mais
    son résultat ne s'affiche qu'à l'étape Invariants, sous chaque ligne « → invariant »
    (*prouvée*, *non prouvée*), jamais à l'étape Modules (0.16.0). L'étape Modules n'est pas faite
    sans preuve qui passe : une preuve absente, en échec, ou avec une rubrique
@@ -3140,7 +3142,12 @@ chaque réveil fait depuis son départ (`EngineMemory.wakes`), pas seulement le 
 une situation déjà réveillée attend tant que rien n'a changé (un fichier de retour
 réécrit change la clé). Deux situations ouvertes ensemble (les points `[agent]` de
 `checks.json` et de `ponytail.md`) ne se relancent donc plus l'une l'autre ; le moteur
-reparti, tout est réveillé de nouveau. À une pause que le rythme ne
+reparti, tout est réveillé de nouveau. Le rappel unique de la documentation, avant la PR, est une
+autre situation. Un refus est daté dans la clé de son réveil : un refus de valider
+une étape par l'heure où il arrive (le même refus retenté garde la sienne, un geste
+accepté l'oublie), une étape bloquée par la fin de sa dernière course, un refus
+d'ouvrir la PR par le dernier commit de la branche ; la PR n'est retentée qu'après
+un nouveau commit, jamais à chaque relevé sur le même. À une pause que le rythme ne
 tient pas, l'action d'après : `commit-prepare` après les invariants, `checks` après
 les modules. **Panneau caché, écran verrouillé, agent affiché ou non** (0.16.0, note
 `0.16.0-moteur-panneau-cache`) : le moteur en route joue de même, pour chaque agent dont il
