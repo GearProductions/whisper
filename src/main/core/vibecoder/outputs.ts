@@ -202,7 +202,7 @@ function rubrics(md: string): { label: string | undefined; line: string; detail:
 }
 
 // Une ligne de la note et un titre de rubrique se comparent coupés après « → invariant », à l'espace près.
-const norm = (s: string) => invariantLine(s).trim().replace(/\s+/g, ' ');
+export const norm = (s: string) => invariantLine(s).trim().replace(/\s+/g, ' ');
 
 // L'état de la preuve pour les lignes « → invariant » de la note (leur texte) ; md null : pas de preuve.md.
 // Une ligne se compare à l'espace près ; une ligne n'est prouvée que si toutes ses rubriques le sont.
@@ -228,7 +228,7 @@ export function proofPasses(md: string | null, lines: string[], expressPlus: boo
   return lines.every((line) => {
     const mine = all.filter((r) => norm(r.line) === norm(line));
     return mine.length > 0 && mine.every((r) => ['prouvé', 'proved', 'toi'].includes(r.label ?? '')
-      && !(r.label === 'toi' && r.detail.split('\n').some((l) => { const f = GREEN.exec(l)?.[1]; return f !== undefined && !created.includes(f); })));
+      && !(r.label === 'toi' && greenOf(r.detail).some((f) => !created.includes(f))));
   });
 }
 
@@ -258,9 +258,11 @@ export function returnTags(name: string, text: string): { toi: number; agent: nu
 // Les lignes « → invariant » dont un test est resté vert dans un fichier que la branche crée (preuve.md) : voir l'en-tête.
 // La ligne fixe, seule sur la sienne : `vert : <fichier>` (`green: <file>`), le fichier entre accents graves ou non.
 const GREEN = /^\s*(?:vert|green)\s*:\s*`?([^\s`]+)`?\s*$/;
+// Les fichiers nommés par les lignes « vert : » d'une rubrique, un `./` de tête retiré (les chemins de `created` n'en ont pas).
+const greenOf = (detail: string): string[] => detail.split('\n').flatMap((l) => { const f = GREEN.exec(l)?.[1]; return f ? [f.replace(/^\.\//, '')] : []; });
 
 export function stayedGreen(md: string, created: string[]): string[] {
-  const lines = rubrics(md).filter((r) => r.label === 'toi' && r.detail.split('\n').some((l) => created.includes(GREEN.exec(l)?.[1] ?? '')));
+  const lines = rubrics(md).filter((r) => r.label === 'toi' && greenOf(r.detail).some((f) => created.includes(f)));
   return [...new Set(lines.map((r) => r.line))];
 }
 

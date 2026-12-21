@@ -30,15 +30,12 @@
 import type { VibeView } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { actionPicks, agentLang, vibeLang, type Config } from 'core/config';
-import { buildMessage, DIRECT_ONLY, engineMove, wakeText, type EngineMemory, type EngineMove } from 'core/vibecoder';
+import { buildMessage, DIRECT_ONLY, engineMove, wakeText, woke, type EngineMemory, type EngineMove } from 'core/vibecoder';
 import { vibeActions, vibeOutDir } from 'app/settings';
 import { sendToAgent } from './agents';
 import { promptPrefix } from './processes';
 import { conversationBusy, engineMemory as memories, expressOn, expressPlusOn, peekNotices, releasedPause, takeNotices, vibeOn, wakeSent } from './runs';
 import { autoStart, runDirect, validateVibe } from './vibecoder';
-
-// Le réveil de cette clé est déjà parti : le dernier, ou l'un de ceux depuis le départ du moteur.
-const woke = (memory: EngineMemory, key: string) => memory.woke === key || !!memory.wakes?.includes(key);
 
 // Le réveil du modèle : le gabarit de l'action vibe, la situation et les avis gardés (pris une fois l'envoi parti).
 function wakeUp(agent: AgentConfig, view: VibeView, cfg: Config, memory: EngineMemory, move: Extract<EngineMove, { kind: 'wake' }>): void {

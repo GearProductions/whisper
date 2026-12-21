@@ -683,7 +683,7 @@ export function followBranch(out: string, branch: string, base: string, agentId?
         delete store.marks[agentId];
         saveVibeStore(store);
       }
-    } else if (prev && agentId) rebranchRuns(agentId, prev, branch);   // la base quittée : ses courses suivent la branche que la note crée
+    } else if (prev && agentId && !fs.existsSync(slug(branch))) rebranchRuns(agentId, prev, branch);   // la base quittée vers une branche neuve (sans sorties rangées) : ses courses la suivent
     const saved = slug(branch);
     if (!fs.existsSync(saved)) return;
     for (const name of BRANCH_OUTPUTS) {
