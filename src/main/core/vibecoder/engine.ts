@@ -34,6 +34,8 @@
  *    outside the ticket » dans la réponse de modules ; l'action à lancer est celle qui vient de finir sans faire
  *    avancer le parcours (stuck : pas relancée) ; la revue faite, avant pr, la documentation (docs, une fois :
  *    memory.docs) ; la CI au vert d'après gh (final, une fois, sans course).
+ *  Une étape bloquée est datée par la fin de la dernière course finie depuis le départ du moteur (stuck:<étape>:<fin>) : un
+ *  nouveau blocage, après une autre course, réveille de nouveau, le même une seule fois.
  *  Une fois par situation (note 0.16.0-parcours-entre-tickets) : memory.wakes retient la clé de chaque réveil fait depuis
  *  le départ du moteur (memory.woke : la dernière, comme avant) ; un réveil dont la clé y est déjà : wait. Deux situations
  *  ouvertes ensemble réveillent chacune le modèle une fois, puis le moteur attend. La preuve : proofPasses reçoit les tests
@@ -73,6 +75,7 @@ export type EngineMemory = {
   docs: boolean;            // le réveil de la documentation déjà fait
   woke: string | null;      // la clé du dernier réveil
   wakes?: string[];         // les clés de chaque réveil fait depuis le départ du moteur ; absent : aucun
+  refused?: Record<string, number>;   // l'heure du refus en cours de chaque geste (start, validate), prise quand il arrive : le nom du réveil ; absent : aucun refus
   ciHead?: string;          // le commit de tête jugé par gh (view.pr.headOid) quand ci a été lancé la dernière fois
 };
 
@@ -212,8 +215,8 @@ export function engineMove(o: EngineInput): EngineMove {
   let action = next ?? null;
   if (action === 'vibe') action = view.pause === 'invariants' ? (out('commit.md') ? 'commit' : 'commit-prepare') : 'checks';
   if (action === 'note' || action === 'answers') return WAIT;   // la note est à l'utilisateur
-  if (!action) return current === null ? WAIT : wake('stuck', `stuck:${current}`, current);
-  if (last?.id === action) return wake('stuck', `stuck:${action}:${last.since}`, action);
+  if (!action) return current === null ? WAIT : wake('stuck', `stuck:${current}:${last?.end ?? memory.since}`, current);
+  if (last?.id === action) return wake('stuck', `stuck:${action}:${last.end}`, action);
   // La PR directe refusée ou en échec depuis le départ du moteur : le modèle juge une fois, elle n'est pas relancée.
   const direct = view.actions.find((a) => a.id === 'pr')?.direct?.last;
   if (action === 'pr' && direct && !direct.ok && direct.time >= memory.since) return wake('failed', `failed:pr:${direct.time}`, direct.line);

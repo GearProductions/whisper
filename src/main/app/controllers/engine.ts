@@ -17,8 +17,11 @@
  *    et ajoutée à memory.wakes : chaque réveil depuis le départ du moteur ; note 0.16.0-parcours-entre-tickets),
  *    pas deux réveils pour la même situation, même quand deux situations alternent ;
  *  - un start ou un validate refusé autrement que « grisé » (ou une définition d'action introuvable) : le modèle est réveillé
-    une fois (why stuck, clé refused:<geste>, retenue dans memory.wakes comme les autres), sinon le même geste serait retenté à chaque relevé sans rien dire ;
+    une fois (why stuck, clé refused:<geste>:<heure du refus>, retenue dans memory.wakes comme les autres), sinon le même geste serait retenté à chaque relevé sans rien dire ;
   - wait : rien.
+ *  Un refus est daté : memory.refused retient l'heure de chaque refus au moment où il arrive (pas recalculée à chaque relevé), et le
+ *  réveil la porte dans sa clé (refused:<geste>:<heure>) ; le même refus réveille une fois ; le tour du réveil fini, le geste est
+ *  retenté, et un refus de plus, daté de nouveau, réveille de nouveau ; accepté, l'heure est oubliée.
  *  La mémoire, par agent, en mémoire (engineMemory de controllers/runs, oubliée avec l'agent) : posée quand le moteur passe en route (vibeOn, quel que soit le geste : Reprendre,
  *  la note validée, le passage en express à une pause), since à cet instant et resumed vrai ; resumed retombe une fois
  *  align parti ; green, docs et woke suivent les gestes joués ; oubliée quand le moteur n'est plus en route. Reprendre
@@ -63,20 +66,27 @@ export function engineStep(agent: AgentConfig, view: VibeView, cfg: Config): voi
   });
   // Un refus durable (autre que « grisé », retenté au relevé suivant) réveille le modèle, une fois : sinon le même geste serait
   // retenté à chaque relevé sans rien faire ni dire.
+  // Daté au moment où il arrive : l'heure tenue dans la mémoire (le même refus, relevé après relevé, garde la sienne).
   const refused = (about: string) => {
-    const key = `refused:${about}`;
+    const at = ((memory.refused ??= {})[about] ??= Date.now());
+    const key = `refused:${about}:${at}`;
     if (!woke(memory, key)) wakeUp(agent, view, cfg, memory, { kind: 'wake', why: 'stuck', key, about });
   };
-  if (move.kind === 'validate') { if (!validateVibe(agent, 'modules', 'ok').ok) refused('validate'); }
+  // Le geste tenté : le réveil de son refus d'avant a eu son tour (le moteur ne joue pas conversation occupée) : ce refus est réglé,
+  // un nouveau sera daté de nouveau ; accepté, plus de refus.
+  const attempt = (about: string, isRefused: () => boolean) => {
+    const at = memory.refused?.[about];
+    if (at !== undefined && woke(memory, `refused:${about}:${at}`)) delete memory.refused![about];
+    if (isRefused()) refused(about); else delete memory.refused?.[about];
+  };
+  if (move.kind === 'validate') attempt('validate', () => !validateVibe(agent, 'modules', 'ok').ok);
   else if (move.kind === 'start') {
     const d = vibeActions(vibeLang(cfg)).find((a) => a.id === move.action);
     if (!d) return refused(move.action);
-    // Une action directe (la PR) : runDirect, jamais un modèle ; refusée (la base…) : le modèle réveillé une fois (memory.woke tient la
-    // clé), pas relancée au relevé suivant ; « grisée » ou une action directe en cours : retentée.
+    // Une action directe (la PR) : runDirect, jamais un modèle ; refusée (la base…) : le modèle réveillé une fois pour ce refus (daté),
+    // retentée le tour du réveil fini ; « grisée » ou une action directe en cours : retentée au relevé suivant.
     if (DIRECT_ONLY.includes(d.id)) {
-      if (woke(memory, `refused:${d.id}`)) return;
-      const r = runDirect(agent, d, {}, view, cfg);
-      if (!r.ok && r.reason !== 'disabled' && r.reason !== 'busy') refused(d.id);
+      attempt(d.id, () => { const r = runDirect(agent, d, {}, view, cfg); return !r.ok && r.reason !== 'disabled' && r.reason !== 'busy'; });
       return;
     }
     const { sent, held } = autoStart(agent, d, {}, view, cfg, new Set());

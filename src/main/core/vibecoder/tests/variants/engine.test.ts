@@ -233,6 +233,22 @@ describe('lancer la prochaine action, sans argument', () => {
     expect(stuck).toMatchObject({ kind: 'wake', why: 'stuck', about: 'prove' });
   });
 
+  it('étape bloquée : la fin de la course dans la clé ; la même fin, un réveil ; une autre fin, un nouveau réveil', () => {
+    const first = move({ runs: [run('prove', 'done')], patch: primary('prove') }) as { key: string };
+    expect(first.key).toBe(`stuck:prove:${AT}`);
+    expect(move({ runs: [run('prove', 'done')], patch: primary('prove'), memory: { woke: first.key, wakes: [first.key] } })).toEqual({ kind: 'wait' });
+    const again = move({ runs: [run('prove', 'done', 'Fait.', AT + 1_000)], patch: primary('prove'), memory: { woke: first.key, wakes: [first.key] } });
+    expect(again).toMatchObject({ kind: 'wake', why: 'stuck', about: 'prove', key: `stuck:prove:${AT + 1_000}` });
+  });
+
+  it('étape en cours sans action : la fin de la dernière course finie dans la clé, un nouveau blocage réveille de nouveau', () => {
+    const first = move({ runs: [run('prove', 'done')], patch: primary(null) }) as { key: string };
+    expect(first.key).toMatch(new RegExp(`^stuck:[a-z-]+:${AT}$`));
+    expect(move({ runs: [run('prove', 'done')], patch: primary(null), memory: { wakes: [first.key] } })).toEqual({ kind: 'wait' });
+    expect(move({ runs: [run('prove', 'done', 'Fait.', AT + 1_000)], patch: primary(null), memory: { wakes: [first.key] } }))
+      .toMatchObject({ kind: 'wake', why: 'stuck' });
+  });
+
   it('note et answers : la main de l’utilisateur, attendre', () => {
     expect(move({ patch: primary('answers') })).toEqual({ kind: 'wait' });
     expect(move({ patch: primary('note') })).toEqual({ kind: 'wait' });
