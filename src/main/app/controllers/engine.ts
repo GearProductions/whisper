@@ -20,8 +20,9 @@
     une fois (why stuck, clé refused:<geste>:<heure du refus>, retenue dans memory.wakes comme les autres), sinon le même geste serait retenté à chaque relevé sans rien dire ;
   - wait : rien.
  *  Un refus est daté : memory.refused retient l'heure de chaque refus au moment où il arrive (pas recalculée à chaque relevé), et le
- *  réveil la porte dans sa clé (refused:<geste>:<heure>) ; le même refus réveille une fois ; le tour du réveil fini, le geste est
- *  retenté, et un refus de plus, daté de nouveau, réveille de nouveau ; accepté, l'heure est oubliée.
+ *  réveil la porte dans sa clé (refused:<geste>:<heure>) ; le geste est retenté à chaque relevé, et tant qu'il reste refusé c'est le
+ *  même refus (même heure, un seul réveil, pas un par tour) ; accepté, l'heure est oubliée, et un refus d'après est daté de nouveau
+ *  et réveille de nouveau.
  *  Exception, la PR (action directe) : son refus est daté par le dernier commit de la branche, clé refused:pr:<commit>, sans
  *  memory.refused ; le même refus sur le même commit réveille une fois et la PR n'est pas retentée ; un nouveau commit permet un
  *  nouvel essai, et un nouveau refus réveille de nouveau.
@@ -75,11 +76,9 @@ export function engineStep(agent: AgentConfig, view: VibeView, cfg: Config): voi
     const key = `refused:${about}:${at}`;
     if (!woke(memory, key)) wakeUp(agent, view, cfg, memory, { kind: 'wake', why: 'stuck', key, about });
   };
-  // Le geste tenté : le réveil de son refus d'avant a eu son tour (le moteur ne joue pas conversation occupée) : ce refus est réglé,
-  // un nouveau sera daté de nouveau ; accepté, plus de refus.
+  // Le geste tenté, retenté à chaque relevé : refusé, c'est le même refus tant qu'il ne passe pas (même heure, donc même clé : un seul
+  // réveil, pas un par tour) ; accepté, l'heure est oubliée, et un refus d'après est un nouveau refus.
   const attempt = (about: string, isRefused: () => boolean) => {
-    const at = memory.refused?.[about];
-    if (at !== undefined && woke(memory, `refused:${about}:${at}`)) delete memory.refused![about];
     if (isRefused()) refused(about); else delete memory.refused?.[about];
   };
   if (move.kind === 'validate') attempt('validate', () => !validateVibe(agent, 'modules', 'ok').ok);
