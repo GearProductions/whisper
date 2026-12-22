@@ -21,6 +21,7 @@ import { withProposal } from 'core/panels';
 import { createSpeechPlayer } from 'core/speech';
 import { lastShown, nextWaiting, recent, shortcut, type PaletteMove, type Scope } from 'core/switcher';
 import { createKept, t as strings, withQuote, withSkill, type Skill } from 'core/vibecoder';
+import { placeOf, type GuideStep, type GuideTarget } from 'shared/guide';
 import type {
   AgentsState, Command, ConvApi, MicDevice, Notice, ProbeResult, SendResult, Session, SettingsOp, SettingsView, Thread, VibeCode, VibeView,
 } from 'technicals/bridge';
@@ -29,7 +30,7 @@ import { dictationField, dictationText, imagePng } from 'technicals/dom';
 import {
   ArchivedBar, ColdBar, Composer, ContextDetail, HistoryList, Lightbox, NoticeBar, TasksPane, ThreadContent, type Speaking, type ThreadActions,
 } from './components';
-import { Mic, NoAgent, Palette, SettingsPage, SkillChips, Spaces, VibeCoder, Zoom, type Reveal, type VibeActs } from './vibecoder';
+import { Guide, Mic, NoAgent, Palette, SettingsPage, SkillChips, Spaces, VibeCoder, Zoom, type Reveal, type VibeActs } from './vibecoder';
 
 const REPLY_FREQ = 660;   // le bip d'un agent qui passe en attente
 const STATUS_MS = 10000;  // un message de l'appli (téléchargement…) s'efface seul
@@ -54,6 +55,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const [probe, setProbe] = useState<ProbeResult | null>(null);
   const [zoom, setZoom] = useState<string | null>(null);
   const [palette, setPalette] = useState<Scope | null>(null);       // ouverte : sa portée
+  const [guide, setGuide] = useState<{ id: number; steps: GuideStep[] } | null>(null);   // ce que l'agent montre du doigt
   const [settings, setSettings] = useState<{ view: SettingsView; mics: MicDevice[] } | null>(null);
 
   const [drafts] = useState(createDrafts);
@@ -172,11 +174,13 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     conv.onVibeCode((c) => { if (c && c.id === followed.current) setCode(c); });
     conv.onAgents((s) => {
       const known = shown.current.recents.filter((id) => s.agents.some((a) => a.id === id));
+      if (s.shown !== shown.current.agents?.shown) setGuide(null);
       shown.current.recents = s.shown ? recent(known, s.shown) : known;
       shown.current.agents = s;
       setAgents(s);
       if (s.beep) conv.getConfig().then((cfg) => { if (cfg.sound !== false) beep(REPLY_FREQ); });
     });
+    conv.onGuide((steps) => setGuide({ id: performance.now(), steps }));
     conv.onAttached((what) => {
       focusEnd.current = true;
       setDraft((d) => ({ ...d, pieces: withAttached(d.pieces, what) }));
@@ -319,6 +323,17 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     else conv.addAgent();
   }
 
+  const openSettings = async () => setSettings({ view: await conv.settings(null), mics: await listInputs() });
+  // Ouvrir ce qui cache le contrôle que l'agent montre.
+  function unveil(target: GuideTarget) {
+    const place = placeOf(target);
+    if (place !== 'settings') setSettings(null);
+    setPalette(null);
+    if (place === 'settings') void openSettings();
+    else if (place === 'spaces') setSpacesOpen(true);
+    else if (place) reveal.current?.(place);
+  }
+
   // Un réglage ou une commande : la page des réglages, relue, remplace l'affichée.
   const changeSettings = async (op: SettingsOp | null) => { const view = await conv.settings(op); setSettings((s) => s && { ...s, view }); };
 
@@ -365,7 +380,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
                   tasks={<TasksPane tasks={screen.thread.tasks ?? []} onOpenLink={conv.openLink} onShowFile={conv.showFile} />}
                   convOpen={convOpen} onConvOpen={setConvOpen} historyOpen={historyOpen} onHistory={toggleHistory}
                   contextOpen={contextOpen} onGauge={toggleContext} onSearch={() => setPalette('all')}
-                  onSettings={async () => setSettings({ view: await conv.settings(null), mics: await listInputs() })}>
+                  onSettings={openSettings}>
                   {conversation(screen.view, screen.thread)}
                 </VibeCoder>
               </div>
@@ -376,6 +391,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
         onSet={(set, value) => changeSettings({ set, value })} onRun={(run) => changeSettings({ run })}
         onMic={async (id, label) => { conv.setDevice(id, label); await changeSettings(null); }} /> : null}
       {palette ? <Palette agents={agents?.agents ?? []} view={vibe} scope={palette} t={t} onPick={paletteMove} onClose={() => setPalette(null)} /> : null}
+      {guide ? <Guide key={guide.id} steps={guide.steps} t={t} onReveal={unveil} onClose={() => setGuide(null)} /> : null}
       <Lightbox src={zoom} onClose={() => setZoom(null)} />
     </div>
   );

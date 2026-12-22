@@ -161,6 +161,9 @@ processus, et vos panneaux. Chacun se déplace (⋯), se redimensionne, se ferme
 rouvre (**+**). La disposition est propre au projet. Vous pouvez aussi la demander :
 « mets la note à gauche et les processus en bas ».
 
+Perdu ? Demandez « montre-moi où… » ou « fais-moi visiter » : l'agent entoure les
+boutons un par un, avec une explication. Rien ne se clique à votre place.
+
 ### Un ticket
 
 Les boutons au-dessus du champ écrivent la commande d'une étape. Vous relisez, vous

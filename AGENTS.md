@@ -19,7 +19,8 @@ suffit-il ? Une étape du travail n'est jamais un moteur de l'appli.
   `SPEC.md` et le README.
 - `src/renderer/` (la page) et `src/main/` (le principal), rangés comme les
   plugins Gear ; `src/preload/` (le pont) ; `src/shared/` (partagé par les
-  trois : `bridge`, le contrat du pont ; `layout`, la disposition).
+  trois : `bridge`, le contrat du pont ; `layout`, la disposition ; `guide`, la carte des
+  contrôles que l'agent peut montrer).
 - Pages (`src/renderer/`) :
   - `app/` : la fenêtre (`panel`), ses composants et ses hooks ;
   - `core/` : les modules métier (`dictation`, `speech`, `conversation`,

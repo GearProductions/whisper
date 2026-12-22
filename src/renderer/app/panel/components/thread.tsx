@@ -9,6 +9,7 @@ import { baseName, isBusy, kindOf } from 'core/conversation';
 import { Linkified } from 'core/ui';
 import type { Strings } from 'core/vibecoder';
 import { clock, elapsed, fullDate } from 'helpers';
+import { ui } from 'shared/guide';
 import type { Answers, Decision, Message, Permission, Thread as ThreadData } from 'technicals/bridge';
 import { MarkdownView } from 'app/panel/vibecoder';
 import { PermissionCard } from './permission-card';
@@ -83,7 +84,7 @@ function MessageView({ m, index, data, t, act, part }: { m: Message; index: numb
         ))}
       </div>
       {part === null ? null : <p className="spoken">{(m.audio ?? []).map((s, i) => <span key={i} data-on={i === part || undefined}>{s} </span>)}</p>}
-      <button className="listen" type="button" hidden={m.role !== 'assistant' || !m.audio?.length} onClick={() => act.listen(index)}>
+      <button className="listen" type="button" {...ui('conversation.listen')} hidden={m.role !== 'assistant' || !m.audio?.length} onClick={() => act.listen(index)}>
         {part === null ? '▶ Écouter' : '■ Arrêter'}
       </button>
     </article>

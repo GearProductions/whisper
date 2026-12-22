@@ -5,6 +5,7 @@
  *  ponts (src/preload), le principal (src/main). Un canal ajouté ici l'est
  *  aussi dans le pont, dans la table de gestionnaires de sa fenêtre et dans
  *  tests/invariants/bridges.test.ts. */
+import type { GuideStep } from 'shared/guide';
 import type { Layout } from 'shared/layout';
 
 /* ---- Le micro (dictée et transcription) ------------------------------------ */
@@ -194,6 +195,8 @@ export interface ConvApi {
   /** Une erreur du code d'un panneau : l'agent la lit par son outil `screen`. */
   panelError(panel: string, message: string): void;
   /** Les agents (sélecteur, palette, notifications), l'affiché et ce qui vient d'arriver aux autres. */
+  /** L'agent montre l'interface : des étapes déjà vérifiées (shared/guide). */
+  onGuide(fn: (steps: GuideStep[]) => void): void;
   onAgents(fn: (state: AgentsState) => void): void;
   /** Montrer cet agent (son id, vérifié dans la config par le principal) : jamais un chemin. */
   showAgent(id: string): void;

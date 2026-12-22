@@ -9,6 +9,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, type ClipboardEvent, type DragEvent, type FocusEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
 import { pieceLabel, pieceTitle, type Piece } from 'core/conversation';
 import type { Strings } from 'core/vibecoder';
+import { ui } from 'shared/guide';
 import { Icon } from './icons';
 import { PromptTools } from './prompt-tools';
 import './prompt-field.css';
@@ -61,7 +62,7 @@ export function PromptField({
       {children}
       <div className="vc-prompt" data-own-drop={onFiles ? true : undefined} onDragOver={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} onDrop={take}>
         {onAttach ? (
-          <button id={ids ? 'attach' : undefined} type="button" className="vc-attach" onClick={onAttach} aria-label={t.attach} title={t.attachTitle}>
+          <button id={ids ? 'attach' : undefined} {...(ids ? ui('conversation.attach') : {})} type="button" className="vc-attach" onClick={onAttach} aria-label={t.attach} title={t.attachTitle}>
             <Icon name="attach" />
           </button>
         ) : null}
@@ -77,7 +78,7 @@ export function PromptField({
               ))}
             </div>
           ) : null}
-          <textarea id={ids ? 'message' : undefined} className="scroll" ref={area} rows={1} value={text}
+          <textarea id={ids ? 'message' : undefined} {...(ids ? ui('conversation.field') : {})} className="scroll" ref={area} rows={1} value={text}
             placeholder={placeholder} aria-label={placeholder} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown}
             onPaste={take} onBlur={onBlur} />
         </div>

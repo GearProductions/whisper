@@ -5,6 +5,7 @@
  *  Ne connaît pas : le pont (rappel passé). Utilisé par : branches-view ;
  *  OpResult : artifacts-view, processes-view. */
 import type { GitOp, Strings } from 'core/vibecoder';
+import { ui } from 'shared/guide';
 import type { VibeView } from 'technicals/bridge';
 import { Icon } from './icons';
 
@@ -24,13 +25,13 @@ export function OpResult({ op }: { op: Result | null | undefined }) {
 
 export const opRunning = (view: VibeView) => Object.values(view.ops).some((o) => o.running);
 
-type Props = { id: GitOp; view: VibeView; t: Strings; tone?: 'plain' | 'accent' | 'ghost'; disabled?: boolean; onRun(): void };
+type Props = { id: Exclude<GitOp, 'switch-branch'>; view: VibeView; t: Strings; tone?: 'plain' | 'accent' | 'ghost'; disabled?: boolean; onRun(): void };
 
 export function OpButton({ id, view, t, tone = 'plain', disabled, onRun }: Props) {
   const [label, hint] = t.ops[id];
   return (
     <span className="vc-direct">
-      <button type="button" className="vc-run" data-tone={tone} disabled={disabled || opRunning(view)} title={hint} onClick={onRun}>
+      <button type="button" className="vc-run" {...ui(`branches.${id}`)} data-tone={tone} disabled={disabled || opRunning(view)} title={hint} onClick={onRun}>
         <span className="vc-run-label">{label}</span>
       </button>
       <OpResult op={view.ops[id]} />
