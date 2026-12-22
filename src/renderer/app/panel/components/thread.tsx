@@ -2,9 +2,11 @@
  *  une ligne, pièces jointes, Écouter : le résumé oral dessous, la phrase dite
  *  surlignée) ; celui de l'agent en Markdown, les autres
  *  tels quels avec leurs liens et blocs de code ; au bas, ce que l'agent demande
- *  (autorisation, questions, plan) ou qu'il travaille.
+ *  (autorisation, questions, plan) ou qu'il travaille. Une frappe dans le champ ne
+ *  redessine pas le fil, un pas de l'agent ne redessine que le message changé
+ *  (memo) : t et act gardent leur identité d'un rendu à l'autre.
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : panel-app. */
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { baseName, isBusy, kindOf } from 'core/conversation';
 import { Linkified } from 'core/ui';
 import type { Strings } from 'core/vibecoder';
@@ -51,18 +53,18 @@ function Tools({ tools }: { tools: string[] }) {
   );
 }
 
-function who(m: Message, data: ThreadData) {
+function who(m: Message, name: string) {
   if (m.role === 'user') return 'Vous';
   if (m.role === 'system') return m.kind === 'compact' ? 'Contexte compacté' : m.kind === 'error' ? 'Le tour a échoué' : 'Sortie de la commande';
-  return data.name;
+  return name;
 }
 
-function MessageView({ m, index, data, t, act, part }: { m: Message; index: number; data: ThreadData; t: Strings; act: ThreadActions; part: number | null }) {
+const MessageView = memo(function MessageView({ m, index, name, t, act, part }: { m: Message; index: number; name: string; t: Strings; act: ThreadActions; part: number | null }) {
   const body = <Body text={m.text} role={m.role} t={t} openLink={act.openLink} />;
   return (
     <article className={`message ${m.role}`} data-kind={m.kind ?? undefined}>
       <div className="who">
-        {who(m, data)}
+        {who(m, name)}
         {m.time ? <time title={fullDate(m.time)}>{clock(m.time)}</time> : null}
       </div>
       {/* Le résumé laissé par une compaction : long, à déplier. */}
@@ -89,7 +91,7 @@ function MessageView({ m, index, data, t, act, part }: { m: Message; index: numb
       </button>
     </article>
   );
-}
+});
 
 // L'agent au travail (ou qui attend une autorisation), au bas du fil.
 function Working({ data }: { data: ThreadData }) {
@@ -120,14 +122,14 @@ function Ask({ p, t, act }: { p: Permission; t: Strings; act: ThreadActions }) {
 
 // Les enfants de #thread, pour une conversation. Monté de nouveau quand elle change
 // (clé) : ses <details> repartent fermés.
-export function ThreadContent({ data, t, act, speaking = null }: { data: ThreadData; t: Strings; act: ThreadActions; speaking?: Speaking | null }) {
+export const ThreadContent = memo(function ThreadContent({ data, t, act, speaking = null }: { data: ThreadData; t: Strings; act: ThreadActions; speaking?: Speaking | null }) {
   return (
     <>
       {data.messages.map((m, index) => (
-        <MessageView key={index} m={m} index={index} data={data} t={t} act={act} part={speaking?.index === index ? speaking.part : null} />
+        <MessageView key={index} m={m} index={index} name={data.name} t={t} act={act} part={speaking?.index === index ? speaking.part : null} />
       ))}
       {data.permission ? <Ask key={data.permission.key} p={data.permission} t={t} act={act} /> : null}
       {showsWorking(data) ? <Working data={data} /> : null}
     </>
   );
-}
+});

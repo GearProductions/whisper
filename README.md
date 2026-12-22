@@ -66,6 +66,9 @@ l'en-tête de VibeCoder, à côté de Chercher :
 - le principal ou un pont a changé : **Redémarrer**, avec une pastille,
   relance l'appli (des pages neuves face à l'ancien principal pourraient
   casser) ; si des agents travaillent, l'appli le demande d'abord ;
+- `package.json` demande une version du SDK de Claude qui n'est pas celle
+  installée (un `git pull` sans `npm install`) : l'en-tête le dit, et l'appli
+  tourne avec l'ancienne d'ici là ;
 - rien : aucun bouton.
 
 Pour que `out/` suive les sources, les reconstruire en continu à côté de

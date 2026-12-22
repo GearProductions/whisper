@@ -13,7 +13,7 @@
  *  Ne connaît pas : le principal autrement que par le pont. Utilisé par : main.tsx. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import {
-  appendDictation, createDrafts, createPermissionGuard, EMPTY, followsEnd, IMAGE_TYPES, isBusy, revoke, titleOf, toDraft,
+  appendDictation, createDrafts, createPermissionGuard, EMPTY, followsEnd, IMAGE_TYPES, isBusy, keepMessages, revoke, titleOf, toDraft,
   withAttached, withPieces, type Draft, type Piece,
 } from 'core/conversation';
 import { createDictation, type Phase } from 'core/dictation';
@@ -149,9 +149,10 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
 
   // Les écoutes du pont : posées pendant le premier rendu (synchrone, cf. main.tsx), avant de dire que la page est prête.
   useLayoutEffect(() => {
-    conv.onThread((d) => {
+    conv.onThread((sent) => {
       const box = thread.current;
       const before = shown.current.thread;
+      const d = before?.key === sent.key ? { ...sent, messages: keepMessages(before.messages, sent.messages) } : sent;
       const atEnd = !!box && box.scrollHeight - box.scrollTop - box.clientHeight < AT_END_PX;
       if (d.key !== before?.key) {
         setDraft((cur) => drafts.switchTo(before?.key ?? null, cur, d.key));
@@ -291,10 +292,13 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     player.play(index);
     setSpeaking({ key: data!.key, index, part: -1 });
   }
-  const threadAct: ThreadActions = {
-    openLink: conv.openLink, showFile: conv.showFile, listen, zoom: setZoom,
+  // Gardé d'un rendu à l'autre (le fil ne se redessine pas à chaque frappe) : seul listen lit l'état du moment.
+  const listenNow = useRef(listen);
+  listenNow.current = listen;
+  const [threadAct] = useState<ThreadActions>(() => ({
+    openLink: conv.openLink, showFile: conv.showFile, listen: (index) => listenNow.current(index), zoom: setZoom,
     answer: (decision, key, answers) => guard.answer(key, decision, (d, k) => (answers ? conv.answer(d, k, answers) : conv.answer(d, k))),
-  };
+  }));
 
   async function toggleHistory() {
     setHistoryOpen(!historyOpen);

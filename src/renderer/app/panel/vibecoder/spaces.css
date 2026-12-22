@@ -26,7 +26,7 @@
 .vc-space-robot { position: relative; flex: none; display: flex; color: color-mix(in srgb, var(--vc-agent) 65%, var(--vc-mix-lift)); }
 .vc-space .vc-robot { width: 20px; height: 20px; }
 .vc-space[data-child] .vc-robot { width: 16px; height: 16px; }
-.vc-space[data-activity="working"] .vc-space-robot { animation: vc-space-blink 0.8s ease-in-out infinite alternate; }
+.vc-space[data-activity="working"] .vc-space-robot { animation: vc-space-blink 0.8s steps(4) infinite alternate; }
 @keyframes vc-space-blink { to { opacity: 0.45; } }
 .vc-space-mark { position: absolute; top: -3px; right: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--vc-side); border-radius: 50%; background: var(--vc-space-wait); }
 .vc-space { --vc-space-wait: var(--vc-wait); }

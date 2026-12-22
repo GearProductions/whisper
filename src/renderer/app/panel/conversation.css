@@ -52,7 +52,7 @@ body {
 .task { margin: 0 0 12px; padding: 0 0 10px; border-bottom: 1px solid var(--vc-sep-soft); overflow-wrap: anywhere; }
 .task-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-weight: 600; }
 .task .mark { flex: none; color: var(--vc-muted); }
-.task[data-status="running"] .mark { color: var(--vc-accent); animation: pulse 0.8s ease-in-out infinite alternate; }
+.task[data-status="running"] .mark { color: var(--vc-accent); animation: pulse 0.8s steps(4) infinite alternate; }
 .task[data-status="completed"] .mark { color: var(--vc-ok); }
 .task[data-status="failed"] .mark { color: var(--vc-ko); }
 .task .kind { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -89,7 +89,10 @@ body {
 #thread:empty::before { content: "Aucun échange pour l'instant : sélectionnez l'agent puis dictez."; color: var(--vc-muted); }
 
 /* Le message envoyé, une bulle bleue à droite ; la réponse, à même la colonne, sous un liseré. */
-.message { min-width: 0; overflow-wrap: anywhere; margin: 0 0 14px; }
+.message { min-width: 0; overflow-wrap: anywhere; margin: 0 0 14px; contain-intrinsic-size: auto 160px; }
+/* Loin de l'écran, un message n'est pas mis en page (sa hauteur est estimée, puis retenue). Les derniers le sont
+   toujours : le bas du fil tombe juste. */
+.message:not(:nth-last-child(-n+20)) { content-visibility: auto; }
 .message.user { max-width: 85%; margin-left: auto; padding: 10px 12px; border-radius: 10px 10px 2px 10px; background: var(--vc-active-bg); color: var(--vc-user); }
 .message.user .who { color: var(--vc-who-toi); }
 .message.assistant { padding: 2px 0 2px 12px; border-left: 2px solid color-mix(in srgb, var(--vc-who-agent) 45%, transparent); }
@@ -194,12 +197,12 @@ body {
 .working { display: flex; align-items: center; gap: 10px; margin: 4px 0 14px; font-size: 13px; color: var(--vc-soft); }
 .working .elapsed { color: var(--vc-faint); font-variant-numeric: tabular-nums; }
 .dots { display: inline-flex; gap: 4px; padding: 4px 0; }
-.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--vc-accent); animation: hop 1.2s ease-in-out infinite; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--vc-accent); animation: hop 1.2s steps(3) infinite; }
 .dots i:nth-child(2) { animation-delay: 0.15s; }
 .dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes hop { 0%, 60%, 100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-5px); opacity: 1; } }
 /* En attente d'autorisation : plus d'agitation, une pulsation orange. */
-.working[data-status="asking"] .dots i { background: var(--vc-warn); animation: pulse 1.4s ease-in-out infinite alternate; }
+.working[data-status="asking"] .dots i { background: var(--vc-warn); animation: pulse 1.4s steps(4) infinite alternate; }
 
 /* Demande d'autorisation dans le fil. */
 .permission { margin: 4px 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--vc-warn-deep); border: 1px solid var(--vc-warn-edge); }
@@ -406,7 +409,7 @@ body { box-sizing: border-box; }
 .slash-desc { font-size: 11.5px; color: var(--vc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* Messages « système » : sortie d'une commande, résumé d'une compaction. */
-.message.system { max-width: 100%; background: var(--vc-side); border-style: dashed; }
+.message.system { padding: 8px 12px; border: 1px dashed var(--vc-line); border-radius: 8px; background: var(--vc-side); }
 .message.system .who { color: var(--vc-muted); }
 .message.system .body { font: 12px/1.45 var(--vc-mono); color: var(--vc-soft); }
 .message.system details summary { cursor: pointer; font-size: 12px; color: var(--vc-muted); }

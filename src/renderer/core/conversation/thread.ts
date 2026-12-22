@@ -1,8 +1,8 @@
 /** thread — une conversation : agent occupé, intitulé, jauge du contexte,
- *  descente du fil.
+ *  descente du fil, messages inchangés d'un envoi à l'autre.
  *  Ne connaît pas : le DOM, le pont. Utilisé par : app/panel. */
 import { kTokens } from 'helpers';
-import type { AgentStatus, ContextUse, Thread } from 'technicals/bridge';
+import type { AgentStatus, ContextUse, Message, Thread } from 'technicals/bridge';
 
 export const isBusy = (status: AgentStatus) => status === 'working' || status === 'asking';
 
@@ -28,3 +28,10 @@ export function followsEnd(before: Thread | null, next: Thread, atEnd: boolean) 
   if (!before || next.key !== before.key || (next.permission && next.permission.key !== before.permission?.key)) return true;
   return atEnd && !next.permission;
 }
+
+// Le fil revient en entier à chaque pas de l'agent, en objets neufs : un message resté le même reprend son
+// objet d'avant, et la page ne redessine que ce qui a changé.
+export function keepMessages(before: Message[], next: Message[]): Message[] {
+  return next.map((m, i) => (before[i] && same(before[i], m) ? before[i] : m));
+}
+const same = (a: Message, b: Message) => a.text === b.text && JSON.stringify(a) === JSON.stringify(b);

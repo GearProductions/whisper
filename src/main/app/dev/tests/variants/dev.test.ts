@@ -97,3 +97,19 @@ it('redémarrer pendant une construction (out/main vide) : pas de relance', asyn
   dev.restartApp();
   expect(fake.calls).toEqual([]);
 });
+
+it('une dépendance en retard sur package.json : npm install ; installée : redémarrer', async () => {
+  const at = (rel: string, json: object) => {
+    fs.mkdirSync(path.dirname(path.join(fake.root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(fake.root, rel), JSON.stringify(json));
+  };
+  at('package.json', { dependencies: { '@anthropic-ai/claude-agent-sdk': '2.0.0', zod: '^4.0.0' } });
+  at('node_modules/@anthropic-ai/claude-agent-sdk/package.json', { version: '1.0.0' });
+  const dev = await import('app/dev');
+  dev.startDev(() => {});
+  tick();
+  expect(dev.devState()).toBe('install');
+  at('node_modules/@anthropic-ai/claude-agent-sdk/package.json', { version: '2.0.0' });
+  tick();
+  expect(dev.devState()).toBe('restart');
+});

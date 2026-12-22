@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { followsEnd } from 'core/conversation';
+import { followsEnd, keepMessages } from 'core/conversation';
 import type { Message, Thread } from 'technicals/bridge';
 
 const m = (role: Message['role']): Message => ({ role, text: role, kind: null, context: '', files: [], time: null, audio: [], images: [], tools: [] });
@@ -26,4 +26,12 @@ describe('le fil descend après ce rendu', () => {
   it('une demande affichée ne bouge plus', () => {
     expect(followsEnd(thread({ permission: asked }), thread({ permission: asked, status: 'working' }), true)).toBe(false);
   });
+});
+
+it('un message resté le même garde son objet ; changé, ajouté ou devenu autre : le neuf', () => {
+  const before = thread().messages;
+  const next = [m('user'), { ...m('assistant'), tools: ['Bash npm test'] }, m('user'), { ...m('assistant'), text: 'la suite' }, m('user')];
+  const kept = keepMessages(before, next);
+  expect(kept).toEqual(next);
+  expect(kept.map((x, i) => x === before[i])).toEqual([true, false, true, false, false]);
 });

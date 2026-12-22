@@ -7,7 +7,7 @@
  *  (controllers/agents.viewAgent) et son relevé continue de venir, l'envoi, les
  *  autorisations et les tâches restant ceux de la session en cours (liveViewAgent).
  *  Les tâches de fond de la conversation en cours, avec la fin de leur sortie,
- *  suivies au rythme du fil tant qu'une tourne et que le panneau est visible.
+ *  suivies tant qu'une tourne et que le panneau est visible (moins vite quand l'agent est au repos).
  *  Chaque conversation envoyée relance le relevé de VibeCoder (controllers/survey).
  *  L'agent affiché retiré : le premier qui reste prend sa place, sinon c'est l'accueil.
  *  Ne connaît pas : la fenêtre elle-même (windows/panel-window).
@@ -27,8 +27,10 @@ import { conversationShown, deliverPending, openConversation } from 'app/windows
 import { agents, CLAUDE_MISSING, isBusy, launchOptions, leavePlan, liveViewAgent, pushAgents, sendToAgent, sessions, viewAgent } from './agents';
 import { refreshVibe } from './survey';
 
-const CONV_PROGRESS_MS = 800;
+const CONV_PROGRESS_MS = 800;    // pendant un tour
+const TASKS_PROGRESS_MS = 3000;  // une tâche de fond seule (un serveur de dev peut tourner toute la journée)
 let progressTimer: ReturnType<typeof setTimeout> | null = null;
+let progressAt = 0;
 const TAIL_BYTES = 16384;
 
 // La fin d'un fichier de sortie (ses 16 derniers Ko) ; null s'il manque ou ne
@@ -100,16 +102,19 @@ export async function refreshConversation() {
       };
     }),
   });
-  // Une tâche tourne, panneau visible : sa sortie et son temps suivent, au rythme du fil.
-  if (tasks?.some((t) => t.status === 'running') && conversationShown()) conversationProgress();
+  // Une tâche tourne, panneau visible : sa sortie et son temps suivent.
+  if (tasks?.some((t) => t.status === 'running') && conversationShown()) conversationProgress(isBusy(agent.id) ? CONV_PROGRESS_MS : TASKS_PROGRESS_MS);
   deliverPending();
 }
 
 // Pendant un tour, le fil suit l'agent (texte, outils) : au plus un
-// rafraîchissement par CONV_PROGRESS_MS, la transcription étant relue en entier.
-export function conversationProgress() {
-  if (!state.panel || progressTimer) return;
-  progressTimer = setTimeout(() => { progressTimer = null; refreshConversation(); }, CONV_PROGRESS_MS);
+// rafraîchissement par CONV_PROGRESS_MS, la transcription étant relue ; le plus proche des deux demandés gagne.
+export function conversationProgress(ms = CONV_PROGRESS_MS) {
+  const at = Date.now() + ms;
+  if (!state.panel || (progressTimer && progressAt <= at)) return;
+  if (progressTimer) clearTimeout(progressTimer);
+  progressAt = at;
+  progressTimer = setTimeout(() => { progressTimer = null; refreshConversation(); }, ms);
 }
 
 /* ---- Ce que demande le panneau ------------------------------------------- */

@@ -1,6 +1,6 @@
 // Aide des règles de structure : les fichiers `.ts` et `.tsx` d'un dossier, hors
 // des dossiers `tests`, avec leur texte. Ne connaît rien du comportement de
-// l'appli. Utilisée par no-shell, bridges, no-html et theme.
+// l'appli. Utilisée par no-shell, bridges, no-html, theme et animations.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
