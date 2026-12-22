@@ -10,20 +10,21 @@ const st = (status: AgentStatus = 'idle', unread = false, tasks = 0) => ({ statu
 
 describe('waitOf', () => {
   it('une demande : sa question ; sans question donnée, la phrase générale', () => {
-    expect(waitOf(st('asking'), 'Autorisation demandée : Bash', 'fr')).toBe('Autorisation demandée : Bash');
-    expect(waitOf(st('asking'), null, 'fr')).toBe('L\'agent vous pose une question');
+    const asks = { kind: 'permission' as const, text: 'Autorisation demandée : Bash' };
+    expect(waitOf(st('asking'), asks, 'fr')).toBe(asks);
+    expect(waitOf(st('asking'), null, 'fr')).toEqual({ kind: 'question', text: 'L\'agent vous pose une question' });
   });
   it('en plein tour : rien, même non lu', () => {
-    expect(waitOf(st('working', true), 'q ?', 'fr')).toBeNull();
+    expect(waitOf(st('working', true), { kind: 'question', text: 'q ?' }, 'fr')).toBeNull();
   });
-  it('un tour fini non lu, puis l\'erreur ; lu : rien', () => {
-    expect(waitOf(st('idle', true), null, 'fr')).toBe('L\'agent a fini : lisez sa réponse');
-    expect(waitOf(st('error', true), null, 'fr')).toBe('L\'agent a fini : lisez sa réponse');
-    expect(waitOf(st('error'), null, 'fr')).toBe('La conversation est en erreur');
+  it('un tour en échec, lu ou non : l\'erreur ; fini et pas lu : sa réponse ; lu : rien', () => {
+    expect(waitOf(st('error', true), null, 'fr')).toEqual({ kind: 'error', text: 'Son tour a échoué' });
+    expect(waitOf(st('error'), null, 'fr')?.kind).toBe('error');
+    expect(waitOf(st('idle', true), null, 'fr')).toEqual({ kind: 'answer', text: 'Une réponse à lire' });
     expect(waitOf(st(), null, 'fr')).toBeNull();
   });
   it('dans la langue de l\'interface', () => {
-    expect(waitOf(st('idle', true), null, 'en')).toBe('The agent is done: read its reply');
+    expect(waitOf(st('idle', true), null, 'en')?.text).toBe('A reply to read');
     expect(waitPhrases('en').permission('Bash')).toBe('Permission requested: Bash');
   });
 });
@@ -32,11 +33,11 @@ describe('switcherAgents', () => {
   it('par famille : la tête puis ses enfants, de la couleur de la tête ; la phrase seulement s\'il attend ; ses tâches', () => {
     const cfg = { agents: [agent('b', { parent: { id: 'a' } }), agent('a', { name: 'repo' }), agent('d')] } as unknown as Config;
     const states: Record<string, ReturnType<typeof st>> = { a: st('asking'), b: st('working', false, 2), d: st() };
-    const list = switcherAgents(cfg, { state: (id) => states[id], branch: (dir) => `br${dir}`, question: (id) => `q-${id}` }, 'fr');
-    expect(list.map((v) => [v.id, v.repo, v.title, v.parent, v.activity, v.detail, v.tasks])).toEqual([
-      ['a', 'repo', 'main', null, 'waiting', 'q-a', undefined],
-      ['b', 'repo', 'worktree', 'a', 'working', null, 2],
-      ['d', 'd', 'main', null, 'idle', null, undefined],
+    const list = switcherAgents(cfg, { state: (id) => states[id], branch: (dir) => `br${dir}`, asks: (id) => ({ kind: 'question', text: `q-${id}` }) }, 'fr');
+    expect(list.map((v) => [v.id, v.repo, v.title, v.parent, v.activity, v.wait, v.detail, v.tasks])).toEqual([
+      ['a', 'repo', 'main', null, 'waiting', 'question', 'q-a', undefined],
+      ['b', 'repo', 'worktree', 'a', 'working', null, null, 2],
+      ['d', 'd', 'main', null, 'idle', null, null, undefined],
     ]);
     expect(list[0].branch).toBe('br/a');
     expect(list[1].color).toBe(list[0].color);
@@ -44,7 +45,7 @@ describe('switcherAgents', () => {
 });
 
 const v = (id: string, activity: AgentView['activity'], detail: string | null = null): AgentView =>
-  ({ id, name: id, color: '', repo: id, title: 'main', branch: null, activity, detail, parent: null });
+  ({ id, name: id, color: '', repo: id, title: 'main', branch: null, activity, wait: activity === 'waiting' ? 'question' : null, detail, parent: null });
 
 describe('agentEvents', () => {
   it('un autre agent passe en attente : un événement, sa phrase', () => {

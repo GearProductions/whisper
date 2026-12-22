@@ -89,10 +89,10 @@ une dictée la coupe.
   champ. *Arrêter* interrompt ; après 5 s sans réponse, le processus est tué.
 - **Tâches de fond.** Le processus d'un agent survit à la fin de son tour, et ce
   qu'il a lancé aussi. Le bloc *Tâches* les montre, avec la fin de leur sortie.
-- **Attente.** Un agent attend pour une demande, une réponse non lue ou une
-  erreur. Il porte un repère, l'icône de l'appli les compte, une notification du
-  système et un bip le disent une fois. L'agent affiché, fenêtre au premier plan,
-  ne notifie pas.
+- **Attente.** Un agent attend pour une question, une autorisation, une réponse non
+  lue ou un tour en échec : c'est écrit sous son nom, chaque motif à sa couleur.
+  L'icône de l'appli les compte, une notification du système et un bip le disent une
+  fois. L'agent affiché, fenêtre au premier plan, ne notifie pas.
 - **Échec.** Un tour en échec dit pourquoi, dans le fil : la limite d'usage et
   l'heure où elle se libère, ou l'erreur de Claude Code. Le message envoyé reste
   affiché. Une conversation que Claude Code a effacée est remplacée par une neuve,
@@ -132,8 +132,11 @@ ticket à côté) : selon le mode de l'agent.
 
 ## 6. L'écran
 
-- **En-tête** : les robots des agents, la branche, *Pull*, *Rebase*, *Pousser*,
-  *Chercher* (Ctrl+K), la conversation montrée ou non, les réglages.
+- **Espaces**, à gauche : chaque projet et sa branche, ses worktrees dessous, ce que
+  chaque agent fait ou attend, combien attendent. Clic : le montrer ; ⋯ ou clic
+  droit : son menu. Ctrl+B les réduit aux robots, et ce choix reste.
+- **En-tête** : la branche, avec ce qu'il y a à récupérer et à pousser (un clic montre
+  *Branches*), *Chercher* (Ctrl+K), la conversation montrée ou non, les réglages.
 - **Blocs** : *Conversation*, *Note*, *Artefacts*, *Branches*, *Tâches*,
   *Processus*, et les panneaux. Chacun se ferme, se rouvre, se déplace contre un
   bord et se redimensionne. La conversation ne se ferme pas.
@@ -142,7 +145,7 @@ ticket à côté) : selon le mode de l'agent.
   dernière bonne disposition et dit ce qui ne va pas.
 - **Barre d'état** : le modèle, l'effort, le mode, le contexte occupé, les tâches.
 - **Raccourcis** : Ctrl+K chercher, Ctrl+N nouvel agent, Ctrl+Tab l'agent d'avant,
-  Ctrl+J le prochain qui attend, Ctrl+1 à 9 un bloc, Ctrl + / − / 0 la taille du
+  Ctrl+J le prochain qui attend, Ctrl+B les espaces, Ctrl+1 à 9 un bloc, Ctrl + / − / 0 la taille du
   texte, Échap arrêter ou fermer.
 - **Apparence** : sombre ou clair, jamais celle du système ; taille de 80 à 150 %.
 
@@ -173,8 +176,8 @@ tout ; ce qui n'est pas commité est mis de côté, puis remis), changer de bran
 (dossier propre, agent au repos), créer une branche ici ou dans un worktree avec
 son agent, retirer un worktree sans modification.
 
-Les pastilles de *Pull*, *Rebase* et *Pousser* comptent les commits d'après le
-dernier *Actualiser* ; *Rebase* commence par récupérer.
+Ce qu'il y a à récupérer et à pousser est compté d'après le dernier *Actualiser* ;
+*Rebase* commence par récupérer. *Pull* et *Pousser* sont grisés sans rien à faire.
 
 ### Les processus
 

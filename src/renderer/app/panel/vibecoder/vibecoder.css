@@ -12,6 +12,7 @@
   --vc-ring: var(--vc-active-edge);
   --vc-pad: 12px;
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -30,7 +31,7 @@
 /* Un bandeau de 40 px (les onglets d'un groupe) : la même ligne d'un bord à l'autre de la fenêtre. */
 .vc-band { flex: none; height: 40px; box-sizing: border-box; box-shadow: inset 0 -1px 0 var(--vc-sep); }
 
-/* ---- En-tête : les agents, la branche · VibeCoder · Chercher, outils ----
+/* ---- En-tête : la branche · VibeCoder · Chercher, outils ----
    Il sert de barre de titre (fenêtre sans cadre) : on le glisse pour déplacer la fenêtre, sauf ses
    contrôles ; à droite, la place des boutons de la fenêtre (env(titlebar-area-*), Window Controls Overlay). */
 .vc-top {
@@ -50,15 +51,6 @@
 .vc-ident { flex: 0 1 auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
 /* Le nom de l'appli au milieu de l'espace libre. */
 .vc-appname { margin-inline: auto; color: var(--vc-soft); font: 600 13px var(--vc-sans); letter-spacing: 0.02em; white-space: nowrap; }
-.vc-dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--vc-agent);
-}
-.vc-dot[data-busy] { animation: vc-pulse 1.4s ease-in-out infinite; }
-.vc-name { min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Le segment branche de l'en-tête : bord fin, sans fond ; son bloc à l'écran : --vc-active-bg. */
 .vc-top-btn {
   flex: none;
@@ -118,38 +110,20 @@
 .vc-side-toggle svg { width: 16px; height: 16px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 1.3; }
 .vc-side-toggle[aria-pressed="true"] { color: var(--vc-soft); }
 .vc-spin { animation: vc-spin 0.6s ease-out; }
-/* L'icône, la branche en JetBrains Mono, le chevron. Sans relevé des agents, à la place des robots : le point et le
-   nom de l'agent (vc-picker-static). */
+/* L'icône, la branche en JetBrains Mono, ce qu'il y a à récupérer (accent) et à pousser. */
 .vc-top .vc-branch {
   flex: 0 1 auto;
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  max-width: 340px;
+  max-width: 460px;
   padding: 0 10px;
 }
-.vc-picker-static {
-  flex: 0 1 auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  max-width: 340px;
-  height: 34px;
-  box-sizing: border-box;
-  padding: 0 10px;
-  border: 1px solid var(--vc-edge);
-  border-radius: 8px;
-  background: var(--vc-control);
-  color: var(--vc-text);
-  font: inherit;
-  white-space: nowrap;
-}
-.vc-top .vc-branch > span { min-width: 0; overflow: hidden; font: 12px var(--vc-mono); text-overflow: ellipsis; }
+.vc-top .vc-branch > .vc-mono { min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; }
 .vc-top .vc-branch svg { flex: none; width: 13px; height: 13px; }
-.vc-top .vc-branch svg:last-child { color: var(--vc-soft); }
-.vc-picker-static > .vc-name { font-size: 14px; }
+.vc-top .vc-branch :is(b, span:not(.vc-mono)) { flex: none; color: var(--vc-soft); font: 600 11.5px var(--vc-sans); }
+.vc-top .vc-branch .vc-branch-behind { color: var(--vc-accent); }
 
 /* ---- Ce qui ne va pas : le relevé, la disposition (au-dessus des blocs), un panneau (au-dessus de sa page) ---- */
 .vc-alerts { grid-area: alerts; display: flex; flex-direction: column; }
@@ -435,7 +409,6 @@
 .vc-spacer { flex: 1; }
 .vc-sinfo { flex: none; display: flex; align-items: center; padding: 0 9px; color: var(--vc-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-@keyframes vc-pulse { 50% { opacity: 0.35; } }
 @keyframes vc-fade { from { opacity: 0; } }
 @keyframes vc-tick { from { transform: rotate(45deg) scale(0); } }
 @keyframes vc-spin { to { transform: rotate(360deg); } }

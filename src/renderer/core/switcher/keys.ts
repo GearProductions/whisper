@@ -1,11 +1,11 @@
 /** keys — les raccourcis du sélecteur d'agents et l'ordre des agents montrés, sans le DOM : quelle
  *  touche ouvre quoi (Ctrl+K la palette, Ctrl+Tab le dernier agent, Ctrl+N un nouvel agent, Ctrl+J le
- *  suivant qui attend, Ctrl+Maj+B les branches ; Ctrl+1…9 le bloc de ce rang : digitOf), les agents
+ *  suivant qui attend, Ctrl+B les espaces, Ctrl+Maj+B les branches ; Ctrl+1…9 le bloc de ce rang : digitOf), les agents
  *  montrés du plus récent au plus ancien.
  *  Ne connaît pas : le DOM, React, le pont. Utilisé par : app/panel (panel-app). */
 import type { AgentView } from 'technicals/bridge';
 
-export type Shortcut = 'palette' | 'last' | 'new-agent' | 'branches' | 'next-waiting';
+export type Shortcut = 'palette' | 'last' | 'new-agent' | 'branches' | 'next-waiting' | 'spaces';
 
 const RECENT = 10;   // les agents retenus pour Ctrl+Tab
 
@@ -13,7 +13,7 @@ export const shortcut = (e: { key: string; ctrl: boolean; shift: boolean }): Sho
   if (!e.ctrl) return null;
   const key = e.key.toLowerCase();
   if (e.shift) return key === 'b' ? 'branches' : null;
-  return key === 'k' ? 'palette' : key === 'tab' ? 'last' : key === 'n' ? 'new-agent' : key === 'j' ? 'next-waiting' : null;
+  return key === 'k' ? 'palette' : key === 'tab' ? 'last' : key === 'n' ? 'new-agent' : key === 'j' ? 'next-waiting' : key === 'b' ? 'spaces' : null;
 };
 
 // Ctrl+1…9, par la touche (sur un clavier AZERTY, le chiffre est sous Maj) ; sinon null.

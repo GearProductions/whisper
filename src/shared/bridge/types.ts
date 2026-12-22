@@ -118,6 +118,7 @@ export type Answers = Record<string, string>;
 // Un agent tel que le sélecteur, la palette et les notifications le montrent. activity : il travaille, il t'attend
 // (detail dit pourquoi), sinon au repos.
 export type AgentActivity = 'working' | 'waiting' | 'idle';
+export type AgentWait = 'question' | 'permission' | 'answer' | 'error';
 export type AgentView = {
   id: string;
   name: string;
@@ -126,7 +127,8 @@ export type AgentView = {
   title: 'main' | 'worktree';            // dossier principal, worktree
   branch: string | null;                 // la branche de son dossier
   activity: AgentActivity;
-  detail: string | null;                 // waiting : pourquoi il t'attend ; sinon null
+  wait: AgentWait | null;                // waiting : ce qu'il attend ; sinon null
+  detail: string | null;                 // waiting : la même chose, en une phrase ; sinon null
   parent: string | null;                 // l'id de l'agent du dossier principal (worktree) ; null : lui-même
   tasks?: number;                        // ses tâches de fond ; absent = 0
 };

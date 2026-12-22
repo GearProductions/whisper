@@ -1,7 +1,7 @@
-/** others — les agents vus de l'en-tête, sans le DOM : où ils sont (agentWhere : « dépôt · branche »), la
+/** others — les agents vus des espaces et de la palette, sans le DOM : où ils sont (agentWhere : « dépôt · branche »), la
  *  marque d'arbre d'un worktree sous son dossier principal (treeMark : ├ └), leurs tâches de fond
  *  montrées au repos seulement (tasksShown).
- *  Ne connaît pas : le DOM, React, le pont. Utilisé par : app/panel/vibecoder (palette, agent-notices). */
+ *  Ne connaît pas : le DOM, React, le pont. Utilisé par : app/panel/vibecoder (palette, spaces). */
 import type { AgentView } from 'technicals/bridge';
 
 export const agentWhere = (a: AgentView): string => (a.branch ? `${a.repo} · ${a.branch}` : a.repo);

@@ -3,7 +3,7 @@ import { agentWhere, tasksShown, treeMark } from 'core/switcher';
 import type { AgentView } from 'technicals/bridge';
 
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView => ({
-  id, name: id, color: '#fff', repo: 'gear', title: 'main', branch: null, activity: 'idle', detail: null, parent: null, ...o,
+  id, name: id, color: '#fff', repo: 'gear', title: 'main', branch: null, activity: 'idle', wait: null, detail: null, parent: null, ...o,
 });
 
 it('agentWhere : « dépôt · branche », le dépôt seul sans branche', () => {

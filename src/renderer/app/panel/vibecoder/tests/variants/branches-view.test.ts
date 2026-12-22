@@ -71,3 +71,17 @@ it('une opération qui tourne grise les autres ; son échec s\'affiche', async (
   const last = { ok: false, line: 'conflit dans a.ts', detail: '', time: 1 };
   expect((await shown({ ops: { rebase: { running: false, last } } })).find('[data-state="ko"]').textContent).toContain('conflit dans a.ts');
 });
+
+it('Pull et Pousser : grisés sans rien à faire, mis en avant quand il y a de quoi, possibles sans relevé', async () => {
+  const both = async (sync: VibeView['sync']) => {
+    const { button } = await shown({ sync });
+    return ['Pull', 'Pousser'].map((l) => [button(l).disabled, button(l).dataset.tone]);
+  };
+  expect(await both({ behind: 0, ahead: 0, baseAhead: 0 })).toEqual([[true, 'plain'], [true, 'plain']]);
+  expect(await both({ behind: 2, ahead: 1, baseAhead: 0 })).toEqual([[false, 'accent'], [false, 'accent']]);
+  expect(await both({ behind: 0, ahead: null, baseAhead: 0 })).toEqual([[true, 'plain'], [false, 'plain']]);
+  expect(await both(null)).toEqual([[false, 'plain'], [false, 'plain']]);
+  const { runs, button } = await shown({ sync: { behind: 1, ahead: 0, baseAhead: 0 } });
+  await click(button('Pull'));
+  expect(runs).toEqual([['pull']]);
+});

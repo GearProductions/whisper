@@ -1,4 +1,4 @@
-/** panel-app — la page : l'écran VibeCoder de l'agent affiché (son relevé et sa
+/** panel-app — la page : les espaces à gauche, l'écran VibeCoder de l'agent affiché (son relevé et sa
  *  conversation, montrés ensemble : la dernière paire cohérente reste à l'écran
  *  pendant un changement d'agent), ou l'accueil sans agent ; par-dessus, la
  *  palette, les réglages, une image en grand.
@@ -11,7 +11,7 @@
  *  sinon au champ. Un fichier déposé rejoint le champ, sauf sous une zone qui le
  *  prend elle-même (`[data-own-drop]`) ; un glisser interne ne joint rien.
  *  Ne connaît pas : le principal autrement que par le pont. Utilisé par : main.tsx. */
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   appendDictation, createDrafts, createPermissionGuard, EMPTY, followsEnd, IMAGE_TYPES, isBusy, revoke, titleOf, toDraft,
   withAttached, withPieces, type Draft, type Piece,
@@ -29,7 +29,7 @@ import { dictationField, dictationText, imagePng } from 'technicals/dom';
 import {
   ArchivedBar, ColdBar, Composer, ContextDetail, HistoryList, Lightbox, NoticeBar, TasksPane, ThreadContent, type Speaking, type ThreadActions,
 } from './components';
-import { AgentNotices, Mic, NoAgent, Palette, SettingsPage, SkillChips, VibeCoder, Zoom, type Reveal, type VibeActs } from './vibecoder';
+import { Mic, NoAgent, Palette, SettingsPage, SkillChips, Spaces, VibeCoder, Zoom, type Reveal, type VibeActs } from './vibecoder';
 
 const REPLY_FREQ = 660;   // le bip d'un agent qui passe en attente
 const STATUS_MS = 10000;  // un message de l'appli (téléchargement…) s'efface seul
@@ -46,6 +46,8 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const [sending, setSending] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [convOpen, setConvOpen] = useState(true);
+  const [spacesOpen, setSpacesOpen] = useState(() => (localStorage.getItem('spaces') ?? (window.innerWidth < 900 ? 'folded' : 'open')) === 'open');
+  useEffect(() => { localStorage.setItem('spaces', spacesOpen ? 'open' : 'folded'); }, [spacesOpen]);
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
@@ -206,6 +208,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       else if (short === 'last') show(lastShown(recents, now?.shown ?? null));
       else if (short === 'next-waiting') show(nextWaiting(now?.agents ?? [], now?.shown ?? null));
       else if (short === 'new-agent') conv.addAgent();
+      else if (short === 'spaces') setSpacesOpen((open) => !open);
       else reveal.current?.('branches');
     });
     conv.ready();
@@ -311,7 +314,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     setPalette(null);
     if ('show' in m) conv.showAgent(m.show);
     else if ('block' in m) reveal.current?.(m.block);
-    else if ('run' in m) act.run(m.run);
+    else if ('run' in m) { reveal.current?.('branches'); act.run(m.run); }
     else if ('skill' in m) skill(m.skill);
     else conv.addAgent();
   }
@@ -355,15 +358,17 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
         : !screen ? noticeBar : (
           <Mic.Provider value={{ phase: micPhase, down: dictation.start, up: dictation.stop }}>
             <Zoom.Provider value={setZoom}>
-              <VibeCoder key={screen.view.agentId} view={screen.view} thread={screen.thread} act={act} code={code} kept={kept} reveal={reveal}
-                others={agents ? <AgentNotices agents={agents.agents} shown={agents.shown} t={t}
-                  onShow={conv.showAgent} onOpen={() => setPalette('agents')} onMenu={conv.agentMenu} onAdd={conv.addAgent} /> : undefined}
-                tasks={<TasksPane tasks={screen.thread.tasks ?? []} onOpenLink={conv.openLink} onShowFile={conv.showFile} />}
-                convOpen={convOpen} onConvOpen={setConvOpen} historyOpen={historyOpen} onHistory={toggleHistory}
-                contextOpen={contextOpen} onGauge={toggleContext} onSearch={() => setPalette('all')}
-                onSettings={async () => setSettings({ view: await conv.settings(null), mics: await listInputs() })}>
-                {conversation(screen.view, screen.thread)}
-              </VibeCoder>
+              <div className="vc-window">
+                {agents ? <Spaces agents={agents.agents} shown={agents.shown} open={spacesOpen} t={t}
+                  onShow={conv.showAgent} onMenu={conv.agentMenu} onAdd={conv.addAgent} onOpen={setSpacesOpen} /> : null}
+                <VibeCoder key={screen.view.agentId} view={screen.view} thread={screen.thread} act={act} code={code} kept={kept} reveal={reveal}
+                  tasks={<TasksPane tasks={screen.thread.tasks ?? []} onOpenLink={conv.openLink} onShowFile={conv.showFile} />}
+                  convOpen={convOpen} onConvOpen={setConvOpen} historyOpen={historyOpen} onHistory={toggleHistory}
+                  contextOpen={contextOpen} onGauge={toggleContext} onSearch={() => setPalette('all')}
+                  onSettings={async () => setSettings({ view: await conv.settings(null), mics: await listInputs() })}>
+                  {conversation(screen.view, screen.thread)}
+                </VibeCoder>
+              </div>
             </Zoom.Provider>
           </Mic.Provider>
         )}

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// PanelApp (panel-app.tsx), les agents : leurs robots d'après onAgents (clic, clic droit), le bip quand agents:state
+// PanelApp (panel-app.tsx), les agents : les espaces d'après onAgents (clic, clic droit, Ctrl+B), le bip quand agents:state
 // porte beep (réglage Bip), les raccourcis (Ctrl+K, Ctrl+Tab, Ctrl+N, Ctrl+J : le suivant qui attend), les mouvements de la palette, l'accueil sans agent,
 // l'historique dans la colonne, ⚙ Réglages (la page, ses réglages, ses commandes, ses micros).
 import { act, createElement } from 'react';
@@ -25,7 +25,7 @@ const conv = new Proxy({}, {
   },
 }) as unknown as ConvApi;
 
-const agent = (id: string, name: string): AgentView => ({ id, name, color: '#4ea1ff', repo: 'whisper', title: 'main', branch: 'master', activity: 'idle', detail: null, parent: null });
+const agent = (id: string, name: string): AgentView => ({ id, name, color: '#4ea1ff', repo: 'whisper', title: 'main', branch: 'master', activity: 'idle', wait: null, detail: null, parent: null });
 const A = agent('a1', 'alpha'), B = agent('a2', 'beta');
 const page = document.body.appendChild(document.createElement('div'));
 await act(() => { createRoot(page).render(createElement(PanelApp, { conv })); });
@@ -33,10 +33,10 @@ const push = (shown: string | null, agents: AgentView[], beep?: true) => act(asy
 const key = (init: KeyboardEventInit) => act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })); });
 const vibeUp = () => act(() => { on.onThread(threadOf()); on.onVibe(vibeView()); });
 
-it('onAgents : l\'agent affiché en pastille parmi les robots de VibeCoder ; l\'accueil seulement sans agent', async () => {
+it('onAgents : l\'agent affiché, allumé parmi les espaces ; l\'accueil seulement sans agent', async () => {
   await vibeUp();
   await push('a1', [A, B]);
-  expect(page.querySelector('.vc-agent[aria-pressed="true"]')?.textContent).toContain('whisper');
+  expect(page.querySelector('.vc-space[data-here]')?.textContent).toContain('whisper');
   expect(page.querySelector('.vc-noagent')).toBeNull();
   await push(null, []);
   expect(page.querySelector('.vc-noagent')).not.toBeNull();
@@ -92,21 +92,23 @@ it('Ctrl+Maj+B montre les branches ; Ctrl+n, le n-ième bloc', async () => {
   expect(tab()).toBe('Artefacts');
 });
 
-it('les robots : même ordre quel que soit l\'affiché ; clic : l\'afficher (l\'affiché : la palette) ; clic droit : son menu', async () => {
+it('les espaces : même ordre quel que soit l\'affiché ; clic : l\'afficher ; clic droit : son menu ; Ctrl+B les réduit, et ça reste', async () => {
   calls.length = 0;
-  const robots = () => [...page.querySelectorAll<HTMLElement>('.vc-agent')];
+  const robots = () => [...page.querySelectorAll<HTMLElement>('.vc-space-go')];
   await push('a1', [A, B]);
-  const order = () => robots().map((r) => r.getAttribute('aria-pressed'));
-  expect(order()).toEqual(['true', 'false']);
+  const order = () => robots().map((r) => r.getAttribute('aria-current'));
+  expect(order()).toEqual(['true', null]);
   await push('a2', [A, B]);
-  expect(order()).toEqual(['false', 'true']);
+  expect(order()).toEqual([null, 'true']);
   await act(() => { robots()[0].click(); });
   await act(() => { robots()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
   expect(calls).toEqual(['showAgent:a1', 'agentMenu:a1']);
-  await act(() => { robots()[1].click(); });
-  expect(page.querySelector('.vc-pal')).not.toBeNull();
-  await key({ key: 'Escape' });
-  await act(() => { page.querySelector<HTMLElement>('.vc-pal-back')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+  const open = () => page.querySelector('.vc-spaces')!.hasAttribute('data-open');
+  expect(open()).toBe(true);
+  await key({ key: 'b', ctrlKey: true });
+  expect([open(), localStorage.getItem('spaces')]).toEqual([false, 'folded']);
+  await key({ key: 'b', ctrlKey: true });
+  expect([open(), localStorage.getItem('spaces')]).toEqual([true, 'open']);
   await push('a1', [A, B]);
 });
 
