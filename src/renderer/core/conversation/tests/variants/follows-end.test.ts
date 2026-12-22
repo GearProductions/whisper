@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { followsEnd } from 'core/conversation';
 import type { Message, Thread } from 'technicals/bridge';
 
-const m = (role: Message['role']): Message => ({ role, text: role, kind: null, context: '', files: [], time: null, audio: false, images: [], tools: [] });
+const m = (role: Message['role']): Message => ({ role, text: role, kind: null, context: '', files: [], time: null, audio: [], images: [], tools: [] });
 const thread = (over: Partial<Thread> = {}): Thread => ({
   key: 'alpha', live: true, name: 'alpha', color: '#000', title: '', status: 'idle',
   messages: [m('user'), m('assistant'), m('user'), m('assistant')], ...over,

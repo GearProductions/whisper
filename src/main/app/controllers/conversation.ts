@@ -15,7 +15,8 @@
 import fs from 'node:fs';
 import { shell } from 'electron';
 import type { Answers } from 'shared/bridge';
-import { permissionView, prepareDraft, relativeTo, splitComposed, taskViews, toolSummary, withSent } from 'core/conversation';
+import { permissionView, prepareDraft, relativeTo, splitComposed, taskViews, toolSummary, withFailure, withSent } from 'core/conversation';
+import { sentences } from 'core/agents';
 import { agentColor, agentList } from 'core/config';
 import { showableFile, webUrl } from 'core/guards';
 import { tail } from 'helpers';
@@ -73,7 +74,8 @@ export async function refreshConversation() {
   }
   // Votre message, aussitôt envoyé : la transcription ne l'écrit qu'une fois
   // Claude Code lancé.
-  const shown = view.sessionId ? thread : withSent(thread, agents.sent(agent.id), agents.state(agent.id).since);
+  const shown = view.sessionId ? thread
+    : withFailure(withSent(thread, agents.sent(agent.id), agents.state(agent.id).since), st.status === 'error' ? reply : null);
   state.convThread = shown;
   // Le contexte : occupé (dernière réponse, sinon dernière sonde) sur la taille
   // de la fenêtre (connue après un tour ou une sonde, retenue par agent).
@@ -92,7 +94,7 @@ export async function refreshConversation() {
     messages: shown.map((m) => {
       const { text, selection: context, files } = m.role === 'user' ? splitComposed(m.text) : { text: m.text, selection: '', files: [] };
       return {
-        role: m.role, kind: 'kind' in m ? m.kind : null, text, context, files, time: m.time || null, audio: 'audio' in m && !!m.audio,
+        role: m.role, kind: 'kind' in m ? m.kind : null, text, context, files, time: m.time || null, audio: 'audio' in m && m.audio ? sentences(m.audio) : [],
         images: ('images' in m ? m.images : []).map(thumbnail).filter(Boolean),
         tools: ('tools' in m ? m.tools : []).map((t) => toolSummary(agent.dir, t.tool, t.input)),
       };

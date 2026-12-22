@@ -27,7 +27,7 @@ import type {
 import { beep, listInputs, openMic, record } from 'technicals/audio';
 import { dictationField, dictationText, imagePng } from 'technicals/dom';
 import {
-  ArchivedBar, Composer, ContextDetail, HistoryList, Lightbox, NoticeBar, TasksPane, ThreadContent, type ThreadActions,
+  ArchivedBar, ColdBar, Composer, ContextDetail, HistoryList, Lightbox, NoticeBar, TasksPane, ThreadContent, type Speaking, type ThreadActions,
 } from './components';
 import { AgentNotices, Mic, NoAgent, Palette, SettingsPage, SkillChips, VibeCoder, Zoom, type Reveal, type VibeActs } from './vibecoder';
 
@@ -68,9 +68,15 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const t = strings(vibe?.lang ?? 'fr');
 
-  // La lecture à voix haute (Écouter) : seule une erreur se dit, dans la ligne d'état.
+  // La lecture à voix haute (Écouter) : le message lu et sa phrase, dans leur conversation (key) ; une erreur, dans la ligne d'état.
+  const [speaking, setSpeaking] = useState<(Speaking & { key: string }) | null>(null);
   const [player] = useState(() => createSpeechPlayer({
-    api: conv, newContext: () => new AudioContext(), onChange: (p, message) => { if (p === 'error') setStatus(message || 'La lecture a échoué.'); },
+    api: conv, newContext: () => new AudioContext(),
+    onChange: (p, message) => {
+      if (p === 'idle' || p === 'error') setSpeaking(null);
+      if (p === 'error') setStatus(message || 'La lecture a échoué.');
+    },
+    onPart: (part) => setSpeaking((s) => s && { ...s, part }),
   }));
   const [micPhase, setMicPhase] = useState<Phase>('idle');
   const [dictation] = useState(() => createDictation({
@@ -236,6 +242,9 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     return !!res?.ok;
   }
 
+  // Une commande de Claude Code, sans passer par le champ.
+  const command = (text: string) => conv.send({ text, images: [], files: [], selection: '' });
+
   async function send() {
     const d = shown.current.thread;
     const text = draft.text.trim();
@@ -269,8 +278,14 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     propose: (text) => compose((field) => withProposal(field, text)),
     panelRead: conv.panelRead, panelSave: conv.panelSave, panelError: conv.panelError,
   };
+  const heard = speaking?.key === data?.key ? speaking : null;
+  function listen(index: number) {
+    if (heard?.index === index) { player.stop(); return; }
+    player.play(index);
+    setSpeaking({ key: data!.key, index, part: -1 });
+  }
   const threadAct: ThreadActions = {
-    openLink: conv.openLink, showFile: conv.showFile, listen: player.play, zoom: setZoom,
+    openLink: conv.openLink, showFile: conv.showFile, listen, zoom: setZoom,
     answer: (decision, key, answers) => guard.answer(key, decision, (d, k) => (answers ? conv.answer(d, k, answers) : conv.answer(d, k))),
   };
 
@@ -313,14 +328,16 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       {noticeBar}
       <ArchivedBar data={d} onCurrent={() => conv.current()} onResume={() => conv.resume()} />
       <div id="body">
-        <main id="thread" className="scroll" ref={mountThread}><ThreadContent key={d.key} data={d} t={t} act={threadAct} /></main>
+        <main id="thread" className="scroll" ref={mountThread}><ThreadContent key={d.key} data={d} t={t} act={threadAct} speaking={heard} /></main>
         <ContextDetail open={contextOpen} probe={probe} canCompact={live && !isBusy(d.status)}
           onCompact={async () => {
-            const sent = await conv.send({ text: '/compact', images: [], files: [], selection: '' });
+            const sent = await command('/compact');
             if (sent?.ok) setContextOpen(false);
             return sent;
           }} />
       </div>
+      <ColdBar data={d} t={t} note={!!view.note} onCompact={() => { ask(command('/compact')); }}
+        onFresh={async () => { if (await ask(command('/clear')) && view.note) compose((text) => text || t.fromNote(view.note!.path)); }} />
       {live ? <SkillChips t={t} onPick={skill} /> : null}
       <Composer t={t} draft={draft} live={live} name={d.name} agent={d.status} sending={sending}
         setText={(text) => setDraft((cur) => ({ ...cur, text }))}

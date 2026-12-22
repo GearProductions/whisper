@@ -232,3 +232,21 @@ describe('ce que reçoit Claude Code (launchOptions)', () => {
     expect(tools.allowedTools).toEqual(['screen', 'capture', 'log'].map((t) => `mcp__vibecoder__${t}`));
   });
 });
+
+// Sa conversation effacée par Claude Code (30 jours) : le même message en ouvre une neuve, une seule fois.
+it('conversation reprise introuvable : le message repart dans une neuve ; un autre échec, non', async () => {
+  writeConfig(root, [{ ...AGENT, id: 'a1', name: 'projet', dir: repo, sessionId: 'vieille' }], { agentSelected: 'a1', agentCommand: process.execPath });
+  const { sendToAgent } = await import('app/controllers/agents');
+  const cfg = await config();
+  expect(sendToAgent(cfg.agents[0], { text: 'on reprend' }, cfg)).toEqual({ ok: true });
+  await vi.waitFor(() => expect(claude.turns).toHaveLength(1));
+  expect(claude.turns[0].options.resume).toBe('vieille');
+  claude.turns[0].end(false, ['No conversation found with session ID: vieille']);
+  await vi.waitFor(() => expect(claude.turns).toHaveLength(2));
+  expect(claude.turns[1]).toMatchObject({ text: 'on reprend' });
+  expect(claude.turns[1].options.resume).toBeUndefined();
+  expect((await config()).agents[0].sessionId).toBeNull();
+  claude.turns[1].end(false, ['No conversation found']);
+  await quiet();
+  expect(claude.turns).toHaveLength(2);
+});

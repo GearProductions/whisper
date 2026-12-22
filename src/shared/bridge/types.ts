@@ -43,14 +43,14 @@ export type Permission = { key: number; title: string; text: string; reason?: st
 
 export type Message = {
   role: 'user' | 'assistant' | 'system';
-  kind?: 'compact' | 'output' | null;
+  kind?: 'compact' | 'output' | 'error' | null;   // error : pourquoi le dernier tour a échoué
   text: string;
   context?: string;     // texte sélectionné joint
   files?: string[];
   images?: string[];    // data URL
   time?: number | null;
   tools?: string[];
-  audio?: boolean;
+  audio?: string[];     // le résumé oral de l'agent, par phrases (Écouter)
 };
 
 export type ContextUse = { used: number | null; max: number };
@@ -146,7 +146,8 @@ export interface ConvApi {
   /** Lire à voix haute la réponse de rang `index` : le résumé retenu par le principal. */
   speak(index: number): Promise<SpeakStart>;
   cancelSpeak(id: number): void;
-  onSpeakChunk(fn: (id: number, pcm: Uint8Array, rate: number) => void): void;
+  /** part : le rang de la phrase que ce morceau dit (Message.audio). */
+  onSpeakChunk(fn: (id: number, pcm: Uint8Array, rate: number, part: number) => void): void;
   onSpeakEnd(fn: (id: number, error: string | null) => void): void;
   history(): Promise<Session[]>;
   probe(): Promise<ProbeResult>;
@@ -289,7 +290,7 @@ export type VibeOpArgs = {
   names?: string[];            // trash-artifacts : les noms confirmés, comparés au relevé
 };
 
-// Un panneau du projet (panels/<nom>/) ou livré avec l'appli. url : vibe-panel://<agent>/<nom>/index.html?t=<time> ;
+// Un panneau du projet (panels/<nom>/) ou livré avec l'appli. url : vibe-panel://<nom>.<agent>/index.html?t=<time> ;
 // error : son panel.json est fautif, ou la dernière erreur de son code.
 export type VibePanel = { name: string; title: string; url: string; shipped?: true; error?: string };
 export type PanelText = { ok: true; text: string } | { ok: false; error: string };

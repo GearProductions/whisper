@@ -40,6 +40,12 @@ export async function mount(node: ReactNode) {
 }
 
 export const click = (el: Element) => act(async () => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
+// Un clic vient d'être fait dans le panneau `frame` : le clavier est à lui, la fenêtre a vu le geste.
+export function gesture(frame: HTMLElement, active = true) {
+  Object.defineProperty(navigator, 'userActivation', { value: { isActive: active }, configurable: true });
+  Object.defineProperty(document, 'activeElement', { get: () => frame, configurable: true });
+  return () => { delete (document as { activeElement?: unknown }).activeElement; };
+}
 export const press = (el: EventTarget, key: string, init: KeyboardEventInit = {}) =>
   act(async () => { el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })); });
 

@@ -7,19 +7,21 @@
  *  d'écrasement ni de rename : copie exclusive puis effacement, un nom pris prend le premier
  *  numéro libre (copyInto, moveInto), sauf renommer (refusé). Supprimer : les noms confirmés
  *  doivent être, un à un, ceux des ids dans le dernier relevé, sinon rien ne part ; puis la
- *  corbeille du système, jamais unlink ni rm. Les réponses (la forme de DirectResult) sont en
- *  anglais, comme celles de artifacts.
+ *  corbeille du système, jamais unlink ni rm. Les réponses (la forme de DirectResult) sont dans la
+ *  langue de l'interface.
  *  Ne connaît pas : la page (ses canaux), les libellés de l'écran.
  *  Utilisé par : controllers/ops. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { shell } from 'electron';
 import type { AgentConfig } from 'core/agents';
+import { vibeLang } from 'core/config';
 import { artifactItem, folderOf, noLinkPath, within } from 'core/vibecoder';
 import { plainName } from 'helpers';
 import { copyInto, moveInto, renameItem } from 'technicals/file-tree';
 import type { DirectResult } from 'technicals/direct';
 import type { TreeReport } from 'technicals/file-tree';
+import { loadConfig } from 'app/settings';
 import { projectArtifactsDir, projectArtifactsPath } from './artifacts';
 import { viewAgent } from './agents';
 import { lastView } from './survey';
@@ -29,8 +31,28 @@ export type Trash = (file: string) => Promise<void>;
 type Scope = NonNullable<ReturnType<typeof scope>>;
 type Item = { name: string; folder: boolean };
 
-const refused = (line: string): DirectResult => ({ ok: false, line: `Refused: ${line}`, detail: '' });
-const unknown = (what: string) => refused(`unknown ${what}.`);
+const TEXT = {
+  fr: {
+    refused: 'Refusé :', unknownItem: 'artefact inconnu.', unknownFolder: 'dossier inconnu.', invalid: 'nom non valable.',
+    notPlain: 'ce n\'est pas un simple fichier ou dossier des artefacts.', exists: (n: string) => `« ${n} » existe déjà.`,
+    left: 'des dossiers cachés ou des liens sont restés à l\'ancienne place.', intoItself: 'un dossier ne va pas dans lui-même.',
+    names: 'les noms confirmés ne sont pas ceux des artefacts.', same: 'Rien à renommer.', renamed: (n: string) => `Renommé en ${n}`, but: ', mais ',
+    failed: (why: string) => `Échec : ${why}`, created: (n: string) => `${n} créé.`, problems: (n: number) => `, ${n} refusé${n > 1 ? 's' : ''} ou en échec`,
+    trashed: 'Mis à la corbeille :', moved: 'Déplacé :', copied: 'Copié :', duplicated: 'Dupliqué :',
+  },
+  en: {
+    refused: 'Refused:', unknownItem: 'unknown artifact.', unknownFolder: 'unknown folder.', invalid: 'invalid name.',
+    notPlain: 'not a plain file or folder of the artifacts.', exists: (n: string) => `"${n}" already exists.`,
+    left: 'hidden folders or links stayed in the old place.', intoItself: 'a folder cannot move into itself.',
+    names: 'the confirmed names differ from the artifacts.', same: 'Nothing to rename.', renamed: (n: string) => `Renamed to ${n}`, but: ', but ',
+    failed: (why: string) => `Failed: ${why}`, created: (n: string) => `Created ${n}.`, problems: (n: number) => `, ${n} refused or failed`,
+    trashed: 'Moved to trash:', moved: 'Moved:', copied: 'Copied:', duplicated: 'Duplicated:',
+  },
+};
+const say = () => TEXT[vibeLang(loadConfig())];
+type Why = 'unknownItem' | 'unknownFolder' | 'invalid' | 'notPlain' | 'names';
+const refusal = (line: string): DirectResult => ({ ok: false, line: `${say().refused} ${line}`, detail: '' });
+const refused = (why: Why) => refusal(say()[why]);
 const lstat = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // Le dossier d'un élément du relevé : '' pour la racine.
@@ -64,71 +86,71 @@ type Into = NonNullable<ReturnType<typeof target>>;
 // Ce que le rapport d'un élément dit : son premier échec, ou rien.
 const failure = (r: TreeReport) => r.failed[0]?.error;
 // Un déplacement qui a laissé des dossiers cachés ou des liens : la source reste, à dire.
-const LEFT = 'hidden folders or links stayed in the old place.';
-const leftover = (r: TreeReport) => failure(r) ?? (r.hidden.length || r.links.length ? LEFT : undefined);
+const leftover = (r: TreeReport) => failure(r) ?? (r.hidden.length || r.links.length ? say().left : undefined);
 
 // Fait `job` pour chaque élément, sur son chemin sans lien ; job rend un problème (refusé, échec), null si
 // rien à faire, rien si c'est fait. Un échec n'arrête pas les suivants (le tout est alors refused).
 // `to` : le dossier d'arrivée de la page (folder absent : la racine) ; un id inconnu est refusé avant le premier élément.
 type Job<I> = (item: Item, src: string, into: I) => Promise<string | null | void>;
 // Avec `to`, le job reçoit son dossier d'arrivée (jamais null : un dossier inconnu est refusé avant) ; sans, rien.
-function each(agent: AgentConfig, ids: unknown, verb: string, job: Job<undefined>): Promise<DirectResult>;
-function each(agent: AgentConfig, ids: unknown, verb: string, job: Job<Into>, to: { folder: unknown }): Promise<DirectResult>;
+type Verb = 'trashed' | 'moved' | 'copied' | 'duplicated';
+function each(agent: AgentConfig, ids: unknown, verb: Verb, job: Job<undefined>): Promise<DirectResult>;
+function each(agent: AgentConfig, ids: unknown, verb: Verb, job: Job<Into>, to: { folder: unknown }): Promise<DirectResult>;
 async function each(
-  agent: AgentConfig, ids: unknown, verb: string,
+  agent: AgentConfig, ids: unknown, verb: Verb,
   job: Job<Into> | Job<undefined>,
   to?: { folder: unknown },
 ): Promise<DirectResult> {
   const s = scope(agent);
   const list = s && items(s, ids);
-  if (!s || !list) return unknown('artifact');
+  if (!s || !list) return refused('unknownItem');
   const into = to ? target(s, to.folder) ?? undefined : undefined;
-  if (to && !into) return unknown('destination folder');
+  if (to && !into) return refused('unknownFolder');
   const problems: string[] = [];
   let done = 0;
   for (const item of top(list)) {
     const src = noLinkPath(s.root, item.name, lstat);
-    const problem = src ? await (job as Job<Into | undefined>)(item, src, into).catch(message) : 'not a plain file or folder under the artifacts folder.';
+    const problem = src ? await (job as Job<Into | undefined>)(item, src, into).catch(message) : say().notPlain;
     if (problem) problems.push(`${item.name}: ${problem}`);
     else if (problem === undefined) done++;
   }
-  const line = `${verb} ${done}${problems.length ? `, ${problems.length} refused or failed` : ''}.`;
+  const line = `${say()[verb]} ${done}${problems.length ? say().problems(problems.length) : ''}.`;
   return problems.length ? { ok: false, line, detail: problems.join('\n') } : { ok: true, line, detail: '' };
 }
 
 export async function renameArtifact(agent: AgentConfig, id: unknown, name: unknown): Promise<DirectResult> {
   const s = scope(agent);
   const item = s && artifactItem(s.view, id);
-  if (!s || !item) return unknown('artifact');
+  if (!s || !item) return refused('unknownItem');
   const to = plainName(name, item.folder);
-  if (!to) return refused('invalid name.');
+  if (!to) return refused('invalid');
   const src = noLinkPath(s.root, item.name, lstat);
-  if (!src) return refused('not a plain file or folder under the artifacts folder.');
-  if (to === path.basename(src)) return { ok: true, line: 'Nothing to rename.', detail: '' };
+  if (!src) return refused('notPlain');
+  if (to === path.basename(src)) return { ok: true, line: say().same, detail: '' };
   try {
     const done = await renameItem(src, to);
-    if (done === 'taken') return refused(`"${to}" already exists.`);
-    if (done === 'left') return { ok: false, line: `Renamed to ${to}, but ${LEFT}`, detail: '' };
-  } catch (e) { return { ok: false, line: `Rename failed: ${message(e)}`, detail: '' }; }
-  return { ok: true, line: `Renamed to ${to}.`, detail: '' };
+    if (done === 'taken') return refusal(say().exists(to));
+    if (done === 'left') return { ok: false, line: `${say().renamed(to)}${say().but}${say().left}`, detail: '' };
+  } catch (e) { return { ok: false, line: say().failed(message(e)), detail: '' }; }
+  return { ok: true, line: `${say().renamed(to)}.`, detail: '' };
 }
 
 // Un fichier vide ou un dossier dans le dossier visé (absent : la racine), créé au besoin ; le nom pris : refusé.
 export async function newArtifact(agent: AgentConfig, folder: unknown, name: unknown, dir: boolean): Promise<DirectResult> {
   const s = scope(agent, true);
   const into = s && target(s, folder);
-  if (!into) return unknown('folder');
+  if (!into) return refused('unknownFolder');
   const n = plainName(name, dir);
-  if (!n) return refused('invalid name.');
+  if (!n) return refused('invalid');
   const file = path.join(into.dir, n);
   try {
     if (dir) await fs.promises.mkdir(file);
     else await (await fs.promises.open(file, 'wx')).close();
   } catch (e) {
     return (e as NodeJS.ErrnoException).code === 'EEXIST'
-      ? refused(`"${n}" already exists.`) : { ok: false, line: `Create failed: ${message(e)}`, detail: '' };
+      ? refusal(say().exists(n)) : { ok: false, line: say().failed(message(e)), detail: '' };
   }
-  return { ok: true, line: `Created ${n}.`, detail: '' };
+  return { ok: true, line: say().created(n), detail: '' };
 }
 
 // Supprimer : `names` doit être, un à un et dans l'ordre, les noms des ids dans le dernier relevé, sinon rien ne
@@ -138,24 +160,24 @@ export async function trashArtifacts(
 ): Promise<DirectResult> {
   const s = scope(agent);
   const list = s && items(s, ids);
-  if (!list) return unknown('artifact');
+  if (!list) return refused('unknownItem');
   if (!Array.isArray(names) || names.length !== list.length || list.some((i, k) => i.name !== names[k]))
-    return refused('the confirmed names differ from the artifacts.');
-  return each(agent, ids, 'Moved to trash', async (_item, src) => { await trash(src); });
+    return refused('names');
+  return each(agent, ids, 'trashed', async (_item, src) => { await trash(src); });
 }
 
 // Déplacer vers un dossier (absent : la racine) : pas dans soi ni dessous, rien s'il y est déjà.
 export const moveArtifacts = (agent: AgentConfig, ids: unknown, folder: unknown) =>
-  each(agent, ids, 'Moved', async (item, src, into) => {
-    if (item.folder && within(into.name, item.name)) return 'a folder cannot move into itself.';
+  each(agent, ids, 'moved', async (item, src, into) => {
+    if (item.folder && within(into.name, item.name)) return say().intoItself;
     if (parentOf(item.name) === into.name) return null;
     return leftover(await moveInto(src, into.dir));
   }, { folder });
 
 // Coller : copier vers un dossier (absent : la racine), le nom pris prend un numéro.
 export const copyArtifacts = (agent: AgentConfig, ids: unknown, folder: unknown) =>
-  each(agent, ids, 'Copied', async (_item, src, into) => failure(await copyInto(src, into.dir)), { folder });
+  each(agent, ids, 'copied', async (_item, src, into) => failure(await copyInto(src, into.dir)), { folder });
 
 // Dupliquer : chacun dans son dossier, sous un numéro.
 export const duplicateArtifacts = (agent: AgentConfig, ids: unknown) =>
-  each(agent, ids, 'Duplicated', async (_item, src) => failure(await copyInto(src, path.dirname(src))));
+  each(agent, ids, 'duplicated', async (_item, src) => failure(await copyInto(src, path.dirname(src))));

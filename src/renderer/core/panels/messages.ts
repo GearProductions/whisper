@@ -16,7 +16,8 @@ export type PanelMessage =
   | { type: 'propose'; text: string }
   | { type: 'open'; name: string }
   | { type: 'error'; message: string }
-  | { type: 'ready' };
+  | { type: 'ready' }
+  | { type: 'pong' };
 
 const str = (v: unknown, max: number) => (typeof v === 'string' && v.length <= max ? v : null);
 
@@ -27,6 +28,7 @@ export function parsePanelMessage(data: unknown): PanelMessage | null {
   const id = typeof m.id === 'number' ? m.id : 0;
   switch (m.type) {
     case 'ready': return { type: 'ready' };
+    case 'pong': return { type: 'pong' };
     case 'read': { const source = str(m.source, NAME_MAX); return source === null ? null : { type: 'read', id, source }; }
     case 'save': return typeof m.text === 'string' ? { type: 'save', id, text: m.text } : null;   // sa taille : le principal
     case 'open': { const name = str(m.name, NAME_MAX); return name === null ? null : { type: 'open', name }; }

@@ -21,7 +21,7 @@ it('l’agent en Markdown, les autres en texte', async () => {
 
 // Les actions de l'agent : une ligne grise repliée, une ligne par action dépliée.
 const withTools = (tools: string[] | undefined, extra: Partial<Message> = {}) =>
-  withMessage({ role: 'assistant', text: 'Fait.', time: 0, audio: true, files: ['/a/b.md'], context: 'sel', tools, ...extra });
+  withMessage({ role: 'assistant', text: 'Fait.', time: 0, audio: ['Fait.'], files: ['/a/b.md'], context: 'sel', tools, ...extra });
 const LONG = 'Exécuter la commande : ' + 'très long '.repeat(40);
 const TWELVE = Array.from({ length: 11 }, (_, i) => `Lire le fichier : f${i}.ts`).concat(LONG);
 
@@ -72,4 +72,21 @@ it('une demande d’autorisation : sa raison au-dessus de ce qui va s’exécute
   expect(page.querySelector('.permission-reason')?.textContent).toBe('cela ne se défait pas');
   expect(page.querySelector('.permission-reason + .permission-text')?.textContent).toBe('gh pr merge 1');
   expect((await ask(p)).page.querySelector('.permission-reason')).toBeNull();
+});
+
+it('pendant la lecture : le résumé oral dessous, la phrase dite surlignée, « Arrêter »', async () => {
+  const data = threadOf({ messages: ['Un.', 'Deux.'].map((text) => ({ role: 'assistant', text, time: 0, audio: ['Voici.', 'Fin.'] })) });
+  const { page } = await mount(createElement(ThreadContent, { data, t: T, act: noop, speaking: { index: 1, part: 1 } }));
+  const spoken = page.querySelectorAll('.spoken');
+  expect(spoken).toHaveLength(1);
+  expect(spoken[0].closest('.message')?.querySelector('.body')?.textContent).toBe('Deux.');
+  expect(spoken[0].querySelector('[data-on]')?.textContent?.trim()).toBe('Fin.');
+  expect([...page.querySelectorAll('.listen')].map((b) => b.textContent)).toEqual(['▶ Écouter', '■ Arrêter']);
+});
+
+it('un tour en échec : « Le tour a échoué » et sa raison', async () => {
+  const { find } = await withMessage({ role: 'system', kind: 'error', text: 'Limite d\'usage atteinte.', time: null });
+  expect(find('.message').dataset.kind).toBe('error');
+  expect(find('.who').textContent).toBe('Le tour a échoué');
+  expect(find('.body').textContent).toBe('Limite d\'usage atteinte.');
 });

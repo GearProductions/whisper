@@ -4,9 +4,9 @@
 // Utilisé par : le barrel (harness).
 import { current } from './profile';
 
-// Un tour reçu : son message (text), s'il est fini, les options du processus qui l'a reçu et end(ok), qui le finit
-// (succès ou échec) quand il dure.
-export type Turn = { text: string; done: boolean; options: Record<string, unknown>; end: (ok: boolean) => void };
+// Un tour reçu : son message (text), s'il est fini, les options du processus qui l'a reçu et end(ok, errors), qui le finit
+// (succès, ou échec et ce qu'en dit Claude Code) quand il dure.
+export type Turn = { text: string; done: boolean; options: Record<string, unknown>; end: (ok: boolean, errors?: string[]) => void };
 export type ClaudeFake = {
   module: Record<string, unknown>;
   turns: Turn[];
@@ -26,11 +26,15 @@ export function fakeClaude({ finish = false }: { finish?: boolean } = {}): Claud
             const text = String(m.message.content);
             const turn: Turn = { text, done: false, options, end: () => {} };
             turns.push(turn);
-            const ok = finish || await new Promise<boolean>((done) => { turn.end = done; stop = () => done(false); });
+            let said: string[] = [];
+            const ok = finish || await new Promise<boolean>((done) => {
+              turn.end = (won, errors = []) => { said = errors; done(won); };
+              stop = () => done(false);
+            });
             turn.done = true;
             yield ok
               ? { type: 'result', subtype: 'success', is_error: false, result: 'ok' }
-              : { type: 'result', subtype: 'error_during_execution', is_error: true };
+              : { type: 'result', subtype: 'error_during_execution', is_error: true, errors: said };
           }
         }()), {
           setPermissionMode: async () => {}, setModel: async () => {},

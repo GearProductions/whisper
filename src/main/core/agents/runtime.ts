@@ -48,6 +48,7 @@
 import type { Answers } from 'shared/bridge';
 import { createQueue, type AsyncQueue } from 'helpers/async-queue';
 import { AUDIO_RULES, EDIT_TOOLS, MODES } from './constants';
+import { failureText, isLost, limitOf, type Limit } from './failure';
 import { guardHooks, launchKey, queryOptions, userMessage } from './options';
 import { describeRules, sessionRules, type SessionRule } from './permissions';
 import { shortTarget, splitReply } from './reply';
@@ -55,7 +56,8 @@ import { applyTaskEvent, EMPTY_LOG, resultText, runningTasks, type TaskLog } fro
 import type { AgentConfig, Guard, JournalFn, Launch, OutgoingMessage, Sdk, SdkMessage, SdkQuery, TurnHooks } from './types';
 
 export type AgentStatus = 'idle' | 'working' | 'asking' | 'error';
-export type Reply = { text: string; audio: string; error?: boolean; asked: string };
+// lost : la conversation reprise n'existe plus.
+export type Reply = { text: string; audio: string; error?: boolean; lost?: boolean; asked: string };
 type Response = Record<string, unknown>;
 type Pending = { key: number; toolUseId?: string; tool: string; input: unknown; reason?: string; rules: SessionRule[]; resolve: (r: Response) => void; at: number };
 // Le processus de l'agent : `input` son entrée, `key` sa launchKey, `ended` sa
@@ -74,6 +76,7 @@ type Runtime = {
   last: Reply | null;
   sent?: OutgoingMessage | null;
   unread: boolean;
+  limit?: Limit | null; // la limite d'usage atteinte, d'après son dernier message
   name?: string;
   contextWindow?: number | null;
   contextUsed?: number | null;
@@ -157,8 +160,8 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     changed(r);
   }
 
-  // Fin du tour en cours : `reply` la réponse, ou `failure` la raison de l'échec.
-  function end(r: Runtime, id: string, reply: string | null, failure: string | null) {
+  // Fin du tour en cours : `reply` la réponse, ou `failure` la raison de l'échec, `detail` ce qu'en dit Claude Code.
+  function end(r: Runtime, id: string, reply: string | null, failure: string | null, detail = '') {
     const t = r.turn!;
     r.turn = null;
     // Interrompu à notre demande : Claude Code finit son tour par une erreur ou
@@ -166,7 +169,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     if (t.interrupted) { failure = 'interrupted'; reply = null; }
     // Fin du tour : une demande restée sans réponse n'a plus d'objet.
     for (const p of [...r.pending]) settle(r, p, { behavior: 'deny', message: 'Tour terminé.' });
-    journal({ id, name: r.name }, 'tour fini', `${reply !== null ? 'réponse' : failure} en ${Math.round((Date.now() - t.since) / 1000)} s`
+    journal({ id, name: r.name }, 'tour fini', `${reply !== null ? 'réponse' : `${failure}${detail && ` (${detail.slice(0, 200)})`}`} en ${Math.round((Date.now() - t.since) / 1000)} s`
       + `${t.permissionFailures ? `, ${t.permissionFailures} demande(s) d'autorisation en échec` : ''}`);
     r.sent = null;
     const { asked } = t;
@@ -182,13 +185,8 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
       }
       if (!r.process?.states) r.status = 'idle'; // sinon, `idle` viendra (ou running, si Claude Code enchaîne)
     } else {
-      const messages: Record<string, string> = {
-        interrupted: 'Interrompu.',
-        error_max_turns: 'L\'agent s\'est arrêté : trop d\'étapes.',
-        error_during_execution: 'L\'agent a rencontré une erreur pendant l\'exécution.',
-      };
-      const text = messages[failure!] || `L'agent n'a pas pu répondre : ${failure || 'erreur inconnue'}.`;
-      r.last = { text, audio: text, error: true, asked };
+      const text = failureText(failure ?? '', detail, r.limit ?? null, Date.now());
+      r.last = { text, audio: text, error: true, asked, ...(isLost(detail) ? { lost: true } : {}) };
       r.status = failure === 'interrupted' ? 'idle' : 'error';
     }
     r.unread = true;
@@ -231,12 +229,13 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
             }
           }
         }
+        if (m.type === 'rate_limit_event') r.limit = limitOf(m.rate_limit_info);
         if (m.type === 'result') {
           const windows = Object.values((m.modelUsage || {}) as Record<string, SdkMessage>).map((u) => u.contextWindow).filter(Number.isFinite);
           if (windows.length) r.contextWindow = Math.max(...windows);
           if (!r.turn) continue;
           if (m.subtype === 'success' && !m.is_error) end(r, id, m.result, null);
-          else end(r, id, null, m.subtype === 'success' ? String(m.result || 'erreur') : m.subtype);
+          else end(r, id, null, m.subtype === 'success' ? String(m.result || 'erreur') : m.subtype, Array.isArray(m.errors) ? m.errors.join('\n') : '');
         }
       }
     } catch (err) {

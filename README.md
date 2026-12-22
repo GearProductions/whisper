@@ -101,7 +101,8 @@ puis dans `resources/bin/` (paquet), puis dans l'installation de **Cockpit**
 
 *▶ Écouter*, sous chaque réponse d'un agent, lit à voix haute son résumé
 audio (le bloc `<audio>` de la réponse, plus bas) ; une autre lecture prend
-la place de celle en cours. Commencer une dictée arrête la lecture (sinon le
+la place de celle en cours. Le texte lu s'affiche dessous, la phrase dite
+surlignée ; *Arrêter* coupe. Commencer une dictée arrête la lecture (sinon le
 micro la capterait).
 *⚙ Réglages* → *Lecture à voix haute* : langue du texte, voix, **volume**
 (de 0 à 1, appliqué aussitôt, y compris à une lecture en cours).

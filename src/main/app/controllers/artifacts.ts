@@ -34,8 +34,12 @@ const LIST_MAX = 1000;   // les premiers fichiers trouvés seulement
 const lstat = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
 
 const LABELS = {
-  fr: { title: 'Copier dans le projet', exists: (n: string) => `« ${n} » existe déjà dans ce dossier. Le remplacer ?`, cancel: 'Annuler', replace: 'Remplacer' },
-  en: { title: 'Copy to project', exists: (n: string) => `"${n}" already exists in this folder. Replace it?`, cancel: 'Cancel', replace: 'Replace' },
+  fr: { title: 'Copier dans le projet', exists: (n: string) => `« ${n} » existe déjà dans ce dossier. Le remplacer ?`, cancel: 'Annuler', replace: 'Remplacer',
+    unknown: 'Refusé : artefact inconnu.', unknownFolder: 'Refusé : dossier inconnu.', cancelled: 'Annulé : rien de copié.', failed: (n: string, why: string) => `Échec : ${n} : ${why}`,
+    copied: (to: string) => `Copié dans ${to}.`, kept: (n: string) => `${n} laissé tel quel.`, notFile: (n: string) => `Refusé : ${n} n'est pas un simple fichier.`, replaced: (n: string) => `${n} remplacé.` },
+  en: { title: 'Copy to project', exists: (n: string) => `"${n}" already exists in this folder. Replace it?`, cancel: 'Cancel', replace: 'Replace',
+    unknown: 'Refused: unknown artifact.', unknownFolder: 'Refused: unknown folder.', cancelled: 'Cancelled: nothing copied.', failed: (n: string, why: string) => `Failed: ${n}: ${why}`,
+    copied: (to: string) => `Copied to ${to}.`, kept: (n: string) => `Not replaced: ${n} left as is.`, notFile: (n: string) => `Refused: ${n} is not a regular file.`, replaced: (n: string) => `Replaced ${n}.` },
 };
 
 // Le dossier d'artefacts du projet de ce dossier, sans le créer : <userData>/vibecoder-artifacts/<clé>.
@@ -116,11 +120,11 @@ function itemFile(agent: AgentConfig, id: unknown): string | null {
 export async function copyArtifact(agent: AgentConfig, ids: string[]): Promise<DirectResult> {
   const done = (ok: boolean, line: string): DirectResult => ({ ok, line, detail: '' });
   const files = ids.map((id) => itemFile(agent, id)).filter((f) => f !== null);
-  if (!files.length || files.length !== ids.length) return done(false, 'Refused: unknown artifact.');
   const l = LABELS[vibeLang(loadConfig())];
+  if (!files.length || files.length !== ids.length) return done(false, l.unknown);
   const pick = await dialog.showOpenDialog({ title: l.title, defaultPath: agent.dir, properties: ['openDirectory', 'createDirectory'] });
   const chosen = pick.canceled ? undefined : pick.filePaths[0];
-  if (!chosen) return done(true, 'Cancelled: nothing copied.');
+  if (!chosen) return done(true, l.cancelled);
   const lines: string[] = [];
   let ok = true;
   for (const file of files) {
@@ -129,12 +133,12 @@ export async function copyArtifact(agent: AgentConfig, ids: string[]): Promise<D
     if (lstat(file)?.isDirectory()) {
       const r = await copyInto(file, chosen);
       if (r.failed.length) ok = false;
-      lines.push(r.failed.length ? `Failed: ${base}: ${r.failed[0].error}` : `Copied folder ${base} to ${chosen}.`);
+      lines.push(r.failed.length ? l.failed(base, r.failed[0].error) : l.copied(path.join(chosen, base)));
       continue;
     }
     try {
       await fs.promises.copyFile(file, dest, fs.constants.COPYFILE_EXCL);
-      lines.push(`Copied to ${dest}.`);
+      lines.push(l.copied(dest));
       continue;
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
@@ -142,9 +146,9 @@ export async function copyArtifact(agent: AgentConfig, ids: string[]): Promise<D
     const { response } = await dialog.showMessageBox({
       type: 'question', buttons: [l.cancel, l.replace], defaultId: 0, cancelId: 0, title: l.title, message: l.exists(base),
     });
-    if (response !== 1) lines.push(`Not replaced: ${base} left as is.`);
-    else if (!lstat(dest)?.isFile()) { ok = false; lines.push(`Refused: ${dest} is not a regular file.`); }
-    else { await fs.promises.copyFile(file, dest); lines.push(`Replaced ${dest}.`); }
+    if (response !== 1) lines.push(l.kept(base));
+    else if (!lstat(dest)?.isFile()) { ok = false; lines.push(l.notFile(dest)); }
+    else { await fs.promises.copyFile(file, dest); lines.push(l.replaced(dest)); }
   }
   return done(ok, lines.join(' '));
 }
@@ -155,7 +159,7 @@ export async function addArtifacts(agent: AgentConfig, files: unknown, folder?: 
   const target = folderOf(lastView(agent.id), folder);
   const { paths, noPath } = droppedPaths(files);
   const to = target === null || !paths.length ? null : noLinkPath(projectArtifactsDir(agent.dir), target, lstat);
-  if (to === null && paths.length) return { ok: false, line: 'Refused: unknown folder.', detail: '' };
+  if (to === null && paths.length) return { ok: false, line: LABELS[vibeLang(loadConfig())].unknownFolder, detail: '' };
   const report: ArtifactsReport = { copied: [], links: [], hidden: [], failed: [], noPath };
   for (const p of paths) await copyInto(p, to!, report);
   return { ok: !report.failed.length && report.copied.length > 0, line: addedLine(report, vibeLang(loadConfig())), detail: '' };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Thread } from 'core/agents';
-import { withSent } from 'core/conversation';
+import { withFailure, withSent } from 'core/conversation';
 
 const since = Date.parse('2026-10-09T10:00:00Z');
 const thread = (...entries: Thread): Thread => Object.assign(entries, { contextTokens: 42 });
@@ -26,5 +26,25 @@ describe('le message envoyé s\'affiche aussitôt', () => {
   it('hors tour : le fil tel quel', () => {
     const t = thread(before, reply);
     expect(withSent(t, null, null)).toBe(t);
+  });
+});
+
+describe('un tour en échec se lit dans le fil', () => {
+  const failed = { text: 'Limite d\'usage atteinte.', audio: '', asked: 'bonjour', error: true };
+
+  it('la raison à la suite, et le message envoyé s\'il n\'a pas été écrit', () => {
+    const out = withFailure(thread(before, reply), failed);
+    expect(out.map((e) => [e.role, e.text])).toEqual([
+      ['user', 'avant'], ['assistant', 'réponse'], ['user', 'bonjour'], ['system', 'Limite d\'usage atteinte.'],
+    ]);
+    expect(out.at(-1)).toMatchObject({ kind: 'error' });
+    expect(out.contextTokens).toBe(42);
+  });
+
+  it('le message déjà écrit : la raison seule ; un tour réussi : le fil tel quel', () => {
+    expect(withFailure(thread(before, reply), { ...failed, asked: 'avant' })).toHaveLength(3);
+    const t = thread(before, reply);
+    expect(withFailure(t, { ...failed, error: false })).toBe(t);
+    expect(withFailure(t, null)).toBe(t);
   });
 });

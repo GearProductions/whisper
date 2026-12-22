@@ -19,7 +19,7 @@ const conv: ConvApi = {
   transcribe: (pcm) => ipcRenderer.invoke('dictation:transcribe', pcm),
   speak: (index) => ipcRenderer.invoke('conv:speak', index),   // la réponse de ce rang : le principal lit son résumé
   cancelSpeak: (id) => ipcRenderer.send('tts:cancel', id),
-  onSpeakChunk: (fn) => { ipcRenderer.on('tts:chunk', (_e, id, pcm, rate) => fn(id, pcm, rate)); },
+  onSpeakChunk: (fn) => { ipcRenderer.on('tts:chunk', (_e, id, pcm, rate, part) => fn(id, pcm, rate, part)); },
   onSpeakEnd: (fn) => { ipcRenderer.on('tts:end', (_e, id, error) => fn(id, error)); },
   history: () => ipcRenderer.invoke('conv:history'),
   // Détail du contexte et commandes de l'agent : { context, commands } ou { error }.

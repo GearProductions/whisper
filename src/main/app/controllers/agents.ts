@@ -17,7 +17,7 @@ import path from 'node:path';
 import { app, dialog, Notification } from 'electron';
 import type { AgentEvent, AgentView } from 'shared/bridge';
 import {
-  createAgentRuntime, createSessions, EDIT_TOOLS, writingRule, type AgentConfig, type Guard, type OutgoingMessage, type Sdk,
+  createAgentRuntime, createSessions, EDIT_TOOLS, writingRule, type AgentConfig, type Guard, type OutgoingMessage, type TurnHooks, type Sdk,
 } from 'core/agents';
 import { agentList, folderColors, needsTrust, vibeLang, type Config } from 'core/config';
 import { branchOf } from 'core/family';
@@ -28,7 +28,7 @@ import { gitReader, gitRun } from 'technicals/git';
 import { createJournal } from 'technicals/journal';
 import { agentInstructions, journalFile, loadConfig, pluginDir, saveConfig, updateAgent } from 'app/settings';
 import { state } from 'app/state';
-import { conversationShown, inConversation, openConversation } from 'app/windows';
+import { conversationNotice, conversationShown, inConversation, openConversation } from 'app/windows';
 import { projectArtifactsDir } from './artifacts';
 import { conversationProgress, refreshConversation } from './conversation';
 import { readFile, stopAgentProcesses } from './processes';
@@ -164,11 +164,13 @@ export function setAgentSetting(id: string, key: 'model' | 'effort' | 'mode', va
 // Son plan approuvé : l'agent reprend le mode qu'il avait avant.
 export const leavePlan = (id: string) => setAgentSetting(id, 'mode', beforePlan.get(id) ?? 'default');
 
+const LOST = 'L\'ancienne conversation n\'existe plus : Claude Code efface celles qui n\'ont pas servi depuis un mois. Votre message en ouvre une neuve.';
+
 // `message` part à l'agent ; la réponse arrivera par sa pastille.
 export function sendToAgent(agent: AgentConfig, message: OutgoingMessage, cfg: Config): { ok: true } | { ok: false; error: string } {
   if (isBusy(agent.id)) return { ok: false, error: `${agent.name} travaille encore : message non envoyé.` };
   if (!agents.isAvailable(cfg.agentCommand)) return { ok: false, error: CLAUDE_MISSING };
-  agents.send(agent, message, {
+  const hooks: TurnHooks = {
     ...launchOptions(agent, cfg),
     onChange: pushAgents,
     onSession: (sessionId) => updateAgent(agent.id, { sessionId }),
@@ -180,7 +182,17 @@ export function sendToAgent(agent: AgentConfig, message: OutgoingMessage, cfg: C
       if (inConversation(agent.id)) { void refreshConversation(); return; }
       if (!conversationShown()) openConversation(agent.id, { focus: false });
     },
-  }).catch((err) => console.error(`agent ${agent.name} : ${err && err.message}`));
+  };
+  // La conversation reprise n'existe plus : le même message en ouvre une neuve.
+  const send = async (a: AgentConfig): Promise<void> => {
+    await agents.send(a, message, hooks);
+    if (!a.sessionId || !agents.lastReply(a.id)?.lost) return;
+    await agents.close(a.id);
+    updateAgent(a.id, { sessionId: null });
+    conversationNotice(LOST, 'status');
+    return send({ ...a, sessionId: null });
+  };
+  send(agent).catch((err) => console.error(`agent ${agent.name} : ${err && err.message}`));
   return { ok: true };
 }
 

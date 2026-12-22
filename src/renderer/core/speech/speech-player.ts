@@ -1,7 +1,8 @@
 /** speech-player — le lecteur d'*Écouter* : lit la réponse dont on donne le rang.
  *  Le principal choisit le texte (le résumé retenu), génère l'audio et l'envoie
  *  par morceaux (`tts:chunk`), joués bout à bout, au volume réglé ; `tts:end`
- *  dit que la génération est finie. `id` : la lecture en cours, les morceaux
+ *  dit que la génération est finie. onPart : la phrase dite, quand on l'entend.
+ *  `id` : la lecture en cours, les morceaux
  *  d'une lecture abandonnée sont ignorés.
  *  Ne connaît pas : React, le texte lu ; pont et AudioContext sont injectés.
  *  Utilisé par : app/panel (panel-app). */
@@ -16,11 +17,12 @@ export type SpeechDeps = {
   api: Pick<ConvApi, 'speak' | 'cancelSpeak' | 'onSpeakChunk' | 'onSpeakEnd'>;
   newContext: () => AudioContext;
   onChange: (phase: SpeechPhase, message?: string) => void; // message : le motif d'un échec, quand le principal le donne
+  onPart?: (part: number) => void;
 };
 
-type Early = [number, 'chunk', Uint8Array, number] | [number, 'end', string | null];
+type Early = [number, 'chunk', Uint8Array, number, number] | [number, 'end', string | null];
 
-export function createSpeechPlayer({ api, newContext, onChange }: SpeechDeps) {
+export function createSpeechPlayer({ api, newContext, onChange, onPart }: SpeechDeps) {
   let phase: SpeechPhase = 'idle';
   let id: number | null = null;
   let token = 0;
@@ -28,6 +30,8 @@ export function createSpeechPlayer({ api, newContext, onChange }: SpeechDeps) {
   let ctx: AudioContext | null = null;
   const sources = new Set<AudioBufferSourceNode>();
   let nextTime = 0;
+  let part = -1;   // la dernière phrase annoncée
+  const cues = new Set<ReturnType<typeof setTimeout>>();
   let early: Early[] = [];
 
   function setPhase(p: SpeechPhase, message?: string) {
@@ -41,6 +45,8 @@ export function createSpeechPlayer({ api, newContext, onChange }: SpeechDeps) {
     for (const src of sources) { try { src.stop(); } catch { /* déjà arrêtée */ } }
     if (ctx) ctx.close().catch(() => {});
     sources.clear();
+    cues.forEach(clearTimeout);
+    cues.clear();
     ctx = null;
     id = null;
     early = [];
@@ -52,7 +58,15 @@ export function createSpeechPlayer({ api, newContext, onChange }: SpeechDeps) {
     if (done && !sources.size && phase === 'playing') stop();
   }
 
-  function playChunk(pcm: Uint8Array, rate: number) {
+  // La phrase `n` s'entend dans `ms`.
+  function cue(n: number, ms: number) {
+    if (n === part) return;
+    part = n;
+    const timer = setTimeout(() => { cues.delete(timer); onPart?.(n); }, ms);
+    cues.add(timer);
+  }
+
+  function playChunk(pcm: Uint8Array, rate: number, n: number) {
     const c = ctx!;
     // PCM 16 bits mono → flottants ; copié, l'alignement n'étant pas garanti.
     const ints = new Int16Array(pcm.slice().buffer);
@@ -65,6 +79,7 @@ export function createSpeechPlayer({ api, newContext, onChange }: SpeechDeps) {
     const at = Math.max(nextTime, c.currentTime + LEAD_S);
     src.start(at);
     nextTime = at + buf.duration;
+    cue(n, (at - c.currentTime) * 1000);
     sources.add(src);
     src.onended = () => { sources.delete(src); finishIfDone(); };
     if (phase === 'loading') setPhase('playing');
@@ -74,7 +89,7 @@ export function createSpeechPlayer({ api, newContext, onChange }: SpeechDeps) {
     if (id === null && phase === 'loading') { early.push(ev); return; }
     if (ev[0] !== id) return;
     if (ev[1] === 'chunk') {
-      try { playChunk(ev[2], ev[3]); } catch { stop(); setPhase('error'); }
+      try { playChunk(ev[2], ev[3], ev[4]); } catch { stop(); setPhase('error'); }
       return;
     }
     done = true;
@@ -83,7 +98,7 @@ export function createSpeechPlayer({ api, newContext, onChange }: SpeechDeps) {
     else finishIfDone();
   }
 
-  api.onSpeakChunk((chunkId, pcm, rate) => onEvent([chunkId, 'chunk', pcm, rate]));
+  api.onSpeakChunk((chunkId, pcm, rate, n) => onEvent([chunkId, 'chunk', pcm, rate, n]));
   api.onSpeakEnd((endId, err) => onEvent([endId, 'end', err]));
 
   async function play(index: number) {
@@ -91,6 +106,7 @@ export function createSpeechPlayer({ api, newContext, onChange }: SpeechDeps) {
     const own = ++token;
     ctx = newContext(); // créé au clic : le navigateur l'exige
     nextTime = 0;
+    part = -1;
     done = false;
     setPhase('loading');
     let res: Awaited<ReturnType<ConvApi['speak']>> | null;
