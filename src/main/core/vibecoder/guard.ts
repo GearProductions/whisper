@@ -45,7 +45,7 @@ export function guardCommand(command: string): Verdict {
   return null;
 }
 
-// Un fichier protégé, d'après son chemin dans le dépôt.
-export const isProtected = (rel: string) => /(^|\/)tests\/invariants\//.test(rel);
+// Un fichier protégé, d'après son chemin dans le dépôt (en \ sous Windows).
+export const isProtected = (rel: string) => /(^|[\\/])tests[\\/]invariants[\\/]/.test(rel);
 export const askProtected = (rel: string): Verdict => (
   { ask: `Test d'invariant d'avant ce ticket : ${rel}. Le modifier change une règle du projet.`, key: rel });

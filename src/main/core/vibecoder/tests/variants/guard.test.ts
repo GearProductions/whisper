@@ -28,6 +28,7 @@ describe('un fichier protégé', () => {
   it('les tests d’invariants, et eux seuls', () => {
     expect(isProtected('src/a/tests/invariants/x.test.ts')).toBe(true);
     expect(isProtected('tests/invariants/x.test.ts')).toBe(true);
+    expect(isProtected('C:\\projet\\src\\a\\tests\\invariants\\x.test.ts')).toBe(true);
     expect(isProtected('src/a/tests/variants/x.test.ts')).toBe(false);
     expect(isProtected('docs/invariants.md')).toBe(false);
   });
