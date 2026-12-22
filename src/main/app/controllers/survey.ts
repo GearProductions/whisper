@@ -32,7 +32,7 @@ import { layoutOf, layoutPath, listPanels, panelDir, saveLayout } from './panels
 import { processAction, processView, readFile } from './processes';
 
 const SURVEY_MS = 4000;    // fenêtre visible : au plus cet écart entre deux relevés
-const THROTTLE_MS = 1000;  // un relevé qui ne presse pas attend au moins cela après le précédent
+const THROTTLE_MS = 2000;  // un relevé qui ne presse pas (un pas de l'agent) attend au moins cela après le précédent
 
 const NOT_GIT = { fr: 'Ce dossier n’est pas un dépôt git, ou git ne répond pas.', en: 'This folder is not a git repository, or git does not answer.' };
 

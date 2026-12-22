@@ -192,7 +192,7 @@ function Top({ view, act, t, branches, onBranches, convOpen, onConvOpen, onSearc
           <button type="button" className="vc-mini vc-dev" data-restart title={t.restartAppTitle} onClick={() => act.set({ restartApp: true })}>
             <span className="vc-dev-dot" aria-hidden="true" />{t.restartApp}
           </button>
-        ) : null}
+        ) : view.dev === 'install' ? <span className="vc-dev" title={t.installDepsTitle}><span className="vc-dev-dot" aria-hidden="true" />{t.installDeps}</span> : null}
         <button type="button" className="vc-icon vc-side-toggle" {...ui('side')} title={conv} aria-label={conv} aria-pressed={convOpen} onClick={() => onConvOpen(!convOpen)}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M10 2.5v11" /></svg>
         </button>

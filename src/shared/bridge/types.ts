@@ -323,7 +323,7 @@ export type VibeView = {
   panels: VibePanel[];
   layout: Layout;                        // la disposition de la fenêtre (panels/layout.json) : la dernière bonne
   layoutError: string | null;            // pourquoi le fichier d'aujourd'hui n'est pas suivi
-  dev: 'reload' | 'restart' | null;      // depuis les sources : les pages reconstruites (recharger) ou le principal (redémarrer)
+  dev: 'install' | 'reload' | 'restart' | null;   // depuis les sources : une dépendance en retard (npm install), les pages reconstruites (recharger), le principal (redémarrer)
   time: number;                          // heure du relevé
 };
 
