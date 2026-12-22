@@ -164,13 +164,13 @@ elle est nommée comme la branche. Elle est mise en forme, ce qui a changé depu
 le dernier *Vu* est surligné, et elle se modifie sur place, sauf pendant un tour de
 l'agent : *Enregistrer* est alors refusé.
 
-Une ligne se **commente** ; les commentaires partent ensemble, avec la question
-posée à côté, dans le champ de la conversation.
+Un passage ou une sélection se **cite** : 💬 le met dans le champ de la
+conversation, pour en parler à l'agent.
 
 ### Les artefacts
 
 Les documents du projet qui ne vont pas dans le dépôt. Markdown et texte
-s'affichent et se modifient ; une page HTML ou un SVG s'affiche sans script ni
+s'affichent, et se modifient par l'agent ou dans l'éditeur ; une page HTML ou un SVG s'affiche sans script ni
 réseau ; images, PDF, sons et vidéos se montrent. Créer, renommer, déplacer,
 dupliquer, déposer des fichiers, mettre à la corbeille, copier dans le projet.
 Jamais d'écrasement : un nom pris reçoit un numéro.
