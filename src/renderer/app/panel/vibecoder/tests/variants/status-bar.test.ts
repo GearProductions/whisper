@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// StatusBar : modèle, effort et mode de l'agent, la jauge, Tâches, Arrêter pendant un tour, ↻ à côté de l'heure du relevé.
+// StatusBar : modèle, effort et mode de l'agent, la jauge, Arrêter pendant un tour.
 import { createElement, type ComponentProps } from 'react';
 import { expect, it } from 'vitest';
 import { click, mount, T, threadOf, type, vibeView } from '../../../tests/fixtures';
@@ -10,8 +10,8 @@ async function shown(over: Partial<ComponentProps<typeof StatusBar>> = {}) {
   const say = (name: string) => () => { calls.push(name); };
   const ui = await mount(createElement(StatusBar, {
     view: vibeView({ agent: { model: 'opus', effort: 'high', mode: 'plan' } }), thread: threadOf({ context: { used: 90, max: 200 } }), t: T, busy: false,
-    tasks: 'Tâches (2)', tasksOpen: false, contextOpen: false,
-    onSet: (p) => calls.push(p), onGauge: say('gauge'), onTasks: say('tasks'), onRefresh: say('refresh'), ...over,
+    contextOpen: false,
+    onSet: (p) => calls.push(p), onGauge: say('gauge'), ...over,
   }));
   return { ...ui, calls, selects: [...ui.page.querySelectorAll('select')] };
 }
@@ -24,16 +24,11 @@ it('modèle, effort, mode : la valeur de l\'agent, un choix part par onSet ; une
   expect((await shown({ view: vibeView({ agent: { model: 'neuf', effort: '', mode: '' } }) })).selects.map((s) => s.value)).toEqual(['neuf', '', 'default']);
 });
 
-it('la jauge, Tâches et ↻, qui tourne au clic', async () => {
-  const { find, page, calls } = await shown();
+it('la jauge : sa part, le détail au clic', async () => {
+  const { find, calls } = await shown();
   expect(find('#context-button').textContent).toContain('45 %');
   await click(find('#context-button'));
-  await click(find('button', 'Tâches (2)'));
-  const refresh = page.querySelector(`[aria-label="${T.refresh}"]`)!;
-  expect(refresh.querySelector('.vc-spin')).toBeNull();
-  await click(refresh);
-  expect(refresh.querySelector('.vc-spin')).not.toBeNull();
-  expect(calls).toEqual(['gauge', 'tasks', 'refresh']);
+  expect(calls).toEqual(['gauge']);
 });
 
 it('Arrêter : pendant un tour seulement', async () => {

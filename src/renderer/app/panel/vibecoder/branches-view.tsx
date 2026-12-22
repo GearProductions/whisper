@@ -67,7 +67,10 @@ export function BranchesView({ view, t, act }: { view: VibeView; t: Strings; act
   const branches = view.branches ?? [];
   const start = branches.includes(from) ? from : '';
   const found = branches.filter((b) => searchMatch(query, b));
-  const create = (op: 'new-here' | 'new-worktree') => { act.run(op, { branch: name.trim(), ...(start ? { start } : {}) }); setName(''); };
+  const create = async (op: 'new-here' | 'new-worktree') => {
+    setName('');
+    if (!await act.run(op, { branch: name.trim(), ...(start ? { start } : {}) })) setName(name);   // refusée : le nom reste à portée
+  };
   return (
     <>
       <div className="vc-br-here">
@@ -97,8 +100,8 @@ export function BranchesView({ view, t, act }: { view: VibeView; t: Strings; act
               <option value="">{originBase(view)}</option>
               {branches.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
-            <OpButton id="new-here" view={view} t={t} disabled={!name.trim()} onRun={() => create('new-here')} />
-            <OpButton id="new-worktree" view={view} t={t} tone="accent" disabled={!name.trim()} onRun={() => create('new-worktree')} />
+            <OpButton id="new-here" view={view} t={t} disabled={!name.trim()} onRun={() => { void create('new-here'); }} />
+            <OpButton id="new-worktree" view={view} t={t} tone="accent" disabled={!name.trim()} onRun={() => { void create('new-worktree'); }} />
           </div>
           <div className="vc-br-title">
             <span>{s.local}</span>

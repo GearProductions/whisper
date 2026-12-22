@@ -149,7 +149,8 @@ montrer sont une liste fermée (`shared/guide`), jamais du texte de l'écran.
 - **Disposition.** Une par projet, dans `panels/layout.json` : l'utilisateur la
   change à la souris, l'agent en écrivant le fichier. Un fichier fautif garde la
   dernière bonne disposition et dit ce qui ne va pas.
-- **Barre d'état** : le modèle, l'effort, le mode, le contexte occupé, les tâches.
+- **Barre d'état** : le modèle, l'effort, le mode, le contexte occupé,
+  les fichiers modifiés.
 - **Raccourcis** : Ctrl+K chercher, Ctrl+N nouvel agent, Ctrl+Tab l'agent d'avant,
   Ctrl+J le prochain qui attend, Ctrl+B les espaces, Ctrl+1 à 9 un bloc, Ctrl + / − / 0 la taille du
   texte, Échap arrêter ou fermer.

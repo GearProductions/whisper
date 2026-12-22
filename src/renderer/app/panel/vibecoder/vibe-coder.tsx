@@ -156,8 +156,7 @@ function Screen(p: Props) {
         onResize={layout.resize} onResized={layout.resized}>
         {(b) => <KeptScope.Provider value={scopeOf(b)}><Guard t={t}>{content(b)}</Guard></KeptScope.Provider>}
       </LayoutView>
-      <StatusBar view={view} thread={thread} t={t} busy={busy} tasks={tasks} tasksOpen={isShown('tasks')} contextOpen={p.contextOpen}
-        onSet={act.set} onGauge={p.onGauge} onTasks={() => reveal(isShown('tasks') ? 'conversation' : 'tasks')} onRefresh={act.refresh} />
+      <StatusBar view={view} thread={thread} t={t} busy={busy} contextOpen={p.contextOpen} onSet={act.set} onGauge={p.onGauge} />
     </div>
   );
 }

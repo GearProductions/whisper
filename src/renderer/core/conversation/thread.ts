@@ -1,7 +1,6 @@
 /** thread — une conversation : agent occupé, intitulé, jauge du contexte,
  *  descente du fil, messages inchangés d'un envoi à l'autre.
  *  Ne connaît pas : le DOM, le pont. Utilisé par : app/panel. */
-import { kTokens } from 'helpers';
 import type { AgentStatus, ContextUse, Message, Thread } from 'technicals/bridge';
 
 export const isBusy = (status: AgentStatus) => status === 'working' || status === 'asking';
@@ -16,17 +15,15 @@ export function gauge(c: ContextUse | undefined) {
   return {
     pct,
     level: !known ? 'unknown' : pct >= 90 ? 'high' : pct >= 80 ? 'warn' : 'ok',
-    label: known ? `Contexte ${pct} %` : 'Contexte',
-    title: known ? `Contexte utilisé : ${kTokens(c!.used!)} sur ${kTokens(c!.max)} jetons — cliquer pour le détail`
-      : 'Contexte : cliquer pour le mesurer',
   };
 }
 
-// Descendre le fil après ce rendu : autre conversation, demande qui vient d'arriver. Sinon, qui est en
-// bas y reste, sans arracher la lecture d'un message plus ancien ni d'une demande affichée.
-export function followsEnd(before: Thread | null, next: Thread, atEnd: boolean) {
-  if (!before || next.key !== before.key || (next.permission && next.permission.key !== before.permission?.key)) return true;
-  return atEnd && !next.permission;
+// Descendre le fil après ce rendu. 'open' : autre conversation, demande qui vient d'arriver (des questions se
+// lisent depuis leur début). 'stay' : qui est en bas y reste, demande comprise (un message arrivé au-dessus d'elle
+// la pousserait hors de l'écran). null : la lecture d'un message plus ancien n'est pas arrachée.
+export function followsEnd(before: Thread | null, next: Thread, atEnd: boolean): 'open' | 'stay' | null {
+  if (!before || next.key !== before.key || (next.permission && next.permission.key !== before.permission?.key)) return 'open';
+  return atEnd ? 'stay' : null;
 }
 
 // Le fil revient en entier à chaque pas de l'agent, en objets neufs : un message resté le même reprend son

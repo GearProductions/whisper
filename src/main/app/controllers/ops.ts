@@ -93,7 +93,7 @@ async function refusal(id: VibeOpId, { agent, args }: Context): Promise<Refusal 
   return null;
 }
 
-// Lance l'opération `op` sur l'agent affiché ; le résultat : ok, sinon la ligne qui dit pourquoi.
+// Lance l'opération `op` sur l'agent affiché ; `error` : elle n'a pas pu partir. Partie, son résultat est au relevé (opsOf).
 export async function runVibe(op: unknown, raw: unknown): Promise<SendResult> {
   const cfg = loadConfig();
   const agent = viewAgent(cfg);
@@ -115,7 +115,7 @@ export async function runVibe(op: unknown, raw: unknown): Promise<SendResult> {
   } catch (err) { r = { ok: false, line: err instanceof Error ? err.message : String(err), detail: '' }; }
   set({ running: false, last: { ...line(r), time: Date.now() } });
   if (r.ok && 'child' in r) openConversation((r as { child: AgentConfig }).child.id);
-  return r.ok ? { ok: true } : { ok: false, error: r.line };
+  return { ok: r.ok };
 }
 const line = ({ ok, line: text, detail }: DirectResult) => ({ ok, line: text, detail });
 

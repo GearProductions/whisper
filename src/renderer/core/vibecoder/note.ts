@@ -121,6 +121,15 @@ export function noteMarks(md: string): Map<number, Mark> {
   return new Map(bullets.flatMap(({ line, text }) => { const m = markOf(text.trim()); return m ? [[line, m] as const] : []; }));
 }
 
+// Le texte affiché : une marque seule au bout de sa puce (« → invariant ») se lit déjà dans la pastille. Mêmes lignes.
+export function withoutMarks(md: string, marks: Map<number, Mark>): string {
+  let inside = false;
+  return md.split('\n').map((line, i) => {
+    inside = marks.has(i) || (inside && !!line.trim() && !BULLET.test(line));
+    return inside ? line.replace(/\s*(?:→|->)\s*(?:invariant|variant(?: suffit)?|review|structure)\s*\.?\s*$/i, '') : line;
+  }).join('\n');
+}
+
 // Un texte sur une ligne, coupé à `max` caractères (« … » compris).
 export function excerpt(text: string, max: number): string {
   const line = oneLine(text);

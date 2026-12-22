@@ -65,7 +65,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const reveal = useRef<Reveal | null>(null);   // montrer un bloc : donné par l'écran affiché
   const followed = useRef<string | null>(null);
   const shown = useRef<{ thread: Thread | null; agents: AgentsState | null; recents: string[] }>({ thread: null, agents: null, recents: [] });   // pour les écoutes
-  const toEnd = useRef(false);                  // descendre le fil après ce rendu
+  const toEnd = useRef<ReturnType<typeof followsEnd>>(null);   // descendre le fil après ce rendu
   const focusEnd = useRef(false);               // après ce rendu, le clavier au champ, curseur à la fin
   const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const thread = useRef<HTMLElement>(null);
@@ -124,12 +124,12 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     setDraft((d) => ({ ...d, pieces: withPieces(d.pieces, added) }));
   }
 
-  // Le bas du fil ; des questions ou un plan se lisent depuis leur début.
-  function scrollToEnd() {
+  // Le bas du fil ; des questions ou un plan qui arrivent ('open') se lisent depuis leur début.
+  function scrollToEnd(how: 'open' | 'stay' = 'open') {
     const box = thread.current;
     if (!box) return;
     box.scrollTop = box.scrollHeight;
-    const card = box.querySelector('.vc-questions');
+    const card = how === 'open' ? box.querySelector('.vc-questions') : null;
     if (card) box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top - 8;
   }
 
@@ -137,10 +137,10 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const mountThread = useCallback((box: HTMLElement) => {
     thread.current = box;
     scrollToEnd();
-    void document.fonts?.ready.then(scrollToEnd);   // la police arrivée, les lignes changent de hauteur
+    void document.fonts?.ready.then(() => scrollToEnd());   // la police arrivée, les lignes changent de hauteur
     let height = box.clientHeight;
     const sizes = new ResizeObserver(() => {
-      if (!shown.current.thread?.permission && box.scrollHeight - box.scrollTop - height < AT_END_PX) scrollToEnd();
+      if (box.scrollHeight - box.scrollTop - height < AT_END_PX) scrollToEnd('stay');
       height = box.clientHeight;
     });
     sizes.observe(box);
@@ -222,8 +222,8 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   useLayoutEffect(() => {
     if (!data) return;
     document.title = `${titleOf(data)} — ${data.name}`;
-    if (toEnd.current) scrollToEnd();
-    toEnd.current = false;
+    if (toEnd.current) scrollToEnd(toEnd.current);
+    toEnd.current = null;
   }, [data]);
 
   useLayoutEffect(() => {
@@ -270,8 +270,13 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
 
   const follow = (id: string | null) => { followed.current = id; setCode(null); conv.vibeFollow(id); };
   const act: VibeActs = {
-    run: (op, args = {}) => { ask(conv.vibeRun(op, args)); },
-    set: conv.vibeSet, open: conv.vibeOpen, openLink: conv.openLink, refresh: conv.vibeRefresh, process: conv.vibeProcess,
+    // Un échec se lit sous le bouton de l'opération, au relevé ; sous le champ, seulement ce qui n'a pas pu partir.
+    run: async (op, args = {}) => {
+      const res = await conv.vibeRun(op, args).catch(() => null);
+      if (!res || res.error) setStatus(res?.error || t.sendFailed);
+      return !!res?.ok;
+    },
+    set: conv.vibeSet, open: conv.vibeOpen, openLink: conv.openLink, process: conv.vibeProcess,
     follow,
     // Le principal n'enregistre que le fichier suivi : la note, le temps de l'écrire, puis de nouveau l'artefact.
     saveNote: async (text) => {
@@ -322,7 +327,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     setPalette(null);
     if ('show' in m) conv.showAgent(m.show);
     else if ('block' in m) reveal.current?.(m.block);
-    else if ('run' in m) { reveal.current?.('branches'); act.run(m.run); }
+    else if ('run' in m) { reveal.current?.('branches'); void act.run(m.run); }
     else if ('skill' in m) skill(m.skill);
     else conv.addAgent();
   }

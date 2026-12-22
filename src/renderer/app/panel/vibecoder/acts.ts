@@ -6,14 +6,13 @@ import type { Skill } from 'core/vibecoder';
 import type { PanelText, SendResult, VibeOpArgs, VibeOpId, VibePatch, VibeProcessOp } from 'technicals/bridge';
 
 export type VibeActs = {
-  run(op: VibeOpId, args?: VibeOpArgs): void;
+  run(op: VibeOpId, args?: VibeOpArgs): Promise<boolean>;   // faite ? un échec se lit dans son bloc
   set(patch: VibePatch): void;
   open(id: string): void;                        // dans l'éditeur, par son id
   follow(id: string | null): void;               // l'artefact dont le texte arrive par `code`
   saveNote(text: string): Promise<boolean>;
   drop(files: File[], folder?: string): void;
   openLink(url: string): void;
-  refresh(): void;
   process(op: VibeProcessOp, index?: number): void;
   skill(id: Skill): void;
   quote(text: string): void;

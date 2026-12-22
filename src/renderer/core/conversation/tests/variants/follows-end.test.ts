@@ -10,21 +10,22 @@ const thread = (over: Partial<Thread> = {}): Thread => ({
 const asked = { key: 1 } as Thread['permission'];
 
 describe('le fil descend après ce rendu', () => {
-  it('autre conversation, demande d\'autorisation : en bas', () => {
-    expect(followsEnd(null, thread(), false)).toBe(true);
-    expect(followsEnd(thread(), thread({ key: 'beta' }), false)).toBe(true);
-    expect(followsEnd(thread(), thread({ permission: asked }), false)).toBe(true);
+  it('autre conversation, demande qui arrive : depuis son début', () => {
+    expect(followsEnd(null, thread(), false)).toBe('open');
+    expect(followsEnd(thread(), thread({ key: 'beta' }), false)).toBe('open');
+    expect(followsEnd(thread(), thread({ permission: asked }), false)).toBe('open');
   });
 
   it('qui est en bas y reste, sans arracher la lecture', () => {
     const grown = thread({ messages: [...thread().messages, m('user')] });
-    expect(followsEnd(thread(), grown, true)).toBe(true);
-    expect(followsEnd(thread(), grown, false)).toBe(false);
-    expect(followsEnd(thread({ status: 'working' }), thread(), true)).toBe(true);   // « Écouter » arrive à la fin du tour
+    expect(followsEnd(thread(), grown, true)).toBe('stay');
+    expect(followsEnd(thread(), grown, false)).toBeNull();
+    expect(followsEnd(thread({ status: 'working' }), thread(), true)).toBe('stay');   // « Écouter » arrive à la fin du tour
   });
 
-  it('une demande affichée ne bouge plus', () => {
-    expect(followsEnd(thread({ permission: asked }), thread({ permission: asked, status: 'working' }), true)).toBe(false);
+  it('un message arrive au-dessus d’une demande affichée : elle reste en bas, ou là où on la lit', () => {
+    const [before, next] = [thread({ permission: asked }), thread({ permission: asked, messages: [...thread().messages, m('assistant')] })];
+    expect([followsEnd(before, next, true), followsEnd(before, next, false)]).toEqual(['stay', null]);
   });
 });
 

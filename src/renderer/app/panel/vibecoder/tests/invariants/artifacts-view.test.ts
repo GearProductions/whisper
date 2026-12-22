@@ -28,7 +28,7 @@ async function shown(artifacts: VibeArtifact[]) {
   document.body.append(container);
   const root = createRoot(container);
   roots.push(root);
-  const props = { view: vibeView({ artifacts }), t: T, code: null, onChoose: () => {}, act: { open: () => {}, run: () => {}, drop: () => {} } };
+  const props = { view: vibeView({ artifacts }), t: T, code: null, onChoose: () => {}, act: { open: () => {}, run: async () => true, drop: () => {} } };
   await act(async () => { root.render(createElement(ArtifactsView, props)); });
   return container;
 }

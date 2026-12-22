@@ -21,7 +21,7 @@ export function elapsed(ms: number) {
 }
 
 // « 45 k »
-export const kTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.0', '')} k` : String(n));
+export const kTokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.0', '')} M` : n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.0', '')} k` : String(n));
 
 // Sans casse ni accents, l'apostrophe droite : « Métriques » se trouve avec « metr ».
 export const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[’`]/g, '\'');

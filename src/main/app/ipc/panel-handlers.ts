@@ -11,7 +11,7 @@
 import { PANEL_CHANNELS, type HandlerTable } from 'shared/bridge';
 import {
   answerPermission, cancelSpeak, currentSession, dropOnArtifacts, followCode, history, openLink, openSession, openVibeItem, panelError,
-  panelReady, probeAgent, pushAgents, readPanel, refreshVibe, resumeSession, runVibe, saveCode, savePanel, sendDraft, setRecording,
+  panelReady, probeAgent, pushAgents, readPanel, resumeSession, runVibe, saveCode, savePanel, sendDraft, setRecording,
   settingsOp, setVibe, showAgent, showFile, speakReply, transcribe, vibeProcess,
 } from 'app/controllers';
 import { openAddAgentMenu, openAgentMenu, openAttachMenu } from 'app/menus';
@@ -29,7 +29,6 @@ export const panelHandlers: HandlerTable<typeof PANEL_CHANNELS> = {
     'conv:showFile': showFile,
     'conv:vibeSet': setVibe,
     'conv:vibeOpen': openVibeItem,
-    'conv:vibeRefresh': () => { void refreshVibe({ now: true }); },
     'conv:vibeProcess': (op, index) => { vibeProcess(op, index); },
     'conv:vibeFollow': followCode,
     'panel:error': panelError,

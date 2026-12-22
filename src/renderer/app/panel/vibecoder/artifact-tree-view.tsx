@@ -1,6 +1,7 @@
 /** artifact-tree-view — l'arborescence des artefacts : les lignes visibles (rows), indentées selon
  *  leur profondeur, un chevron aux dossiers (onToggle), la sélection (selected) et la ligne au clavier
- *  (focus) marquées. Clic → onSelect(key, {ctrl, shift}), Ctrl ou Cmd comptant pour ctrl ; menu
+ *  (focus) marquées. Clic → onSelect(key, {ctrl, shift}), Ctrl ou Cmd comptant pour ctrl, et sans l'un
+ *  ni l'autre un dossier se déplie ou se replie ; menu
  *  contextuel → onMenu(x, y, key), ou null hors de toute ligne ; les touches → onKey (sauf celles du
  *  champ de saisie). `editing` met un RenameField à la place du nom d'une ligne, ou, si sa clé n'est
  *  pas dans rows, sur une ligne neuve juste sous le dossier `parent` (relevé et pliage sont l'affaire
@@ -88,7 +89,11 @@ export function ArtifactTreeView({ rows, open, selected, focus, editing, problem
           <div key={fresh ? '\0new' : n.key} className="vc-tree-row" role="treeitem" data-key={n.key} aria-selected={selected.includes(n.key)}
             aria-expanded={n.folder ? isOpen : undefined} data-focus={n.key === focus || undefined} data-over={(n.folder && n.key === over) || undefined}
             style={{ paddingLeft: 6 + n.depth * 10 }} title={n.key} draggable={!edited}
-            onClick={(e) => onSelect(n.key, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
+            onClick={(e) => {
+              const mods = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey };
+              onSelect(n.key, mods);
+              if (n.folder && !mods.ctrl && !mods.shift) onToggle(n.key);
+            }}
             onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onMenu(e.clientX, e.clientY, n.key); }}
             onDragStart={(e) => {
               e.dataTransfer.setData(TREE_MIME, JSON.stringify(selected.includes(n.key) ? selected : [n.key]));

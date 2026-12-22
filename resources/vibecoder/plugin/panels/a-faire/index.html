@@ -68,7 +68,9 @@ function card(item, all) {
   box.open = opened.has(item.title);
   box.addEventListener('toggle', () => (box.open ? opened.add(item.title) : opened.delete(item.title)));
   const top = el('summary');
-  top.append(el('span', 'title', item.title));
+  const title = el('span', 'title');
+  title.append(...item.title.split('`').map((part, i) => (i % 2 ? el('code', '', part) : part)));
+  top.append(title);
   if (item.kids.length) top.append(el('span', '', `${item.kids.length}`));
   if (item.source) top.append(el('span', `tag ${item.source}`, item.source));
   const body = el('div', 'body');

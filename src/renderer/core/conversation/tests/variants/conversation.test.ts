@@ -36,12 +36,13 @@ describe('format', () => {
     expect(kTokens(45_000)).toBe('45 k');
     expect(kTokens(45_500)).toBe('45.5 k');
     expect(kTokens(200_000)).toBe('200 k');
+    expect(kTokens(1_000_000)).toBe('1 M');
   });
 
   it('jauge', () => {
-    expect(gauge(undefined)).toMatchObject({ level: 'unknown', label: 'Contexte', pct: 0 });
+    expect(gauge(undefined)).toMatchObject({ level: 'unknown', pct: 0 });
     expect(gauge({ used: null, max: 200000 })).toMatchObject({ level: 'unknown' });
-    expect(gauge({ used: 150000, max: 200000 })).toMatchObject({ level: 'ok', label: 'Contexte 75 %' });
+    expect(gauge({ used: 150000, max: 200000 })).toMatchObject({ level: 'ok', pct: 75 });
     expect(gauge({ used: 160000, max: 200000 })).toMatchObject({ level: 'warn' });
     expect(gauge({ used: 190000, max: 200000 })).toMatchObject({ level: 'high' });
     expect(gauge({ used: 400000, max: 200000 }).pct).toBe(100);

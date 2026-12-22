@@ -19,7 +19,7 @@ describe('artifactKind, artifactType', () => {
   });
 
   it('le type MIME d’un page ou media ; octet-stream sinon', () => {
-    expect(artifactType('a.html')).toBe('text/html');
+    expect(artifactType('a.html')).toBe('text/html; charset=utf-8');
     expect(artifactType('a.svg')).toBe('image/svg+xml');
     expect(artifactType('a.JPG')).toBe('image/jpeg');
     expect(artifactType('a.pdf')).toBe('application/pdf');

@@ -19,7 +19,7 @@ import type { TreeReport } from 'technicals/file-tree';
 export const ARTIFACTS_ROOT = 'vibecoder-artifacts';
 export const ARTIFACT_SCHEME = 'vibe-artifact';
 
-const PAGES = new Map([['html', 'text/html'], ['htm', 'text/html'], ['svg', 'image/svg+xml']]);
+const PAGES = new Map([['html', 'text/html; charset=utf-8'], ['htm', 'text/html; charset=utf-8'], ['svg', 'image/svg+xml']]);
 const MEDIA = new Map([
   ['png', 'image/png'], ['jpg', 'image/jpeg'], ['jpeg', 'image/jpeg'], ['gif', 'image/gif'],
   ['webp', 'image/webp'], ['avif', 'image/avif'], ['bmp', 'image/bmp'], ['ico', 'image/x-icon'],
