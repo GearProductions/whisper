@@ -198,6 +198,7 @@ body {
 /* Demande d'autorisation dans le fil. */
 .permission { margin: 4px 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--vc-warn-deep); border: 1px solid var(--vc-warn-edge); }
 .permission-title { margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--vc-warn); }
+.permission-reason { margin-bottom: 8px; font-size: 13px; line-height: 1.45; color: var(--vc-soft); overflow-wrap: anywhere; }
 .permission-text {
   max-height: 320px;
   overflow: auto;

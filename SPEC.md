@@ -96,8 +96,9 @@ dictée arrête la lecture.
 
 ### Demandes de l'agent
 
-- **Autorisation** : ce qui va s'exécuter, en entier ; *Autoriser*, *Toujours*
-  (pour la session), *Refuser*.
+- **Autorisation** : pourquoi elle se pose, si Claude Code ou le garde-fou le
+  dit ; ce qui va s'exécuter, en entier ; *Autoriser*, *Toujours* (pour la
+  session), *Refuser*.
 - **Questions** (AskUserQuestion) : un **formulaire**, toutes ses questions
   ensemble, chaque choix avec son explication et son aperçu, une réponse libre
   toujours possible, dictée comprise.

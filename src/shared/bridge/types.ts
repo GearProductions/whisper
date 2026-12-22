@@ -39,7 +39,7 @@ export type Question = {
 };
 // Une demande de l'agent, qui attend sa réponse : une autorisation, des questions (questions : le formulaire), ou un plan à
 // approuver (plan : son Markdown).
-export type Permission = { key: number; title: string; text: string; always: string[]; questions?: Question[]; plan?: string };
+export type Permission = { key: number; title: string; text: string; reason?: string; always: string[]; questions?: Question[]; plan?: string };
 
 export type Message = {
   role: 'user' | 'assistant' | 'system';

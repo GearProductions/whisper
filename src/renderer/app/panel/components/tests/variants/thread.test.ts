@@ -64,3 +64,12 @@ it('un message système (sortie d’une commande, compaction) reste tel quel', a
   const compact = await withTools(undefined, { role: 'system', kind: 'compact', text: 'résumé' });
   expect(compact.page.querySelector('details summary')?.textContent).toBe('Résumé de la conversation précédente');
 });
+
+it('une demande d’autorisation : sa raison au-dessus de ce qui va s’exécuter, rien sans raison', async () => {
+  const p = { key: 1, title: 'alpha demande l’autorisation', text: 'gh pr merge 1', always: [] };
+  const ask = (permission: typeof p & { reason?: string }) => mount(createElement(ThreadContent, { data: threadOf({ permission }), t: T, act: noop }));
+  const { page } = await ask({ ...p, reason: 'cela ne se défait pas' });
+  expect(page.querySelector('.permission-reason')?.textContent).toBe('cela ne se défait pas');
+  expect(page.querySelector('.permission-reason + .permission-text')?.textContent).toBe('gh pr merge 1');
+  expect((await ask(p)).page.querySelector('.permission-reason')).toBeNull();
+});
