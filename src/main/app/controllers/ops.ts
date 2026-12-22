@@ -45,7 +45,7 @@ export const opsOf = (agentId: string) => ops.get(agentId) ?? {};
 type Context = { agent: AgentConfig; cfg: Config; view: VibeView; args: VibeOpArgs };
 type Job = (c: Context) => Promise<DirectResult>;
 
-const git = ({ agent, cfg }: Context) => directGit({ dir: agent.dir, prefix: agentPrefix(agent, cfg) });
+const git = ({ agent, cfg }: Context) => directGit({ dir: agent.dir, prefix: agentPrefix(agent, cfg), lang: vibeLang(cfg) });
 // Une branche du relevé, ou la base du dépôt à défaut.
 const from = ({ view, args }: Context, key: 'start' | 'onto') => {
   const v = args[key];

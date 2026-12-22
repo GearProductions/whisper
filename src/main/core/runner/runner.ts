@@ -78,10 +78,12 @@ export function commandAt(project: Project | null, index: unknown, agentCommand:
 }
 
 // Les `lines` dernières lignes d'un journal, sans séquences ANSI (couleurs) ;
-// une ligne réécrite par \r (barre de progression) : son dernier état.
+// une ligne réécrite par \r (barre de progression) : son dernier état. Un
+// `bash -i` sans terminal s'en plaint à chaque commande : ces lignes n'y sont pas.
+const NO_TERMINAL = /^bash: .*(ioctl|job control|contrôle de tâche)/i;
 export function logTail(text: string, lines: number): string {
   const clean = text.replace(/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '').split('\n')
-    .map((l) => l.replace(/\r+$/, '').split('\r').at(-1)!);
+    .map((l) => l.replace(/\r+$/, '').split('\r').at(-1)!).filter((l) => !NO_TERMINAL.test(l));
   if (clean.at(-1) === '') clean.pop();
   return clean.slice(-lines).join('\n');
 }

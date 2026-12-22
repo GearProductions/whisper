@@ -9,6 +9,7 @@
  *  Ne connaît pas : VibeCoder, Electron, l'état du dossier.
  *  Utilisé par : app/controllers/ops. */
 import { execFile } from 'node:child_process';
+import type { VibeLang } from 'shared/bridge';
 import { okRef } from 'helpers';
 
 export const DIRECT_GIT = ['fetch', 'switch', 'pull', 'rebase', 'push'] as const;
@@ -30,10 +31,22 @@ export const launchFile: Launch = (argv, cwd) => new Promise((resolve) => {
   }
 });
 
-const REFUSED = 'Refused: branch missing or unsafe.';
+const TEXT = {
+  fr: {
+    refused: 'Refusé : branche absente ou nom refusé.', done: 'Fait.', failed: (sub: string) => `git ${sub} a échoué.`,
+    fetched: 'Dépôt distant relu.', on: (b: string) => `Sur ${b}.`, pushed: 'Poussée.', rebased: (b: string) => `Rebasée sur ${b}.`,
+    aborted: ' (rebase annulé)', notAborted: ' (l’annulation du rebase a échoué aussi)',
+  },
+  en: {
+    refused: 'Refused: branch missing or unsafe.', done: 'Done.', failed: (sub: string) => `git ${sub} failed.`,
+    fetched: 'Remote repository read.', on: (b: string) => `On ${b}.`, pushed: 'Pushed.', rebased: (b: string) => `Rebased on ${b}.`,
+    aborted: ' (rebase aborted)', notAborted: ' (git rebase --abort failed too)',
+  },
+};
 const isRef = (v: unknown): v is string => typeof v === 'string' && okRef(v);
 
-export function directGit({ dir, prefix, launch = launchFile }: { dir: string; prefix: string[]; launch?: Launch }) {
+export function directGit({ dir, prefix, lang, launch = launchFile }: { dir: string; prefix: string[]; lang: VibeLang; launch?: Launch }) {
+  const say = TEXT[lang];
   const done: string[] = [];   // le détail : chaque commande et sa sortie
   async function git(sub: (typeof DIRECT_GIT)[number], ...args: string[]) {
     const r = await launch([...prefix, 'git', '-C', dir, sub, ...args], dir);
@@ -41,20 +54,20 @@ export function directGit({ dir, prefix, launch = launchFile }: { dir: string; p
     done.push(`$ git ${[sub, ...args].join(' ')}  (exit ${r.exit ?? '-'})${output ? `\n${output}` : ''}`);
     // La première ligne utile (en échec : d'abord l'erreur).
     const first = (r.exit === 0 ? `${r.stdout}\n${r.stderr}` : `${r.stderr}\n${r.stdout}`).split('\n').map((l) => l.trim()).find(Boolean);
-    return { ok: r.exit === 0, line: first ?? (r.exit === 0 ? 'Done.' : `git ${sub} failed.`) };
+    return { ok: r.exit === 0, line: first ?? (r.exit === 0 ? say.done : say.failed(sub)) };
   }
   const result = (ok: boolean, line: string): DirectResult => ({ ok, line, detail: done.splice(0).join('\n\n') });
 
   return {
     async fetch() {
       const r = await git('fetch', '--prune', 'origin');
-      return result(r.ok, r.ok ? 'origin fetched.' : r.line);
+      return result(r.ok, r.ok ? say.fetched : r.line);
     },
     // `start` : la créer depuis ce point ; sans lui, une branche qui existe.
     async switchTo(branch: unknown, start?: unknown) {
-      if (!isRef(branch) || (start !== undefined && !isRef(start))) return result(false, REFUSED);
+      if (!isRef(branch) || (start !== undefined && !isRef(start))) return result(false, say.refused);
       const r = await git('switch', ...(start === undefined ? [branch] : ['-c', branch, '--no-track', start]));
-      return result(r.ok, r.ok ? `On ${branch}.` : r.line);
+      return result(r.ok, r.ok ? say.on(branch) : r.line);
     },
     async pull() {
       const r = await git('pull', '--ff-only', '--autostash');
@@ -64,17 +77,17 @@ export function directGit({ dir, prefix, launch = launchFile }: { dir: string; p
     // même déjà récupéré ici (--force-if-includes).
     async push() {
       const r = await git('push', '--force-with-lease', '--force-if-includes', '-u', 'origin', 'HEAD');
-      return result(r.ok, r.ok ? 'Pushed.' : r.line);
+      return result(r.ok, r.ok ? say.pushed : r.line);
     },
     // Le distant d'abord ; un rebase qui échoue est annulé.
     async rebase(onto: unknown) {
-      if (!isRef(onto)) return result(false, REFUSED);
+      if (!isRef(onto)) return result(false, say.refused);
       const f = await git('fetch', 'origin');
       if (!f.ok) return result(false, f.line);
       const r = await git('rebase', '--autostash', onto);
-      if (r.ok) return result(true, `Rebased on ${onto}.`);
+      if (r.ok) return result(true, say.rebased(onto));
       const a = await git('rebase', '--abort');
-      return result(false, `${r.line}${a.ok ? ' (rebase aborted)' : ' (git rebase --abort failed too)'}`);
+      return result(false, r.line + (a.ok ? say.aborted : say.notAborted));
     },
   };
 }

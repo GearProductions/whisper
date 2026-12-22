@@ -76,6 +76,7 @@ describe('la fin d’un journal', () => {
   it('les dernières lignes, sans couleurs, une barre de progression à son dernier état ; un journal vide : rien', () => {
     expect(logTail('a\nb\n\x1b[32mvert\x1b[0m\n10%\r50%\r100%\n', 3)).toBe('b\nvert\n100%');
     expect(logTail('', 5)).toBe('');
+    expect(logTail('bash: impossible de régler le groupe de processus du terminal (-1): Ioctl() inapproprié pour un périphérique\nbash: no job control in this shell\nbash: npm: command not found\n', 5)).toBe('bash: npm: command not found');
   });
 });
 
