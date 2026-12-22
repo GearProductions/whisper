@@ -26,11 +26,19 @@ function gitArgs(w: string[]): string[] {
   return w.slice(i);
 }
 
+// Pourquoi la demande, même en auto : ce que l'utilisateur lit dessus.
+const confirm = (what: string): Verdict => ({ ask: `${what} ne se défait pas : VibeCoder le fait confirmer dans tous les modes, même en auto.`, key: '' });
+
+const GH = new Map([
+  ['pr merge', 'Fusionner une PR'], ['release create', 'Publier une release'], ['release edit', 'Modifier une release publiée'],
+  ['release delete', 'Supprimer une release'], ['repo delete', 'Supprimer un dépôt'],
+]);
+
 export function guardCommand(command: string): Verdict {
   for (const [program, ...rest] of calls(command)) {
     if (program === 'gh') {
-      const what = rest.slice(0, 2).join(' ');
-      if (/^(pr merge|release (create|delete|edit)|repo delete)$/.test(what)) return { ask: `gh ${what} : à confirmer, cela ne se défait pas.`, key: '' };
+      const what = GH.get(rest.slice(0, 2).join(' '));
+      if (what) return confirm(what);
       continue;
     }
     const [sub, ...args] = gitArgs(rest);
@@ -39,7 +47,7 @@ export function guardCommand(command: string): Verdict {
       return { deny: 'git push --force is refused here: use --force-with-lease, which keeps what someone else pushed.' };
     }
     if (args.some((a) => a === '--delete' || a === '-d' || /^:./.test(a) || a === '--mirror')) {
-      return { ask: 'git push qui supprime une branche ou un tag du dépôt distant : à confirmer.', key: '' };
+      return confirm('Supprimer une branche ou un tag du dépôt distant');
     }
   }
   return null;
@@ -48,4 +56,4 @@ export function guardCommand(command: string): Verdict {
 // Un fichier protégé, d'après son chemin dans le dépôt (en \ sous Windows).
 export const isProtected = (rel: string) => /(^|[\\/])tests[\\/]invariants[\\/]/.test(rel);
 export const askProtected = (rel: string): Verdict => (
-  { ask: `Test d'invariant d'avant ce ticket : ${rel}. Le modifier change une règle du projet.`, key: rel });
+  { ask: `Un test d'invariant d'avant ce ticket est une règle du projet : VibeCoder fait confirmer sa modification dans tous les modes, même en auto. ${rel}`, key: rel });

@@ -71,9 +71,10 @@ describe('tours', () => {
         }()), q);
       },
     };
-    const rt = createAgentRuntime({ loadSdk: async () => sdk as never, launcher: (c) => (c === 'absent' ? null : { executable: 'claude' }), journal: () => {} });
+    const journal = vi.fn();
+    const rt = createAgentRuntime({ loadSdk: async () => sdk as never, launcher: (c) => (c === 'absent' ? null : { executable: 'claude' }), journal });
     const hooks = { onChange: vi.fn(), onSession: vi.fn(), onPermission: vi.fn() };
-    return { rt, hooks, q, log, queries };
+    return { rt, hooks, q, log, queries, journal };
   }
   const ok = { type: 'result', subtype: 'success', is_error: false, result: 'ok' };
 
@@ -121,6 +122,19 @@ describe('tours', () => {
     await vi.waitFor(() => expect(rt.state('a1').status).toBe('working'));
     await expect(rt.send(agent, { text: 'y' }, hooks)).rejects.toThrow('busy');
     await expect(rt.send({ ...agent, id: 'a2' }, { text: 'y' }, { ...hooks, command: 'absent' })).rejects.toThrow('notInstalled');
+  });
+
+  it('la raison d’une demande suit la demande et va au journal', async () => {
+    const { rt, hooks, journal } = runtime(async function* t(o: Record<string, never>) {
+      const can = o.canUseTool as unknown as (t: string, i: unknown, c: unknown) => Promise<unknown>;
+      await can('Bash', { command: 'gh pr merge 1' }, { decisionReason: 'cela ne se défait pas' });
+      yield { type: 'result', subtype: 'success', is_error: false, result: 'ok' };
+    });
+    const turn = rt.send(agent, { text: 'x' }, hooks);
+    await vi.waitFor(() => expect(rt.pendingPermission('a1')).toMatchObject({ reason: 'cela ne se défait pas' }));
+    expect(journal.mock.calls.find((c) => c[1] === 'autorisation demandée')?.[2]).toContain('cela ne se défait pas');
+    rt.answer('a1', 'deny');
+    await turn;
   });
 
   it('passer en « Accepter les modifications » accorde les modifications en attente, pas le reste', async () => {

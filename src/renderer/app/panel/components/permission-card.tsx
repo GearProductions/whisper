@@ -1,5 +1,5 @@
-/** permission-card — une demande d'autorisation, au bas du fil : ce qui va
- *  s'exécuter en entier, et trois boutons. onAnswer dit si la réponse est
+/** permission-card — une demande d'autorisation, au bas du fil : pourquoi,
+ *  ce qui va s'exécuter en entier, et trois boutons. onAnswer dit si la réponse est
  *  partie (cf. core/conversation/permission-guard) ; partie, les boutons se grisent.
  *  Ne connaît pas : le pont. Utilisé par : thread. */
 import { useState } from 'react';
@@ -12,6 +12,7 @@ export function PermissionCard({ permission: p, onAnswer }: { permission: Permis
   return (
     <article className="permission">
       <div className="permission-title">{p.title}</div>
+      {p.reason ? <div className="permission-reason">{p.reason}</div> : null}
       <pre className="permission-text">{p.text}</pre>
       <div className="permission-always" hidden={!p.always.length}>
         {p.always.length ? `« Toujours autoriser », jusqu'à la fin de cette session : ${p.always.join(', ')}` : ''}

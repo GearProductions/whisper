@@ -57,7 +57,7 @@ import type { AgentConfig, Guard, JournalFn, Launch, OutgoingMessage, Sdk, SdkMe
 export type AgentStatus = 'idle' | 'working' | 'asking' | 'error';
 export type Reply = { text: string; audio: string; error?: boolean; asked: string };
 type Response = Record<string, unknown>;
-type Pending = { key: number; toolUseId?: string; tool: string; input: unknown; rules: SessionRule[]; resolve: (r: Response) => void; at: number };
+type Pending = { key: number; toolUseId?: string; tool: string; input: unknown; reason?: string; rules: SessionRule[]; resolve: (r: Response) => void; at: number };
 // Le processus de l'agent : `input` son entrée, `key` sa launchKey, `ended` sa
 // fin, `states` : il a envoyé au moins un message d'état (session_state_changed), le
 // statut le suit. Le garde-fou : `asked` ce qu'il a fait demander (par appel d'outil),
@@ -129,12 +129,12 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
   // Une demande d'autorisation : en file. Claude Code peut l'annuler lui-même
   // (`signal` : outil abandonné, tour interrompu) — elle quitte alors la file.
   // Une par processus ; prévient par les hooks du dernier send.
-  const asker = (r: Runtime, id: string) => (tool: string, input: unknown, { suggestions, signal, toolUseID }: { suggestions?: unknown; signal?: AbortSignal; toolUseID?: string } = {}) => new Promise<Response>((resolve) => {
-    const p: Pending = { key: nextKey++, toolUseId: toolUseID, tool, input, rules: sessionRules(suggestions), resolve, at: Date.now() };
+  const asker = (r: Runtime, id: string) => (tool: string, input: unknown, { suggestions, signal, toolUseID, decisionReason: reason }: { suggestions?: unknown; signal?: AbortSignal; toolUseID?: string; decisionReason?: string } = {}) => new Promise<Response>((resolve) => {
+    const p: Pending = { key: nextKey++, toolUseId: toolUseID, tool, input, reason, rules: sessionRules(suggestions), resolve, at: Date.now() };
     const who = { id, name: r.name };
     r.pending.push(p);
     r.status = 'asking';
-    journal(who, 'autorisation demandée', `${tool} ${shortTarget(input)} (${r.pending.length} en attente)`);
+    journal(who, 'autorisation demandée', `${tool} ${shortTarget(input)} (${r.pending.length} en attente)${reason ? `, raison : ${reason}` : ''}`);
     if (signal) {
       signal.addEventListener('abort', () => {
         const head = r.pending[0] === p;
@@ -318,13 +318,13 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     return true;
   }
 
-  // La demande en tête de file : `always` liste ce que « Toujours autoriser »
+  // La demande en tête de file : `reason`, pourquoi elle se pose (le garde-fou, ou Claude Code) ; `always` liste ce que « Toujours autoriser »
   // accorderait, vide si rien à proposer ; `waiting` : combien attendent derrière.
   function pendingPermission(id: string) {
     const r = rt(id);
     const p = r.pending[0];
     if (!p) return null;
-    return { key: p.key, tool: p.tool, input: p.input, always: describeRules(p.rules), waiting: r.pending.length - 1 };
+    return { key: p.key, tool: p.tool, input: p.input, reason: p.reason, always: describeRules(p.rules), waiting: r.pending.length - 1 };
   }
 
   // Mode changé : le processus le suit aussitôt, tour en cours ou non. Une

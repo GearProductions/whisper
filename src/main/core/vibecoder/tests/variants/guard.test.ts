@@ -24,6 +24,10 @@ describe('guardCommand', () => {
   ])('laissé au mode de l’agent : %s', (command) => expect(guardCommand(command)).toBeNull());
 });
 
+it('une demande dit en mots simples pourquoi, même en auto', () => {
+  expect(guardCommand('gh pr merge 12 --squash')).toMatchObject({ ask: expect.stringMatching(/^Fusionner une PR .*même en auto/) });
+});
+
 describe('un fichier protégé', () => {
   it('les tests d’invariants, et eux seuls', () => {
     expect(isProtected('src/a/tests/invariants/x.test.ts')).toBe(true);

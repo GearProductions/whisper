@@ -1,7 +1,7 @@
 /** tool-text — ce que le panneau écrit d'une action de l'agent : après coup,
  *  une ligne courte, chemins raccourcis (« Écrire le fichier : src/note.txt ») ;
  *  pour une demande d'autorisation, ce qui va s'exécuter EN ENTIER et TEL QUEL
- *  (I-13), avec ses boutons ; pour des questions ou un plan, de quoi les
+ *  (I-13), pourquoi, avec ses boutons ; pour des questions ou un plan, de quoi les
  *  montrer.
  *  Pur. Utilisé par : app/controllers/conversation. */
 import type { Permission, Question } from 'shared/bridge';
@@ -61,13 +61,13 @@ export function questionsOf(input: unknown): Question[] | undefined {
 }
 
 // La demande en tête de file, telle que le panneau l'affiche.
-export function permissionView(agentName: string, p: { key: number; tool: string; input: unknown; always: string[]; waiting: number }): Permission {
+export function permissionView(agentName: string, p: { key: number; tool: string; input: unknown; reason?: string; always: string[]; waiting: number }): Permission {
   const questions = p.tool === 'AskUserQuestion' ? questionsOf(p.input) : undefined;
   const plan = p.tool === 'ExitPlanMode' ? (p.input as { plan?: unknown } | null)?.plan : undefined;
   const what = questions ? 'vous pose une question' : typeof plan === 'string' ? 'propose un plan' : 'demande l\'autorisation';
   return {
     key: p.key, text: permissionText(p.tool, p.input), always: p.always,
     title: `${agentName} ${what}${p.waiting ? ` (${p.waiting} autre${p.waiting > 1 ? 's' : ''} en attente)` : ''}`,
-    ...(questions ? { questions } : {}), ...(typeof plan === 'string' ? { plan } : {}),
+    ...(p.reason ? { reason: p.reason } : {}), ...(questions ? { questions } : {}), ...(typeof plan === 'string' ? { plan } : {}),
   };
 }

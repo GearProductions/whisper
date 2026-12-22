@@ -16,6 +16,11 @@ describe('actions de l’agent', () => {
     expect(permissionView('alpha', p).title).toBe('alpha demande l\'autorisation (2 autres en attente)');
     expect(permissionView('alpha', { ...p, waiting: 0 }).title).toBe('alpha demande l\'autorisation');
   });
+  it('la raison d’une demande, si Claude Code la donne', () => {
+    const p = { key: 3, tool: 'Bash', input: { command: 'gh pr merge 1' }, always: [], waiting: 0 };
+    expect(permissionView('alpha', { ...p, reason: 'cela ne se défait pas' }).reason).toBe('cela ne se défait pas');
+    expect(permissionView('alpha', p)).not.toHaveProperty('reason');
+  });
 });
 
 describe('message composé', () => {
