@@ -35,12 +35,13 @@ describe('openFileTmp', () => {
 
   it('la fermeture remet TMPDIR, TMP et TEMP ; une variable absente le reste', () => {
     const parent = os.tmpdir();
-    process.env.TMP = '/avant/tmp';
+    const tmp = parent + path.sep;   // un vrai dossier : Windows y crée le sien
+    process.env.TMP = tmp;
     delete process.env.TEMP;
     const close = openFileTmp();
     close();
     expect(process.env.TMPDIR).toBe(parent);
-    expect(process.env.TMP).toBe('/avant/tmp');
+    expect(process.env.TMP).toBe(tmp);
     expect('TEMP' in process.env).toBe(false);
   });
 
