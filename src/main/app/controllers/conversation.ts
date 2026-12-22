@@ -57,6 +57,7 @@ export async function refreshConversation() {
     else { state.convView = null; state.convThread = []; pushAgents(); }
     return;
   }
+  void refreshVibe();   // en même temps que le fil, long à lire
   const view = { ...state.convView };
   const sid = view.sessionId || agent.sessionId;
   const st = agents.state(agent.id);
@@ -100,7 +101,6 @@ export async function refreshConversation() {
   // Une tâche tourne, panneau visible : sa sortie et son temps suivent, au rythme du fil.
   if (tasks?.some((t) => t.status === 'running') && conversationShown()) conversationProgress();
   deliverPending();
-  void refreshVibe();
 }
 
 // Pendant un tour, le fil suit l'agent (texte, outils) : au plus un

@@ -3,7 +3,8 @@
  *  note et ce qui y a changé, ses branches, ses opérations, ses processus, ses
  *  artefacts, ses panneaux et leur disposition. Aucun réseau. Relevé à la
  *  demande et toutes les SURVEY_MS tant que la fenêtre est visible ; un relevé à
- *  la fois ; envoyé s'il a changé.
+ *  la fois ; envoyé s'il diffère de celui que la page montre, donc toujours
+ *  quand l'agent affiché change, et sans attendre.
  *  lastView : le dernier relevé d'un agent — la page ne désigne rien que par ses
  *  ids, jamais par un chemin (I-37). Et les gestes simples de la page : Vu,
  *  modèle, effort, mode, interrompre, la disposition, ouvrir un élément dans
@@ -78,7 +79,8 @@ const same = (a: VibeView | null, b: VibeView) => !!a && JSON.stringify({ ...a, 
 
 let running: Promise<void> | null = null;
 let again = false;
-let forced = false;      // le prochain envoi part même inchangé (page rechargée, agent changé)
+let forced = false;      // le prochain envoi part même inchangé (page rechargée)
+let sent: VibeView | null = null;   // ce que la page montre
 let last = 0;
 let later: ReturnType<typeof setTimeout> | null = null;
 
@@ -92,19 +94,22 @@ async function pass() {
   let view: VibeView | null = null;
   if (agent) {
     view = await survey(agent, cfg);
-    const before = lastView(agent.id);
     views.set(agent.id, view);
-    if (!force && same(before, view)) return;
+    if (!force && same(sent, view)) return;
   }
   // Un autre agent a pu être choisi pendant le relevé : le sien suit.
-  if (state.panel && !state.panel.isDestroyed() && viewAgent()?.id === agent?.id) state.panel.webContents.send('conv:vibe', view);
+  if (!state.panel || state.panel.isDestroyed() || viewAgent()?.id !== agent?.id) return;
+  sent = view;
+  state.panel.webContents.send('conv:vibe', view);
 }
 
-// Relève l'agent affiché ; `now` : sans attendre, et envoyé même inchangé. Résout quand ce relevé est parti.
+// Relève l'agent affiché ; `now` : sans attendre, et envoyé même inchangé ; un autre agent que celui de la page : sans
+// attendre. Résout quand ce relevé est parti.
 export function refreshVibe({ now = false }: { now?: boolean } = {}): Promise<void> {
   if (now) forced = true;
-  if (running) { again ||= now; return running; }
-  const wait = now ? 0 : last + THROTTLE_MS - Date.now();
+  const hurry = now || viewAgent()?.id !== sent?.agentId;
+  if (running) { again ||= hurry; return running; }
+  const wait = hurry ? 0 : last + THROTTLE_MS - Date.now();
   if (wait > 0) {
     later ??= setTimeout(() => { later = null; void refreshVibe(); }, wait);
     return Promise.resolve();
