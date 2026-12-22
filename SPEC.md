@@ -142,7 +142,8 @@ ticket à côté) : selon le mode de l'agent.
 Le `.md` de `docs/tickets/` que la branche change, nommé comme elle ou portant
 son ticket ou sa version ; une note hors du projet (ignorée par git) compte si
 elle est nommée comme la branche. Elle est mise en forme, ce qui a changé depuis
-le dernier *Vu* est surligné, et elle se modifie sur place.
+le dernier *Vu* est surligné, et elle se modifie sur place, sauf pendant un tour de
+l'agent : *Enregistrer* est alors refusé.
 
 Une ligne se **commente** ; les commentaires partent ensemble, avec la question
 posée à côté, dans le champ de la conversation.

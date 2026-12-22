@@ -5,7 +5,8 @@
  *  (une écriture par renommage compte), poussé par conv:vibeCode à l'ouverture
  *  et à chaque changement ; un id qui ne désigne rien : null poussé, rien lu.
  *  saveCode l'enregistre au geste de l'utilisateur : seulement le fichier suivi,
- *  s'il est encore dans le relevé, existe déjà et a été lu en entier.
+ *  s'il est encore dans le relevé, existe déjà et a été lu en entier ; la note,
+ *  jamais pendant un tour de l'agent.
  *  Ne connaît pas : la page (seulement ses canaux).
  *  Utilisé par : app/ipc. */
 import fs from 'node:fs';
@@ -16,13 +17,13 @@ import { vibeLang } from 'core/config';
 import { artifactOf, safePath } from 'core/vibecoder';
 import { loadConfig } from 'app/settings';
 import { state } from 'app/state';
-import { viewAgent } from './agents';
+import { isBusy, viewAgent } from './agents';
 import { artifactFile } from './artifacts';
 import { lastView, refreshVibe } from './survey';
 
 const ERRORS = {
-  fr: { file: 'Ce fichier n’est plus affiché.', text: 'Texte invalide ou trop gros.', write: 'Enregistrement impossible.' },
-  en: { file: 'This file is no longer shown.', text: 'Invalid or too large text.', write: 'Could not save.' },
+  fr: { file: 'Ce fichier n’est plus affiché.', text: 'Texte invalide ou trop gros.', write: 'Enregistrement impossible.', busy: 'L’agent travaille : enregistrez la note à la fin de son tour.' },
+  en: { file: 'This file is no longer shown.', text: 'Invalid or too large text.', write: 'Could not save.', busy: 'The agent is working: save the note once its turn ends.' },
 };
 
 // Le fichier suivi : l'agent, l'id, son chemin absolu, lu en entier ou non, son veilleur.
@@ -89,6 +90,7 @@ export function saveCode(id: unknown, text: unknown): SendResult {
   if (!agent || !followed || followed.agentId !== agent.id || id !== followed.id || !followed.whole || fileOf(agent, followed.id) !== followed.file) {
     return { ok: false, error: say.file };
   }
+  if (id === 'n' && isBusy(agent.id)) return { ok: false, error: say.busy };   // l'agent écrit peut-être la note
   if (typeof text !== 'string' || Buffer.byteLength(text) > cfg.artifactTextMax) return { ok: false, error: say.text };
   try {
     if (!fs.lstatSync(followed.file).isFile()) return { ok: false, error: say.write };
