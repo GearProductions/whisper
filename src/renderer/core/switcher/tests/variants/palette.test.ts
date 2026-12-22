@@ -5,7 +5,7 @@ import { DEFAULT_LAYOUT } from 'shared/layout';
 import type { AgentView, VibeView } from 'technicals/bridge';
 
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView => ({
-  id, name: id, color: '#fff', repo: 'gear', title: 'main', branch: null, activity: 'idle', detail: null, parent: null, ...o,
+  id, name: id, color: '#fff', repo: 'gear', title: 'main', branch: null, activity: 'idle', wait: null, detail: null, parent: null, ...o,
 });
 const agents = [
   agent('a', { name: 'Gear', branch: 'main' }),

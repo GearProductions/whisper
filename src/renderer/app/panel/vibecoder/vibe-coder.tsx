@@ -1,5 +1,5 @@
-/** vibe-coder — l'écran d'un agent : l'en-tête (les robots des agents, sa branche
- *  et Pull, Rebase, Pousser ; Chercher, la conversation montrée ou non, ⚙), qui
+/** vibe-coder — l'écran d'un agent : l'en-tête (sa branche et où elle en est, qui
+ *  montre le bloc Branches ; Chercher, la conversation montrée ou non, ⚙), qui
  *  sert de barre de titre ; ce qui ne va pas (relevé, disposition) ; ses blocs
  *  dans leur disposition (layout-view, use-layout) ; la barre d'état.
  *  Chaque bloc a sa saisie gardée par agent (KeptScope) et sa garde : un bloc
@@ -27,8 +27,8 @@ import { NoteView } from './note-view';
 import { Notice } from './notice';
 import { PanelFrame } from './panel-frame';
 import { ProcessesView } from './processes-view';
+import { onBase, originBase } from './rebase-onto';
 import { StatusBar } from './status-bar';
-import { SyncButtons } from './sync-buttons';
 import { useLayout } from './use-layout';
 import './vibecoder.css';
 
@@ -41,7 +41,6 @@ type Props = {
   code: VibeCode | null;       // le texte de l'artefact suivi (act.follow)
   kept: Kept;                  // la saisie de l'écran, par agent
   reveal: RefObject<Reveal | null>;
-  others?: ReactNode;          // les robots des agents ; absent jusqu'à leur premier relevé
   tasks: ReactNode;            // le bloc Tâches
   children: ReactNode;         // le bloc Conversation
   convOpen: boolean;
@@ -135,7 +134,7 @@ function Screen(p: Props) {
 
   return (
     <div className="vc">
-      <Top {...p} t={t} busy={busy} branches={isShown('branches')} onBranches={() => reveal('branches')} />
+      <Top {...p} t={t} branches={isShown('branches')} onBranches={() => reveal('branches')} />
       {view.error || view.layoutError ? (
         <div className="vc-alerts">
           {view.error ? <Notice title={view.error} text={t.errorHint} /> : null}
@@ -162,27 +161,23 @@ function Screen(p: Props) {
   );
 }
 
-type TopProps = Props & { t: Strings; busy: boolean; branches: boolean; onBranches(): void };
+type TopProps = Props & { t: Strings; branches: boolean; onBranches(): void };
 
-function Top({ view, thread, act, others, t, busy, branches, onBranches, convOpen, onConvOpen, onSearch, onSettings }: TopProps) {
+function Top({ view, act, t, branches, onBranches, convOpen, onConvOpen, onSearch, onSettings }: TopProps) {
   const conv = convOpen ? t.convHide : t.convShow;
+  const { repo, sync } = view;
+  const moved = repo && !onBase(view) ? sync?.baseAhead ?? 0 : 0;
   return (
     <div className="vc-top">
       <div className="vc-ident">
-        {others ?? (
-          <span className="vc-picker-static">
-            <span className="vc-dot" data-busy={busy || undefined} />
-            <span className="vc-name" title={thread.dir}>{thread.name}</span>
-          </span>
-        )}
-        {view.repo ? (
-          <>
-            <button type="button" className="vc-top-btn vc-branch" aria-pressed={branches} onClick={onBranches}
-              title={`${t.branch(view.repo.branch, view.repo.base)}\n${t.branchesOpen}`}>
-              <Icon name="branch" /><span>{view.repo.branch}</span><Icon name="chevron" />
-            </button>
-            <SyncButtons view={view} t={t} onRun={act.run} />
-          </>
+        {repo ? (
+          <button type="button" className="vc-top-btn vc-branch" aria-pressed={branches} onClick={onBranches}
+            title={[t.branch(repo.branch, repo.base), sync?.behind ? t.toPull(sync.behind) : null, sync?.ahead ? t.toPush(sync.ahead) : null,
+              moved ? t.baseAhead(moved, originBase(view)) : null, t.branchesOpen].filter(Boolean).join('\n')}>
+            <Icon name="branch" /><span className="vc-mono">{repo.branch}</span>
+            {sync?.behind ? <b className="vc-branch-behind">↓{sync.behind}</b> : null}
+            {sync?.ahead ? <span>↑{sync.ahead}</span> : null}
+          </button>
         ) : null}
       </div>
       <span className="vc-appname">VibeCoder</span>

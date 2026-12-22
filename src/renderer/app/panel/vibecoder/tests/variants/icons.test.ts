@@ -11,8 +11,8 @@ import { Icon, IconButton, iconElement, type IconName } from '../../icons';
 const page = document.createElement('div');
 document.body.append(page);
 const root = createRoot(page);
-const NAMES: IconName[] = ['open', 'folder', 'comment', 'ok', 'ko', 'stop', 'play', 'refresh', 'pull', 'push', 'rebase', 'attach', 'send',
-  'branch', 'search', 'chevron', 'history', 'mic', 'gear'];
+const NAMES: IconName[] = ['open', 'folder', 'comment', 'ok', 'ko', 'stop', 'play', 'refresh', 'attach', 'send',
+  'branch', 'search', 'history', 'mic', 'gear'];
 const paths = (svg: Element) => [...svg.querySelectorAll('path')].map((p) => p.getAttribute('d'));
 
 it('Icon et iconElement : le même dessin, 16×16, aria-hidden, currentColor', async () => {

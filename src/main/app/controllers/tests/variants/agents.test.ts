@@ -143,7 +143,7 @@ describe('la liste du panneau et ce qui t’attend', () => {
     pushAgents();   // le même passage : ni seconde notification ni second bip
     expect(fake.Notif.shown.map((n) => n.opts.title)).toEqual(['essai']);
     expect(states().filter((s) => s.beep)).toHaveLength(1);
-    expect(last().agents[1].activity).toBe('waiting');
+    expect(last().agents[1]).toMatchObject({ activity: 'waiting', wait: 'permission', detail: expect.stringContaining('Autorisation demandée') });
     expect(fake.badge.at(-1)).toBe(1);
     fake.Notif.shown[0].handlers.click();
     expect(state.convView?.agentId).toBe('a2');
@@ -154,7 +154,7 @@ describe('la liste du panneau et ce qui t’attend', () => {
     const { pushAgents, last } = await panel();
     pushAgents();
     await (await turn('a2')).end(false);
-    expect(last().agents[1].activity).toBe('waiting');
+    expect(last().agents[1]).toMatchObject({ activity: 'waiting', wait: 'error' });
     expect(fake.Notif.shown).toHaveLength(1);
     expect(fake.badge.at(-1)).toBe(1);
   });

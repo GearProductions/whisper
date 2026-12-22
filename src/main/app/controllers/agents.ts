@@ -21,7 +21,7 @@ import {
 } from 'core/agents';
 import { agentList, folderColors, needsTrust, vibeLang, type Config } from 'core/config';
 import { branchOf } from 'core/family';
-import { agentEvents, switcherAgents, waitingCount, waitPhrases } from 'core/switcher';
+import { agentEvents, switcherAgents, waitingCount, waitPhrases, type Wait } from 'core/switcher';
 import { appRule, askProtected, guardCommand, isProtected } from 'core/vibecoder';
 import { launcher, loadSdk } from 'technicals/claude';
 import { gitReader, gitRun } from 'technicals/git';
@@ -64,12 +64,14 @@ export function selectAgent(id: string | null) {
   saveConfig({ agentSelected: id });
 }
 
-// Ce que l'agent demande : sa première question, sinon l'autorisation d'un outil.
-function questionOf(id: string, cfg: Config): string | null {
+// Ce que l'agent demande : sa première question, son plan, sinon l'autorisation d'un outil.
+function asks(id: string, cfg: Config): Wait | null {
   const p = agents.pendingPermission(id);
   if (!p) return null;
   const asked = p.tool === 'AskUserQuestion' ? (p.input as { questions?: { question?: unknown }[] } | null)?.questions?.[0]?.question : null;
-  return typeof asked === 'string' ? asked : waitPhrases(vibeLang(cfg)).permission(p.tool);
+  const say = waitPhrases(vibeLang(cfg));
+  if (p.tool === 'AskUserQuestion') return { kind: 'question', text: typeof asked === 'string' ? asked : say.question };
+  return p.tool === 'ExitPlanMode' ? { kind: 'question', text: say.plan } : { kind: 'permission', text: say.permission(p.tool) };
 }
 
 // La liste au dernier envoi : les événements sont ses différences ; null, au lancement : aucun événement.
@@ -93,7 +95,7 @@ export function pushAgents() {
     if (agents.state(a.id).unread && inConversation(a.id)) agents.markRead(a.id); // déjà sous les yeux
   }
   const list = switcherAgents(cfg, {
-    state: agents.state, branch: (dir) => branchOf(dir, readFile), question: (id) => questionOf(id, cfg),
+    state: agents.state, branch: (dir) => branchOf(dir, readFile), asks: (id) => asks(id, cfg),
   }, vibeLang(cfg));
   const win = state.panel && !state.panel.isDestroyed() ? state.panel : null;
   const events = previous ? agentEvents(previous, list, shown, !!win?.isFocused()) : [];

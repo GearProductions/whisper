@@ -13,8 +13,9 @@ describe('shortcut', () => {
     expect([key('j'), key('J')]).toEqual(['next-waiting', 'next-waiting']);
     expect([key('j', true, true), key('j', false)]).toEqual([null, null]);
   });
+  it('Ctrl+B : les espaces', () => { expect(key('b')).toBe('spaces'); });
   it('sans Ctrl, ou une autre combinaison : rien', () => {
-    expect([key('k', false), key('b'), key('k', true, true), key('Tab', true, true), key('x')]).toEqual([null, null, null, null, null]);
+    expect([key('k', false), key('b', false), key('k', true, true), key('Tab', true, true), key('x')]).toEqual([null, null, null, null, null]);
   });
 });
 
@@ -33,7 +34,7 @@ describe('recent / lastShown', () => {
 
 const bar = (spec: string): AgentView[] => spec.split(' ').map((s) => {
   const [id, activity = 'idle'] = s.split(':');
-  return { id, name: id, color: '#fff', repo: 'gear', title: 'main', branch: null, step: null, activity: activity as AgentActivity, detail: null, parent: null };
+  return { id, name: id, color: '#fff', repo: 'gear', title: 'main', branch: null, step: null, activity: activity as AgentActivity, wait: null, detail: null, parent: null };
 });
 
 describe('nextWaiting : Ctrl+J', () => {

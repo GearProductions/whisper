@@ -4,8 +4,8 @@ Une fenêtre autour de [Claude Code](https://claude.com/claude-code) : lire,
 répondre, tester, dicter. Claude Code fait le travail, avec tous ses moyens ;
 VibeCoder montre ce qu'un terminal montre mal.
 
-- **Plusieurs agents**, un par dossier de projet ou par worktree, en petits robots
-  en haut de la fenêtre. Un repère dit lequel vous attend.
+- **Plusieurs agents**, un par dossier de projet ou par worktree, rangés à gauche de
+  la fenêtre. On y lit ce que chacun fait, et ce qu'il attend de vous.
 - **La note du ticket** mise en forme à côté de la conversation, ce qui vient de
   changer surligné. Une ligne se commente, une phrase se corrige sur place.
 - **Les questions de l'agent en formulaire**, chaque choix expliqué.
@@ -142,13 +142,17 @@ avec vos réglages (rien d'embarqué, pas de clé API). S'il vit dans une distro
 
 ### Les agents
 
+À gauche, les **espaces** : chaque projet, ses worktrees dessous.
+
 - **+** (Ctrl+N) : un nouvel agent, dans un dossier déjà choisi ou un autre.
-- **Clic** sur un robot : il s'affiche. **Ctrl+Tab** : celui d'avant. **Ctrl+J** : le
-  prochain qui vous attend. **Ctrl+K** : chercher.
-- **Clic droit** : ouvrir le dossier, un terminal, l'éditeur, GitHub ; ses worktrees ;
-  nouvelle session ; retirer.
-- Un robot clignote quand il travaille. Il porte un repère quand il vous attend, avec
-  une notification et un bip.
+- **Clic** : il s'affiche. **Ctrl+Tab** : celui d'avant. **Ctrl+J** : le prochain qui
+  vous attend. **Ctrl+K** : chercher.
+- **⋯** ou **clic droit** : ouvrir le dossier, un terminal, l'éditeur, GitHub ; ses
+  worktrees ; nouvelle session ; retirer.
+- Son robot clignote quand il travaille. Quand il vous attend, ce qu'il attend s'écrit
+  sous son nom : une question, une autorisation, une réponse à lire, un échec. Une
+  notification et un bip le disent aussi.
+- **Ctrl+B** réduit les espaces aux robots.
 
 ### L'écran
 
@@ -180,9 +184,10 @@ demandé, et un `push --force` nu est refusé.
 
 ### Les branches
 
-*Pull*, *Rebase* et *Pousser* sont en haut, à côté de la branche. Le bloc
-*Branches* change de branche, en crée une ici, ou ouvre un **worktree** avec son
-agent : un second ticket sans toucher au premier.
+La branche est en haut, avec ce qu'il y a à récupérer (↓) et à pousser (↑). Un clic
+montre le bloc *Branches* : *Pull*, *Pousser*, *Rebase*, changer de branche, en créer
+une ici, ou ouvrir un **worktree** avec son agent, un second ticket sans toucher au
+premier.
 
 ### Lancer le projet
 

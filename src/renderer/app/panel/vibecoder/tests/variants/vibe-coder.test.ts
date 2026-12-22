@@ -24,13 +24,16 @@ async function shown(view: Partial<VibeView> = {}, over: Partial<ComponentProps<
   return { ...ui, act, reveal, onConvOpen, visible, again: (v: Partial<VibeView>, more = {}) => ui.render(node(v, more)) };
 }
 
-it('l\'en-tête : la branche montre le bloc Branches ; sans dépôt, ni branche ni synchro', async () => {
-  const { page, find, visible } = await shown();
+it('l\'en-tête : la branche, ce qu\'il y a à récupérer et à pousser ; un clic montre le bloc Branches ; sans dépôt, rien', async () => {
+  const { again, find, visible } = await shown();
   await click(find('.vc-branch', 'feat/x'));
   expect(visible()).toEqual(['branches', 'conversation']);
   expect(find('.vc-branch').getAttribute('aria-pressed')).toBe('true');
-  expect(page.querySelector('[aria-label="Pull"]')).not.toBeNull();
-  expect((await shown({ repo: null })).page.querySelector('.vc-branch, [aria-label="Pull"]')).toBeNull();
+  expect(find('.vc-branch').textContent).toBe('feat/x');
+  await again({ sync: { behind: 2, ahead: 1, baseAhead: 3 } });
+  expect(find('.vc-branch').textContent).toBe('feat/x↓2↑1');
+  expect(find('.vc-branch').title).toMatch(/2 commits à récupérer\n1 commit à pousser\norigin\/master a avancé de 3 commits/);
+  expect((await shown({ repo: null })).page.querySelector('.vc-branch')).toBeNull();
 });
 
 it('le mode développement : recharger la page, ou redémarrer ; sinon rien', async () => {

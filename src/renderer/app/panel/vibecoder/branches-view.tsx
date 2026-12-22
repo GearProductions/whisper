@@ -1,6 +1,6 @@
 /** branches-view — le bloc Branches : la branche du dossier et où elle en est de
- *  sa branche distante et de la base ; Actualiser, Rebase (sur quoi), Retirer le
- *  worktree (dans un worktree) ; les branches locales, à chercher, un clic pour
+ *  sa branche distante et de la base ; Pull et Pousser (mis en avant quand il y a
+ *  de quoi), Actualiser, Rebase (sur quoi), Retirer le worktree (dans un worktree) ; les branches locales, à chercher, un clic pour
  *  en changer ; créer une branche (son nom, son départ), ici ou dans un nouveau
  *  worktree avec son agent. Un worktree reste sur sa branche : ni changer, ni
  *  créer. Chaque opération est un OpButton : son résultat dessous.
@@ -18,8 +18,6 @@ import './branches-view.css';
 const commits = (n: number) => `${n} commit${n > 1 ? 's' : ''}`;
 const fr = {
   upToDate: 'à jour',
-  behind: (n: number) => `${commits(n)} à récupérer`,
-  ahead: (n: number) => `${commits(n)} à pousser`,
   alone: 'jamais poussée',
   base: (n: number, base: string) => `${base} a ${commits(n)} de plus`,
   local: 'Branches locales',
@@ -37,8 +35,6 @@ const S: Record<VibeLang, typeof fr> = {
   fr,
   en: {
     upToDate: 'up to date',
-    behind: (n) => `${commits(n)} to pull`,
-    ahead: (n) => `${commits(n)} to push`,
     alone: 'never pushed',
     base: (n, base) => `${base} has ${commits(n)} more`,
     local: 'Local branches',
@@ -63,8 +59,8 @@ export function BranchesView({ view, t, act }: { view: VibeView; t: Strings; act
   if (!view.repo) return <div className="vc-empty">{s.noRepo}</div>;
   const { sync } = view;
   const state = !sync ? [] : [
-    sync.behind ? s.behind(sync.behind) : null,
-    sync.ahead ? s.ahead(sync.ahead) : null,
+    sync.behind ? t.toPull(sync.behind) : null,
+    sync.ahead ? t.toPush(sync.ahead) : null,
     sync.ahead === null ? s.alone : !sync.behind && !sync.ahead ? s.upToDate : null,
     sync.baseAhead && !onBase(view) ? s.base(sync.baseAhead, originBase(view)) : null,
   ].filter(Boolean);
@@ -79,6 +75,8 @@ export function BranchesView({ view, t, act }: { view: VibeView; t: Strings; act
         <span>{state.join(' · ')}</span>
       </div>
       <div className="vc-br-tools">
+        <OpButton id="pull" view={view} t={t} tone={sync?.behind ? 'accent' : 'plain'} disabled={!!sync && !sync.behind} onRun={() => act.run('pull')} />
+        <OpButton id="push" view={view} t={t} tone={sync?.ahead ? 'accent' : 'plain'} disabled={sync?.ahead === 0} onRun={() => act.run('push')} />
         <OpButton id="fetch" view={view} t={t} onRun={() => act.run('fetch')} />
         {onBase(view) ? null : (
           <>

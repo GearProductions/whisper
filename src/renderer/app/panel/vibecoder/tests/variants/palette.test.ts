@@ -14,7 +14,7 @@ const page = document.createElement('div');
 document.body.append(page);
 const root = createRoot(page);
 const agent = (id: string, name: string, repo: string): AgentView =>
-  ({ id, name, color: '#c00', repo, title: 'main', branch: 'main', activity: 'working', detail: null, parent: null });
+  ({ id, name, color: '#c00', repo, title: 'main', branch: 'main', activity: 'working', wait: null, detail: null, parent: null });
 const agents = [agent('a', 'Alice', 'gear'), agent('b', 'Bob', 'other')];
 
 let calls: unknown[] = [];
