@@ -17,6 +17,7 @@ const fake = vi.hoisted(() => {
     webContents = {
       on: (ev: string, fn: Page) => { page.set(ev, fn); return this.webContents; },
       setWindowOpenHandler() {},
+      setWebRTCIPHandlingPolicy() {},
       setZoomFactor: (z: number) => { applied.zoom.push(z); },
     };
     constructor(o: Record<string, unknown>) { opts.push(o); }
@@ -36,7 +37,7 @@ vi.mock('electron', () => ({
   BrowserWindow: fake.Win, app: { quit: fake.quit },
   nativeTheme: { get themeSource() { return fake.nativeTheme.themeSource; }, set themeSource(v: string) { fake.nativeTheme.themeSource = v; fake.nativeTheme.sets.push(v); } },
 }));
-vi.mock('app/controllers', () => ({ pushAgents() {}, runsTab() {}, selectAgent() {}, refreshVibe: fake.refresh }));
+vi.mock('app/controllers', () => ({ pushAgents() {}, selectAgent() {}, refreshVibe: fake.refresh }));
 vi.mock('app/settings', () => ({
   loadConfig: () => fake.cfg, page: (p: string) => p, preload: (p: string) => p,
   saveConfig: (patch: Cfg) => { fake.cfg = { ...fake.cfg, ...patch }; return fake.cfg; },

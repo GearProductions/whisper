@@ -13,7 +13,7 @@
 // I-42 de base (le rang, les demandes de l'agent) : runner.test.ts.
 // Fonctions pures : appelées telles quelles.
 import { describe, expect, it } from 'vitest';
-import { createSteps, mergeProject, parseProject, recipeEnv, removeSteps, setupSteps, worktreeDir, type Project } from 'core/runner';
+import { createSteps, parseProject, recipeEnv, removeSteps, setupSteps, worktreeDir, type Project } from 'core/runner';
 
 const BRANCH = 'feat/12-ajout-export';
 const HOME = '/depots/projet';
@@ -145,27 +145,4 @@ describe('rien d’autre que les commandes du fichier du projet (I-42 étendu à
     expect(steps.map((s) => s.argv)).toEqual([[...PREFIX, 'git', '-C', HOME, 'worktree', 'remove', '/depots/projet-worktrees/x']]);
   });
 
-  it('une proposition n’écrit jamais par-dessus un worktree déjà réglé, même quand elle apporte un setup', () => {
-    const current = JSON.stringify({ commands: [], worktree: { create: 'mon-script creer', remove: 'mon-script retirer' } });
-    const proposal = JSON.stringify({ commands: [], setup: SETUP, worktree: { create: CREATE, remove: REMOVE } });
-
-    const merged = mergeProject(current, proposal);
-
-    // le setup qui manquait est adopté : le fichier est bien réécrit
-    expect(merged).not.toBeNull();
-    // le worktree de l'utilisateur est resté tel quel
-    expect(JSON.parse(merged!).worktree).toEqual({ create: 'mon-script creer', remove: 'mon-script retirer' });
-  });
-
-  it('une proposition n’écrit jamais par-dessus un setup déjà réglé, même quand elle apporte un worktree', () => {
-    const current = JSON.stringify({ commands: [], setup: ['mon-install'] });
-    const proposal = JSON.stringify({ commands: [], setup: SETUP, worktree: { create: CREATE } });
-
-    const merged = mergeProject(current, proposal);
-
-    // le worktree qui manquait est adopté : le fichier est bien réécrit
-    expect(merged).not.toBeNull();
-    // le setup de l'utilisateur est resté tel quel
-    expect(JSON.parse(merged!).setup).toEqual(['mon-install']);
-  });
 });

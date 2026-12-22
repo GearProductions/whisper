@@ -24,7 +24,7 @@ const NOT_COLORS = ['--vc-radius', '--vc-sans', '--vc-mono'];
 
 describe('le thème : les couleurs vivent dans theme.css', () => {
   it('aucune couleur (#…, rgb(), hsl()) dans la page hors de theme.css et des tests', () => {
-    const all = sources(resolve(root, 'src/renderer'), /\.(tsx?|mjs|css|html)$/);
+    const all = sources(resolve(root, 'src/renderer'), /\.(tsx?|css|html)$/);
     expect(all.length).toBeGreaterThan(10);
     const flagged = all.filter(([p, s]) => p !== themePath && hasColor(s)).map(([p]) => p.slice(root.length + 1));
     expect(flagged).toEqual([]);
@@ -38,7 +38,7 @@ describe('le thème : les couleurs vivent dans theme.css', () => {
   });
 
   it('prefers-color-scheme : dans theme.css seulement (la page ne lit que le média)', () => {
-    const all = sources(resolve(root, 'src/renderer'), /\.(tsx?|mjs|css|html)$/);
+    const all = sources(resolve(root, 'src/renderer'), /\.(tsx?|css|html)$/);
     const users = all.filter(([, s]) => /prefers-color-scheme/.test(withoutComments(s))).map(([p]) => p);
     expect(users).toEqual([themePath]);
   });

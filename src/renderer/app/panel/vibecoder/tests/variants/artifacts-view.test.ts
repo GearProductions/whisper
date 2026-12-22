@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // ArtifactsView (artifacts-view.tsx) : le choix annoncé (par défaut, au clic, quand l'id glisse), le texte de
-// l'artefact choisi, un média sans bac à sable, Ouvrir et Copier dans le projet (onRun, par ids), la liste vide ;
+// l'artefact choisi, un média sans bac à sable, Ouvrir et Copier dans le projet (par ids), la liste vide ;
 // l'arborescence (dossiers pliés, Tout replier), le centre vide pour un dossier ou plusieurs éléments, la saisie
 // (renommer, nouveau, problème de nom, dossier caché refusé), la suppression (toujours confirmée, noms envoyés
 // avec les ids), le déplacement, le dépôt de fichiers (id du dossier lu à ce moment) et la sélection qui suit le
@@ -8,11 +8,10 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, expect, it } from 'vitest';
-import type { VibeArgs, VibeArtifact, VibeArtifactDir, VibeCode } from 'technicals/bridge';
-import { ArtifactsView, type ArtifactsViewProps as Props } from '../../artifacts-view';
+import type { VibeArtifact, VibeArtifactDir, VibeCode, VibeOpArgs, VibeView } from 'technicals/bridge';
+import { T, vibeView } from '../../../tests/fixtures';
+import { ArtifactsView } from '../../artifacts-view';
 import { TREE_MIME } from '../../artifact-tree-view';
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const page = document.createElement('div');
 document.body.append(page);
@@ -22,14 +21,12 @@ const art = (id: string, name: string, kind: VibeArtifact['kind'] = 'text', trun
 const dir = (id: string, name: string): VibeArtifactDir => ({ id, name });
 
 let calls: string[] = [];
-let runs: { action: string; args: VibeArgs }[] = [];
-beforeEach(() => { calls = []; runs = []; act(() => root.render(null)); });
-const draw = (artifacts: VibeArtifact[], code: VibeCode | null = null, dirs: VibeArtifactDir[] = [], add: Partial<Props> = {}) => act(() => {
+let runs: { op: string; args: VibeOpArgs }[] = [];
+beforeEach(() => { act(() => root.render(null)); calls = []; runs = []; });
+const draw = (artifacts: VibeArtifact[], code: VibeCode | null = null, dirs: VibeArtifactDir[] = [], ops: VibeView['ops'] = {}) => act(() => {
   root.render(createElement(ArtifactsView, {
-    artifacts, artifactDirs: dirs, lang: 'fr', code,
-    onDrop: (files, folder) => calls.push(`drop ${files.length} ${folder ?? '-'}`),
-    onRun: (action, args) => runs.push({ action, args }),
-    onChoose: (id) => calls.push(`choose ${id}`), onOpen: (id) => calls.push(`open ${id}`), ...add,
+    view: vibeView({ artifacts, artifactDirs: dirs, ops }), t: T, code, onChoose: (id) => calls.push(`choose ${id}`),
+    act: { open: (id) => calls.push(`open ${id}`), run: (op, args = {}) => runs.push({ op, args }), drop: (files, folder) => calls.push(`drop ${files.length} ${folder ?? '-'}`) },
   }));
 });
 const row = (key: string) => [...page.querySelectorAll<HTMLElement>('.vc-tree-row')].find((r) => r.dataset.key === key)!;
@@ -78,7 +75,7 @@ it('le texte : celui de son id seulement, « fichier tronqué » si truncated', 
   expect(page.textContent).toContain('Fichier tronqué');
 });
 
-it('un média dans un cadre sans bac à sable ; Ouvrir donne l\'id, Copier dans le projet passe par onRun avec les ids de la sélection', async () => {
+it('un média dans un cadre sans bac à sable ; Ouvrir donne l\'id, Copier dans le projet les ids de la sélection', async () => {
   await draw([art('a0', 'img.png', 'media')]);
   expect(page.querySelector('iframe')?.getAttribute('src')).toBe('vibe-artifact://x/a0?t=1');
   expect(page.querySelector('iframe')?.hasAttribute('sandbox')).toBe(false);
@@ -89,7 +86,7 @@ it('un média dans un cadre sans bac à sable ; Ouvrir donne l\'id, Copier dans 
   button('Montrer').click();
   button('Copier').click();
   expect(calls).toEqual(['choose a0', 'open a0', 'open dir:a0']);
-  expect(runs).toEqual([{ action: 'copy-artifact', args: { direct: true, artifacts: ['a0'] } }]);
+  expect(runs).toEqual([{ op: 'copy-artifact', args: { artifacts: ['a0'] } }]);
 });
 
 it('la liste vide : ce que le skill fait, rien annoncé, plus de zone de dépôt séparée ni d\'Ajouter', async () => {
@@ -119,7 +116,7 @@ it('un dossier ou plusieurs éléments sélectionnés : le centre reste vide', a
   await click(row('b.txt'), { ctrlKey: true });
   expect(heading()).toBeNull();
   await click(button('Copier'));
-  expect(runs).toEqual([{ action: 'copy-artifact', args: { direct: true, artifacts: ['a0', 'a1'] } }]);
+  expect(runs).toEqual([{ op: 'copy-artifact', args: { artifacts: ['a0', 'a1'] } }]);
 });
 
 it('Renommer (F2) : le nom tapé part avec l\'id, et l\'artefact au centre suit le nouveau nom', async () => {
@@ -129,7 +126,7 @@ it('Renommer (F2) : le nom tapé part avec l\'id, et l\'artefact au centre suit 
   await press('F2');
   await type('c.txt');
   await enter();
-  expect(runs).toEqual([{ action: 'rename-artifact', args: { direct: true, artifacts: ['a0'], name: 'c.txt' } }]);
+  expect(runs).toEqual([{ op: 'rename-artifact', args: { artifacts: ['a0'], name: 'c.txt' } }]);
   await draw([art('a0', 'b.txt'), art('a1', 'c.txt')]);   // le relevé suivant : les ids ont glissé
   expect(heading()).toBe('c.txt');
 });
@@ -142,11 +139,11 @@ it('un renommage refusé par le principal : sa ligne sous l\'arborescence, et la
   await type('c.txt');
   await enter();
   const refused = { running: false, last: { ok: false, line: 'Refused: "c.txt" already exists.', detail: '', time: 5 } };
-  await draw(files, null, [], { result: refused });
+  await draw(files, null, [], { 'rename-artifact': refused });
   expect(page.querySelector('.vc-art-result')?.textContent).toContain('Refused: "c.txt" already exists.');
-  await draw([art('a0', 'a.txt'), art('a1', 'b.txt'), art('a2', 'z.txt')], null, [], { result: refused });
+  await draw([art('a0', 'a.txt'), art('a1', 'b.txt'), art('a2', 'z.txt')], null, [], { 'rename-artifact': refused });
   expect(heading()).toBe('a.txt');   // toujours choisi : la sélection suit le relevé, sans attendre c.txt
-  await draw(files, null, [], { result: { running: true, last: null } });
+  await draw(files, null, [], { 'rename-artifact': { running: true, last: null } });
   expect(page.querySelector('.vc-art-result')?.textContent).toBe('…');
 });
 
@@ -180,8 +177,8 @@ it('Nouveau fichier dans un dossier : id du dossier et nom seul ; à la racine :
   await type('sous');
   await enter();
   expect(runs).toEqual([
-    { action: 'new-artifact-file', args: { direct: true, name: 'n.md', folder: 'd0' } },
-    { action: 'new-artifact-folder', args: { direct: true, name: 'sous' } },
+    { op: 'new-artifact-file', args: { name: 'n.md', folder: 'd0' } },
+    { op: 'new-artifact-folder', args: { name: 'sous' } },
   ]);
 });
 
@@ -199,7 +196,7 @@ it('Supprimer demande toujours confirmation : Suppr, le menu ; annuler n\'envoie
   expect(runs).toEqual([]);
   await draw([art('a0', 'z.txt'), art('a1', 'a.txt'), art('a2', 'b.txt')]);   // un robot a écrit : les ids ont glissé
   await click([...page.querySelectorAll('.vc-confirm-foot button')].at(-1)!);
-  expect(runs).toEqual([{ action: 'trash-artifacts', args: { direct: true, artifacts: ['a2'], names: ['b.txt'] } }]);
+  expect(runs).toEqual([{ op: 'trash-artifacts', args: { artifacts: ['a2'], names: ['b.txt'] } }]);
 });
 
 it('supprimer une sélection : une confirmation pour tout, noms et ids dans le même ordre', async () => {
@@ -209,7 +206,7 @@ it('supprimer une sélection : une confirmation pour tout, noms et ids dans le m
   await press('Delete');
   expect(page.querySelector('.vc-confirm-msg')!.textContent).toContain('2 éléments');
   await click([...page.querySelectorAll('.vc-confirm-foot button')].at(-1)!);
-  expect(runs).toEqual([{ action: 'trash-artifacts', args: { direct: true, artifacts: ['d0', 'a2'], names: ['doc', 'z.txt'] } }]);
+  expect(runs).toEqual([{ op: 'trash-artifacts', args: { artifacts: ['d0', 'a2'], names: ['doc', 'z.txt'] } }]);
 });
 
 it('Couper puis Coller dans un dossier : move-artifacts avec les ids', async () => {
@@ -219,22 +216,22 @@ it('Couper puis Coller dans un dossier : move-artifacts avec les ids', async () 
   await click(entry('Couper'));
   await menuAt(row('doc'));
   await click(entry('Coller'));
-  expect(runs).toEqual([{ action: 'move-artifacts', args: { direct: true, artifacts: ['a0'], folder: 'd0' } }]);
+  expect(runs).toEqual([{ op: 'move-artifacts', args: { artifacts: ['a0'], folder: 'd0' } }]);
 });
 
-it('glisser une ligne sur un dossier : move-artifacts, jamais onDrop ; l\'artefact affiché le reste sous son nouveau nom', async () => {
+it('glisser une ligne sur un dossier : move-artifacts, jamais un dépôt ; l\'artefact affiché le reste sous son nouveau nom', async () => {
   await draw([art('a0', 'a.txt')], null, [dir('d0', 'doc')]);
   const store = new Map<string, string>();
   const data = { types: [] as string[], files: [], dropEffect: '', effectAllowed: '', setData: (k: string, v: string) => { store.set(k, v); }, getData: (k: string) => store.get(k) ?? '' };
   await fire(row('a.txt'), 'dragstart', { dataTransfer: data });
   await fire(row('doc'), 'drop', { dataTransfer: { ...data, types: [TREE_MIME] } });
-  expect(runs).toEqual([{ action: 'move-artifacts', args: { direct: true, artifacts: ['a0'], folder: 'd0' } }]);
+  expect(runs).toEqual([{ op: 'move-artifacts', args: { artifacts: ['a0'], folder: 'd0' } }]);
   expect(calls.filter((c) => c.startsWith('drop'))).toEqual([]);
   await draw([art('a0', 'doc/a.txt')], null, [dir('d0', 'doc')]);   // le relevé suivant : le fichier affiché a changé de nom
   expect(heading()).toBe('doc/a.txt');
 });
 
-it('des fichiers déposés : onDrop avec l\'id d<i> du dossier visé, sans id à la racine', async () => {
+it('des fichiers déposés : avec l\'id d<i> du dossier visé, sans id à la racine', async () => {
   await draw([art('a0', 'a.txt')], null, [dir('d0', 'doc')]);
   const files = [new File(['x'], 'a.txt'), new File(['y'], 'b.txt')];
   await fire(row('doc'), 'drop', { dataTransfer: { types: ['Files'], files } });
@@ -247,5 +244,5 @@ it('Dupliquer : duplicate-artifacts avec les ids', async () => {
   await draw([art('a0', 'a.txt')]);
   await menuAt(row('a.txt'));
   await click(entry('Dupliquer'));
-  expect(runs).toEqual([{ action: 'duplicate-artifacts', args: { direct: true, artifacts: ['a0'] } }]);
+  expect(runs).toEqual([{ op: 'duplicate-artifacts', args: { artifacts: ['a0'] } }]);
 });

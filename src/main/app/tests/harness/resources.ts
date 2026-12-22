@@ -1,4 +1,4 @@
-// Les ressources livrées (resources/ : actions, skills, table des commandes), lues dans le dépôt, tout le
+// Les ressources livrées (resources/ : le plugin, ses panneaux), lues dans le dépôt, tout le
 // reste de technicals/paths restant vrai.
 // Ne connaît pas : le principal (il n'importe l'original que par vi.importActual, jamais en statique :
 // le module est remplacé dans le test qui l'utilise).

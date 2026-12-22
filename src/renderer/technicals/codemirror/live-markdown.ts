@@ -8,7 +8,7 @@
  *  aria-label, son contenu l'icône passée (icon(), un élément neuf par bouton).
  *  Ni widget en ligne ni Decoration.replace : CodeMirror pose à côté de chacun
  *  un <img class="cm-widgetBuffer">, et la page de la note ne doit montrer
- *  aucun élément img (invariant note-editor). Les marques sont donc cachées par
+ *  aucun élément img (son test d'invariant). Les marques sont donc cachées par
  *  une classe (display: none), pas retirées du DOM.
  *  Lignes numérotées depuis 0 (doc.line(n + 1), seule conversion).
  *  Ne connaît pas : React, le pont, le métier, app/ (l'icône est passée).

@@ -1,12 +1,8 @@
 // @vitest-environment happy-dom
-// Invariant du panneau Artefacts (note 0.13.0,
-// docs/tickets/feat/0.13.0-panneau-artifacts.md, « Ce que ça ne doit pas
-// faire ») : exécuter un script d'un artefact, ou le laisser joindre le
-// réseau — ici la page : une page HTML ou SVG s'affiche dans un cadre en bac à
-// sable qui ne permet rien, et le cadre du panneau ne charge que le schéma
-// vibe-artifact: (rien d'autre, il ne navigue pas ailleurs). L'en-tête que le
-// principal envoie avec la page :
-// main/app/controllers/tests/invariants/artifacts.test.ts.
+// Invariant des cadres de la fenêtre : un artefact ne s'exécute pas et ne joint
+// pas le réseau — une page HTML ou SVG s'affiche dans un bac à sable qui ne
+// permet rien ; un cadre ne charge que les artefacts et les panneaux du projet
+// (vibe-artifact:, vibe-panel:). Le cadre d'un panneau : panel-frame.test.ts.
 // Protégé : si un test échoue, corriger le code.
 //
 // Le vrai composant, monté par React (createRoot) dans une page happy-dom ; la
@@ -17,9 +13,8 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { VibeArtifact } from 'technicals/bridge';
-import { ArtifactsView } from 'app/panel/vibecoder';
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { T, vibeView } from 'app/panel/tests/fixtures';
+import { ArtifactsView } from 'app/panel/vibecoder/artifacts-view';
 
 const roots: Root[] = [];
 afterEach(() => {
@@ -33,9 +28,7 @@ async function shown(artifacts: VibeArtifact[]) {
   document.body.append(container);
   const root = createRoot(container);
   roots.push(root);
-  // Les rappels de la vue, d'avant et d'après la note 0.13.0-gestion-artefacts (onCopy part, onRun et
-  // onDrop les remplacent ; artifactDirs : les dossiers du relevé) : seul l'appel change, ces règles gardées.
-  const props = { artifacts, artifactDirs: [], lang: 'fr' as const, code: null, onChoose: () => {}, onOpen: () => {}, onCopy: () => {}, onRun: () => {}, onDrop: () => {} };
+  const props = { view: vibeView({ artifacts }), t: T, code: null, onChoose: () => {}, act: { open: () => {}, run: () => {}, drop: () => {} } };
   await act(async () => { root.render(createElement(ArtifactsView, props)); });
   return container;
 }
@@ -61,14 +54,14 @@ describe('une page d’un artefact s’affiche dans un cadre en bac à sable qui
   });
 });
 
-describe('le cadre du panneau ne charge que vibe-artifact:', () => {
+describe('un cadre de la fenêtre ne charge que les artefacts et les panneaux', () => {
   it('la CSP de conversation.html', () => {
     const html = fs.readFileSync(path.resolve(__dirname, '../../../conversation.html'), 'utf8');
     const csp = directives(html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]*)"/)?.[1] ?? '');
 
     // témoin : la page a bien sa CSP
     expect(csp.get('default-src')).toEqual(["'none'"]);
-    // un cadre ne charge que le schéma des artefacts (frame-src, sinon default-src)
-    expect(csp.get('frame-src') ?? csp.get('default-src')).toEqual(['vibe-artifact:']);
+    // un cadre ne charge que ces deux schémas
+    expect(csp.get('frame-src')).toEqual(['vibe-artifact:', 'vibe-panel:']);
   });
 });

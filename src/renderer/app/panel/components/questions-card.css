@@ -1,0 +1,66 @@
+/* Les questions de l'agent et son plan (questions-card), au bas du fil : un cadre bleu, teinté à plat ; une
+   question après l'autre, son numéro, son titre, ses réponses en cartes, la réponse libre. La carte se mesure
+   elle-même (container) : large, les réponses se rangent côte à côte et l'aperçu passe à leur droite.
+   Couleurs : theme.css. */
+.vc-questions {
+  container-type: inline-size;
+  margin: 4px 0 14px;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--vc-active-edge);
+  border-radius: 10px;
+  background: var(--vc-info-bg);
+}
+.vc-q-title { margin-bottom: 10px; color: var(--vc-title); font-size: 14px; font-weight: 600; }
+.vc-q { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-top: 1px solid var(--vc-line); }
+.vc-q-title + .vc-q { padding-top: 0; border-top: 0; }
+.vc-q-head { display: flex; align-items: flex-start; gap: 8px; }
+.vc-q-n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--vc-active-bg); color: var(--vc-active); font: 600 11.5px/22px var(--vc-sans); text-align: center; }
+.vc-q-head h3 { flex: 1; min-width: 0; margin: 0; color: var(--vc-title); font-size: 13.5px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; }
+.vc-q-tag { flex: none; margin-top: 2px; padding: 0 7px; border-radius: 4px; background: var(--vc-secondary-bg); color: var(--vc-secondary); font-size: 11px; line-height: 18px; }
+.vc-q-check { flex: none; width: 14px; color: var(--vc-ok); font-size: 14px; line-height: 22px; opacity: 0; transform: scale(0.5); transition: opacity 0.18s, transform 0.18s; }
+.vc-q[data-answered] .vc-q-check { opacity: 1; transform: none; }
+.vc-questions code { padding: 0 4px; border-radius: 4px; background: var(--vc-inline-code-bg); color: var(--vc-inline-code); font: 12px/1.5 var(--vc-mono); }
+
+.vc-q-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 6px; align-content: start; }
+.vc-q-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 8px 11px;
+  border: 1px solid var(--vc-line);
+  border-radius: 8px;
+  background: var(--vc-card);
+  color: var(--vc-text);
+  font: 13px/1.45 var(--vc-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.vc-q-opt:hover { border-color: var(--vc-accent); }
+.vc-q-opt[aria-checked="true"] { border-color: var(--vc-accent); background: var(--vc-active-bg); color: var(--vc-active); }
+/* La marque : un rond (une seule réponse) ou une case (plusieurs), pleine quand elle est choisie. */
+.vc-q-mark { flex: none; box-sizing: border-box; width: 14px; height: 14px; margin-top: 2px; border: 1.5px solid var(--vc-dim); border-radius: 50%; }
+.vc-q-opt[role="checkbox"] .vc-q-mark { border-radius: 3px; }
+.vc-q-opt[aria-checked="true"] .vc-q-mark { border-color: var(--vc-accent); background: var(--vc-accent); box-shadow: inset 0 0 0 2px var(--vc-active-bg); }
+.vc-q-said { min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.vc-q-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; }
+.vc-q-label strong { font-weight: 600; }
+.vc-q-rec { padding: 0 6px; border-radius: 4px; background: var(--vc-ok-bg); color: var(--vc-ok-text); font-size: 11px; line-height: 17px; }
+.vc-q-desc { color: var(--vc-soft); font-size: 12.5px; }
+.vc-q-several { color: var(--vc-muted); font-size: 12px; }
+
+.vc-q-body { display: grid; gap: 8px; }
+.vc-q-preview { min-width: 0; max-height: 420px; overflow: auto; padding: 10px 12px; border: 1px solid var(--vc-line); border-radius: 8px; background: var(--vc-editor); }
+.vc-q-preview .vc-code { margin: 0; padding: 0; background: none; font-size: 12px; line-height: 1.45; }
+@container (min-width: 640px) {
+  .vc-q-body[data-preview] { grid-template-columns: minmax(220px, 1fr) minmax(0, 1.4fr); }
+  .vc-q-body[data-preview] .vc-q-options { grid-template-columns: minmax(0, 1fr); }
+}
+.vc-q .vc-prompt { padding: 3px 5px 3px 11px; border-color: var(--vc-line); border-radius: 8px; }
+.vc-q .vc-prompt textarea { color: var(--vc-text); font: 13px/1.5 var(--vc-sans); }
+.vc-q .vc-mic { width: 26px; height: 26px; }
+
+.vc-q-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--vc-line); }
+.vc-q-count { margin-right: auto; color: var(--vc-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.vc-q-count[data-all] { color: var(--vc-ok-text); }

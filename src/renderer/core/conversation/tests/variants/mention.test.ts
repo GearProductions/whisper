@@ -55,7 +55,7 @@ describe('pickArtifact', () => {
   });
 });
 
-describe('les commandes « / » ne changent pas (F-70)', () => {
+describe('les commandes « / » ne changent pas', () => {
   it('un @ ne les ouvre pas, un / n\'ouvre pas le @', () => {
     expect(slashQuery('@pl', 3)).toBeNull();
     expect(mentionQuery('/pl', 3)).toBeNull();

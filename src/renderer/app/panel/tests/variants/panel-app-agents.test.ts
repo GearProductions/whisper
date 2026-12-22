@@ -7,11 +7,10 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import type { AgentView, ConvApi } from 'technicals/bridge';
 import { PanelApp } from '../../panel-app';
+import { threadOf, vibeView } from '../fixtures';
 
 const beeps: number[] = [];
 vi.mock('technicals/audio', async (orig) => ({ ...(await orig<typeof import('technicals/audio')>()), beep: (f: number) => { beeps.push(f); } }));
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const on: Record<string, (v: unknown) => void> = {};
 const calls: string[] = [];
@@ -26,16 +25,13 @@ const conv = new Proxy({}, {
   },
 }) as unknown as ConvApi;
 
-const agent = (id: string, name: string): AgentView => ({ id, name, color: '#4ea1ff', repo: 'whisper', title: 'main', branch: 'master', step: null, activity: 'idle', detail: null, parent: null });
+const agent = (id: string, name: string): AgentView => ({ id, name, color: '#4ea1ff', repo: 'whisper', title: 'main', branch: 'master', activity: 'idle', detail: null, parent: null });
 const A = agent('a1', 'alpha'), B = agent('a2', 'beta');
 const page = document.body.appendChild(document.createElement('div'));
 await act(() => { createRoot(page).render(createElement(PanelApp, { conv })); });
 const push = (shown: string | null, agents: AgentView[], beep?: true) => act(async () => { on.onAgents({ agents, shown, ...(beep ? { beep } : {}) }); });
 const key = (init: KeyboardEventInit) => act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })); });
-const vibeUp = () => act(() => {
-  on.onThread({ key: 'a1', live: true, name: 'alpha', color: '#fff', title: 't', status: 'idle', messages: [] });
-  on.onVibe({ lang: 'fr', agentId: 'a1', steps: [], actions: [], runs: [], processes: [], commits: [], agent: {}, time: 0, flow: 'create', repo: { branch: 'master', base: 'master', changed: 0 } });
-});
+const vibeUp = () => act(() => { on.onThread(threadOf()); on.onVibe(vibeView()); });
 
 it('onAgents : l\'agent affiché en pastille parmi les robots de VibeCoder ; l\'accueil seulement sans agent', async () => {
   await vibeUp();
@@ -69,15 +65,31 @@ it('Ctrl+K ouvre la palette ; Entrée sur un agent l\'affiche et ferme la palett
   expect(calls).toEqual(['addAgent', 'showAgent:a2']);
 });
 
-it('la palette : « Nouvel agent… » ajoute un agent, « Gérer les branches… » ouvre la vue des branches', async () => {
+it('la palette : ajouter un agent, montrer un bloc, lancer une opération, écrire une commande', async () => {
+  const pick = async (label: string) => {
+    await key({ key: 'k', ctrlKey: true });
+    await act(() => { [...page.querySelectorAll<HTMLElement>('.vc-pal-row')].find((r) => r.textContent?.includes(label))!.click(); });
+  };
+  const tab = () => page.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
   calls.length = 0;
-  await key({ key: 'k', ctrlKey: true });
-  await act(() => { [...page.querySelectorAll<HTMLElement>('.vc-pal-row')].find((r) => r.textContent?.includes('Nouvel agent'))!.click(); });
-  expect(calls).toEqual(['addAgent']);
-  expect(page.querySelector('.vc-branch')?.getAttribute('aria-pressed')).toBe('false');
-  await key({ key: 'k', ctrlKey: true });
-  await act(() => { [...page.querySelectorAll<HTMLElement>('.vc-pal-row')].find((r) => r.textContent?.includes('branches'))!.click(); });
-  expect(page.querySelector('.vc-branch')?.getAttribute('aria-pressed')).toBe('true');
+  await pick('Nouvel agent');
+  expect(tab()).toBe('Note');
+  await pick('Branches');
+  expect(tab()).toBe('Branches');
+  await pick('Pull');
+  await pick('Revue');
+  expect(calls).toEqual(['addAgent', 'vibeRun:pull,{}']);
+  expect(page.querySelector<HTMLTextAreaElement>('#message')!.value).toBe('/vibecoder:revue ');
+});
+
+it('Ctrl+Maj+B montre les branches ; Ctrl+n, le n-ième bloc', async () => {
+  const tab = () => page.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+  await key({ key: '1', code: 'Digit1', ctrlKey: true });
+  expect(tab()).toBe('Note');
+  await key({ key: 'B', ctrlKey: true, shiftKey: true });
+  expect(tab()).toBe('Branches');
+  await key({ key: '2', code: 'Digit2', ctrlKey: true });
+  expect(tab()).toBe('Artefacts');
 });
 
 it('les robots : même ordre quel que soit l\'affiché ; clic : l\'afficher (l\'affiché : la palette) ; clic droit : son menu', async () => {
@@ -132,11 +144,11 @@ it('🕘 : l\'historique à la place du fil ; choisir une conversation l\'ouvre 
   calls.length = 0;
   await act(() => { page.querySelector<HTMLElement>('.vc-history')!.click(); });
   expect(calls).toEqual(['history']);
-  const session = page.querySelector<HTMLElement>('.vc-history-view .session')!;
+  const session = page.querySelector<HTMLElement>('.session')!;
   expect(session.textContent).toContain('Hier');
   await act(() => { session.click(); });
   expect(calls).toEqual(['history', 'open:s1']);
-  expect(page.querySelector('.vc-history-view')).toBeNull();
+  expect(page.querySelector('.session')).toBeNull();
 });
 
 it('⚙ Réglages : la page s\'ouvre (relue, micros énumérés) ; un réglage ou une commande par conv.settings(op), la page rendue remplace l\'affichée ; un micro par setDevice', async () => {

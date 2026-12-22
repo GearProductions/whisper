@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Métriques</title>
+<!-- Ce que coûtent les conversations de Claude sur cette machine (source app:metrics, écrite par l'appli). Une période, un
+     projet, une façon de regrouper ; un clic sur une ligne montre ses actions ; « Demander à Claude » propose une question
+     avec les chiffres affichés. -->
+<style>
+  :root { --p1: #338ced; --p2: #e76624; --p3: #00a888; --p4: #d28e05; --p5: #e24d8b; }
+  :root[data-theme='light'] { --p1: #1f6bc4; --p2: #d4571a; --p3: #008a70; --p4: #a87100; --p5: #c9427f; }
+  body { padding-bottom: 32px; }
+  .bar, .legend, .hero { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select { font: inherit; font-size: 13px; color: var(--vc-text); background: var(--vc-control); border: 1px solid var(--vc-line); border-radius: 6px; padding: 3px 10px; cursor: pointer; max-width: 240px; }
+  button:hover { background: var(--vc-hover); }
+  button[aria-pressed='true'] { background: var(--vc-active-bg); color: var(--vc-active); border-color: var(--vc-active-edge); }
+  .push { flex: 1; }
+  .hero { margin: 16px 0 10px; align-items: baseline; gap: 12px; }
+  .hero b { font-size: 30px; font-weight: 650; letter-spacing: -.02em; }
+  .muted { color: var(--vc-muted); }
+  .parts { display: flex; gap: 2px; height: 28px; margin-bottom: 8px; }
+  .parts div { border-radius: 4px; min-width: 2px; }
+  .legend { gap: 4px 18px; margin-bottom: 18px; font-size: 13px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  .legend span span { color: var(--vc-muted); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th { text-align: right; font-weight: 500; font-size: 13px; color: var(--vc-muted); cursor: pointer; white-space: nowrap; user-select: none; }
+  th:first-child, td:first-child { text-align: left; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--vc-sep-soft); }
+  td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 150px; }
+  tbody tr.go { cursor: pointer; } tbody tr:hover { background: var(--vc-hover); }
+  .share { display: inline-block; height: 4px; border-radius: 2px; background: var(--vc-accent); vertical-align: middle; margin-right: 8px; }
+  small { display: block; color: var(--vc-muted); }
+  .chip { background: var(--vc-active-bg); color: var(--vc-active); }
+</style>
+</head>
+<body>
+<div class="bar"><span class="bar" id="period"></span><select id="project" aria-label="Projet"></select><span class="push"></span>
+  <button id="again">Actualiser</button><button id="ask">Demander à Claude</button></div>
+<div class="hero"><b id="total">…</b><span class="muted" id="about">Lecture des conversations de cette machine. La première fois prend quelques secondes.</span></div>
+<div class="parts" id="parts"></div><div class="legend" id="legend"></div>
+<div class="bar"><span class="bar" id="group"></span><button id="focus" class="chip" hidden></button></div>
+<div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted" id="more"></p>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, className) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (className) e.className = className; return e; };
+const usd = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'USD', maximumFractionDigits: n >= 100 ? 0 : 2 });
+const pct = (n) => `${(100 * n).toLocaleString('fr-FR', { maximumFractionDigits: n < 0.1 ? 1 : 0 })} %`;
+const time = (s) => (s < 60 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} h`);
+const count = (n) => n.toLocaleString('fr-FR');
+
+const PERIODS = [['Aujourd’hui', 1], ['7 jours', 7], ['30 jours', 30], ['Tout', 0]];
+const PARTS = [['reread', 'Contexte relu'], ['fresh', 'Nouveau dans le contexte'], ['out', 'Écrit par Claude'], ['lost', 'Cache perdu, réécrit'], ['start', 'Démarrages']];
+const GROUPS = { action: 'Actions', work: 'Travail', session: 'Conversations', branch: 'Branches', project: 'Projets', model: 'Modèles' };
+const LIMIT = 100;
+const view = { days: 7, project: '', by: 'action', focus: null, sort: 'cost', down: true };
+let data = { file: '', files: [] }, rows = [], shown = [];
+
+const sum = (list, f) => list.reduce((a, x) => a + f(x), 0);
+const costOf = (r) => sum(Object.values(r.models), (x) => x);
+
+function flatten() {
+  rows = data.files.flatMap((f) => f.rows.map((r) => ({
+    ...r, project: f.project, session: f.session, title: f.title, sub: !!f.agent, cost: costOf(r),
+    fresh: sum(Object.values(r.actions), (a) => a.fresh), out: sum(Object.values(r.actions), (a) => a.out),
+  })));
+  // Un sous-agent porte le titre de la conversation qui l'a lancé.
+  const titles = new Map(rows.filter((r) => !r.sub && r.title).map((r) => [r.session, r.title]));
+  for (const r of rows) r.title = titles.get(r.session) ?? r.title;
+}
+
+const since = () => { const d = new Date(); d.setDate(d.getDate() - view.days + 1); return view.days ? d.toLocaleDateString('sv') : ''; };
+const inPeriod = () => { const from = since(); return rows.filter((r) => r.day >= from); };
+const keyOf = { work: (r) => r.work, session: (r) => r.session, branch: (r) => `${r.project} · ${r.branch || '?'}`, project: (r) => r.project };
+const selected = () => inPeriod().filter((r) => (!view.project || r.project === view.project) && (!view.focus || keyOf[view.focus.by](r) === view.focus.key));
+
+function grouped(list) {
+  const map = new Map();
+  const add = (key, name, note, cost, n, secs, day) => {
+    const g = map.get(key) ?? { key, name, note, cost: 0, n: 0, secs: 0, day: '' };
+    g.cost += cost; g.n += n; g.secs += secs; if (day > g.day) g.day = day;
+    map.set(key, g);
+  };
+  for (const r of list) {
+    if (view.by === 'action') for (const [name, a] of Object.entries(r.actions)) add(name, name, '', a.fresh + a.out, a.n, a.secs, r.day);
+    else if (view.by === 'model') for (const [name, c] of Object.entries(r.models)) add(name, name, '', c, r.calls, r.secs, r.day);
+    else {
+      const key = keyOf[view.by](r);
+      add(key, view.by === 'session' ? r.title || 'Sans titre' : key, view.by === 'session' ? `${r.project} · ${r.branch}` : '', r.cost, r.calls, r.secs, r.day);
+    }
+  }
+  return [...map.values()];
+}
+
+function draw() {
+  const list = selected(), total = sum(list, (r) => r.cost);
+  $('total').textContent = usd(total);
+  $('about').textContent = `en équivalent API · ${count(sum(list, (r) => r.calls))} appels · ${count(new Set(list.map((r) => r.session)).size)} conversations`;
+  const parts = PARTS.map(([id, label], i) => ({ label, value: sum(list, (r) => r[id]), color: `var(--p${i + 1})` }));
+  const say = (p) => `${p.label} : ${usd(p.value)}, ${pct(p.value / (total || 1))}`;
+  $('parts').replaceChildren(...parts.filter((p) => p.value > 0).map((p) => { const d = el('div'); d.style.cssText = `flex:${p.value} 1 0;background:${p.color}`; d.title = say(p); return d; }));
+  $('parts').setAttribute('role', 'img');
+  $('parts').setAttribute('aria-label', parts.map(say).join(' ; '));
+  $('legend').replaceChildren(...parts.map((p) => {
+    const s = el('span'), dot = el('i'); dot.style.background = p.color;
+    s.append(dot, `${p.label} `, el('span', `${usd(p.value)} · ${pct(p.value / (total || 1))}`)); return s;
+  }));
+
+  const press = (box, options, now, pick) => box.replaceChildren(...options.map(([id, label]) => {
+    const b = el('button', label); b.setAttribute('aria-pressed', String(id === now)); b.onclick = () => { pick(id); draw(); }; return b;
+  }));
+  press($('period'), PERIODS.map(([label, id]) => [id, label]), view.days, (d) => { view.days = d; });
+  press($('group'), Object.entries(GROUPS), view.by, (by) => { view.by = by; });
+  const byProject = new Map();
+  for (const r of inPeriod()) byProject.set(r.project, (byProject.get(r.project) ?? 0) + r.cost);
+  if (view.project && !byProject.has(view.project)) byProject.set(view.project, 0);
+  $('project').replaceChildren(new Option('Tous les projets', ''), ...[...byProject].sort((a, b) => b[1] - a[1]).map(([p, c]) => new Option(`${p} · ${usd(c)}`, p)));
+  $('project').value = view.project;
+  $('focus').hidden = !view.focus;
+  $('focus').textContent = view.focus ? `${view.focus.name}  ✕` : '';
+
+  shown = grouped(list).sort((a, b) => (view.down ? -1 : 1) * (view.sort === 'name' ? b.name.localeCompare(a.name) : a[view.sort] - b[view.sort]));
+  if (view.sort === 'each') shown.sort((a, b) => (view.down ? 1 : -1) * (b.cost / (b.n || 1) - a.cost / (a.n || 1)));
+  const top = Math.max(...shown.map((g) => g.cost), 1e-9);
+  $('head').replaceChildren(...[['name', GROUPS[view.by]], ['cost', 'Coût'], ['n', view.by === 'action' ? 'Fois' : 'Appels'], ['each', 'Chacun'], ['secs', 'Durée']].map(([id, label]) => {
+    const th = el('th', label + (view.sort === id ? (view.down ? ' ↓' : ' ↑') : ''));
+    th.onclick = () => { view.down = view.sort === id ? !view.down : true; view.sort = id; draw(); }; return th;
+  }));
+  const go = view.by in keyOf;
+  $('rows').replaceChildren(...shown.slice(0, LIMIT).map((g) => {
+    const tr = el('tr'), name = el('td', g.name), cost = el('td'), share = el('span', undefined, 'share');
+    if (g.note) name.append(el('small', `${g.note} · ${g.day}`));
+    share.style.width = `${Math.max(2, 60 * g.cost / top)}px`;
+    cost.append(share, usd(g.cost)); cost.title = `${pct(g.cost / (total || 1))} du total`;
+    tr.append(name, cost, el('td', count(g.n)), el('td', usd(g.cost / (g.n || 1))), el('td', time(g.secs)));
+    if (go) { tr.className = 'go'; tr.title = 'Voir ses actions'; tr.onclick = () => { view.focus = { by: view.by, key: g.key, name: g.name }; view.by = 'action'; draw(); }; }
+    return tr;
+  }));
+  $('more').textContent = view.by === 'action' && list.length ? 'Une action compte ce que son résultat ajoute au contexte et ce que Claude écrit pour la lancer. Le contexte relu à chaque appel est au-dessus, à part.'
+    : shown.length > LIMIT ? `${shown.length - LIMIT} autres lignes, plus petites.` : list.length ? '' : 'Rien sur cette période.';
+}
+
+async function load() {
+  $('again').disabled = true;
+  try { data = JSON.parse(await vibe.read('app:metrics')); flatten(); draw(); } catch (err) { $('about').textContent = `Relevé illisible : ${err.message}`; }
+  $('again').disabled = false;
+}
+$('again').onclick = load;
+$('project').onchange = (e) => { view.project = e.target.value; draw(); };
+$('focus').onclick = () => { view.focus = null; draw(); };
+$('ask').onclick = () => vibe.propose([
+  `D'où vient ce coût, et que changer pour dépenser moins ? (skill mesure, relevé : ${data.file})`,
+  `Affiché : ${PERIODS.find(([, d]) => d === view.days)[0]}, ${view.project || 'tous les projets'}${view.focus ? `, ${view.focus.name}` : ''}, par ${GROUPS[view.by].toLowerCase()}, ${$('total').textContent}.`,
+  ...shown.slice(0, 5).map((g) => `- ${g.name} : ${usd(g.cost)}, ${count(g.n)} fois`),
+].join('\n'));
+load();
+</script>
+</body>
+</html>

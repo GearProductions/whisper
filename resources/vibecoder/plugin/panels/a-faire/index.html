@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>À faire</title>
+<!-- La liste À faire du projet (a-faire.md, dans ses artefacts) : un élément se déplie, ses boutons proposent un message à
+     l'agent, que l'utilisateur envoie. Un élément dont une dépendance est encore dans la liste attend, en gris. -->
+<style>
+  body { padding-bottom: 32px; }
+  header { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  header b { font-size: 15px; }
+  header span { color: var(--vc-muted); flex: 1; }
+  button { font: inherit; font-size: 13px; color: var(--vc-text); background: var(--vc-control); border: 1px solid var(--vc-line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  button:hover { background: var(--vc-hover); }
+  button.main { background: var(--vc-active-bg); color: var(--vc-active); border-color: var(--vc-active-edge); }
+  details { background: var(--vc-card); border: 1px solid var(--vc-sep); border-radius: 8px; margin: 8px 0; }
+  details details { margin: 8px 12px; background: var(--vc-bg); }
+  summary { display: flex; gap: 10px; align-items: baseline; padding: 9px 12px; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: '▸'; color: var(--vc-muted); width: 10px; flex: none; }
+  details[open] > summary::before { content: '▾'; }
+  .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .waits > summary .title { color: var(--vc-muted); }
+  .tag { font-size: 12px; white-space: nowrap; color: var(--vc-muted); }
+  .tag::before { content: '●'; margin-right: 5px; font-size: 9px; vertical-align: 1px; }
+  .demande::before { color: var(--vc-source-request); } .défaut::before { color: var(--vc-source-defect); } .revue::before { color: var(--vc-source-review); }
+  .body { padding: 0 12px 12px 32px; color: var(--vc-soft); }
+  .body p { margin: 0 0 10px; max-width: 72ch; overflow-wrap: anywhere; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .empty { color: var(--vc-muted); padding: 24px 0; }
+</style>
+</head>
+<body>
+<header><b>À faire</b><span id="count"></span><button id="edit">Ouvrir le fichier</button></header>
+<main id="list"></main>
+<script>
+const list = document.getElementById('list'), count = document.getElementById('count');
+const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
+const key = (t) => t.toLowerCase().replace(/[`*]/g, '').trim();
+
+// ## élément, ### sous-tâche ; sous chacun : du texte, « Source : », « Dépend de : », « Branche : ».
+function parse(text) {
+  const items = [];
+  let at = null;
+  for (const line of text.split('\n')) {
+    const h = /^(##|###)\s+(.+?)\s*$/.exec(line);
+    if (h) {
+      at = { title: h[2], text: [], source: '', needs: [], branch: '', kids: [] };
+      const parent = h[1] === '###' ? items.at(-1) : null;
+      (parent ? parent.kids : items).push(at);
+      continue;
+    }
+    if (!at) continue;
+    const f = /^(Source|Dépend de|Branche)\s*:\s*(.+?)\s*$/.exec(line);
+    if (!f) at.text.push(line);
+    else if (f[1] === 'Source') at.source = f[2];
+    else if (f[1] === 'Branche') at.branch = f[2];
+    else at.needs.push(f[2]);
+  }
+  return items;
+}
+
+const opened = new Set();
+function card(item, all) {
+  const box = el('details');
+  const waits = item.needs.filter((n) => all.has(key(n)));
+  if (waits.length) box.classList.add('waits');
+  box.open = opened.has(item.title);
+  box.addEventListener('toggle', () => (box.open ? opened.add(item.title) : opened.delete(item.title)));
+  const top = el('summary');
+  top.append(el('span', 'title', item.title));
+  if (item.kids.length) top.append(el('span', '', `${item.kids.length}`));
+  if (item.source) top.append(el('span', `tag ${item.source}`, item.source));
+  const body = el('div', 'body');
+  for (const p of item.text.join('\n').split(/\n\s*\n/)) if (p.trim()) body.append(el('p', '', p.trim()));
+  if (waits.length) body.append(el('p', '', `Attend : ${waits.join(', ')}`));
+  if (item.branch) body.append(el('p', '', `Branche : ${item.branch}`));
+  const row = el('div', 'row');
+  const say = (label, text, main) => { const b = el('button', main ? 'main' : '', label); b.onclick = () => vibe.propose(text); row.append(b); };
+  say('Commencer ici', `Commence ce ticket de la liste À faire : « ${item.title} ».`, true);
+  say('Dans un worktree', `Ouvre un worktree pour ce ticket de la liste À faire, et confie-le à son agent : « ${item.title} ».`);
+  say('Retirer', `Retire de la liste À faire : « ${item.title} ».`);
+  body.append(row);
+  box.append(top, body, ...item.kids.map((k) => card(k, all)));
+  return box;
+}
+
+vibe.watch('a-faire.md', (text) => {
+  const items = parse(text ?? '');
+  const flat = items.flatMap((i) => [i, ...i.kids]);
+  const all = new Set(flat.map((i) => key(i.title)));
+  count.textContent = items.length ? `${flat.length} élément${flat.length > 1 ? 's' : ''}` : '';
+  list.replaceChildren(...items.map((i) => card(i, all)));
+  if (!items.length) list.append(el('p', 'empty', 'Rien à faire pour l’instant. Demandez à l’agent d’ajouter une idée, un défaut, un ticket pour plus tard.'));
+});
+document.getElementById('edit').onclick = () => vibe.open('a-faire.md');
+</script>
+</body>
+</html>

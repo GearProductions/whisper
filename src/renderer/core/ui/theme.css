@@ -1,25 +1,12 @@
-/* theme — les couleurs, les ombres et les polices de la vue C (maquette « Vibecoder —
-   switch d'agents », artefacts maquettes/vue-c/), en variables pour toute la
-   fenêtre : chaque feuille les lit, aucune couleur en dur ailleurs, coloration du
-   code et fond d'un artefact HTML compris (note 0.16.0-interface-lecture). Deux
-   palettes : la sombre (:root) et la claire (prefers-color-scheme: light, que le
-   principal pose d'après le seul réglage Apparence, jamais le système) ; des
-   variables par rôle, constantes d'un écran à l'autre (important, secondaire,
-   [toi], [agent], états des étapes et des courses, titres teintés, code en ligne)
-   et pour la coloration du code (vc-cx-*, vc-tk-*, CodeMirror), chacune avec sa
-   teinte dans chaque thème. Polices servies avec
-   la page (fonts/, licence OFL) : rien du réseau (I-7 ; la page autorise
-   font-src 'self').
-   Les rôles (--vc-important, --vc-secondary, --vc-who-toi, --vc-who-agent, --vc-title,
-   --vc-heading, --vc-inline-code, --vc-source-request/defect/review : la Source d'un élément À faire) : une couleur et son fond, la même d'un écran à l'autre. Les états
-   (étapes, courses) : --vc-ok, --vc-warn, --vc-ko, --vc-idle, --vc-accent, --vc-active.
-   --vc-wait : la couleur réservée à « un agent t'attend » (le repère des robots, la palette ; note
-   0.16.0-un-agent-t-attend), qu'aucune autre règle n'emploie, dans un thème comme dans l'autre.
-   Ne connaît pas : les écrans (leurs feuilles lisent ces variables), le réglage Apparence (la
-   page ne lit que le média).
-   Utilisé par : app/panel (main.tsx) et toutes les feuilles de la page.
-   Essai : fonds et traits éclaircis d'un demi-cran (la version sombre :
-   artefacts maquettes/theme-sombre.css). */
+/* theme — les couleurs, les ombres et les polices de toute la fenêtre, en variables : chaque feuille les lit,
+   aucune couleur en dur ailleurs, coloration du code (--vc-cx-*) et fond d'un artefact HTML compris. Deux
+   palettes : la sombre (:root) et la claire (prefers-color-scheme: light, que le principal pose d'après le
+   seul réglage Apparence, jamais le système). Des rôles, une couleur et son fond, les mêmes partout :
+   --vc-ok, --vc-warn, --vc-ko, --vc-idle, --vc-accent, --vc-active ; --vc-wait : réservée à « un agent
+   t'attend », aucune autre règle ne l'emploie. Les panneaux du projet reçoivent ces variables (panel-frame).
+   Polices servies avec la page (fonts/, licence OFL) : rien du réseau.
+   Ne connaît pas : les écrans, le réglage Apparence (la page ne lit que le média).
+   Utilisé par : app/panel (main.tsx) et toutes les feuilles de la page. */
 
 @font-face {
   font-family: 'Inter';
@@ -69,7 +56,6 @@
   --vc-user: #dfe7ff;    /* texte d'un message envoyé */
   --vc-hi: #242b3e;      /* la ligne « ici », un bandeau d'info */
   --vc-info-bg: #22293c;
-  --vc-info-edge: #3f4b68;
   /* États : fait (vert), attente (ambre), erreur (rouge), au repos (gris). */
   --vc-ok: #4fbf7a;
   --vc-ok-text: #6fd396;
@@ -77,7 +63,6 @@
   --vc-ok-edge: #336245;
   --vc-warn: #e8b36a;
   --vc-warn-dot: #e0a050;
-  --vc-warn-bg: #443721;
   --vc-warn-deep: #332a1b;
   --vc-warn-edge: #74592b;
   --vc-ko: #ef6b6b;
@@ -92,22 +77,15 @@
   --vc-mic-bg: #32232f;
   --vc-mic-edge: #623a57;
   /* Les rôles : une couleur et son fond, constants d'un écran à l'autre. */
-  --vc-important: #f59e5b;       /* le badge important d'une question */
-  --vc-important-bg: #43301f;
   --vc-secondary: #8b919d;       /* le badge secondaire */
   --vc-secondary-bg: #262b34;
   --vc-who-toi: #7aa2f7;         /* [toi] : marque, nom, texte qui te revient */
-  --vc-who-toi-bg: #303b59;
   --vc-who-agent: #c792ea;       /* [agent] : idem pour l'agent */
-  --vc-who-agent-bg: #36294a;
   --vc-title: #8eb0f8;           /* titres h1/h2 : note, artefacts Markdown, écrans */
   --vc-heading: #c9a2ee;         /* rubriques, titres h3 et plus */
   --vc-inline-code: #e8a07e;     /* `code` en ligne */
   --vc-inline-code-bg: #2a2530;
-  --vc-source-request: #ef7ac0;  /* la Source d'un élément À faire : demande, défaut, revue */
-  --vc-source-defect: #ef8a8a;
-  --vc-source-review: #e8a07e;
-  /* Coloration du code (vc-cx-* : CodeMirror et aperçus ; vc-tk-* : pseudo-code des invariants). */
+  /* Coloration du code (CodeMirror). */
   --vc-cx-keyword: #ff7b72;
   --vc-cx-string: #a5d6ff;
   --vc-cx-comment: #8b949e;
@@ -115,11 +93,6 @@
   --vc-cx-function: #d2a8ff;
   --vc-cx-type: #ffa657;
   --vc-cx-attr: #6fd396;
-  --vc-tk-keyword: #c792ea;
-  --vc-tk-string: #9ece6a;
-  --vc-tk-number: #ff9e64;
-  --vc-tk-comment: #8792ad;
-  --vc-tk-step: #86b0ff;
   --vc-selection: #2f3d63;       /* la sélection d'un éditeur CodeMirror */
   /* Divers. */
   --vc-art-bg: #ffffff;          /* le fond d'un artefact HTML (sa page est écrite pour du clair) */
@@ -169,14 +142,12 @@
     --vc-user: #172757;
     --vc-hi: #d6def3;
     --vc-info-bg: #d9e0f2;
-    --vc-info-edge: #a3b4e0;
     --vc-ok: #127238;
     --vc-ok-text: #0e6531;
     --vc-ok-bg: #c7e6d1;
     --vc-ok-edge: #86c29b;
     --vc-warn: #7a4b00;
     --vc-warn-dot: #b87510;
-    --vc-warn-bg: #f0dcb2;
     --vc-warn-deep: #f2e5c8;
     --vc-warn-edge: #cfa65e;
     --vc-ko: #c22f2f;
@@ -189,21 +160,14 @@
     --vc-mic: #9e1f6c;
     --vc-mic-bg: #f0d0e3;
     --vc-mic-edge: #d996bc;
-    --vc-important: #933d00;
-    --vc-important-bg: #f4d6b8;
     --vc-secondary: #4d5361;
     --vc-secondary-bg: #d5d1c6;
     --vc-who-toi: #2747b8;
-    --vc-who-toi-bg: #c9d5f5;
     --vc-who-agent: #6c2ea8;
-    --vc-who-agent-bg: #e0ccf2;
     --vc-title: #2141a6;
     --vc-heading: #6a2fa8;
     --vc-inline-code: #93360f;
     --vc-inline-code-bg: #e3d6cc;
-    --vc-source-request: #9e1f6c;
-    --vc-source-defect: #9e2020;
-    --vc-source-review: #93360f;
     --vc-cx-keyword: #c41f2b;
     --vc-cx-string: #0a3069;
     --vc-cx-comment: #57606a;
@@ -211,11 +175,6 @@
     --vc-cx-function: #7442d6;
     --vc-cx-type: #953800;
     --vc-cx-attr: #166a2d;
-    --vc-tk-keyword: #8a47c4;
-    --vc-tk-string: #38720f;
-    --vc-tk-number: #a14b09;
-    --vc-tk-comment: #56607a;
-    --vc-tk-step: #2a55b8;
     --vc-selection: #bccdf2;
     --vc-art-bg: #fdfcfa;
     --vc-mix-lift: #1a1d23;

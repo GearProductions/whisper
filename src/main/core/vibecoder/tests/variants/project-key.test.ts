@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { repoOf } from 'core/family';
-import { folderKey, projectFolder, projectKey } from 'core/vibecoder';
+import { projectFolder, projectKey } from 'core/vibecoder';
 import { gitRun } from 'technicals/git';
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'protocol.file.allow=always', ...args], { cwd, stdio: 'pipe' });
@@ -105,25 +105,6 @@ describe('sans lancer git', () => {
 
     // la même que celle que git donnait
     expect(actual).toBe(expected);
-  });
-});
-
-describe('un dossier hors git est son propre projet', () => {
-  it('sa clé est celle de son dossier, la même par un lien, une autre pour un autre dossier ; parti : pas de levée, la clé de son chemin', () => {
-    const solo = path.join(tmp, 'seul');
-    const linked = path.join(tmp, 'lien-seul');
-    const other = path.join(tmp, 'seul-b');
-    fs.mkdirSync(solo);
-    fs.mkdirSync(other);
-    fs.symlinkSync(solo, linked);
-    const gone = path.join(tmp, 'parti');
-
-    expect(key(solo)).toBe(folderKey(solo, realpath));
-    expect(key(linked)).toBe(key(solo));
-    // aucun artefact partagé entre deux dossiers hors git
-    expect(key(other)).not.toBe(key(solo));
-    // le dossier de ce chemin, pour le déplacement d'une entrée dont le dossier a disparu
-    expect(key(gone)).toBe(folderKey(gone, realpath));
   });
 });
 

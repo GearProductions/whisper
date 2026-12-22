@@ -3,7 +3,7 @@
 // doit pas faire ») : écrire dans la configuration, depuis la page, une clé
 // que la page ne montre pas, ou une valeur que la lecture refuserait (§ 9) —
 // la commande des agents, de l'éditeur et du terminal sont des programmes que
-// l'appli lance. Jamais Fable pour une action (I-36).
+// l'appli lance.
 // Protégé : si un test échoue, corriger le code.
 //
 // Sur la vraie fonction (settingsPatch, pure) : null, c'est rien d'écrit.
@@ -11,13 +11,11 @@ import { describe, expect, it } from 'vitest';
 import { withDefaults } from 'core/config';
 import { settingsPatch, type SettingsFacts } from 'core/settings';
 
-// Ce que le principal a lu : une action dont le skill fixe le modèle, qui
-// liste même Fable parmi ses modèles (le refus ne doit pas dépendre de la liste).
+// Ce que le principal a lu.
 const FACTS: SettingsFacts = {
   whisperModel: 'ggml-base.bin', download: null, soundCuts: true, recording: false,
   tts: 'installed', voices: { fr: [{ id: 'estelle', label: 'Estelle' }], en: [{ id: 'jane', label: 'Jane' }] },
   agentFound: true, editor: null, version: '0.14.0',
-  actions: [{ id: 'forme', label: 'Forme', model: 'opus', models: ['sonnet', 'opus', 'fable'], efforts: ['low', 'high'] }],
 };
 
 describe('la page n’écrit que ses réglages, et des valeurs que la lecture garde', () => {
@@ -43,19 +41,6 @@ describe('la page n’écrit que ses réglages, et des valeurs que la lecture ga
     expect(withDefaults({ artifactTextMax: refused }).artifactTextMax).not.toBe(refused);
 
     const patch = settingsPatch('artifactTextMax', refused, cfg, FACTS);
-
-    // Rien à écrire.
-    expect(patch).toBeNull();
-    // La configuration passée n'a pas changé.
-    expect(cfg).toEqual(before);
-  });
-
-  it('Fable n’est jamais écrit comme modèle d’une action (I-36)', () => {
-    const cfg = withDefaults({});
-    const before = structuredClone(cfg);
-
-    // Fable, même listé parmi les modèles de l'action.
-    const patch = settingsPatch('model:forme', 'fable', cfg, FACTS);
 
     // Rien à écrire.
     expect(patch).toBeNull();

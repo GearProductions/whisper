@@ -1,13 +1,11 @@
-/** prompt-field — le seul composant de saisie d'un champ où l'on écrit à un agent : le cadre .vc-prompt,
- *  Joindre (📎) au début, les pièces jointes (libellé, ×), la zone de texte (coller ou déposer des images
- *  ou fichiers → onFiles), la paire de prompt-tools à la fin (sans onSend : le micro seul, pas d'Envoyer). `children` : au-dessus du cadre, les menus
- *  « / » et « @ » du caller. Il montre et rapporte : le texte et les pièces viennent du caller, qui
- *  transforme les File en pièces (onFiles), gère les touches (onKeyDown) et ses menus. `field` : la zone
- *  de texte du caller (sinon la sienne) ; `ids` : les id #attach, #message, #mic, #send (le champ de la
- *  conversation). Le dépôt est pris ici (data-own-drop : panel-app ne le joint pas aussi). La zone grandit avec son texte, jusqu'à MAX_HEIGHT.
+/** prompt-field — le champ où l'on écrit à un agent : Joindre, les pièces, la
+ *  zone de texte (coller ou déposer des images ou des fichiers → onFiles) qui
+ *  grandit jusqu'à MAX_HEIGHT, puis prompt-tools. `children` : au-dessus, les
+ *  menus de l'appelant, qui tient le texte, les pièces et les touches. `ids` :
+ *  les id #attach, #message, #mic, #send. Le dépôt est pris ici (data-own-drop).
  *  Une image jointe s'agrandit d'un clic (Zoom, fourni par la page).
- *  Ne connaît pas : le pont, le micro, l'agent. Utilisé par : components (composer),
- *  comment-box, questions-view. */
+ *  Ne connaît pas : le pont, le micro, l'agent.
+ *  Utilisé par : components (composer, questions-card). */
 import { createContext, useContext, useLayoutEffect, useRef, type ClipboardEvent, type DragEvent, type FocusEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
 import { pieceLabel, pieceTitle, type Piece } from 'core/conversation';
 import type { Strings } from 'core/vibecoder';
@@ -29,15 +27,15 @@ type Props = {
   field?: RefObject<HTMLTextAreaElement | null>; ids?: boolean;
   onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
   children?: ReactNode;
-  // La zone de texte : son invite, ses lignes, sa sortie (le caller ferme ses menus).
-  placeholder?: string; rows?: number; onBlur?: FocusEventHandler<HTMLTextAreaElement>;
+  // La zone de texte : son invite, sa sortie (le caller ferme ses menus).
+  placeholder?: string; onBlur?: FocusEventHandler<HTMLTextAreaElement>;
 };
 
 const filesOf = (e: ClipboardEvent | DragEvent) => [...((e as ClipboardEvent).clipboardData ?? (e as DragEvent).dataTransfer)?.files ?? []];
 
 export function PromptField({
   t, text, setText, pieces = [], onRemove, onAttach, onFiles, onSend, sendDisabled, sendTitle, field, ids, onKeyDown, children,
-  placeholder, rows = 1, onBlur,
+  placeholder, onBlur,
 }: Props) {
   const zoom = useContext(Zoom);
   const own = useRef<HTMLTextAreaElement>(null);
@@ -79,7 +77,7 @@ export function PromptField({
               ))}
             </div>
           ) : null}
-          <textarea id={ids ? 'message' : undefined} className="scroll" ref={area} rows={rows} value={text}
+          <textarea id={ids ? 'message' : undefined} className="scroll" ref={area} rows={1} value={text}
             placeholder={placeholder} aria-label={placeholder} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown}
             onPaste={take} onBlur={onBlur} />
         </div>

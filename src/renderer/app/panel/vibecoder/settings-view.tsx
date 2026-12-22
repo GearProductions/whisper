@@ -6,7 +6,7 @@
  *  Ne connaît pas : le pont (que des rappels), ce qui est valide (le principal décide, la page relue
  *  s'affiche). Utilisé par : panel-app (par vibecoder/index.ts). */
 import { useState } from 'react';
-import type { FixedSettingKey, Strings } from 'core/vibecoder';
+import type { Strings } from 'core/vibecoder';
 import type { MicDevice, SettingItem, SettingKey, SettingsCommand, SettingsView as View } from 'technicals/bridge';
 import './settings-view.css';
 
@@ -81,12 +81,8 @@ function Row({ item, mics, t, onSet, onRun, onMic }: RowProps) {
       </label>
     );
   }
-  // Un réglage d'une action (`model:<id>`, `effort:<id>`) porte le libellé de l'action.
-  const name = item.key.startsWith('model:') ? `${item.kind === 'choice' && item.label} · ${t.model}`
-    : item.key.startsWith('effort:') ? `${item.kind === 'choice' && item.label} · ${t.effort}`
-    : t.settingLabel[item.key as FixedSettingKey];
   return (
-    <label className="vc-set-row"><span>{name}</span>
+    <label className="vc-set-row"><span>{t.settingLabel[item.key]}</span>
       {item.kind === 'toggle' ? <input type="checkbox" checked={item.value} onChange={(e) => onSet(item.key, e.target.checked)} />
         : item.kind === 'choice' ? (
           <select value={item.value} onChange={(e) => onSet(item.key, e.target.value)}>

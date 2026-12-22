@@ -25,7 +25,6 @@ const view: View = { categories: [
     { kind: 'run', key: 'installTts', disabled: true },
     { kind: 'run', key: 'whisperDir', disabled: false },
   ] },
-  { id: 'actions', items: [{ kind: 'choice', key: 'model:review', value: 'opus', choices: [['opus', 'Opus']], label: 'Relire' }] },
   { id: 'general', items: [
     { kind: 'info', key: 'version', value: '0.14.0' },
     { kind: 'info', key: 'editor', value: '' },
@@ -51,11 +50,11 @@ const setValue = (el: HTMLInputElement | HTMLSelectElement, v: string) => act(()
 const blur = (el: HTMLElement) => act(() => { el.focus(); el.blur(); });
 
 it('les catégories dans la langue de l\'interface, la première choisie ; changer de catégorie', () => {
-  expect([...page.querySelectorAll('.vc-set-nav button')].map((b) => b.textContent)).toEqual(['Dictée', 'Lecture à voix haute', 'Actions', 'Général']);
+  expect([...page.querySelectorAll('.vc-set-nav button')].map((b) => b.textContent)).toEqual(['Dictée', 'Lecture à voix haute', 'Général']);
   expect(q('[data-on]').textContent).toBe('Dictée');
   expect(page.textContent).toContain('Langue de dictée');
-  goTo('Actions');
-  expect(q('[data-on]').textContent).toBe('Actions');
+  goTo('Général');
+  expect(q('[data-on]').textContent).toBe('Général');
   expect(page.textContent).not.toContain('Langue de dictée');
 });
 
@@ -102,9 +101,7 @@ it('un nombre s\'écrit en le quittant, en nombre ; un champ vidé n\'écrit rie
   expect(calls.slice(1)).toEqual([['run', 'whisperDir']]);
 });
 
-it('le réglage d\'une action : « libellé · Modèle » ; les infos, une vide dit pourquoi', () => {
-  goTo('Actions');
-  expect(q('.vc-set-row span').textContent).toBe('Relire · Modèle');
+it('les infos ; une vide dit pourquoi', () => {
   goTo('Général');
   expect([...page.querySelectorAll('.vc-set-row')].map((r) => r.textContent)).toEqual(['Version0.14.0', 'ÉditeurAucun éditeur trouvé']);
 });

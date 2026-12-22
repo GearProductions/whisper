@@ -80,7 +80,7 @@ function snapshot(dir: string) {
   return found;
 }
 
-const AGENT = { model: 'opus', effort: 'high', mode: 'default', sessionId: null, view: 'vibecoder' as const, vibe: { flow: 'create' as const, autonomy: 'guide' as const, pr: null } };
+const AGENT = { model: 'opus', effort: 'high', mode: 'default', sessionId: null };
 
 beforeEach(async () => {
   vi.resetModules();
@@ -125,7 +125,7 @@ const agentOf = async (id: string) => {
 };
 const ids = async () => (await import('app/settings')).loadConfig().agents.map((a) => a.id);
 
-// Le panneau ouvert sur cet agent, en VibeCoder, son premier relevé reçu.
+// Le panneau ouvert sur cet agent, son premier relevé reçu.
 const open = (id: string) => openPanel(id);
 async function follow(id: unknown) {
   const { followCode } = await import('app/controllers');
@@ -134,11 +134,11 @@ async function follow(id: unknown) {
 }
 async function openInEditor(id: unknown) {
   const { openVibeItem } = await import('app/controllers');
-  await openVibeItem(id);
+  await openVibeItem(id, undefined);
   await settle();
 }
 async function copy(artifactId: unknown) {
-  await click('copy-artifact', { direct: true, artifacts: [artifactId] });
+  await click('copy-artifact', { artifacts: [artifactId] });
   await settle();
 }
 // Une requête au schéma, branché comme au démarrage.
@@ -176,13 +176,12 @@ describe('retirer ne touche pas au dossier du projet', () => {
 
   it('tous les agents du projet retirés, un agent rouvert sur le dépôt : il retrouve les artefacts', async () => {
     const { newAgent, removeAgent } = await import('app/controllers');
-    const { loadConfig, updateAgent } = await import('app/settings');
+    const { loadConfig } = await import('app/settings');
     await removeAgent('a2');
     await removeAgent('a1');
 
     newAgent(repo);
     const id = loadConfig().agents.find((a) => a.dir === repo)!.id;
-    updateAgent(id, { view: 'vibecoder', vibe: AGENT.vibe } as never);
     await open(id);
 
     // témoin : le premier agent est bien parti
@@ -203,19 +202,23 @@ describe('retirer ne touche pas au dossier du projet', () => {
     expect(read(path.join(project, '.robot', 'interne.md'))).toBe('CACHE');
   });
 
-  // Il n'a pas encore pu partir vers le dossier du projet : effacer les sorties ne l'emporte pas.
-  it('Retirer le worktree : un ancien artefact pas encore parti reste, le reste des sorties part', async () => {
+});
+
+describe('retirer un worktree : rien d’autre que ses journaux n’est effacé', () => {
+  // Une version d'avant rangeait les artefacts d'un robot dans ses sorties.
+  it('un ancien artefact des sorties du robot reste, ses journaux partent', async () => {
     const outOf = path.join(userData, 'vibecoder-out', 'a2');
-    write(path.join(outOf, 'artifacts', 'sous', 'x.md'), 'BLOQUE');
-    write(path.join(outOf, 'commit.md'), 'SORTIE');
+    write(path.join(outOf, 'artifacts', 'sous', 'x.md'), 'ANCIEN');
+    write(path.join(outOf, 'recipe.log'), 'JOURNAL');
+    write(path.join(outOf, 'run', 'web.log'), 'JOURNAL');
     const { removeWorktreeChild } = await import('app/controllers');
 
     await removeWorktreeChild(await agentOf('a2'));
 
     // il est toujours là
-    expect(read(path.join(outOf, 'artifacts', 'sous', 'x.md'))).toBe('BLOQUE');
+    expect(read(path.join(outOf, 'artifacts', 'sous', 'x.md'))).toBe('ANCIEN');
     // témoin : l'effacement a bien eu lieu
-    expect(fs.existsSync(path.join(outOf, 'commit.md'))).toBe(false);
+    expect(fs.readdirSync(outOf)).toEqual(['artifacts']);
   });
 });
 
@@ -251,7 +254,7 @@ describe('le dépôt, ses worktrees et leurs robots partagent le même dossier',
     expect(git(worktree, 'status', '--porcelain').toString()).toBe('');
   });
 
-  it('Claude Code reçoit le dossier du projet, à côté de ses sorties, pas celui d’un autre projet', async () => {
+  it('Claude Code reçoit le dossier du projet, pas celui d’un autre projet', async () => {
     const { launchOptions, projectArtifactsPath } = await import('app/controllers');
     const { loadConfig } = await import('app/settings');
     const cfg = loadConfig();

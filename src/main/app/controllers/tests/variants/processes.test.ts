@@ -1,37 +1,22 @@
 // Variants de l'onglet Processus (note 0.8.0, « Lancer le projet ») : sur le
 // vrai contrôleur, de vrais processus (bash -ic), un userData temporaire ;
 // faux : Electron (le dossier userData, la boîte de dialogue : relève ses
-// questions, répond Non sauf `answer`), l'éditeur (relève ce qu'on ouvre), le
-// socket (screenSend : relève ce qui part ; par défaut l'exécuteur fait
-// processOp, `reply` le remplace : null = socket indisponible).
+// questions, répond Non sauf `answer`), l'éditeur (relève ce qu'on ouvre).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentConfig } from 'core/agents';
 import { withDefaults } from 'core/config';
-import { projectSlug } from 'core/runner';
 
-type Reply = ((agent: AgentConfig, command: string, args: { name: string }) => Promise<unknown>) | undefined;
-const fake = vi.hoisted(() => ({
-  userData: '', edited: [] as string[], asked: [] as string[], answer: 0,
-  sent: [] as [string, unknown][], reply: undefined as Reply | null,
-  exec: (async () => ({ ok: true })) as NonNullable<Reply>,
-}));
+const fake = vi.hoisted(() => ({ userData: '', edited: [] as string[], asked: [] as string[], answer: 0 }));
 vi.mock('electron', () => ({
   app: { getPath: () => fake.userData },
   dialog: { showMessageBox: async (o: { message: string }) => { fake.asked.push(o.message); return { response: fake.answer }; } },
 }));
-vi.mock('app/controllers/socket', async (original) => ({
-  ...await original<typeof import('app/controllers/socket')>(),
-  screenSend: async (agent: AgentConfig, command: string, args: { name: string }) => {
-    fake.sent.push([command, args]);
-    return fake.reply === null ? null : (fake.reply ?? fake.exec)(agent, command, args);
-  },
-}));
 vi.mock('technicals/editor', () => ({ findEditor: () => ({ openFile: (file: string) => { fake.edited.push(file); } }) }));
 
-const { processAction, processOp, processView, projectFile, promptPrefix, stopProcesses } = await import('app/controllers/processes');
+const { processAction, processOp, processView, projectFile, stopProcesses } = await import('app/controllers/processes');
 
 const until = async (ok: () => boolean, ms = 8000) => {
   for (const end = Date.now() + ms; !ok() && Date.now() < end;) await new Promise((r) => setTimeout(r, 50));
@@ -40,17 +25,12 @@ const until = async (ok: () => boolean, ms = 8000) => {
 const cfg = withDefaults({});
 let agent: AgentConfig;
 let n = 0;
-let cfgNow = cfg;   // la configuration que voit l'exécuteur (celle de la famille, dans ses cas)
-fake.exec = async (a, command, args) => ({ ok: await processOp(a, cfgNow, args.name, command.slice(5) as 'start'), result: null });
 
 beforeEach(() => {
   fake.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'whisper-processus-'));
   fake.edited = [];
   fake.asked = [];
-  fake.sent = [];
   fake.answer = 0;
-  fake.reply = undefined;
-  cfgNow = cfg;
   const dir = path.join(fake.userData, 'projet');
   fs.mkdirSync(dir);
   agent = { id: `a${n++}`, dir, name: 'essai', model: '', effort: '', mode: 'default', sessionId: null };
@@ -84,7 +64,6 @@ describe.skipIf(process.platform === 'win32')('lancer, lire, arrêter', () => {
     writeProject([{ name: 'b', run: 'sleep 30' }]);
     await processAction(agent, cfg, 'start', 0, shown);
     expect(view().processes[0]).toMatchObject({ name: 'b', status: 'stopped' });
-    expect(fake.sent).toEqual([]);
   });
 
   it('un <out>/run/<nom>.restart posé : rien relancé, le fichier reste', async () => {
@@ -101,35 +80,6 @@ describe.skipIf(process.platform === 'win32')('lancer, lire, arrêter', () => {
 });
 
 describe('le fichier du projet', () => {
-  it('la proposition du skill : adoptée s’il n’y a pas de fichier', () => {
-    fs.mkdirSync(out(), { recursive: true });
-    fs.writeFileSync(path.join(out(), 'lancement.json'), '{"commands":[{"name":"dev","run":"npm run dev"}]}');
-    expect(view()).toMatchObject({ projectFile: true, processes: [{ name: 'dev', run: 'npm run dev' }] });
-    expect(fs.existsSync(path.join(out(), 'lancement.json'))).toBe(false);
-  });
-
-  // 0.11.0 : fichier existant, la proposition n'y ajoute que ses commandes
-  // de nom nouveau ; celles qui y sont restent telles quelles.
-  it('la fusion d’une proposition : seules les commandes nouvelles ajoutées ; rien de nouveau : pas réécrit ; supprimée dans les deux cas', () => {
-    const propose = (commands: unknown[]) => {
-      fs.mkdirSync(out(), { recursive: true });
-      fs.writeFileSync(path.join(out(), 'lancement.json'), JSON.stringify({ commands }));
-    };
-    writeProject([{ name: 'gear', run: 'gear --mine' }]);
-    propose([{ name: 'gear', run: 'gear' }, { name: 'dev', run: 'npm run dev' }]);
-    expect(view().processes.map((p) => [p.name, p.run])).toEqual([['gear', 'gear --mine'], ['dev', 'npm run dev']]);
-    expect(fs.existsSync(path.join(out(), 'lancement.json'))).toBe(false);
-
-    const before = fs.readFileSync(projectFile(agent.dir), 'utf8');
-    const time = new Date(2000, 0, 1);
-    fs.utimesSync(projectFile(agent.dir), time, time);
-    propose([{ name: 'dev', run: 'yarn dev' }]);
-    view();
-    expect(fs.readFileSync(projectFile(agent.dir), 'utf8')).toBe(before);
-    expect(fs.statSync(projectFile(agent.dir)).mtimeMs).toBe(time.getTime());
-    expect(fs.existsSync(path.join(out(), 'lancement.json'))).toBe(false);
-  });
-
   it('Modifier les commandes : le fichier dans l’éditeur, un exemple s’il manque, jamais par-dessus', async () => {
     await processAction(agent, cfg, 'edit', undefined, []);
     expect(fake.edited).toEqual([projectFile(agent.dir)]);
@@ -152,21 +102,6 @@ describe('le fichier du projet', () => {
   // 0.12.0 : le fichier quitte userData pour <dossier du parent>/.vibecoder/.
   it('dans <dossier>/.vibecoder/project.json', () => {
     expect(projectFile(agent.dir)).toBe(path.join(agent.dir, '.vibecoder', 'project.json'));
-  });
-
-  it('l’ancien fichier de userData : repris s’il n’y a rien dans .vibecoder/, gardé ; jamais par-dessus', () => {
-    const old = (dir: string) => path.join(fake.userData, 'vibecoder', 'projets', `${projectSlug(dir)}.json`);
-    fs.mkdirSync(path.dirname(old(agent.dir)), { recursive: true });
-    fs.writeFileSync(old(agent.dir), '{"commands":[{"name":"ancien","run":"true"}]}');
-    expect(view().processes.map((p) => p.name)).toEqual(['ancien']);
-    expect(fs.existsSync(old(agent.dir))).toBe(true);
-
-    const other = path.join(fake.userData, 'autre');
-    fs.mkdirSync(other);
-    fs.writeFileSync(old(other), '{"commands":[{"name":"ancien","run":"true"}]}');
-    fs.mkdirSync(path.join(other, '.vibecoder'));
-    fs.writeFileSync(path.join(other, '.vibecoder', 'project.json'), '{"commands":[{"name":"nouveau","run":"true"}]}');
-    expect(processView({ ...agent, id: `${agent.id}-autre`, dir: other }, cfg).processes.map((p) => p.name)).toEqual(['nouveau']);
   });
 
   it('.vibecoder/ ajouté à .git/info/exclude d’une copie principale, une seule fois ; rien sans .git dossier', () => {
@@ -203,14 +138,6 @@ describe('le fichier du projet', () => {
     expect(fs.readFileSync(seen, 'utf8').trim()).toBe('vu');
   }, 15000);
 
-  it('promptPrefix : le préfixe vu de l’agent — vide dans sa box, celui du fichier sinon', () => {
-    const box = withDefaults({ agentCommand: 'distrobox enter dev -- mise exec -- claude' });
-    expect(promptPrefix(agent, box)).toBe('');
-    expect(promptPrefix(agent, withDefaults({ ...box, vibeCommandPrefix: 'distrobox enter dev -- mise exec --' }))).toBe('mise exec --');
-    fs.mkdirSync(path.dirname(projectFile(agent.dir)), { recursive: true });
-    fs.writeFileSync(projectFile(agent.dir), JSON.stringify({ commands: [], prefix: 'toolbox run' }));
-    expect(promptPrefix(agent, box)).toBe('toolbox run');
-  });
 });
 
 describe.skipIf(process.platform === 'win32')('une famille : le fichier de la tête, le dossier de chacun', () => {
@@ -224,16 +151,13 @@ describe.skipIf(process.platform === 'win32')('une famille : le fichier de la t�
     fs.writeFileSync(path.join(dir, '.git'), `gitdir: ${gitDir}\n`);
     fs.writeFileSync(path.join(gitDir, 'HEAD'), 'ref: refs/heads/feat/a\n');
     const child: AgentConfig = { ...parent, id: `${parent.id}-enfant`, dir, name: 'enfant', parent: { id: parent.id } };
-    cfgNow = withDefaults({ agents: [parent, child] });
-    return { parent, child, fam: cfgNow };
+    return { parent, child, fam: withDefaults({ agents: [parent, child] }) };
   };
 
-  it('l’enfant : les commandes du parent, lancées dans son dossier ; sa proposition et Modifier vont au fichier du parent', async () => {
+  it('l’enfant : les commandes du parent, lancées dans son dossier ; Modifier va au fichier du parent', async () => {
     const { child, fam } = family();
-    fs.mkdirSync(path.join(fake.userData, 'vibecoder-out', child.id), { recursive: true });
-    fs.writeFileSync(path.join(fake.userData, 'vibecoder-out', child.id, 'lancement.json'), '{"commands":[{"name":"ici","run":"pwd"}]}');
+    writeProject([{ name: 'ici', run: 'pwd' }]);
     expect(processView(child, fam).processes.map((p) => p.name)).toEqual(['ici']);
-    expect(fs.existsSync(projectFile(agent.dir))).toBe(true);
     await processAction(child, fam, 'start', 0, processView(child, fam).processes);
     expect(await until(() => processView(child, fam).processes[0].log.split('\n').includes(child.dir))).toBe(true);
     await processAction(child, fam, 'edit', undefined, []);
@@ -258,7 +182,8 @@ describe.skipIf(process.platform === 'win32')('une famille : le fichier de la t�
     await processAction(child, fam, 'start', 0, processView(child, fam).processes);
     await processAction(parent, fam, 'start', 0, processView(parent, fam).processes);
     expect(fake.asked).toEqual(['srv tourne dans feat/a : l\'arrêter et le lancer ici ?']);
-    expect(fake.sent).toEqual([['proc.start', { name: 'srv' }]]);   // celui du fils seulement : Non, rien d'envoyé
+    expect(processView(child, fam).processes[0].status).toBe('running');   // Non : celle de l'enfant n'est pas arrêtée
+    expect(await processOp(parent, fam, 'srv', 'start')).toBe('"srv" already runs in enfant');   // l'outil de l'agent le dit
     expect(processView(parent, fam).processes[0].status).toBe('stopped');
     fs.rmSync(path.join(child.dir, '.git'));
     await processAction(parent, fam, 'restart', 0, processView(parent, fam).processes);
@@ -268,7 +193,7 @@ describe.skipIf(process.platform === 'win32')('une famille : le fichier de la t�
   }, 15000);
 });
 
-// 0.15.0 : processOp, l'opération d'une commande par son nom (l'exécuteur).
+// 0.15.0 : processOp, l'opération d'une commande par son nom (l'outil de l'agent).
 describe.skipIf(process.platform === 'win32')('processOp : arrêter ou relancer une commande par son nom', () => {
   const marks = () => { try { return fs.readFileSync(path.join(agent.dir, 'marks.txt'), 'utf8').split('\n').filter(Boolean).length; } catch { return 0; } };
   const status = () => view().processes[0].status;
@@ -279,83 +204,50 @@ describe.skipIf(process.platform === 'win32')('processOp : arrêter ou relancer 
     writeProject([{ name: 'autre', run: 'exec sleep 30' }, mark()]);
     await processAction(agent, cfg, 'start', 1, view().processes);
     expect(await until(() => marks() === 1)).toBe(true);
-    expect(await processOp(agent, cfg, 'srv', 'restart')).toBe(true);
+    expect(await processOp(agent, cfg, 'srv', 'restart')).toBeNull();
     expect(await until(() => marks() === 2)).toBe(true);
     expect(view().processes.map((p) => p.status)).toEqual(['stopped', 'running']);
-    expect(await processOp(agent, cfg, 'srv', 'stop')).toBe(true);
+    expect(await processOp(agent, cfg, 'srv', 'stop')).toBeNull();
     expect(view().processes.map((p) => p.status)).toEqual(['stopped', 'stopped']);
     expect(marks()).toBe(2);
   }, 15000);
 
   it('start lance la commande de ce nom ; qui tourne déjà : rien de relancé', async () => {
     writeProject([mark()]);
-    expect(await processOp(agent, cfg, 'srv', 'start')).toBe(true);
+    expect(await processOp(agent, cfg, 'srv', 'start')).toBeNull();
     expect(await until(() => marks() === 1)).toBe(true);
     expect(status()).toBe('running');
-    expect(await processOp(agent, cfg, 'srv', 'start')).toBe(true);
+    expect(await processOp(agent, cfg, 'srv', 'start')).toBeNull();
     await new Promise((r) => setTimeout(r, 300));
     expect(marks()).toBe(1);
-    expect(await processOp(agent, cfg, 'absent', 'start')).toBe(false);
+    expect(await processOp(agent, cfg, 'absent', 'start')).toContain('absent');
     await processOp(agent, cfg, 'srv', 'stop');
   }, 15000);
 
-  it('un nom absent du fichier : false, rien d’arrêté', async () => {
+  it('un nom absent du fichier : refusé, rien d’arrêté', async () => {
     writeProject([mark()]);
     await processAction(agent, cfg, 'start', 0, view().processes);
-    expect(await processOp(agent, cfg, 'absent', 'stop')).toBe(false);
-    expect(await processOp(agent, cfg, 'absent', 'restart')).toBe(false);
+    expect(await processOp(agent, cfg, 'absent', 'stop')).toContain('absent');
+    expect(await processOp(agent, cfg, 'absent', 'restart')).toContain('absent');
     expect(status()).toBe('running');
     await processOp(agent, cfg, 'srv', 'stop');
   }, 15000);
 });
 
-// 0.15.0 : les boutons passent par le socket (proc.<op>, le nom), jamais par processOp.
-describe.skipIf(process.platform === 'win32')('processAction : par le socket', () => {
-  const status = () => view().processes[0].status;
-
-  it('start, stop, restart : la commande envoyée par screenSend, son nom ; processOp jamais appelé directement', async () => {
-    writeProject([{ name: 'autre', run: 'exec sleep 30' }, { name: 'srv', run: 'exec sleep 30' }]);
-    fake.reply = async () => ({ ok: true, result: null });   // le socket répond sans rien lancer
-    for (const op of ['start', 'stop', 'restart']) await processAction(agent, cfg, op, 1, view().processes);
-    expect(fake.sent).toEqual([['proc.start', { name: 'srv' }], ['proc.stop', { name: 'srv' }], ['proc.restart', { name: 'srv' }]]);
-    expect(view().processes.map((p) => p.status)).toEqual(['stopped', 'stopped']);
-  });
-
-  it('une opération inconnue : rien d’envoyé', async () => {
+describe.skipIf(process.platform === 'win32')('processAction : les autres demandes de la page', () => {
+  it('une opération inconnue : rien de lancé', async () => {
     writeProject([{ name: 'srv', run: 'exec sleep 30' }]);
     await processAction(agent, cfg, 'kill', 0, view().processes);
-    expect(fake.sent).toEqual([]);
+    expect(view().processes[0].status).toBe('stopped');
   });
 
-  it('le socket refuse (ok:false) : silence, pas de boîte', async () => {
+  it('log, edit : dans l’éditeur, sans question', async () => {
     writeProject([{ name: 'srv', run: 'exec sleep 30' }]);
-    fake.reply = async () => ({ ok: false, error: { code: 'x' } });
-    await processAction(agent, cfg, 'start', 0, view().processes);
-    expect(fake.asked).toEqual([]);
-    expect(status()).toBe('stopped');
-  });
-
-  it('screenSend null : la boîte « socket indisponible » (langue de l’écran), rien de lancé', async () => {
-    writeProject([{ name: 'srv', run: 'echo go >> marks.txt; exec sleep 30' }]);
-    fake.reply = null;
-    await processAction(agent, cfg, 'start', 0, view().processes);
-    expect(fake.asked).toEqual(['Socket indisponible : l\'action n\'est pas partie. Relancez l\'appli.']);
-    await processAction({ ...agent }, withDefaults({ vibeLang: 'en' }), 'restart', 0, view().processes);
-    expect(fake.asked.at(-1)).toBe('Socket unavailable: nothing was sent. Restart the app.');
-    expect(status()).toBe('stopped');
-    expect(fs.existsSync(path.join(agent.dir, 'marks.txt'))).toBe(false);
-  });
-
-  it('log, edit, setup : comme avant, sans socket', async () => {
-    writeProject([{ name: 'srv', run: 'exec sleep 30' }]);
-    fake.reply = null;
     await processAction(agent, cfg, 'edit', undefined, []);
-    await processAction(agent, cfg, 'setup', undefined, []);
     fs.mkdirSync(path.join(out(), 'run'), { recursive: true });
     fs.writeFileSync(path.join(out(), 'run', 'srv.log'), '');
     await processAction(agent, cfg, 'log', 0, view().processes);
     expect(fake.edited).toEqual([projectFile(agent.dir), path.join(out(), 'run', 'srv.log')]);
-    expect(fake.sent).toEqual([]);
     expect(fake.asked).toEqual([]);
   });
 });

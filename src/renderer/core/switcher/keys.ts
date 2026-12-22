@@ -1,10 +1,7 @@
-/** keys — les raccourcis du sélecteur d'agents et l'ordre des agents montrés, sans le DOM :
- *  quelle touche ouvre quoi (Ctrl+K la palette, Ctrl+Tab le dernier agent, Ctrl+N un nouvel agent,
- *  Ctrl+Maj+B les branches, Ctrl+J l'agent suivant qui attend : 'next-waiting'), la liste des agents montrés du plus
- *  récent au plus ancien.
- *  nextWaiting(agents, shown): string | null — Ctrl+J (note 0.16.0-un-agent-t-attend) : le premier agent qui attend
- *  (activity 'waiting') dans l'ordre de la barre, à partir de celui qui suit l'affiché, en boucle ; l'affiché seul à
- *  attendre : lui ; aucun : null.
+/** keys — les raccourcis du sélecteur d'agents et l'ordre des agents montrés, sans le DOM : quelle
+ *  touche ouvre quoi (Ctrl+K la palette, Ctrl+Tab le dernier agent, Ctrl+N un nouvel agent, Ctrl+J le
+ *  suivant qui attend, Ctrl+Maj+B les branches ; Ctrl+1…9 le bloc de ce rang : digitOf), les agents
+ *  montrés du plus récent au plus ancien.
  *  Ne connaît pas : le DOM, React, le pont. Utilisé par : app/panel (panel-app). */
 import type { AgentView } from 'technicals/bridge';
 
@@ -19,13 +16,20 @@ export const shortcut = (e: { key: string; ctrl: boolean; shift: boolean }): Sho
   return key === 'k' ? 'palette' : key === 'tab' ? 'last' : key === 'n' ? 'new-agent' : key === 'j' ? 'next-waiting' : null;
 };
 
+// Ctrl+1…9, par la touche (sur un clavier AZERTY, le chiffre est sous Maj) ; sinon null.
+export const digitOf = (e: { code: string; ctrlKey: boolean; altKey: boolean; metaKey: boolean }): number | null => {
+  const m = e.ctrlKey && !e.altKey && !e.metaKey ? /^(?:Digit|Numpad)([1-9])$/.exec(e.code) : null;
+  return m ? Number(m[1]) : null;
+};
+
 // `shown` en tête de `list`, sans doublon, au plus RECENT.
 export const recent = (list: string[], shown: string) => [shown, ...list.filter((id) => id !== shown)].slice(0, RECENT);
 
 // Ctrl+Tab : le premier de `list` qui n'est pas l'agent affiché.
 export const lastShown = (list: string[], shown: string | null) => list.find((id) => id !== shown) ?? null;
 
-// `agents` dans l'ordre de la barre ; l'affiché (absent : -1) passe en dernier, pour qu'il ne soit choisi que seul.
+// Ctrl+J : le premier qui attend, dans l'ordre de la barre, à partir de celui qui suit l'affiché, en boucle ; lui-même
+// s'il est seul à attendre.
 export function nextWaiting(agents: AgentView[], shown: string | null): string | null {
   const at = agents.findIndex((a) => a.id === shown) + 1;
   return [...agents.slice(at), ...agents.slice(0, at)].find((a) => a.activity === 'waiting')?.id ?? null;

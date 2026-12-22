@@ -8,12 +8,9 @@
  *  numéro libre (copyInto, moveInto), sauf renommer (refusé). Supprimer : les noms confirmés
  *  doivent être, un à un, ceux des ids dans le dernier relevé, sinon rien ne part ; puis la
  *  corbeille du système, jamais unlink ni rm. Les réponses (la forme de DirectResult) sont en
- *  anglais, comme celles de artifacts (F-108) ; un refus ou un échec porte sa clé (reason) :
- *  'unknown-artifact' (un id inconnu du relevé, élément ou dossier d'arrivée), 'name' (un nom
- *  refusé par plainName), 'failed' (le disque a échoué), 'refused' (tout autre : un nom pris, un
- *  dossier dans lui-même, des noms confirmés qui diffèrent, une partie refusée ou en échec).
+ *  anglais, comme celles de artifacts.
  *  Ne connaît pas : la page (ses canaux), les libellés de l'écran.
- *  Utilisé par : controllers/vibecoder (runDirect). */
+ *  Utilisé par : controllers/ops. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { shell } from 'electron';
@@ -21,22 +18,19 @@ import type { AgentConfig } from 'core/agents';
 import { artifactItem, folderOf, noLinkPath, within } from 'core/vibecoder';
 import { plainName } from 'helpers';
 import { copyInto, moveInto, renameItem } from 'technicals/file-tree';
+import type { DirectResult } from 'technicals/direct';
 import type { TreeReport } from 'technicals/file-tree';
-import { projectArtifactsDir, projectArtifactsPath, type ArtifactRefusal } from './artifacts';
+import { projectArtifactsDir, projectArtifactsPath } from './artifacts';
 import { viewAgent } from './agents';
-import { lastView } from './vibecoder';
+import { lastView } from './survey';
 
-// La forme de DirectResult (technicals/direct, que seul controllers/vibecoder importe) : il la passe telle quelle ;
-// reason : la clé d'un refus ou d'un échec, que runDirect rend à la commande.
-type DirectResult = { ok: boolean; line: string; detail: string; reason?: ArtifactRefusal };
 export type Trash = (file: string) => Promise<void>;
 
 type Scope = NonNullable<ReturnType<typeof scope>>;
 type Item = { name: string; folder: boolean };
 
-const refused = (line: string, reason: ArtifactRefusal = 'refused'): DirectResult =>
-  ({ ok: false, line: `Refused: ${line}`, detail: '', reason });
-const unknown = (what: string) => refused(`unknown ${what}.`, 'unknown-artifact');
+const refused = (line: string): DirectResult => ({ ok: false, line: `Refused: ${line}`, detail: '' });
+const unknown = (what: string) => refused(`unknown ${what}.`);
 const lstat = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // Le dossier d'un élément du relevé : '' pour la racine.
@@ -99,7 +93,7 @@ async function each(
     else if (problem === undefined) done++;
   }
   const line = `${verb} ${done}${problems.length ? `, ${problems.length} refused or failed` : ''}.`;
-  return problems.length ? { ok: false, line, detail: problems.join('\n'), reason: 'refused' } : { ok: true, line, detail: '' };
+  return problems.length ? { ok: false, line, detail: problems.join('\n') } : { ok: true, line, detail: '' };
 }
 
 export async function renameArtifact(agent: AgentConfig, id: unknown, name: unknown): Promise<DirectResult> {
@@ -107,15 +101,15 @@ export async function renameArtifact(agent: AgentConfig, id: unknown, name: unkn
   const item = s && artifactItem(s.view, id);
   if (!s || !item) return unknown('artifact');
   const to = plainName(name, item.folder);
-  if (!to) return refused('invalid name.', 'name');
+  if (!to) return refused('invalid name.');
   const src = noLinkPath(s.root, item.name, lstat);
   if (!src) return refused('not a plain file or folder under the artifacts folder.');
   if (to === path.basename(src)) return { ok: true, line: 'Nothing to rename.', detail: '' };
   try {
     const done = await renameItem(src, to);
     if (done === 'taken') return refused(`"${to}" already exists.`);
-    if (done === 'left') return { ok: false, line: `Renamed to ${to}, but ${LEFT}`, detail: '', reason: 'refused' };
-  } catch (e) { return { ok: false, line: `Rename failed: ${message(e)}`, detail: '', reason: 'failed' }; }
+    if (done === 'left') return { ok: false, line: `Renamed to ${to}, but ${LEFT}`, detail: '' };
+  } catch (e) { return { ok: false, line: `Rename failed: ${message(e)}`, detail: '' }; }
   return { ok: true, line: `Renamed to ${to}.`, detail: '' };
 }
 
@@ -125,14 +119,14 @@ export async function newArtifact(agent: AgentConfig, folder: unknown, name: unk
   const into = s && target(s, folder);
   if (!into) return unknown('folder');
   const n = plainName(name, dir);
-  if (!n) return refused('invalid name.', 'name');
+  if (!n) return refused('invalid name.');
   const file = path.join(into.dir, n);
   try {
     if (dir) await fs.promises.mkdir(file);
     else await (await fs.promises.open(file, 'wx')).close();
   } catch (e) {
     return (e as NodeJS.ErrnoException).code === 'EEXIST'
-      ? refused(`"${n}" already exists.`) : { ok: false, line: `Create failed: ${message(e)}`, detail: '', reason: 'failed' };
+      ? refused(`"${n}" already exists.`) : { ok: false, line: `Create failed: ${message(e)}`, detail: '' };
   }
   return { ok: true, line: `Created ${n}.`, detail: '' };
 }

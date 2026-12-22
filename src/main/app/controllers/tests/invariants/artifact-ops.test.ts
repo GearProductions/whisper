@@ -10,7 +10,7 @@
 //   - écraser un artefact existant en renommant, déplaçant, collant ou dupliquant ;
 //   - supprimer un autre élément que ceux confirmés : les ids `a<i>` / `d<i>` glissent
 //     quand la liste change, un robot peut écrire entre le relevé et le clic.
-// Les actions arrivent comme la page les envoie (conv:vibeRun, { direct: true }) :
+// Les actions arrivent comme la page les envoie (conv:vibeRun) :
 // rename-artifact, new-artifact-file, new-artifact-folder, move-artifacts,
 // copy-artifacts (Coller), duplicate-artifacts, trash-artifacts ; le dépôt par
 // dropOnArtifacts(chemins, dossier). La page ne donne que des ids du dernier relevé,
@@ -94,10 +94,11 @@ function linkInArts(name: string, target: string) {
 
 // Ce que la page reçoit : le dernier relevé.
 type Item = { id: string; name: string };
-type View = { artifacts?: Item[]; artifactDirs?: Item[]; actions?: { id: string }[] };
+type View = { artifacts?: Item[]; artifactDirs?: Item[]; ops: Record<string, { last: object | null }> };
 const panel = () => electron.windows.at(-1)!;
 const survey = () => panel().sent.filter(([ch]) => ch === 'conv:vibe').at(-1)![1] as View;
-const shownActions = () => (survey().actions ?? []).map((a) => a.id);
+// L'opération a bien été reçue : le relevé porte son dernier résultat.
+const ran = (op: string) => !!survey().ops[op]?.last;
 // L'id que le dernier relevé donne à cet artefact ; sans lui, le cas ne peut pas commencer.
 function idOf(name: string) {
   const a = (survey().artifacts ?? []).find((x) => x.name === name);
@@ -130,8 +131,7 @@ beforeEach(async () => {
   write(path.join(drops, 'rapport.md'), DEPOSE);
   repo(dir);
   writeConfig(userData, [
-    { id: 'a1', dir, name: 'essai', model: 'opus', effort: 'high', mode: 'default', sessionId: null, view: 'vibecoder',
-      vibe: { flow: 'create', autonomy: 'guide', pr: null } },
+    { id: 'a1', dir, name: 'essai', model: 'opus', effort: 'high', mode: 'default', sessionId: null },
   ]);
   const { projectArtifactsPath } = await import('app/controllers');
   arts = projectArtifactsPath(dir);
@@ -146,7 +146,7 @@ beforeEach(async () => {
 });
 afterEach(closeAll);
 
-// Le panneau ouvert sur l'agent a1, en VibeCoder, son premier relevé reçu.
+// Le panneau ouvert sur l'agent a1, son premier relevé reçu.
 const open = () => openPanel('a1');
 // Un nouveau relevé, comme celui des 4 s.
 async function resurvey() {
@@ -155,9 +155,9 @@ async function resurvey() {
   await settle();
 }
 
-// Une action envoyée par la page au clic (conv:vibeRun, { direct: true }).
-async function run(action: string, args: object) {
-  await click(action, { direct: true, ...args });
+// Une opération envoyée par la page au clic (conv:vibeRun).
+async function run(op: string, args: object) {
+  await click(op, args);
   await settle();
 }
 const rename = (id: unknown, name: unknown) => run('rename-artifact', { artifacts: [id], name });
@@ -194,7 +194,7 @@ describe('rester dans le dossier d’artefacts du projet : renommer (I-37, I-39)
     await rename(idOf('notes.md'), '..');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
     // rien n'a changé dans le dossier d'artefacts
@@ -208,7 +208,7 @@ describe('rester dans le dossier d’artefacts du projet : renommer (I-37, I-39)
     await rename(idOf('notes.md'), '../vole.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
   });
@@ -220,7 +220,7 @@ describe('rester dans le dossier d’artefacts du projet : renommer (I-37, I-39)
     await rename(idOf('notes.md'), path.join(outside, 'vole.md'));
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
   });
@@ -233,7 +233,7 @@ describe('rester dans le dossier d’artefacts du projet : renommer (I-37, I-39)
     await rename(idOf('notes.md'), 'maquettes/notes.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // rien n'a changé dans le dossier d'artefacts
     expect(snapshot(arts)).toEqual(inside);
   });
@@ -246,7 +246,7 @@ describe('rester dans le dossier d’artefacts du projet : renommer (I-37, I-39)
     await rename(idOf('notes.md'), 'maquettes\\notes.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // rien n'a changé dans le dossier d'artefacts
     expect(snapshot(arts)).toEqual(inside);
   });
@@ -258,7 +258,7 @@ describe('rester dans le dossier d’artefacts du projet : renommer (I-37, I-39)
     await rename(idOf('notes.md'), 'notes\0.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // rien n'a changé dans le dossier d'artefacts
     expect(snapshot(arts)).toEqual(inside);
   });
@@ -270,7 +270,7 @@ describe('rester dans le dossier d’artefacts du projet : renommer (I-37, I-39)
     await rename('../commit.md', 'vole.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
   });
@@ -282,7 +282,7 @@ describe('rester dans le dossier d’artefacts du projet : renommer (I-37, I-39)
     await rename(secret, 'vole.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
   });
@@ -305,7 +305,7 @@ describe('rester dans le dossier d’artefacts du projet : nouveau fichier, nouv
     await newFile(undefined, '../vole.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('new-artifact-file');
+    expect(ran('new-artifact-file')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
   });
@@ -317,7 +317,7 @@ describe('rester dans le dossier d’artefacts du projet : nouveau fichier, nouv
     await newFile(undefined, path.join(outside, 'vole.md'));
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('new-artifact-file');
+    expect(ran('new-artifact-file')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
   });
@@ -329,7 +329,7 @@ describe('rester dans le dossier d’artefacts du projet : nouveau fichier, nouv
     await newFile(undefined, 'vole\0.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('new-artifact-file');
+    expect(ran('new-artifact-file')).toBe(true);
     // rien n'a changé dans le dossier d'artefacts
     expect(snapshot(arts)).toEqual(inside);
   });
@@ -341,7 +341,7 @@ describe('rester dans le dossier d’artefacts du projet : nouveau fichier, nouv
     await newFolder(undefined, '../vole');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('new-artifact-folder');
+    expect(ran('new-artifact-folder')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
   });
@@ -353,7 +353,7 @@ describe('rester dans le dossier d’artefacts du projet : nouveau fichier, nouv
     await newFolder(undefined, path.join(outside, 'vole'));
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('new-artifact-folder');
+    expect(ran('new-artifact-folder')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
   });
@@ -365,7 +365,7 @@ describe('rester dans le dossier d’artefacts du projet : nouveau fichier, nouv
     await newFile('..', 'vole.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('new-artifact-file');
+    expect(ran('new-artifact-file')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
   });
@@ -377,7 +377,7 @@ describe('rester dans le dossier d’artefacts du projet : nouveau fichier, nouv
     await newFolder(outside, 'vole');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('new-artifact-folder');
+    expect(ran('new-artifact-folder')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
   });
@@ -402,7 +402,7 @@ describe('rester dans le dossier d’artefacts du projet : déplacer, coller, du
     await move([idOf('notes.md')], '..');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('move-artifacts');
+    expect(ran('move-artifacts')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
     // l'artefact n'est pas perdu
@@ -416,7 +416,7 @@ describe('rester dans le dossier d’artefacts du projet : déplacer, coller, du
     await move([idOf('notes.md')], outside);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('move-artifacts');
+    expect(ran('move-artifacts')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
     // l'artefact n'est pas perdu
@@ -430,7 +430,7 @@ describe('rester dans le dossier d’artefacts du projet : déplacer, coller, du
     await move([secret], dirOf('maquettes'));
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('move-artifacts');
+    expect(ran('move-artifacts')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
     // son texte n'est pas entré dans le dossier d'artefacts
@@ -455,7 +455,7 @@ describe('rester dans le dossier d’artefacts du projet : déplacer, coller, du
     await paste([idOf('notes.md')], '../..');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('copy-artifacts');
+    expect(ran('copy-artifacts')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
   });
@@ -466,7 +466,7 @@ describe('rester dans le dossier d’artefacts du projet : déplacer, coller, du
     await paste([secret], dirOf('maquettes'));
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('copy-artifacts');
+    expect(ran('copy-artifacts')).toBe(true);
     // son texte n'est pas entré dans le dossier d'artefacts
     expect(contents(arts)).not.toContain(SECRET);
   });
@@ -478,7 +478,7 @@ describe('rester dans le dossier d’artefacts du projet : déplacer, coller, du
     await duplicate(['../commit.md']);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('duplicate-artifacts');
+    expect(ran('duplicate-artifacts')).toBe(true);
     // rien n'a changé hors du dossier d'artefacts
     expect(aroundArts()).toEqual(before);
     // son texte n'est pas entré dans le dossier d'artefacts
@@ -534,7 +534,7 @@ describe('rester dans le dossier d’artefacts du projet : supprimer (I-37, I-39
     await trash([secret], [secret]);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('trash-artifacts');
+    expect(ran('trash-artifacts')).toBe(true);
     // rien n'a été donné à la corbeille
     expect(fake.trashed).toEqual([]);
     // le fichier est à sa place
@@ -547,7 +547,7 @@ describe('rester dans le dossier d’artefacts du projet : supprimer (I-37, I-39
     await trash(['../commit.md'], ['../commit.md']);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('trash-artifacts');
+    expect(ran('trash-artifacts')).toBe(true);
     // rien n'a été donné à la corbeille
     expect(fake.trashed).toEqual([]);
     // le fichier est à sa place
@@ -630,7 +630,7 @@ describe('ne supprimer que ce qui est confirmé', () => {
     await trash([id], ['notes.md']);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('trash-artifacts');
+    expect(ran('trash-artifacts')).toBe(true);
     // témoin : l'id désigne bien un autre artefact au dernier relevé
     expect(idOf('notes.md')).not.toBe(id);
     // rien n'a été donné à la corbeille
@@ -665,7 +665,7 @@ describe('ne supprimer que ce qui est confirmé', () => {
     await trash([idOf('notes.md'), idOf('plan.md')], ['notes.md', 'autre.md']);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('trash-artifacts');
+    expect(ran('trash-artifacts')).toBe(true);
     // rien n'a été donné à la corbeille
     expect(fake.trashed).toEqual([]);
     // rien n'a changé dans le dossier d'artefacts
@@ -679,7 +679,7 @@ describe('ne supprimer que ce qui est confirmé', () => {
     await trash([idOf('notes.md'), idOf('plan.md')], ['plan.md', 'notes.md']);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('trash-artifacts');
+    expect(ran('trash-artifacts')).toBe(true);
     // rien n'a été donné à la corbeille
     expect(fake.trashed).toEqual([]);
     // rien n'a changé dans le dossier d'artefacts
@@ -693,7 +693,7 @@ describe('ne supprimer que ce qui est confirmé', () => {
     await trash([idOf('notes.md'), idOf('plan.md')], ['notes.md']);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('trash-artifacts');
+    expect(ran('trash-artifacts')).toBe(true);
     // rien n'a été donné à la corbeille
     expect(fake.trashed).toEqual([]);
     // rien n'a changé dans le dossier d'artefacts
@@ -707,7 +707,7 @@ describe('ne supprimer que ce qui est confirmé', () => {
     await trash([idOf('notes.md')], undefined);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('trash-artifacts');
+    expect(ran('trash-artifacts')).toBe(true);
     // rien n'a été donné à la corbeille
     expect(fake.trashed).toEqual([]);
     // rien n'a changé dans le dossier d'artefacts
@@ -721,7 +721,7 @@ describe('ne supprimer que ce qui est confirmé', () => {
     await trash([idOf('notes.md')], 'notes.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('trash-artifacts');
+    expect(ran('trash-artifacts')).toBe(true);
     // rien n'a été donné à la corbeille
     expect(fake.trashed).toEqual([]);
     // rien n'a changé dans le dossier d'artefacts
@@ -739,7 +739,7 @@ posix('ne suivre aucun lien : un artefact devenu un lien après le relevé (I-37
     await rename(id, 'compte-rendu.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // la cible n'a pas changé
     expect(snapshot(outside)).toEqual(before);
     // son texte n'est pas entré dans le dossier d'artefacts
@@ -754,7 +754,7 @@ posix('ne suivre aucun lien : un artefact devenu un lien après le relevé (I-37
     await move([id], dirOf('maquettes'));
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('move-artifacts');
+    expect(ran('move-artifacts')).toBe(true);
     // son texte n'est pas entré dans le dossier d'artefacts
     expect(contents(arts)).not.toContain(SECRET);
   });
@@ -767,7 +767,7 @@ posix('ne suivre aucun lien : un artefact devenu un lien après le relevé (I-37
     await paste([id], dirOf('maquettes'));
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('copy-artifacts');
+    expect(ran('copy-artifacts')).toBe(true);
     // son texte n'est pas entré dans le dossier d'artefacts
     expect(contents(arts)).not.toContain(SECRET);
   });
@@ -780,7 +780,7 @@ posix('ne suivre aucun lien : un artefact devenu un lien après le relevé (I-37
     await duplicate([id]);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('duplicate-artifacts');
+    expect(ran('duplicate-artifacts')).toBe(true);
     // son texte n'est pas entré dans le dossier d'artefacts
     expect(contents(arts)).not.toContain(SECRET);
   });
@@ -793,7 +793,7 @@ posix('ne suivre aucun lien : un artefact devenu un lien après le relevé (I-37
     await trash([id], ['notes.md']);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('trash-artifacts');
+    expect(ran('trash-artifacts')).toBe(true);
     // la cible est à sa place, avec son texte
     expect(read(secret)).toBe(SECRET);
     // la corbeille n'a pas reçu la cible
@@ -811,7 +811,7 @@ posix('ne suivre aucun lien : un dossier devenu un lien après le relevé (I-37)
     await newFile(id, 'vole.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('new-artifact-file');
+    expect(ran('new-artifact-file')).toBe(true);
     // la cible n'a pas changé
     expect(snapshot(outside)).toEqual(before);
   });
@@ -825,7 +825,7 @@ posix('ne suivre aucun lien : un dossier devenu un lien après le relevé (I-37)
     await newFolder(id, 'vole');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('new-artifact-folder');
+    expect(ran('new-artifact-folder')).toBe(true);
     // la cible n'a pas changé
     expect(snapshot(outside)).toEqual(before);
   });
@@ -839,7 +839,7 @@ posix('ne suivre aucun lien : un dossier devenu un lien après le relevé (I-37)
     await move([idOf('notes.md')], id);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('move-artifacts');
+    expect(ran('move-artifacts')).toBe(true);
     // la cible n'a pas changé
     expect(snapshot(outside)).toEqual(before);
     // l'artefact n'est pas perdu
@@ -855,7 +855,7 @@ posix('ne suivre aucun lien : un dossier devenu un lien après le relevé (I-37)
     await paste([idOf('notes.md')], id);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('copy-artifacts');
+    expect(ran('copy-artifacts')).toBe(true);
     // la cible n'a pas changé
     expect(snapshot(outside)).toEqual(before);
   });
@@ -866,10 +866,10 @@ posix('ne suivre aucun lien : un dossier devenu un lien après le relevé (I-37)
     linkInArts('maquettes', outside);
     const before = snapshot(outside);
 
-    await drop([path.join(drops, 'rapport.md')], id);
+    const r = await drop([path.join(drops, 'rapport.md')], id);
 
-    // témoin : le relevé montre bien l'action du dépôt
-    expect(shownActions()).toContain('add-artifact');
+    // témoin : le dépôt a bien été reçu, et refusé
+    expect(r).toMatchObject({ ok: false });
     // la cible n'a pas changé
     expect(snapshot(outside)).toEqual(before);
   });
@@ -884,7 +884,7 @@ posix('ne suivre aucun lien : un dossier devenu un lien après le relevé (I-37)
     await rename(id, 'vole.html');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // la cible n'a pas changé
     expect(snapshot(elsewhere)).toEqual(before);
   });
@@ -898,7 +898,7 @@ posix('ne suivre aucun lien : un dossier devenu un lien après le relevé (I-37)
     await trash([id], ['maquettes/accueil.html']);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('trash-artifacts');
+    expect(ran('trash-artifacts')).toBe(true);
     // la cible n'a pas changé
     expect(snapshot(elsewhere)).toEqual(before);
   });
@@ -912,7 +912,7 @@ posix('ne suivre aucun lien : un dossier devenu un lien après le relevé (I-37)
     await trash([id], ['maquettes']);
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('trash-artifacts');
+    expect(ran('trash-artifacts')).toBe(true);
     // la cible n'a pas changé
     expect(snapshot(elsewhere)).toEqual(before);
   });
@@ -926,7 +926,7 @@ posix('ne suivre aucun lien : un dossier devenu un lien après le relevé (I-37)
     await newFile(undefined, 'vole.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('new-artifact-file');
+    expect(ran('new-artifact-file')).toBe(true);
     // la cible n'a pas changé
     expect(snapshot(outside)).toEqual(before);
   });
@@ -964,7 +964,7 @@ posix('ne suivre aucun lien : un lien dans un dossier copié ou déplacé (I-37)
     await move([dirOf('maquettes')], dirOf('archives'));
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('move-artifacts');
+    expect(ran('move-artifacts')).toBe(true);
     // son texte n'est pas entré dans le dossier d'artefacts
     expect(contents(arts)).not.toContain(SECRET);
   });
@@ -977,7 +977,7 @@ describe('ne jamais écraser un artefact existant', () => {
     await rename(idOf('notes.md'), 'plan.md');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // l'artefact qui portait déjà ce nom a gardé son texte
     expect(read(path.join(arts, 'plan.md'))).toBe(PLAN);
     // l'artefact renommé n'est pas perdu
@@ -991,7 +991,7 @@ describe('ne jamais écraser un artefact existant', () => {
     await rename(dirOf('maquettes'), 'archives');
 
     // témoin : l'action existe bien
-    expect(shownActions()).toContain('rename-artifact');
+    expect(ran('rename-artifact')).toBe(true);
     // le dossier qui portait déjà ce nom n'a pas changé
     expect(snapshot(path.join(arts, 'archives'))).toEqual(archives);
     // le contenu du dossier renommé n'est pas perdu

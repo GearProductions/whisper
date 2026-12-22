@@ -9,7 +9,7 @@ const notification = {
 };
 const said = (text: string, extra = {}) => ({ type: 'user', timestamp: '2026-10-05T12:50:00Z', message: { role: 'user', content: text }, ...extra });
 
-describe('fil : seuls vos messages sont « Vous » (F-66)', () => {
+describe('fil : seuls vos messages sont « Vous »', () => {
   it('une notification de Claude Code n\'est pas un message de l\'utilisateur', () => {
     expect(parseThread([said('bonjour'), notification]).map((e) => e.text)).toEqual(['bonjour']);
     expect(parseThread([said('x', { origin: { kind: 'autre-machine' } })])).toHaveLength(0);

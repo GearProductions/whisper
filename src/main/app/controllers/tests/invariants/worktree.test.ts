@@ -1,16 +1,12 @@
-// Invariant des robots enfants (I-41 réécrit par la note 0.10.0
+// Invariant des agents enfants (I-41, note 0.10.0
 // docs/tickets/feat/0.10.0-familles-d-agents.md, « Ce que ça ne doit pas
 // faire » : « Créer un agent enfant sur un dossier qui n'est pas la racine
 // d'un worktree du même dépôt, ou sans la question de confiance acceptée » ;
 // I-23). Un enfant ne naît que sur la racine d'un worktree du même dépôt,
 // autre que la copie de son parent, sans agent, après la question de confiance
-// acceptée. Il naît de trois façons : le robot d'une PR (F-110, de la fiche
-// pr-<n>-worktree.json des sorties de l'agent du dépôt, après une demande de
-// l'écran ; depuis la 0.12.0, c'est l'appli qui crée ce worktree, plus un
-// skill : pr-place.test.ts ; la question posée à chaque fois), *Ouvrir un agent
-// ici* (openHere, depuis le clic droit du parent ; la question pour un dossier
-// jamais choisi) et le rattachement par git (syncFamilies, au lancement).
-// Aucune page ne donne le dossier.
+// acceptée : *Ouvrir un agent ici* (openChild, depuis le clic droit du parent ;
+// la question pour un dossier jamais choisi) et le rattachement par git
+// (syncFamilies, au lancement). Aucune page ne donne le dossier.
 // Protégé : si ce test échoue, corriger le code.
 //
 // Sur le vrai principal (contrôleurs, réglages et fichiers sur disque, git
@@ -25,7 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { closeAll, fakeClaude, fakeElectron, git, profile, repo as newRepo, repoResources, settle, write, writeConfig } from 'app/tests/harness';
+import { click, closeAll, fakeClaude, fakeElectron, git, openPanel, profile, repo as newRepo, repoResources, settle, write, writeConfig } from 'app/tests/harness';
 
 const electron = fakeElectron();
 const claude = fakeClaude({ finish: true });
@@ -43,7 +39,6 @@ const cwd = process.cwd();
 let root = '';
 let repo = '';
 let worktree = '';
-let out = '';
 
 beforeEach(() => {
   vi.resetModules();
@@ -56,16 +51,12 @@ beforeEach(() => {
   newRepo(repo);
   worktree = path.join(root, 'projet-worktrees', 'pr-7');
   git(repo, 'worktree', 'add', '-q', '-b', 'pr-7', worktree);
-  out = path.join(root, 'vibecoder-out', 'a1');
-  write(path.join(out, 'pr-7.json'), JSON.stringify({ number: 7, title: 'Essai', base: 'main', head: 'feat/x', state: 'OPEN' }));
   writeConfig(root, [
-    { id: 'a1', dir: repo, name: 'projet', model: 'opus', effort: 'high', mode: 'default', sessionId: null, view: 'vibecoder',
-      vibe: { flow: 'review', autonomy: 'guide', pr: 7 } },
+    { id: 'a1', dir: repo, name: 'projet', model: 'opus', effort: 'high', mode: 'default', sessionId: null },
   ]);
 });
 afterEach(() => { closeAll(); process.chdir(cwd); });
 
-const card = (dir: string, where = out) => write(path.join(where, 'pr-7-worktree.json'), JSON.stringify({ dir, branch: 'pr-7' }));
 const agents = async () => (await import('app/settings')).loadConfig().agents;
 
 // Un agent de plus dans les réglages, comme l'enregistre « + » (dossier déjà choisi).
@@ -84,18 +75,11 @@ function otherWorktree() {
   return dir;
 }
 
-// L'écran a demandé le worktree de la PR 7 à a1 ; la fiche est là (ou non) : un passage.
-async function sync() {
-  const { syncWorktrees, wantWorktree } = await import('app/controllers');
-  wantWorktree('a1', 7);
-  await syncWorktrees();
-}
-
 // Clic droit de a1 → Worktrees → Ouvrir un agent ici, sur `dir`.
 async function openHere(dir: string) {
-  const { openHere: open } = await import('app/controllers');
+  const { openChild } = await import('app/controllers');
   const parent = (await agents()).find((a) => a.id === 'a1')!;
-  await open(parent, dir);
+  await openChild(parent, dir);
 }
 
 // Le rattachement par git (au lancement), puis l'agent a2 tel qu'enregistré.
@@ -105,131 +89,16 @@ async function familiesSynced() {
   return (await agents()).find((a) => a.id === 'a2')!;
 }
 
-describe('le robot d’une PR dans un worktree', () => {
-  it('jamais sans la question de confiance : Annuler → aucun robot', async () => {
-    fake.answer = 0;
-    card(worktree);
+describe('une page ne donne jamais le dossier', () => {
+  it('un chemin dans un réglage ou dans les arguments d’une opération est ignoré', async () => {
+    await openPanel('a1');
+    const { setVibe } = await import('app/controllers');
 
-    await sync();
-
-    // la question a été posée une fois…
-    expect(fake.asked).toHaveLength(1);
-    // … sur ce worktree…
-    expect(fake.asked[0].detail).toContain(worktree);
-    // … en disant que les réglages de la PR se chargeront
-    expect(fake.asked[0].detail).toMatch(/PR #7.*\.claude|\.claude.*PR #7/s);
-    // refusée : aucun agent de plus
-    expect(await agents()).toHaveLength(1);
-  });
-
-  it('la question est posée même pour un dossier déjà favori', async () => {
-    fake.answer = 0;
-    write(path.join(root, 'config.json'), JSON.stringify({
-      ...JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8')), agentFolders: [{ dir: worktree, color: '#22c55e' }],
-    }));
-    card(worktree);
-
-    await sync();
-
-    // favori ou non, la question a été posée
-    expect(fake.asked).toHaveLength(1);
-    // refusée : aucun agent de plus
-    expect(await agents()).toHaveLength(1);
-  });
-
-  it('confiance accordée : le robot « PR #7 » sur ce worktree, enfant de l’agent du dépôt', async () => {
-    card(worktree);
-
-    await sync();
-
-    // la question a précédé le robot
-    expect(fake.asked).toHaveLength(1);
-    const list = await agents();
-    // un seul agent de plus
-    expect(list).toHaveLength(2);
-    // sur ce worktree, avec les réglages de son parent, enfant de a1 pour la PR 7 (parent durable, plus temp)
-    expect(list[1]).toMatchObject({
-      dir: worktree, name: 'PR #7', model: 'opus', effort: 'high', mode: 'default', view: 'vibecoder',
-      vibe: { flow: 'review', autonomy: 'guide', pr: 7 }, parent: { id: 'a1', pr: 7 },
-    });
-  });
-
-  it('un autre dépôt : ni question, ni robot', async () => {
-    const other = path.join(root, 'autre');
-    newRepo(other);
-    card(other);
-
-    await sync();
-
-    // aucune question
-    expect(fake.asked).toEqual([]);
-    // aucun agent de plus
-    expect(await agents()).toHaveLength(1);
-  });
-
-  it('un chemin relatif, même s’il désigne le worktree depuis le dossier courant : ni question, ni robot', async () => {
-    card('projet-worktrees/pr-7');
-    process.chdir(root);
-    // depuis le dossier courant, ce chemin relatif désigne bien le worktree
-    expect(fs.realpathSync('projet-worktrees/pr-7')).toBe(worktree);
-
-    await sync();
-
-    // aucune question
-    expect(fake.asked).toEqual([]);
-    // aucun agent de plus
-    expect(await agents()).toHaveLength(1);
-  });
-
-  it('la fiche d’un autre dossier de sorties ne compte pas : ni question, ni robot', async () => {
-    card(worktree, path.join(root, 'vibecoder-out', 'a2'));
-
-    await sync();
-
-    // aucune question
-    expect(fake.asked).toEqual([]);
-    // aucun agent de plus
-    expect(await agents()).toHaveLength(1);
-  });
-
-  it('une fiche en lien symbolique ne compte pas : ni question, ni robot', async () => {
-    write(path.join(root, 'ailleurs.json'), JSON.stringify({ dir: worktree, branch: 'pr-7' }));
-    fs.symlinkSync(path.join(root, 'ailleurs.json'), path.join(out, 'pr-7-worktree.json'));
-
-    await sync();
-
-    // aucune question
-    expect(fake.asked).toEqual([]);
-    // aucun agent de plus
-    expect(await agents()).toHaveLength(1);
-  });
-
-  it('sans demande de l’écran, la fiche seule ne fait rien', async () => {
-    card(worktree);
-    const { syncWorktrees } = await import('app/controllers');
-
-    await syncWorktrees();
-
-    // aucune question
-    expect(fake.asked).toEqual([]);
-    // aucun agent de plus
-    expect(await agents()).toHaveLength(1);
-  });
-
-  it('une page ne donne jamais le dossier : un chemin dans un réglage ou dans les arguments d’une action est ignoré', async () => {
-    const { openConversation } = await import('app/windows');
-    const { panelReady, runVibeAction, setVibe, syncWorktrees } = await import('app/controllers');
-    openConversation('a1');
-    const panel = electron.windows.at(-1)!;
-    panel.emit('ready-to-show');
-    await panelReady();
+    await setVibe({ worktree: worktree });
+    await setVibe({ worktree: true, dir: worktree });
+    await click('open-worktree', { dir: worktree, pr: 7 });
+    await click('new-worktree', { dir: worktree });
     await settle(150);
-
-    setVibe({ worktree: worktree });
-    setVibe({ worktree: true, dir: worktree });
-    runVibeAction('open-worktree', { dir: worktree, pr: 7 });
-    await settle(150);
-    await syncWorktrees();
 
     // aucune question
     expect(fake.asked).toEqual([]);

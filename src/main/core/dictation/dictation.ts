@@ -1,5 +1,5 @@
 /** dictation — ce que devient une dictée côté principal : l'audio accepté (ni
- *  trop court ni muet, I-10 : le bloc le plus fort, comme la page) et le texte
+ *  trop court ni muet : le bloc le plus fort, comme la page) et le texte
  *  nettoyé (une seule ligne). Rien n'est collé ni copié ici : le texte est
  *  rendu à la page.
  *  Ne connaît pas : whisper, le presse-papiers, les agents.
@@ -8,7 +8,7 @@
 const SAMPLE_RATE = 16000;
 const MIN_BYTES = SAMPLE_RATE * 2 * 0.3;     // < 0,3 s : un clic, pas une phrase
 const MAX_BYTES = SAMPLE_RATE * 2 * 5 * 60;  // 5 min : la page coupe avant
-const MIN_RMS = 0.008;                       // F-4 : en dessous, du silence (même seuil que la page, qui ne se fie pas)
+const MIN_RMS = 0.008;                       // en dessous, du silence (même seuil que la page, qui ne se fie pas)
 const BLOCK = 4096;                          // échantillons par bloc : ceux du recorder de la page
 
 export const TRANSCRIBE_MESSAGES: Record<string, string> = {

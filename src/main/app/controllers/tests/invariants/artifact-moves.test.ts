@@ -4,7 +4,7 @@
 // retour à l'agent rouvert ont disparu (note
 // docs/tickets/fix/0.13.0-fix-and-improvements.md, sujet 8 : seule retouche acceptée, ces
 // cas retirés, le reste sur le dossier du projet, ces règles gardées) :
-//   - perdre un artefact : retirer un agent, un robot ou un worktree ne touche pas au
+//   - perdre un artefact : retirer un agent ou un worktree ne touche pas au
 //     dossier du projet ;
 //   - écraser un artefact existant au dépôt ;
 //   - modifier, déplacer ou supprimer ce qui est déposé ou choisi ;
@@ -16,8 +16,7 @@
 //     ne prend jamais de chemin, et ce que reçoit conv:vibeDrop est revérifié.
 // Le parcours lui-même (numéros, rapport, liens passés) :
 // technicals/file-tree/tests/invariants/file-tree.test.ts ; le pont :
-// tests/invariants/vibe-drop.test.ts ; le déplacement des anciens artefacts :
-// tests/variants/artifact-migration.test.ts ; le partage entre les robots d'un projet :
+// tests/invariants/vibe-drop.test.ts ; le partage entre les agents d'un projet :
 // project-artifacts.test.ts.
 // Le bouton Ajouter et sa boîte de dialogue (pickArtifacts) partent, add-artifact n'est plus
 // lancé par conv:vibeRun (note docs/tickets/feat/0.13.0-gestion-artefacts.md) : leurs cas
@@ -96,7 +95,7 @@ beforeEach(async () => {
   initRepo(repo);
   git(repo, 'worktree', 'add', '-q', '-b', 'feat/0.13.0-enfant', worktree);
   writeConfig(userData, [
-    { ...AGENT, id: 'a1', dir: repo, name: 'parent', view: 'vibecoder', vibe: { flow: 'create', autonomy: 'guide', pr: null } },
+    { ...AGENT, id: 'a1', dir: repo, name: 'parent' },
     { ...AGENT, id: 'a2', dir: worktree, name: 'enfant', parent: { id: 'a1' } },
     { ...AGENT, id: 'a3', dir: solo, name: 'seul' },
     { ...AGENT, id: 'a4', dir: other, name: 'autre' },
@@ -113,21 +112,9 @@ const agentOf = async (id: string) => {
   return agent;
 };
 const ids = async () => (await import('app/settings')).loadConfig().agents.map((a) => a.id);
-// Un agent de plus dans les réglages.
-function addAgent(agent: object) {
-  const file = path.join(userData, 'config.json');
-  const cfg = JSON.parse(read(file));
-  cfg.agents.push({ ...AGENT, name: 'robot', ...agent });
-  write(file, JSON.stringify(cfg));
-}
 
-// Le panneau ouvert sur a1, en VibeCoder, son premier relevé reçu.
+// Le panneau ouvert sur a1, son premier relevé reçu.
 const open = () => openPanel('a1');
-// Les ids des actions du dernier relevé.
-const shownActions = () => {
-  const views = electron.windows.at(-1)!.sent.filter(([ch]) => ch === 'conv:vibe');
-  return ((views.at(-1)?.[1] as { actions?: { id: string }[] } | undefined)?.actions ?? []).map((a) => a.id);
-};
 
 describe('sans parent : rien ne part', () => {
   it('retiré sans parent : les artefacts de son projet restent à leur place', async () => {
@@ -144,35 +131,7 @@ describe('sans parent : rien ne part', () => {
   });
 });
 
-describe('removeChild (le relevé, Retirer le worktree) : les artefacts ne partent pas avec les sorties', () => {
-  // Le relevé retire seul le robot dont le parent est parti (F-110), par removeChild, sans parent.
-  it('le robot d’une PR retiré par le relevé, son parent parti : ses artefacts restent', async () => {
-    addAgent({ id: 'a5', dir: other, temp: { parent: 'parti', pr: 7 } });
-    write(path.join(arts('a4'), 'rapport.md'), 'ROBOT');
-    const { syncWorktrees } = await import('app/controllers');
-
-    await syncWorktrees();
-
-    // témoin : le robot est bien parti
-    expect(await ids()).not.toContain('a5');
-    // son artefact est toujours là
-    expect(read(path.join(arts('a4'), 'rapport.md'))).toBe('ROBOT');
-  });
-
-  // La fiche de la PR a disparu, le parent est là : le relevé le retire, l'artefact ne bouge pas.
-  it('le robot d’une PR retiré par le relevé, son parent là : ses artefacts restent', async () => {
-    addAgent({ id: 'a5', dir: worktree, temp: { parent: 'a1', pr: 7 } });
-    write(path.join(arts('a1'), 'rapport.md'), 'ROBOT');
-    const { syncWorktrees } = await import('app/controllers');
-
-    await syncWorktrees();
-
-    // témoin : le robot est bien parti
-    expect(await ids()).not.toContain('a5');
-    // son artefact est toujours là
-    expect(read(path.join(arts('a1'), 'rapport.md'))).toBe('ROBOT');
-  });
-
+describe('Retirer le worktree : les artefacts ne partent pas avec les sorties', () => {
   it('Retirer le worktree : les artefacts restent dans le dossier du projet, le worktree est parti', async () => {
     write(path.join(arts('a1'), 'rapport.md'), 'ENFANT');
     const { removeWorktreeChild } = await import('app/controllers');
@@ -280,33 +239,18 @@ describe('à l’ajout : copié dans le dossier du projet, l’original intact',
 });
 
 describe('une page ne désigne aucun fichier (I-37)', () => {
-  // conv:vibeRun ne prend jamais de chemin ; add-artifact n'y passe plus (le dépôt seul).
-  it('add-artifact par conv:vibeRun, avec un chemin glissé dans les arguments : rien n’est copié', async () => {
+  // conv:vibeRun ne prend jamais de chemin : ni une opération inconnue, ni une opération de fichiers.
+  it.each(['add-artifact', 'copy-artifact', 'copy-artifacts'])('%s par conv:vibeRun, avec un chemin glissé dans les arguments : rien n’est copié', async (op) => {
     await open();
 
-    await click('add-artifact', { direct: true, dropped: [secret], paths: [secret], path: secret, file: secret });
+    const r = await click(op, { dropped: [secret], paths: [secret], path: secret, file: secret, artifacts: [secret] });
     await settle();
 
-    // témoin : le relevé montre bien cette action
-    expect(shownActions()).toContain('add-artifact');
+    // refusé
+    expect(r.ok).toBe(false);
     // aucune boîte de dialogue
     expect(electron.dialog.picks).toEqual([]);
     // le chemin glissé n'a pas été copié
-    expect(contents(arts('a1'))).not.toContain(SECRET);
-  });
-
-  // Sans { direct: true } : l'action telle que l'agent la ferait, pas le clic de l'appli.
-  it('sans le clic de l’appli (pas direct), avec un chemin glissé : rien n’est copié', async () => {
-    await open();
-
-    await click('add-artifact', { dropped: [secret] });
-    await settle();
-
-    // témoin : le relevé montre bien cette action
-    expect(shownActions()).toContain('add-artifact');
-    // aucune boîte de dialogue
-    expect(electron.dialog.picks).toEqual([]);
-    // rien dans le dossier du projet
     expect(contents(arts('a1'))).not.toContain(SECRET);
   });
 
@@ -318,7 +262,7 @@ describe('une page ne désigne aucun fichier (I-37)', () => {
     await open();
     const { dropOnArtifacts } = await import('app/controllers');
 
-    dropOnArtifacts([file]);
+    dropOnArtifacts([file], undefined);
 
     // il est dans le dossier du projet de l'agent affiché
     await vi.waitFor(() => expect(contents(arts('a1'))).toContain('DEPOSE'), { timeout: slow(2000) });
@@ -329,7 +273,7 @@ describe('une page ne désigne aucun fichier (I-37)', () => {
   it('un dépôt, aucun agent affiché : rien n’est lu', async () => {
     const { dropOnArtifacts } = await import('app/controllers');
 
-    const r = await dropOnArtifacts([secret]);
+    const r = await dropOnArtifacts([secret], undefined);
     await settle();
 
     // refusé
@@ -344,11 +288,11 @@ describe('une page ne désigne aucun fichier (I-37)', () => {
     // Ce chemin relatif, sans `..`, mène bien au fichier depuis le dossier courant du principal.
     process.chdir(outside);
 
-    dropOnArtifacts([path.basename(secret)]);
+    const r = await dropOnArtifacts([path.basename(secret)], undefined);
     await settle();
 
-    // témoin : le relevé montre bien l'action du dépôt
-    expect(shownActions()).toContain('add-artifact');
+    // refusé
+    expect(r.ok).toBe(false);
     // le fichier n'est pas dans le dossier du projet
     expect(contents(arts('a1'))).not.toContain(SECRET);
   });
@@ -358,11 +302,11 @@ describe('une page ne désigne aucun fichier (I-37)', () => {
     await open();
     const { dropOnArtifacts } = await import('app/controllers');
 
-    dropOnArtifacts([`${drops}${path.sep}sous${path.sep}..${path.sep}..${path.sep}dehors${path.sep}secret.md`]);
+    const r = await dropOnArtifacts([`${drops}${path.sep}sous${path.sep}..${path.sep}..${path.sep}dehors${path.sep}secret.md`], undefined);
     await settle();
 
-    // témoin : le relevé montre bien l'action du dépôt
-    expect(shownActions()).toContain('add-artifact');
+    // refusé
+    expect(r.ok).toBe(false);
     // le fichier n'est pas dans le dossier du projet
     expect(contents(arts('a1'))).not.toContain(SECRET);
   });

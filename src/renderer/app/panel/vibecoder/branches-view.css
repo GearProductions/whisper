@@ -1,121 +1,45 @@
-/* La vue des branches (branches-view), à l'allure de la vue C : ses outils, la PR chargée, les
-   onglets des PR et des branches locales (un segmenté), les listes en un seul cadre (lignes de
-   48 px, la ligne « ici » sur --vc-hi), Créer une branche (champs de 36 px). Sous .vc, couleurs
-   de core/ui/theme.css. */
-
-.vc-br-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
-
-.vc-br-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.vc-br-new :is(input, select) {
-  width: 280px;
-  height: 36px;
-  box-sizing: border-box;
-  padding: 0 10px;
-  border: 1px solid var(--vc-line);
-  border-radius: 8px;
-  outline: none;
-  background: var(--vc-bg);
-  color: var(--vc-text);
-  font-size: 12px;
-  transition: border-color 0.12s;
-}
-.vc-br-new select { width: auto; max-width: 240px; }
-.vc-br-new input::placeholder { color: var(--vc-muted); }
-.vc-br-new :is(input, select):focus { border-color: var(--vc-active-edge); }
-.vc-br-new .vc-run { height: 36px; border-radius: 8px; }
-
-.vc-pr-worktree { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
-
-.vc-pr-nobody { color: var(--vc-faint); font-size: 12.5px; font-style: italic; }
-
-/* ---- Les onglets, les listes ------------------------------------------------------------- */
-.vc-pr-list-head {
+/* Le bloc Branches (branches-view) : la branche du dossier et son état, ses opérations, créer une branche
+   (champs de 36 px), la liste des branches locales en un seul cadre (celle du dossier sur --vc-hi). */
+.vc-br-here { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 12px; color: var(--vc-muted); font-size: 12.5px; }
+.vc-br-here svg { flex: none; width: 14px; height: 14px; }
+.vc-br-here b { min-width: 0; margin-right: 6px; overflow-wrap: anywhere; color: var(--vc-title); font-size: 13px; }
+.vc-br-tools, .vc-br-new { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.vc-br-hint { margin: 10px 0; color: var(--vc-muted); font-size: 12.5px; }
+.vc-br-title {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  min-height: 24px;
-  margin: 16px 0 10px;
+  min-height: 30px;
+  margin: 14px 0 8px;
   color: var(--vc-muted);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.vc-pr-list-head .vc-count { letter-spacing: 0; }
-.vc-pr-list-head .vc-seg { gap: 2px; padding: 3px; border-radius: 8px; letter-spacing: 0; text-transform: none; }
-.vc-pr-list-head .vc-seg button { padding: 0 10px; border-radius: 5px; color: var(--vc-soft); font: 13px/30px var(--vc-sans); }
-.vc-pr-list-head .vc-seg .vc-count { margin-left: 6px; padding: 0; background: none; color: inherit; font-size: 12px; }
-.vc-br-search {
-  width: 200px;
+:is(.vc-br-tools, .vc-br-new, .vc-br-title) :is(input, select) {
   height: 30px;
   box-sizing: border-box;
-  margin-left: auto;
   padding: 0 10px;
   border: 1px solid var(--vc-line);
-  border-radius: 8px;
+  border-radius: var(--vc-radius);
   outline: none;
   background: var(--vc-bg);
   color: var(--vc-text);
-  font: 12.5px var(--vc-sans);
-  letter-spacing: 0;
-  text-transform: none;
+  font-size: 12px;
+  transition: border-color 0.12s;
 }
-.vc-br-search::placeholder { color: var(--vc-muted); }
-.vc-br-search:focus { border-color: var(--vc-active-edge); }
-.vc-pr-hint[data-state="ko"] { color: var(--vc-ko-text); }
-.vc-pr-hint svg { width: 12px; height: 12px; vertical-align: -2px; }
-.vc-pr-list .vc-mini { flex: none; margin-right: 8px; }
-.vc-pr-hint { padding: 2px 0; color: var(--vc-muted); font-size: 12.5px; }
-.vc-pr-list { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; border: 1px solid var(--vc-sep); border-radius: 10px; overflow: hidden; }
-.vc-pr-list li {
-  display: flex;
-  align-items: center;
-  min-height: 48px;
-  background: var(--vc-card);
-  transition: background-color 0.12s;
-}
-.vc-pr-list li + li { border-top: 1px solid var(--vc-sep-soft); }
-.vc-pr-list li:hover { background: var(--vc-hover); }
-.vc-pr-list li[aria-current] { background: var(--vc-hi); }
-.vc-pr-item {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 12px;
-  padding: 6px 14px;
-  border: 0;
-  background: transparent;
-  color: var(--vc-text);
-  font: 13px/1.4 var(--vc-sans);
-  text-align: left;
-  cursor: pointer;
-}
-.vc-pr-item:disabled { color: var(--vc-text); cursor: default; }
-.vc-pr-item-number { color: var(--vc-soft); font-size: 12px; }
-.vc-pr-item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vc-pr-item-title.vc-mono { font-size: 12px; }
-.vc-pr-item-author { color: var(--vc-muted); font-size: 12px; }
-/* La branche active : l'étiquette « Ici » de la vue C. */
-li[aria-current] .vc-pr-item-title.vc-mono + .vc-pr-item-author { padding: 4px 8px; border-radius: 4px; background: var(--vc-active-bg); color: var(--vc-active); }
-.vc-pr-list .vc-tool { margin-right: 8px; }
-
-/* ---- Les cartes des PR : sans cadre commun, de l'air entre elles, la branche et l'état sous le titre ------ */
-.vc-pr-cards { gap: 8px; border: 0; border-radius: 0; overflow: visible; animation: vc-br-in 0.18s ease-out; }
-.vc-pr-cards li { border-radius: 10px; }
-.vc-pr-cards li + li { border-top: 0; }
-.vc-pr-cards .vc-pr-item { padding: 12px 16px; row-gap: 6px; }
-.vc-pr-cards .vc-pr-item-title { font-size: 13.5px; font-weight: 600; }
-.vc-pr-card-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; color: var(--vc-muted); font-size: 12px; }
-.vc-pr-card-head { color: var(--vc-accent-soft); }
-.vc-pr-card-meta [data-state]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--vc-idle); vertical-align: 1px; }
-.vc-pr-card-meta [data-state="ok"] { color: var(--vc-ok-text); }
-.vc-pr-card-meta [data-state="ok"]::before { background: var(--vc-ok); }
-.vc-pr-card-meta [data-state="ko"] { color: var(--vc-ko-text); }
-.vc-pr-card-meta [data-state="ko"]::before { background: var(--vc-ko); }
-.vc-pr-card-meta [data-state="warn"] { color: var(--vc-warn); }
-.vc-pr-card-meta [data-state="warn"]::before { background: var(--vc-warn-dot); }
-.vc-pr-card-age { margin-left: auto; color: var(--vc-faint); }
-@keyframes vc-br-in { from { opacity: 0; transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { .vc-pr-cards { animation: none; } }
+:is(.vc-br-tools, .vc-br-new, .vc-br-title) :is(input, select):focus { border-color: var(--vc-active-edge); }
+.vc-br-new input { flex: 1 1 200px; max-width: 320px; }
+:is(.vc-br-tools, .vc-br-new) select { max-width: 220px; }
+.vc-br-title input { width: 200px; min-width: 0; letter-spacing: 0; text-transform: none; font-weight: 400; }
+:is(.vc-br-new, .vc-br-title) input::placeholder { color: var(--vc-muted); }
+.vc-br-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--vc-sep); border-radius: 10px; overflow: hidden; }
+.vc-br-list li { display: flex; align-items: center; background: var(--vc-card); }
+.vc-br-list li + li { border-top: 1px solid var(--vc-sep-soft); }
+.vc-br-list li:hover { background: var(--vc-hover); }
+.vc-br-list li[aria-current] { background: var(--vc-hi); }
+.vc-br-list button { flex: 1; min-width: 0; padding: 9px 14px; border: 0; background: transparent; color: var(--vc-text); font-size: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.vc-br-list button:disabled { color: var(--vc-text); cursor: default; }
+.vc-br-current { flex: none; margin-right: 10px; padding: 2px 8px; border-radius: 4px; background: var(--vc-active-bg); color: var(--vc-active); font-size: 11.5px; }

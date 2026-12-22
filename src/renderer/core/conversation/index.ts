@@ -4,5 +4,6 @@ export * from './drafts';
 export * from './mention';
 export * from './permission-guard';
 export * from './pieces';
+export * from './questions';
 export * from './slash';
 export * from './thread';

@@ -1,103 +1,76 @@
 // @vitest-environment happy-dom
-// Variant du champ (note 0.13.0, « Épurer encore ») : la pièce jointe et Envoyer
-// en icônes gardent leur nom (aria-label, title), leur rappel, l'état désactivé
-// et Entrée.
-import { act, createElement, createRef } from 'react';
-import { createRoot } from 'react-dom/client';
+// Composer : Joindre et Envoyer (nommés, Entrée envoie), ce qu'il dit quand l'agent n'est pas libre, le « @ » des
+// artefacts et le « / » des commandes, les pièces du brouillon.
+import { act, createElement, createRef, type ComponentProps } from 'react';
 import { expect, it } from 'vitest';
 import { Composer } from 'app/panel/components';
+import { mount, press, T, type } from 'app/panel/tests/fixtures';
+import type { VibeArtifact } from 'technicals/bridge';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-async function shown(busy: boolean) {
+async function shown(over: Partial<ComponentProps<typeof Composer>> = {}) {
   const calls: string[] = [];
-  const page = document.body.appendChild(document.createElement('div'));
-  await act(async () => {
-    createRoot(page).render(createElement(Composer, {
-      draft: { text: 'salut', pieces: [] }, setText() {}, removePiece() {}, live: true, name: 'Agent', busy, sending: false,
-      status: '', setStatus() {}, dir: '/d', commands: new Map(), probe: async () => ({ commands: [] }),
-      onSend: () => calls.push('send'), onAttach: () => calls.push('attach'), onFiles() {},
-      input: createRef<HTMLTextAreaElement>(),
-    }));
-  });
-  return { page, calls };
+  const input = createRef<HTMLTextAreaElement>();
+  const ui = await mount(createElement(Composer, {
+    t: T, draft: { text: 'salut', pieces: [] }, setText: (x) => calls.push(`text:${x}`), removePiece: (p) => calls.push(`remove:${p.kind}`),
+    live: true, name: 'Agent', agent: 'idle', sending: false, status: '', setStatus() {}, dir: '/d',
+    commands: new Map([['/d', [{ name: 'help', description: '' }]]]), probe: async () => ({ commands: [] }),
+    onSend: () => calls.push('send'), onAttach: () => calls.push('attach'), onFiles: (f) => calls.push(`files:${f.length}`),
+    artifacts: [], artifactsDir: '', input, ...over,
+  }));
+  return { ...ui, calls, input: input.current! };
 }
 
-it('les deux icônes : nommées, leurs rappels, Entrée envoie, désactivé pendant le travail', async () => {
-  const { page, calls } = await shown(false);
-  const attach = page.querySelector<HTMLButtonElement>('#attach')!;
-  const send = page.querySelector<HTMLButtonElement>('#send')!;
+it('les deux icônes : nommées, leurs rappels ; Entrée envoie', async () => {
+  const { page, calls, input } = await shown();
+  const [attach, send] = ['#attach', '#send'].map((s) => page.querySelector<HTMLButtonElement>(s)!);
   expect([attach.getAttribute('aria-label'), send.getAttribute('aria-label')]).toEqual(['Joindre…', 'Envoyer']);
-  expect(attach.title && send.title).toBeTruthy();
-  expect(page.querySelector('.vc-prompt')!.firstElementChild).toBe(attach);
-  expect(page.querySelector('.vc-prompt .vc-prompt-tools')!.lastElementChild).toBe(send); // la paire de prompt-tools, au bout
   attach.click();
   send.click();
-  page.querySelector('#message')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await press(input, 'Enter');
+  await press(input, 'Enter', { shiftKey: true });
   expect(calls).toEqual(['attach', 'send', 'send']);
-  expect(send.disabled).toBe(false);
-  expect((await shown(true)).page.querySelector<HTMLButtonElement>('#send')!.disabled).toBe(true);
 });
 
-// Variant du « @ » (note 0.13.0, sujet 8) : la liste s'ouvre sur un mot qui commence
-// par « @ », Entrée choisit, mais pas au milieu d'un mot, ni sans correspondance,
-// et les commandes « / » restent à elles.
-async function typed(text: string, artifacts?: { id: string; name: string }[], artifactsDir = '/art') {
-  const texts: string[] = [];
-  const calls: string[] = [];
-  const page = document.body.appendChild(document.createElement('div'));
-  const input = createRef<HTMLTextAreaElement>();
-  await act(async () => {
-    createRoot(page).render(createElement(Composer, {
-      draft: { text: text.slice(0, -1), pieces: [] }, setText: (t: string) => texts.push(t), removePiece() {}, live: true, name: 'Agent', busy: false, sending: false,
-      status: '', setStatus() {}, dir: '/d', commands: new Map([['/d', [{ name: 'help', description: '' }]]]), probe: async () => ({ commands: [] }),
-      onSend: () => calls.push('send'), onAttach() {}, onFiles() {},
-      input, artifacts, artifactsDir,
-    } as never));
-  });
-  const el = input.current!;
-  // Dernière lettre tapée : React ne voit un changement que si la valeur diffère de celle qu'il connaît.
-  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, text);
-  el.setSelectionRange(text.length, text.length);
-  await act(async () => { el.dispatchEvent(new Event('input', { bubbles: true })); });
-  const before = { mention: page.querySelector('.mention .slash-item')?.textContent, mentionOpen: !!page.querySelector('.mention'), slashOpen: !page.querySelector('#slash')!.hasAttribute('hidden') };
-  const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-  await act(async () => { el.dispatchEvent(enter); });
-  return { before, texts, calls, enter };
+it('l\'agent n\'est pas libre : Envoyer éteint, le champ dit pourquoi', async () => {
+  for (const [agent, why] of [['working', 'travaille'], ['asking', 'attend votre réponse']] as const) {
+    const { page, input } = await shown({ agent });
+    expect(page.querySelector<HTMLButtonElement>('#send')!.disabled).toBe(true);
+    expect(input.placeholder).toContain(why);
+  }
+});
+
+const ARTS = [{ id: '1', name: 'plan.pdf' }, { id: '2', name: 'maquette.png' }] as VibeArtifact[];
+async function typed(text: string, artifacts = ARTS, artifactsDir = '/art') {
+  const r = await shown({ draft: { text: '', pieces: [] }, artifacts, artifactsDir });
+  await type(r.input, text);
+  const open = { mention: r.page.querySelector('.mention .slash-item')?.textContent ?? null, slash: !r.page.querySelector('#slash')!.hasAttribute('hidden') };
+  r.input.value = text;   // le brouillon du test ne suit pas la frappe
+  r.input.setSelectionRange(text.length, text.length);
+  await press(r.input, 'Enter');
+  return { ...r, open };
 }
-const ARTS = [{ id: '1', name: 'plan.pdf' }, { id: '2', name: 'maquette.png' }];
 
 it('« @ » : la liste s\'ouvre, Entrée choisit et n\'envoie pas', async () => {
-  const r = await typed('voir @pl', ARTS);
-  expect(r.before.mention).toBe('plan.pdf');
-  expect(r.texts.at(-1)).toBe('voir /art/plan.pdf ');
-  expect(r.calls).toEqual([]);
+  const r = await typed('voir @pl');
+  expect(r.open.mention).toBe('plan.pdf');
+  expect(r.calls.at(-1)).toBe('text:voir /art/plan.pdf ');
+  expect(r.calls).not.toContain('send');
 });
 
-it('« @ » : rien ne correspond, au milieu d\'un mot, sans dossier ou sans props : Entrée envoie', async () => {
-  for (const r of [await typed('@types/node', ARTS), await typed('a@pl', ARTS), await typed('@pl', ARTS, ''), await typed('@pl')]) {
-    expect(r.before.mentionOpen).toBe(false);
-    expect(r.calls).toEqual(['send']);
+it('« @ » : rien ne correspond, au milieu d\'un mot, sans dossier : Entrée envoie', async () => {
+  for (const r of [await typed('@types/node'), await typed('a@pl'), await typed('@pl', ARTS, '')]) {
+    expect(r.open.mention).toBeNull();
+    expect(r.calls.at(-1)).toBe('send');
   }
 });
 
 it('« / » : les commandes gardent la main, pas de liste d\'artefacts', async () => {
-  const r = await typed('/he', ARTS);
-  expect(r.before).toMatchObject({ slashOpen: true, mentionOpen: false });
+  expect((await typed('/he')).open).toEqual({ slash: true, mention: null });
 });
 
-// Les pièces du brouillon : dans le cadre du champ, leur × et le dépôt de fichiers remontent à panel-app.
 it('les pièces du brouillon : libellé, × qui retire, fichier déposé → onFiles', async () => {
-  const calls: string[] = [];
-  const page = document.body.appendChild(document.createElement('div'));
-  await act(async () => {
-    createRoot(page).render(createElement(Composer, {
-      draft: { text: '', pieces: [{ kind: 'file', name: 'a.ts', path: '/p/a.ts' }] }, setText() {}, removePiece: (p: { kind: string }) => calls.push(`remove:${p.kind}`),
-      live: true, name: 'Agent', busy: false, sending: false, status: '', setStatus() {}, dir: '/d', commands: new Map(), probe: async () => ({ commands: [] }),
-      onSend() {}, onAttach() {}, onFiles: (f: File[]) => calls.push(`files:${f.length}`), input: createRef<HTMLTextAreaElement>(),
-    } as never));
-  });
-  expect(page.querySelector('.vc-prompt .piece span')!.textContent).toContain('a.ts');
+  const { page, calls, find } = await shown({ draft: { text: '', pieces: [{ kind: 'file', name: 'a.ts', path: '/p/a.ts' }] } });
+  expect(find('.vc-prompt .piece').textContent).toContain('a.ts');
   await act(async () => page.querySelector<HTMLElement>('.piece .remove')!.click());
   const drop = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { dataTransfer: { files: [new File(['x'], 'b.png')] } });
   await act(async () => { page.querySelector('.vc-prompt')!.dispatchEvent(drop); });

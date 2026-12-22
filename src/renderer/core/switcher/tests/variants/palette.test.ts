@@ -1,83 +1,71 @@
 import { describe, expect, it } from 'vitest';
-import { nextScope, paletteItems, pick } from 'core/switcher';
+import { initials, nextScope, paletteItems, type Scope } from 'core/switcher';
+import { t } from 'core/vibecoder';
+import { DEFAULT_LAYOUT } from 'shared/layout';
 import type { AgentView, VibeView } from 'technicals/bridge';
 
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView => ({
-  id, name: id, color: '#fff', repo: 'gear', title: 'main', branch: null, step: null, activity: 'idle', detail: null, parent: null, ...o,
+  id, name: id, color: '#fff', repo: 'gear', title: 'main', branch: null, activity: 'idle', detail: null, parent: null, ...o,
 });
 const agents = [
   agent('a', { name: 'Gear', branch: 'main' }),
   agent('b', { name: 'Gear wt', title: 'worktree', branch: 'feat/x', parent: 'a' }),
-  agent('c', { name: 'PR 7', title: 'pr', pr: 7, branch: 'pr-7', parent: 'a' }),
   agent('d', { name: 'Autre', repo: 'other', branch: 'feat/x' }),
 ];
 const view = {
-  agentId: 'a', repo: { branch: 'main', base: 'main', changed: 0 }, branches: ['main', 'feat/x', 'fix/y'],
-  prs: { mine: [{ number: 7, title: 'Ajout', author: 'moi', url: '' }], review: [{ number: 9, title: 'Autre', author: 'lui', url: '' }], all: [{ number: 7, title: 'Ajout', author: 'moi', url: '' }] },
+  agentId: 'a', child: false, repo: { branch: 'main', base: 'main', changed: 0 }, layout: { ...DEFAULT_LAYOUT, hidden: ['panel:tests'] },
+  panels: [{ name: 'tests', title: 'Les tests', url: '' }],
 } as unknown as VibeView;
-const ids = (scope: Parameters<typeof paletteItems>[2], q = '', v: VibeView | null = view) => paletteItems(agents, v, scope, q).map((g) => g.id);
+const items = (scope: Scope, q = '', v: VibeView | null = view) => paletteItems(agents, v, scope, q, t('fr'));
+const keys = (...a: Parameters<typeof items>) => items(...a).map((g) => [g.id, g.items.map((i) => i.key)]);
 
 describe('nextScope', () => {
-  it('tourne : all → agents → branches → prs → all', () => {
-    expect(['all', 'agents', 'branches', 'prs'].map((s) => nextScope(s as never))).toEqual(['agents', 'branches', 'prs', 'all']);
+  it('tourne : all → agents → blocks → actions → all', () => {
+    expect((['all', 'agents', 'blocks', 'actions'] as const).map(nextScope)).toEqual(['agents', 'blocks', 'actions', 'all']);
+  });
+});
+
+describe('initials', () => {
+  it('les deux premiers mots, sinon les deux premières lettres', () => {
+    expect(['gear wt', 'alpha', 'x', ''].map(initials)).toEqual(['GW', 'AL', 'X', '?']);
   });
 });
 
 describe('paletteItems', () => {
-  it('all : les agents par dépôt, les branches, les PR (sans doublon), les actions', () => {
-    const g = paletteItems(agents, view, 'all', '');
-    expect(g.map((x) => x.id)).toEqual(['agents:gear', 'agents:other', 'branches', 'prs', 'actions']);
-    expect(g[0].items).toHaveLength(3);
-    expect(g[3].items.map((i) => i.key)).toEqual(['7', '9']);
-    expect(g[4].items.map((i) => i.key)).toEqual(['new-agent', 'create-branch', 'branches', 'stash']);
+  it('all : les agents par dépôt, les blocs, les actions', () => {
+    expect(keys('all')).toEqual([
+      ['agents:gear', ['a', 'b']], ['agents:other', ['d']],
+      ['blocks', ['conversation', 'note', 'artifacts', 'branches', 'tasks', 'processes', 'panel:tests']],
+      ['actions', ['new-agent', 'fetch', 'pull', 'push', 'rebase', ...['note', 'forme', 'invariants', 'coder', 'revue', 'livrer'].map((s) => `skill:${s}`)]],
+    ]);
   });
-  it('une portée : son groupe seul, sans actions', () => {
-    expect(ids('agents')).toEqual(['agents:gear', 'agents:other']);
-    expect(ids('branches')).toEqual(['branches']);
-    expect(ids('prs')).toEqual(['prs']);
-  });
-  it('une branche et une PR portent l\'agent du dépôt qui les tient', () => {
-    const g = paletteItems(agents, view, 'all', '');
-    const br = g[2].items.map((i) => i.kind === 'branch' ? [i.branch, i.agent?.id ?? null, i.current] : null);
-    expect(br).toEqual([['main', 'a', true], ['feat/x', 'b', false], ['fix/y', null, false]]);   // d, d'un autre dépôt, ne tient pas feat/x
-    expect(g[3].items[0]).toMatchObject({ number: 7, agent: { id: 'c' } });
-    expect(g[3].items[1]).toMatchObject({ number: 9, agent: null });
-  });
-  it('sans relevé, sans branches ou sans PR (false, null) : pas de groupe', () => {
-    expect(ids('all', '', null)).toEqual(['agents:gear', 'agents:other', 'actions']);
-    expect(ids('all', '', { ...view, branches: undefined, prs: false } as VibeView)).toEqual(['agents:gear', 'agents:other', 'actions']);
-  });
-  it('les actions : la requête se compare à leur libellé', () => {
-    const fr = { 'new-agent': 'Nouvel agent…', 'create-branch': 'Créer une branche…', branches: 'Gérer les branches', stash: 'Mettre de côté' } as const;
-    const g = paletteItems([], null, 'all', 'nouvel', (k) => fr[k]);
-    expect(g.map((x) => x.items.map((i) => i.key))).toEqual([['new-agent']]);
-  });
-  it('chaque mot, sans casse', () => {
-    expect(paletteItems(agents, view, 'all', 'FEAT gear').flatMap((g) => g.items.map((i) => i.key))).toEqual(['b', 'feat/x']);
-    expect(ids('all', '#9')).toEqual(['prs']);
-    expect(ids('all', 'zzz')).toEqual([]);
-  });
-});
 
-describe('pick', () => {
-  const items = paletteItems(agents, view, 'all', '').flatMap((g) => g.items);
-  const of = (key: string) => items.find((i) => i.key === key)!;
-  it('un agent, une branche ou une PR tenue : aller à l\'agent, Maj+Entrée aussi', () => {
-    for (const k of ['a', 'feat/x', '7']) expect(pick(of(k), false)).toEqual(pick(of(k), true));
-    expect(pick(of('feat/x'), false)).toEqual({ show: 'b' });
-    expect(pick(of('7'), false)).toEqual({ show: 'c' });
+  it('une portée : son groupe seul', () => {
+    expect((['agents', 'blocks', 'actions'] as const).map((s) => items(s).map((g) => g.id))).toEqual([['agents:gear', 'agents:other'], ['blocks'], ['actions']]);
   });
-  it('une branche libre : basculer ici, Maj+Entrée la vue des branches', () => {
-    expect(pick(of('fix/y'), false)).toEqual({ run: 'switch-branch', args: { branch: 'fix/y', direct: true } });
-    expect(pick(of('fix/y'), true)).toEqual({ open: 'branches' });
+
+  it('un bloc dit s\'il est à l\'écran ; Entrée le montre', () => {
+    const [blocks] = items('blocks');
+    expect(blocks.items.at(-1)).toMatchObject({ label: 'Les tests', end: '', move: { block: 'panel:tests' } });
+    expect(blocks.items[1]).toMatchObject({ end: t('fr').paletteShown, move: { block: 'note' } });
   });
-  it('une PR sans agent : la vue des branches', () => {
-    expect(pick(of('9'), false)).toEqual({ open: 'branches' });
+
+  it('chaque ligne d\'action : ce que fait Entrée', () => {
+    const [{ items: rows }] = items('actions');
+    const of = (key: string) => rows.find((r) => r.key === key)!.move;
+    expect([of('new-agent'), of('pull'), of('skill:coder')]).toEqual([{ add: true }, { run: 'pull' }, { skill: 'coder' }]);
   });
-  it('les actions', () => {
-    expect(pick(of('new-agent'), false)).toEqual({ add: true });
-    expect(pick(of('create-branch'), false)).toEqual({ open: 'branches' });
-    expect(pick(of('branches'), false)).toEqual({ open: 'branches' });
-    expect(pick(of('stash'), false)).toEqual({ run: 'stash', args: { direct: true } });
+
+  it('sans relevé : ni bloc, ni opération, ni commande ; sans dépôt : aucune opération ; un worktree se retire', () => {
+    expect(keys('actions', '', null)).toEqual([['actions', ['new-agent']]]);
+    expect(keys('blocks', '', null)).toEqual([]);
+    expect(keys('actions', '', { ...view, repo: null })[0][1]).not.toContain('pull');
+    expect(keys('actions', '', { ...view, child: true })[0][1]).toContain('remove-worktree');
+  });
+
+  it('chaque mot, sans casse', () => {
+    expect(keys('all', 'FEAT gear')).toEqual([['agents:gear', ['b']]]);
+    expect(keys('all', '/vibecoder:rev')).toEqual([['actions', ['skill:revue']]]);
+    expect(keys('all', 'zzz')).toEqual([]);
   });
 });

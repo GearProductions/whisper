@@ -1,16 +1,12 @@
-/** agent-menus — les menus des agents, posés sur la fenêtre (state.panel) : le menu d'un agent (écrire,
- *  ouvrir sur GitHub, dans l'éditeur, un terminal dans son dossier
- *  (terminalCommand, sinon le premier trouvé ; grisé s'il n'y en a pas), couleur
- *  (pas pour un enfant dont le parent est là : celle de son parent), modèle, effort, mode,
- *  interrompre, nouvelle session, retirer : ces deux-là
- *  ferment aussi ses courses ; pour un agent sans parent à la racine d'un
- *  dépôt, le sous-menu Worktrees : ses worktrees sans agent, chacun avec
- *  *Ouvrir un agent ici* ; pas de sous-menu si git n'a pas répondu), « Nouvel
- *  agent… » (dans un dossier favori ou un autre dossier, avec la question
- *  de confiance, I-23, puis le rattachement à sa famille), et le trombone du
- *  panneau (images ou fichiers).
- *  Ne connaît pas : les pages, git (app/controllers : freeWorktrees, openHere,
- *  syncFamilies). Utilisé par : app/ipc. */
+/** agent-menus — les menus des agents, posés sur la fenêtre (state.panel) : le
+ *  menu d'un agent (écrire, ouvrir sur GitHub, dans l'éditeur, un terminal dans
+ *  son dossier, couleur — celle de son parent pour un enfant —, modèle, effort,
+ *  mode, interrompre, nouvelle session, retirer ; à la racine d'un dépôt, ses
+ *  worktrees sans agent, si git a répondu), « Nouvel agent… » (un dossier favori
+ *  ou un autre, avec la question de confiance, I-23, puis le rattachement à sa
+ *  famille), et le trombone du panneau (images ou fichiers).
+ *  Ne connaît pas : les pages, git (app/controllers/worktrees).
+ *  Utilisé par : app/ipc. */
 import path from 'node:path';
 import { app, dialog, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 import { EFFORTS, MODELS, MODES, type AgentConfig } from 'core/agents';
@@ -21,7 +17,7 @@ import { findEditor, findTerminal } from 'technicals/editor';
 import { loadConfig, saveConfig, updateAgent } from 'app/settings';
 import { state } from 'app/state';
 import {
-  agents, CLAUDE_MISSING, closeRuns, ensureFolderColors, freeWorktrees, interruptAgent, isBusy, newAgent, openHere, pushAgents, readFile, real,
+  agents, CLAUDE_MISSING, ensureFolderColors, freeWorktrees, interruptAgent, isBusy, newAgent, openChild, pushAgents, readFile, real,
   removeAgent, setAgentSetting, syncFamilies, trustFolder, worktreeParent,
 } from 'app/controllers';
 import { conversationFocusInput, openConversation } from 'app/windows';
@@ -78,13 +74,12 @@ export async function openAgentMenu(id: unknown) {
     { label: 'Mode', submenu: radio('mode', MODES) },
     ...(worktrees ? [{ label: 'Worktrees', submenu: worktrees.length
       ? worktrees.map((w) => ({ label: `${w.branch ?? path.basename(w.dir)} — ${short(w.dir)}`,
-        submenu: [{ label: 'Ouvrir un agent ici', click: () => openHere(agent, w.dir) }] }))
+        submenu: [{ label: 'Ouvrir un agent ici', click: async () => { const child = await openChild(agent, w.dir); if (child) openConversation(child.id); } }] }))
       : [{ label: 'Aucun worktree sans agent', enabled: false }] }] : []),
     { type: 'separator' },
     { label: 'Interrompre', enabled: busy, click: () => interruptAgent(agent.id) },
     { label: 'Nouvelle session (effacer le contexte)', click: () => {
       agents.forget(agent.id);
-      closeRuns(agent); // ses actions en cours partent avec la session
       updateAgent(agent.id, { sessionId: null });
       pushAgents(); // le panneau des conversations, s'il est ouvert, se vide
     } },

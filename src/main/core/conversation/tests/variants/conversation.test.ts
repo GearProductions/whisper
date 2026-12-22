@@ -9,7 +9,7 @@ describe('actions de l’agent', () => {
   it('une ligne courte', () => {
     expect(toolSummary('/home/u/p', 'Write', { file_path: '/home/u/p/src/note.txt' })).toBe('Écrire le fichier : src/note.txt');
     expect(toolSummary('/p', 'Bash', { command: 'npm test\n&& echo fini' })).toBe('Exécuter la commande : npm test');
-    expect(toolSummary('/p', 'TodoWrite', { todos: [] })).toBe('TodoWrite');
+    expect(toolSummary('/p', 'TodoWrite', { todos: [] })).toBe('Tenir sa liste');
   });
   it('titre d’une demande, avec celles qui attendent', () => {
     const p = { key: 3, tool: 'Bash', input: { command: 'ls' }, always: [], waiting: 2 };

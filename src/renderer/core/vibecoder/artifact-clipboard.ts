@@ -4,31 +4,31 @@
  *  une clé de dossier ('' : la racine) ; l'id envoyé est son d<i>, absent pour la racine.
  *  Couper dans soi-même (le dossier ou un de ses sous-dossiers) : null. Jamais un chemin dans les args.
  *  Ne connaît pas : le pont, le DOM. Utilisé par : app/panel/vibecoder (artifacts-view). */
-import type { VibeArgs } from 'technicals/bridge';
+import type { VibeOpArgs, VibeOpId } from 'technicals/bridge';
 import { idsOf, type TreeNode } from './artifact-tree';
 
 export type Clip = { mode: 'copy' | 'cut'; keys: string[] } | null;
 export type MenuEntry = 'rename' | 'trash' | 'copy' | 'cut' | 'paste' | 'duplicate' | 'newFile' | 'newFolder';
-export type ClipAction = { action: 'copy-artifacts' | 'move-artifacts' | 'duplicate-artifacts'; args: VibeArgs };
+export type ClipOp = { op: VibeOpId; args: VibeOpArgs };
 
-export const pasteArgs = (clip: Clip, nodes: TreeNode[], folder: string): ClipAction | null => {
+export const pasteArgs = (clip: Clip, nodes: TreeNode[], folder: string): ClipOp | null => {
   if (!clip) return null;
   const artifacts = idsOf(nodes, clip.keys);
   const target = folder ? nodes.find((n) => n.key === folder && n.folder) : undefined;
   if (!artifacts.length || (folder && !target?.id)) return null;   // rien de présent ; dossier inconnu ou sans d<i>
   if (clip.mode === 'cut' && clip.keys.some((k) => folder === k || folder.startsWith(`${k}/`))) return null;
   return {
-    action: clip.mode === 'cut' ? 'move-artifacts' : 'copy-artifacts',
-    args: { direct: true, artifacts, ...(target ? { folder: target.id } : {}) },
+    op: clip.mode === 'cut' ? 'move-artifacts' : 'copy-artifacts',
+    args: { artifacts, ...(target ? { folder: target.id } : {}) },
   };
 };
 
 export const moveArgs = (nodes: TreeNode[], keys: Iterable<string>, folder: string) =>
   pasteArgs({ mode: 'cut', keys: [...keys] }, nodes, folder);
 
-export const duplicateArgs = (nodes: TreeNode[], keys: Iterable<string>): ClipAction | null => {
+export const duplicateArgs = (nodes: TreeNode[], keys: Iterable<string>): ClipOp | null => {
   const artifacts = idsOf(nodes, keys);
-  return artifacts.length ? { action: 'duplicate-artifacts', args: { direct: true, artifacts } } : null;
+  return artifacts.length ? { op: 'duplicate-artifacts', args: { artifacts } } : null;
 };
 
 // Les entrées du menu : renommer et dupliquer pour un seul, coller s'il y a quelque chose, nouveau sur un dossier ou le vide.

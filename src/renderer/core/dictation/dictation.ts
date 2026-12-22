@@ -23,7 +23,7 @@ export type Phase = 'idle' | 'starting' | 'recording' | 'transcribing' | 'error'
 export const MIN_PEAK = 0.008;
 const MIN_SECONDS = 0.4;
 
-// Trop court ou trop faible : rien à transcrire (SPEC F-4, I-10).
+// Trop court ou trop faible : rien à transcrire.
 export const isSilent = (length: number, peak: number) => length < RATE * MIN_SECONDS || peak < MIN_PEAK;
 
 export type DictationDeps = {

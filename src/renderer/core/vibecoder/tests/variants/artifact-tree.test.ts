@@ -45,7 +45,7 @@ describe('nameProblem', () => {
   it('séparateur : / \\ NUL', () => {
     expect(['a/b', 'a\\b', 'a\0b'].map((n) => nameProblem(n, [], false))).toEqual(['separator', 'separator', 'separator']);
   });
-  it('un dossier caché (F-95) ; un fichier .env passe', () => {
+  it('un dossier caché ; un fichier .env passe', () => {
     expect(nameProblem('.git', [], true)).toBe('hidden');
     expect(nameProblem('.env', [], false)).toBeNull();
   });
@@ -64,18 +64,17 @@ describe('nameProblem', () => {
 
 describe('artifactResult', () => {
   const res = (ok: boolean, line: string, time: number) => ({ ok, line, detail: '', time });
-  const action = (id: string, last: ReturnType<typeof res> | null, running = false) => ({ id, direct: { running, last } });
 
-  it('la plus récente des actions du panneau, dépôt compris ; les autres actions ne comptent pas', () => {
-    const r = artifactResult([
-      action('rename-artifact', res(false, 'Refused: "b.md" already exists.', 20)),
-      action('add-artifact', res(true, 'Added 1.', 10)),
-      action('commit', res(true, 'Committed.', 30)),
-    ]);
-    expect(r).toEqual({ running: false, last: res(false, 'Refused: "b.md" already exists.', 20) });
+  it('la plus récente des opérations du bloc, dépôt compris ; les autres ne comptent pas', () => {
+    const last = res(false, 'Refused: "b.md" already exists.', 20);
+    expect(artifactResult({
+      'rename-artifact': { running: false, last }, 'copy-artifacts': { running: false, last: res(true, 'Added 1.', 10) },
+      push: { running: true, last: res(true, 'Pushed.', 30) },
+    })).toEqual({ running: false, last });
   });
 
   it('une qui tourne ; rien encore : pas de ligne', () => {
-    expect(artifactResult([action('move-artifacts', null, true), { id: 'trash-artifacts' }])).toEqual({ running: true, last: null });
+    expect(artifactResult({ 'move-artifacts': { running: true, last: null } })).toEqual({ running: true, last: null });
+    expect(artifactResult({})).toEqual({ running: false, last: null });
   });
 });

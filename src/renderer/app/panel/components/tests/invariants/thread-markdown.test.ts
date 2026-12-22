@@ -17,6 +17,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ThreadContent, type ThreadActions } from 'app/panel/components';
+import { t } from 'core/vibecoder';
 import type { Thread } from 'technicals/bridge';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -46,7 +47,7 @@ async function shown(data: Thread) {
   document.body.append(page);
   const root = createRoot(page);
   roots.push(root);
-  await act(async () => { root.render(createElement(ThreadContent, { data, act: actions })); });
+  await act(async () => { root.render(createElement(ThreadContent, { data, t: t('fr'), act: actions })); });
   return { page, opened };
 }
 

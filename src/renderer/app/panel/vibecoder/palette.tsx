@@ -1,18 +1,14 @@
-/** palette — la palette Ctrl+K : un champ de recherche, les portées (Tab), les lignes par groupe
- *  (agents d'un dépôt, branches, PR, actions), flèches, Entrée, Maj+Entrée, Échap. Elle tient sa
- *  recherche, sa portée (`scope` n'est que la portée d'ouverture) et la ligne en surbrillance ; ce
- *  qu'elle liste et ce que fait Entrée viennent de core/switcher (paletteItems, pick).
- *  Échap ou un clic à côté : onClose. Entrée ou un clic sur une ligne : onPick(le déplacement),
- *  l'appelant ferme la palette. L'allure de la vue C : chaque agent sa pastille (initiales, couleur ;
- *  un worktree ou une PR plus petit, sous son dossier principal : ├ └) avec « étape · état » (travaille, t'attend —
- *  dans la couleur du repère, --vc-wait —, au repos ; au repos, ses tâches de fond ; note 0.16.0-un-agent-t-attend) ; chaque
- *  branche son icône, et la pastille de l'agent qui la tient s'il n'est pas l'affiché, avec ce que
- *  fait Entrée au bout (branche actuelle, aller à l'agent, basculer ici) ; une PR tenue, la pastille
- *  de son agent ; l'aide des touches au pied.
+/** palette — la palette Ctrl+K : un champ de recherche, les portées (Tab), les
+ *  lignes par groupe (agents d'un dépôt, blocs de l'écran, actions), flèches,
+ *  Entrée, Échap. Elle tient sa recherche, sa portée (`scope` : celle
+ *  d'ouverture) et la ligne en surbrillance ; ce qu'elle liste et ce que fait
+ *  Entrée viennent de core/switcher (paletteItems). Entrée ou un clic :
+ *  onPick(ce que la ligne fait), l'appelant ferme la palette ; Échap ou un clic
+ *  à côté : onClose.
  *  Ne connaît pas : le pont (que des rappels). Utilisé par : panel-app. */
 import { useState } from 'react';
-import { nextScope, paletteItems, pick, SCOPES, tasksShown, treeMark, type PaletteItem, type PaletteMove, type Scope } from 'core/switcher';
-import type { PaletteAction, Strings } from 'core/vibecoder';
+import { nextScope, paletteItems, SCOPES, tasksShown, treeMark, type PaletteItem, type PaletteMove, type Scope } from 'core/switcher';
+import type { Strings } from 'core/vibecoder';
 import type { AgentView, VibeView } from 'technicals/bridge';
 import { Avatar } from './avatar';
 import { Icon } from './icons';
@@ -24,7 +20,7 @@ export function Palette({ agents, view, scope: first, t, onPick, onClose }: Prop
   const [scope, setScope] = useState(first);
   const [query, setQuery] = useState('');
   const [at, setAt] = useState(0);
-  const groups = paletteItems(agents, view, scope, query, (k) => t.paletteActions[k].label);
+  const groups = paletteItems(agents, view, scope, query, t);
   const rows = groups.flatMap((g) => g.items);
   const current = Math.min(at, rows.length - 1);
 
@@ -34,7 +30,7 @@ export function Palette({ agents, view, scope: first, t, onPick, onClose }: Prop
     else if (e.key === 'Tab') { e.preventDefault(); setScope(nextScope(scope)); setAt(0); }
     else if (e.key === 'ArrowDown') go(current + 1);
     else if (e.key === 'ArrowUp') go(current - 1);
-    else if (e.key === 'Enter' && rows[current]) { e.preventDefault(); onPick(pick(rows[current], e.shiftKey)); }
+    else if (e.key === 'Enter' && rows[current]) { e.preventDefault(); onPick(rows[current].move); }
   };
 
   const here = view?.agentId ?? null;
@@ -59,14 +55,14 @@ export function Palette({ agents, view, scope: first, t, onPick, onClose }: Prop
             const tree = g.items.flatMap((x) => (x.kind === 'agent' ? [x.agent] : []));
             return (
               <div key={g.id} role="group">
-                <div className="vc-pal-group">{g.id.startsWith('agents:') ? g.id.slice(7) : t.paletteGroups[g.id as 'branches' | 'prs' | 'actions']}</div>
+                <div className="vc-pal-group">{g.label}</div>
                 {g.items.map((item) => {
                   const i = rows.indexOf(item);
                   return (
                     <div key={item.key} role="option" className="vc-pal-row" data-kind={item.kind} aria-selected={i === current}
                       ref={i === current ? (el) => el?.scrollIntoView?.({ block: 'nearest' }) : undefined}
-                      onMouseMove={() => setAt(i)} onClick={() => onPick(pick(item, false))}>
-                      <Row item={item} t={t} here={here} selected={i === current}
+                      onMouseMove={() => setAt(i)} onClick={() => onPick(item.move)}>
+                      <Row item={item} t={t} here={here}
                         mark={item.kind === 'agent' ? treeMark(tree, tree.indexOf(item.agent)) : ''} />
                     </div>
                   );
@@ -85,50 +81,28 @@ export function Palette({ agents, view, scope: first, t, onPick, onClose }: Prop
   );
 }
 
-const ICONS: Record<PaletteAction, string> = { 'new-agent': '+', 'create-branch': '+', branches: '⎇', stash: '⤓' };
+const ICONS = { block: '▢', op: '⎇', skill: '/', add: '+' };
 
-type RowProps = { item: PaletteItem; t: Strings; here: string | null; selected: boolean; mark: string };
+type RowProps = { item: PaletteItem; t: Strings; here: string | null; mark: string };
 
-function Row({ item, t, here, selected, mark }: RowProps) {
-  switch (item.kind) {
-    case 'agent': {
-      const a = item.agent;
-      return (<>
-        <span className="vc-pal-tree" data-child={a.parent ? true : undefined} aria-hidden="true">{mark}</span>
-        <Avatar agent={a} size={a.parent ? 's' : 'm'} />
-        <span className="vc-pal-main">
-          <span className="vc-pal-name"><strong>{a.parent ? t.agentTitle(a.title, a.pr) : a.repo}</strong>
-            {a.branch ? <span className="vc-pal-branch">{a.branch}</span> : null}</span>
-          <span className="vc-pal-sub" data-activity={a.activity}>{t.agentStatus(a.step && t.steps[a.step], tasksShown(a) ? t.tasksWatch(tasksShown(a)) : t.activity[a.activity])}</span>
-        </span>
-        <span className="vc-pal-end">{a.id === here ? t.paletteHere : ''}</span>
-      </>);
-    }
-    case 'branch': {
-      const other = item.agent && item.agent.id !== here ? item.agent : null;
-      return (<>
-        <span className="vc-pal-icon" aria-hidden="true"><Icon name="branch" /></span>
-        <span className="vc-pal-name vc-mono">{item.branch}</span>
-        {other ? <Avatar agent={other} size="xs" title={t.heldBy(other.name)} /> : null}
-        <span className="vc-pal-end" data-here={item.current || undefined}>
-          {item.current ? t.branchHere : other ? t.branchHeld : selected ? t.branchFree : ''}
-        </span>
-      </>);
-    }
-    case 'pr': {
-      const other = item.agent && item.agent.id !== here ? item.agent : null;
-      return (<>
-        <span className="vc-pal-num vc-mono">#{item.number}</span>
-        <span className="vc-pal-name">{item.title}</span>
-        {other ? <Avatar agent={other} size="xs" title={t.heldBy(other.name)} /> : null}
-        <span className="vc-pal-end">{other ? t.prHeld : item.author}</span>
-      </>);
-    }
-    case 'action':
-      return (<>
-        <span className="vc-pal-icon vc-pal-act" aria-hidden="true">{ICONS[item.key]}</span>
-        <span className="vc-pal-name">{t.paletteActions[item.key].label}</span>
-        <span className="vc-pal-end vc-mono">{t.paletteActions[item.key].keys}</span>
-      </>);
+function Row({ item, t, here, mark }: RowProps) {
+  if (item.kind === 'row') {
+    return (<>
+      <span className="vc-pal-icon" aria-hidden="true">{ICONS[item.icon]}</span>
+      <span className="vc-pal-name">{item.label}</span>
+      <span className="vc-pal-end">{item.end}</span>
+    </>);
   }
+  const a = item.agent;
+  const tasks = tasksShown(a);
+  return (<>
+    <span className="vc-pal-tree" data-child={a.parent ? true : undefined} aria-hidden="true">{mark}</span>
+    <Avatar agent={a} />
+    <span className="vc-pal-main">
+      <span className="vc-pal-name"><strong>{a.parent ? t.agentTitle[a.title] : a.repo}</strong>
+        {a.branch ? <span className="vc-pal-branch">{a.branch}</span> : null}</span>
+      <span className="vc-pal-sub" data-activity={a.activity}>{tasks ? t.tasksWatch(tasks) : t.activity[a.activity]}</span>
+    </span>
+    <span className="vc-pal-end">{a.id === here ? t.paletteHere : ''}</span>
+  </>);
 }

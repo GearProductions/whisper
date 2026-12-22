@@ -1,27 +1,27 @@
-/** panel-window — la fenêtre de l'appli : une fenêtre classique sans cadre
- *  du système (l'en-tête de VibeCoder sert de barre de titre, les boutons de la
- *  fenêtre dessinés par Electron à sa droite), barre des tâches, redimensionnable, ni au premier plan ni sur tous
- *  les bureaux. Créée au lancement (createWindow) ; la fermer quitte l'appli.
- *  Sa taille est retenue (`vibeSize`). Une ouverture que l'utilisateur n'a pas
- *  demandée ne lui prend pas le clavier (I-18).
- *  Une conversation à la fois : celle de l'agent affiché (openConversation, où
- *  mène showAgent ; c'est aussi l'agent sélectionné).
- *  L'apparence (note 0.16.0-interface-lecture) : applyAppearance() pose sur la fenêtre ouverte le thème du réglage
- *  (nativeTheme.themeSource 'dark' ou 'light', jamais 'system' : la page suit prefers-color-scheme), la paire de
- *  couleurs de ce thème (WINDOW_COLORS : le fond au chargement et la barre de titre, les seules couleurs hors de
- *  theme.css, qui renvoient à ses variables) et son zoom (setZoomFactor, vibeZoom) ; appelée à la création et après
- *  un réglage. Les raccourcis Ctrl + / Ctrl − / Ctrl 0 : les touches reçues par la fenêtre (before-input-event, lues
- *  par core/appearance zoomMove) changent le palier (nextZoom), le retiennent (vibeZoom), l'appliquent et renvoient la vue (les réglages ouverts), une seule
- *  fois : la touche prise (preventDefault) n'arrive pas au menu par défaut d'Electron, dont le zoom n'agit donc pas en
- *  plus (le menu n'est pas touché). Le zoom est reposé à chaque chargement de la page (did-finish-load). Au lancement,
- *  applyAppearance est appelée par app/lifecycle, avant le chargement. Rien de propre à un bureau (I-28).
+/** panel-window — la fenêtre de l'appli : sans cadre du système (l'en-tête de
+ *  VibeCoder sert de barre de titre, les boutons dessinés par Electron à sa
+ *  droite), redimensionnable, ni au premier plan ni sur tous les bureaux. Créée
+ *  au lancement (createWindow) ; la fermer quitte l'appli. Sa taille est retenue
+ *  (`vibeSize`). Une ouverture que l'utilisateur n'a pas demandée ne lui prend
+ *  pas le clavier.
+ *  Une conversation à la fois : celle de l'agent affiché (openConversation), qui
+ *  est aussi l'agent sélectionné.
+ *  Elle ne navigue jamais ailleurs, ses cadres non plus : un panneau ou une page
+ *  d'artefact reste sur son schéma, et WebRTC n'a pas de réseau (guardFrames) —
+ *  la politique de sécurité de leurs pages fait le reste.
+ *  L'apparence : applyAppearance() pose le thème du réglage (nativeTheme, jamais
+ *  'system'), ses couleurs (WINDOW_COLORS, les seules hors de theme.css) et son
+ *  zoom ; à la création, à chaque chargement et après un réglage. Ctrl + / Ctrl −
+ *  / Ctrl 0 changent le palier retenu ; la touche prise (preventDefault) n'arrive
+ *  pas au menu par défaut d'Electron, qui zoomerait en plus.
  *  Ne connaît pas : le contenu (controllers), les paliers et les touches (core/appearance).
- *  Utilisé par : app (lifecycle), app/controllers (settings : applyAppearance). */
-import { BrowserWindow, app, nativeTheme } from 'electron';
+ *  Utilisé par : app (lifecycle, controllers, menus). */
+import { app, BrowserWindow, nativeTheme, type WebContents } from 'electron';
 import type { NoticeKind, VibeTheme } from 'shared/bridge';
 import { nextZoom, zoomMove } from 'core/appearance';
 import { agentList, vibeTheme, vibeZoom } from 'core/config';
-import { pushAgents, refreshVibe, runsTab, selectAgent } from 'app/controllers';
+import { ARTIFACT_SCHEME, PANEL_SCHEME } from 'core/vibecoder';
+import { pushAgents, refreshVibe, selectAgent } from 'app/controllers';
 import { loadConfig, page, preload, saveConfig } from 'app/settings';
 import { state } from 'app/state';
 
@@ -65,6 +65,14 @@ export function openConversation(agentId: string, { sessionId = null, focus = tr
   pushAgents(); // lu d'office, panneau à jour
 }
 
+// Les liens passent par conv:openLink : la fenêtre ne va nulle part, un cadre ne quitte pas les schémas de l'appli.
+function guardFrames(contents: WebContents) {
+  const ours = [`${ARTIFACT_SCHEME}:`, `${PANEL_SCHEME}:`];
+  contents.on('will-frame-navigate', (e) => { if (e.isMainFrame || !ours.some((s) => e.url.startsWith(s))) e.preventDefault(); });
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
+}
+
 // Au lancement (focus : l'appli vient d'être lancée pour qu'on s'en serve).
 export function createWindow(focus = true) {
   state.convReady = false;
@@ -81,9 +89,7 @@ export function createWindow(focus = true) {
     webPreferences: { preload: preload('panel'), contextIsolation: true, sandbox: true, plugins: true },   // plugins : le visionneur PDF d'un artefact
   });
   state.panel = conv;
-  // Les liens passent par conv:openLink : la fenêtre ne navigue jamais ailleurs.
-  conv.webContents.on('will-navigate', (e) => e.preventDefault());
-  conv.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  guardFrames(conv.webContents);
   // Le zoom est retenu par origine et par page : reposé à chaque chargement.
   conv.webContents.on('did-finish-load', applyAppearance);
   // Ctrl + / Ctrl − / Ctrl 0 : prises ici (preventDefault retient aussi l'accélérateur du menu par défaut d'Electron,
@@ -101,8 +107,7 @@ export function createWindow(focus = true) {
     if (!state.panel) return;
     if (focus) { conv.show(); conv.focus(); } else conv.showInactive();
   });
-  // Fermée : l'onglet Actions aussi (la page ne le dit pas en partant), et l'appli quitte.
-  conv.on('closed', () => { state.panel = null; state.convView = null; state.convThread = []; state.convReady = false; runsTab(null); app.quit(); });
+  conv.on('closed', () => { state.panel = null; state.convView = null; state.convThread = []; state.convReady = false; app.quit(); });
   conv.on('focus', pushAgents); // la conversation affichée est lue
   // Redimensionnée à la main : la taille est retenue.
   conv.on('resize', () => {

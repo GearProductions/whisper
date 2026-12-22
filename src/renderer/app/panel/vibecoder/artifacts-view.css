@@ -1,21 +1,25 @@
-/* Le panneau Artefacts (artifacts-view) : l'arborescence à gauche (dans .vc-art-side), l'artefact
-   choisi au centre (dans .vc-center), qui prend toute la hauteur. Sous .vc, couleurs de vibecoder.css ;
-   coins --vc-radius, marges un cran en dessous (0.13.0). */
+/* Le bloc Artefacts (artifacts-view) : l'arborescence à gauche (.vc-art-side), l'artefact choisi à côté ; dans un
+   bloc étroit, l'arborescence passe au-dessus. */
+.vc-arts { flex: 1 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 248px minmax(0, 1fr); }
+.vc-art-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 12px; border-right: 1px solid var(--vc-sep); }
+.vc-art-side > * { flex: none; }
+@container (max-width: 620px) {
+  .vc-arts { grid-template: minmax(0, 38%) minmax(0, 1fr) / minmax(0, 1fr); }
+  .vc-art-side { border-right: 0; border-bottom: 1px solid var(--vc-sep); }
+}
+.vc-art-top { display: flex; align-items: center; justify-content: space-between; min-height: 26px; padding: 6px 8px 4px 14px; color: var(--vc-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.vc-art-result { margin: 8px 8px 0; }
+.vc-art-none { margin: 0; padding: 3px 14px; color: var(--vc-faint); font-size: 12px; line-height: 1.5; }
+.vc-art-multi { margin: 8px 8px 0; }
 
-.vc-art-result { margin: 8px 6px 0; }
-.vc-art-none { margin: 0; padding: 3px 12px; color: var(--vc-faint); font-size: 12px; line-height: 1.5; }
-.vc-art-side .vc-side-title .vc-mini { margin-right: 6px; }
-
-.vc-art { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 15px 27px 18px; }
-.vc-art-head { flex: none; align-items: center; margin-bottom: 10px; }
-.vc-art-head h2 { min-width: 0; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
-.vc-art-size { margin-right: auto; color: var(--vc-faint); font-size: 12px; }
+.vc-art-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.vc-art { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 10px 16px 16px; }
+.vc-art-head { flex: none; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.vc-art-head h2 { min-width: 0; margin: 0; overflow: hidden; color: var(--vc-title); font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.vc-art-size { flex: none; margin-right: auto; color: var(--vc-faint); font-size: 12px; }
 .vc-art-cut { flex: none; margin-bottom: 6px; color: var(--vc-warn); font-size: 12.5px; }
 .vc-art-md { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.vc-art-frame { flex: 1 1 auto; min-height: 0; width: 100%; border: 1px solid var(--vc-line); border-radius: var(--vc-radius); background: var(--vc-art-bg); }
+.vc-art-frame { flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--vc-line); border-radius: var(--vc-radius); background: var(--vc-art-bg); }
 /* Le texte prend la hauteur : c'est .cm-scroller qui défile, comme partout ailleurs. */
 .vc-art .vc-src { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0; }
 .vc-art .vc-src .cm-editor { flex: 1 1 auto; min-height: 0; max-height: none; }
-
-/* Sous l'arborescence : copier dans le projet une sélection de plusieurs éléments (le centre est vide). */
-.vc-art-multi { margin: 8px 6px 0; }

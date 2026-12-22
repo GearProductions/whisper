@@ -2,7 +2,7 @@
 // docs/tickets/refactor/0.15.0-assainir-invariants.md, point 8 « Une protection
 // ajoutée : la frontière de la page », et « Ce que ça ne doit pas faire » :
 // « Affaiblir une garde de sécurité »). La page n'a pas accès à Node
-// (contextIsolation, sandbox), ne peut ni naviguer ailleurs (will-navigate) ni
+// (contextIsolation, sandbox), ne peut ni naviguer ailleurs (will-frame-navigate, ses cadres non plus) ni
 // ouvrir de fenêtre (setWindowOpenHandler) : c'est ce qui empêche un texte piégé
 // (une réponse d'agent, une note, une PR) d'atteindre le disque (SPEC I-20 :
 // la page ne parle au principal que par son pont ; I-21 : le panneau ne
@@ -24,10 +24,13 @@ const fake = vi.hoisted(() => {
   const page = new Map<string, (...a: unknown[]) => unknown>();
   // Le gestionnaire des nouvelles fenêtres (setWindowOpenHandler).
   const open: { handler?: (d: { url: string }) => unknown } = {};
+  // La politique WebRTC posée sur la page.
+  const rtc: string[] = [];
   class Win {
     webContents = {
       on: (ev: string, fn: (...a: unknown[]) => unknown) => { page.set(ev, fn); return this.webContents; },
       setWindowOpenHandler: (fn: (d: { url: string }) => unknown) => { open.handler = fn; },
+      setWebRTCIPHandlingPolicy: (p: string) => { rtc.push(p); },
       send() {},
     };
     constructor(o: Record<string, unknown>) { opts.push(o); }
@@ -36,7 +39,7 @@ const fake = vi.hoisted(() => {
     loadFile() {}
     setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {}
   }
-  return { Win, opts, page, open };
+  return { Win, opts, page, open, rtc };
 });
 
 vi.mock('electron', () => ({
@@ -44,7 +47,7 @@ vi.mock('electron', () => ({
   app: { quit() {} },
   shell: { openExternal: async () => {}, openPath: async () => '' },
 }));
-vi.mock('app/controllers', () => ({ pushAgents() {}, runsTab() {}, selectAgent() {} }));
+vi.mock('app/controllers', () => ({ pushAgents() {}, refreshVibe() {}, selectAgent() {} }));
 vi.mock('app/settings', () => ({ loadConfig: () => ({}), page: (p: string) => p, preload: (p: string) => p, saveConfig() {} }));
 
 const { createWindow } = await import('app/windows');
@@ -56,6 +59,7 @@ const ELSEWHERE = 'https://evil.example/steal';
 
 beforeEach(() => {
   fake.opts.length = 0;
+  fake.rtc.length = 0;
   fake.page.clear();
   fake.open.handler = undefined;
 });
@@ -81,14 +85,31 @@ describe('createWindow : la frontière de la page (I-20, I-21)', () => {
     expect(prefs().nodeIntegration).not.toBe(true);
   });
 
-  it('une navigation de la page (will-navigate) est empêchée', () => {
+  // Une navigation d'un cadre vers `url` ; rend le preventDefault.
+  function navigate(url: string, isMainFrame: boolean) {
     createWindow();
     const preventDefault = vi.fn();
+    fake.page.get('will-frame-navigate')!({ url, isMainFrame, preventDefault });
+    return preventDefault;
+  }
 
-    fake.page.get('will-navigate')?.({ preventDefault }, ELSEWHERE);
-
+  it.each([ELSEWHERE, 'vibe-panel://a1/x/index.html', 'vibe-artifact://a1/a0'])('une navigation de la page (%s) est empêchée', (url) => {
     // la page ne quitte pas l'appli
-    expect(preventDefault).toHaveBeenCalled();
+    expect(navigate(url, true)).toHaveBeenCalled();
+  });
+
+  it.each([ELSEWHERE, 'file:///etc/passwd', 'data:text/html,x'])('un cadre ne quitte pas les schémas de l’appli (%s)', (url) => {
+    expect(navigate(url, false)).toHaveBeenCalled();
+  });
+
+  it.each(['vibe-panel://a1/x/index.html', 'vibe-artifact://a1/a0'])('un cadre reste sur son schéma (%s)', (url) => {
+    expect(navigate(url, false)).not.toHaveBeenCalled();
+  });
+
+  it('WebRTC n’a pas de réseau', () => {
+    createWindow();
+
+    expect(fake.rtc).toEqual(['disable_non_proxied_udp']);
   });
 
   it('une nouvelle fenêtre (setWindowOpenHandler) est refusée', () => {

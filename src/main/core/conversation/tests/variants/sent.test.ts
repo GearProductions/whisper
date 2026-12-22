@@ -8,7 +8,7 @@ const before = { role: 'user' as const, text: 'avant', images: [], time: since -
 const reply = { role: 'assistant' as const, text: 'réponse', tools: [], time: since - 30000 };
 const sent = { text: 'bonjour', images: [{ mediaType: 'image/png', data: 'AA' }] };
 
-describe('le message envoyé s\'affiche aussitôt (F-68)', () => {
+describe('le message envoyé s\'affiche aussitôt', () => {
   it('pas encore dans la transcription : ajouté tel qu\'envoyé, à l\'heure de l\'envoi', () => {
     const out = withSent(thread(before, reply), sent, since);
     expect(out.map((e) => e.text)).toEqual(['avant', 'réponse', 'bonjour']);

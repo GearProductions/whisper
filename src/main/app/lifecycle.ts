@@ -1,43 +1,34 @@
 /** lifecycle — démarrage et sortie de l'appli. Une seule instance ; au
- *  lancement, l'agent affiché la dernière fois l'est de nouveau (sinon le premier ;
- *  aucun : l'accueil) ; le micro, seule permission
- *  accordée, et à nos pages seulement (I-9). Quittée en pleine dictée ou
- *  pendant un tour d'agent : on rend d'abord le son et le micro Discord, on
- *  interrompt les agents et on attend la fin de leurs tours (I-11, I-19) ;
- *  les processus lancés par l'onglet Processus de VibeCoder sont arrêtés.
- *  Au lancement, les familles d'agents sont relues par git (syncFamilies) ;
- *  après ensureVibeFiles, les anciens artefacts sont déplacés (moveLegacyArtifacts)
- *  sans bloquer le démarrage, puis VibeCoder est relu (refreshVibe) ; chaque agent est relevé une fois, sans
- *  notification ni bip (watchAgents, note 0.16.0-un-agent-t-attend).
- *  Le schéma vibe-artifact (les artefacts de VibeCoder, F-95) : déclaré
- *  avant ready, servi à ready (resolveArtifact). Lancée depuis les sources :
- *  ce qui est reconstruit dans out/ est suivi (app/dev), le relevé de
- *  VibeCoder le montre.
- *  La fenêtre classique est créée au lancement (createWindow, puis applyAppearance : thème et zoom du réglage) ; ensureModel
- *  part après son chargement (le message en tête de la fenêtre).
- *  Le socket (la porte de l'écran, controllers/socket) s'ouvre à ready, avant
- *  la fenêtre et sans l'attendre, sur commandFromSocket ; fermé, live.json
- *  supprimé, à will-quit (I-43).
- *  Au démarrage, CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1 entre dans
- *  l'environnement de l'appli : chaque agent (conversation, course, sonde)
- *  l'hérite et Claude Code envoie ses messages d'état (core/agents, runtime).
+ *  lancement, l'agent affiché la dernière fois l'est de nouveau (sinon le
+ *  premier ; aucun : l'accueil) ; le micro, seule permission accordée, et à nos
+ *  pages seulement (I-9) ; les familles d'agents relues par git ; les schémas
+ *  des artefacts et des panneaux, déclarés avant ready, servis à ready ; le
+ *  relevé de VibeCoder et celui des métriques, sans bloquer le démarrage.
+ *  Lancée depuis les sources, ce qui est reconstruit dans out/ est suivi
+ *  (app/dev). ensureModel part après le chargement de la fenêtre (son message
+ *  s'affiche en tête).
+ *  Quittée en pleine dictée ou pendant un tour d'agent : on rend d'abord le son
+ *  et le micro Discord, on interrompt les agents et on attend la fin de leurs
+ *  tours (I-11) ; les processus du projet sont arrêtés.
+ *  CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1 entre dans l'environnement de
+ *  l'appli : chaque Claude Code en hérite et dit son état (core/agents, runtime).
  *  Ne connaît pas : le détail des fenêtres et des contrôleurs.
  *  Utilisé par : src/main/index.ts. */
 import { app, session } from 'electron';
-import { ARTIFACT_SCHEME } from 'core/vibecoder';
+import { ARTIFACT_SCHEME, PANEL_SCHEME } from 'core/vibecoder';
 import { agentList } from 'core/config';
 import { allowPermission, allowPermissionCheck } from 'core/guards';
-import { registerScheme, serveFiles } from 'technicals/file-scheme';
+import { registerSchemes, serveFiles } from 'technicals/file-scheme';
 import { binDir } from 'technicals/paths';
 import * as tts from 'technicals/pocket-tts';
 import * as windows from 'technicals/windows-helper';
 import {
-  agents, closeSocket, commandFromSocket, ensureFolderColors, ensureModel, moveLegacyArtifacts, muter, openSocket, processesRunning,
-  refreshVibe, resolveArtifact, startHealing, stopProcesses, syncFamilies, watchAgents,
+  agents, ensureFolderColors, ensureModel, muter, processesRunning, refreshVibe, resolveArtifact, resolvePanel, scanMetrics,
+  startHealing, startSurvey, stopProcesses, syncFamilies,
 } from 'app/controllers';
 import { startDev } from 'app/dev';
 import { registerIpc } from 'app/ipc';
-import { ensureVibeFiles, loadConfig } from 'app/settings';
+import { ensurePlugin, loadConfig } from 'app/settings';
 import { state } from 'app/state';
 import { applyAppearance, createWindow, openConversation } from 'app/windows';
 
@@ -55,13 +46,13 @@ export function start() {
   process.env.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS = '1'; // avant tout agent : tous en héritent
   if (!app.requestSingleInstanceLock()) app.quit();
   registerIpc();
-  registerScheme(ARTIFACT_SCHEME);
+  registerSchemes([ARTIFACT_SCHEME, PANEL_SCHEME]);
 
   app.whenReady().then(() => {
     setupPermissions(session.defaultSession);
     serveFiles(ARTIFACT_SCHEME, resolveArtifact);
-    // Le socket : mes boutons passent par lui ; un échec est journalisé, l'appli reste ouverte (openSocket ne rejette pas).
-    void openSocket(commandFromSocket);
+    serveFiles(PANEL_SCHEME, resolvePanel);
+    ensurePlugin();   // avant tout agent : ses skills
     createWindow();
     applyAppearance();   // le thème natif avant que la page ne se charge ; la fenêtre naît déjà aux couleurs du thème
     ensureFolderColors();
@@ -72,11 +63,8 @@ export function start() {
     if (first) openConversation(first.id);
     // Les familles d'agents (un dépôt, ses worktrees), relues par git.
     syncFamilies();
-    // VibeCoder : ses fichiers par défaut, sans écraser une retouche ; un échec ne bloque rien (I-29).
-    ensureVibeFiles();
-    // Les anciens artefacts rejoignent le dossier de leur projet (ne rejette jamais), puis la vue est relue, puis chaque agent
-    // est relevé une fois, sans notification ni bip (watchAgents) ; le démarrage n'attend pas.
-    void moveLegacyArtifacts().then(() => refreshVibe()).then(() => watchAgents());
+    startSurvey();
+    void scanMetrics();
     // Depuis les sources : recharger ou redémarrer, d'après ce qui est reconstruit (rien en version empaquetée).
     startDev(() => { void refreshVibe({ now: true }); });
     // Une application restée muette après une dictée passée : rétablie dès qu'elle rejoue.
@@ -100,5 +88,5 @@ export function start() {
     quitting = true;
     Promise.all([muter.restore('others'), muter.restore('discord'), agents.stop(), stopProcesses()]).finally(() => app.quit());
   });
-  app.on('will-quit', () => { closeSocket(); windows.stop(); tts.stop(); agents.stop(); stopProcesses(); });
+  app.on('will-quit', () => { windows.stop(); tts.stop(); agents.stop(); stopProcesses(); });
 }

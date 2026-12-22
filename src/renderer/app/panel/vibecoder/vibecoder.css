@@ -1,18 +1,11 @@
-/* VibeCoder — l'écran d'un agent, à l'allure de la vue C (maquettes/vue-c, c4) :
-   en-tête de 48 px ; fil d'Ariane et étape | conversation ; barre d'état de
-   28 px. Couleurs, ombres et polices : core/ui/theme.css, rien en dur. La
-   couleur de l'agent (--accent posé sur #app par panel-app, gardée en
-   --vc-agent) ne teinte que son point et sa pastille ; partout ailleurs
-   l'accent est le bleu neutre (--vc-accent) et l'état « choisi » le fond
-   --vc-active-bg : un agent rouge ne fait pas croire à des erreurs. Le
-   panneau Artefacts (.vc-arts) prend le centre. Tout est sous .vc : les
-   animations sont préfixées vc-. Boutons : .vc-mini (texte, bord fin),
-   .vc-top-btn (ceux de l'en-tête), .vc-icon et .vc-tool (icônes sans cadre),
-   .vc-seg (segmenté ; choisi : --vc-active-bg / --vc-active). Cartes :
-   bord --vc-sep, fond --vc-card, coins de 8.
-   Barre d'état : .vc-srun, le point vert d'une action qui tourne.
-   Ne connaît pas : les vues (leurs .css affinent), le pont.
-   Utilisé par : vibe-coder (importé), toutes les vues de vibecoder. */
+/* L'écran d'un agent : un en-tête de 48 px, ce qui ne va pas s'il y en a, les blocs dans leur disposition
+   (layout-view.css), une barre d'état de 28 px. Couleurs, ombres et polices : core/ui/theme.css, rien en dur.
+   La couleur de l'agent (--accent posé sur #app par panel-app, gardée en --vc-agent) ne teinte que son point
+   et sa pastille ; partout ailleurs l'accent est le bleu neutre (--vc-accent) et l'état « choisi » le fond
+   --vc-active-bg : un agent rouge ne fait pas croire à des erreurs.
+   Ici, ce que plusieurs vues partagent : .vc-mini (petit bouton texte), .vc-run (bouton d'une opération),
+   .vc-icon et .vc-tool (icônes sans cadre), .vc-card, .vc-md (Markdown rendu), .vc-src (code).
+   Utilisé par : vibe-coder (importé) ; chaque vue affine dans son .css. */
 
 .vc {
   --vc-agent: var(--accent, var(--vc-idle));
@@ -21,39 +14,23 @@
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  /* La conversation : sa largeur (vibe-coder, à la poignée), jamais plus de 60 % ; masquée : rien. */
-  grid-template-columns: minmax(0, 1fr) min(var(--vc-conv, 420px), 60%);
-  grid-template-rows: 48px minmax(0, 1fr) 28px;
-  grid-template-areas: "top top" "main conv" "status status";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 48px auto minmax(0, 1fr) 28px;
+  grid-template-areas: "top" "alerts" "body" "status";
   background: var(--vc-bg);
   color: var(--vc-text);
   font: 13px/1.6 var(--vc-sans);
 }
-.vc[data-conv="hidden"] { grid-template-columns: minmax(0, 1fr) 0; }
-.vc[data-conv="hidden"] > .vc-conv { display: none; }
 .vc :is(button, a):focus-visible { outline: 2px solid var(--vc-ring); outline-offset: 1px; }
-.vc :is(.vc-seg button, .vc-icon, .vc-tool, .vc-jstep, .vc-tab, .vc-skill, .vc-sitem, .vc-mini, .vc-top-btn, .vc-search) {
+.vc :is(.vc-icon, .vc-tool, .vc-tab, .vc-tab-menu, .vc-chip, .vc-sitem, .vc-mini, .vc-top-btn, .vc-search) {
   transition: background-color 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s;
 }
 .vc-mono { font-family: var(--vc-mono); }
 
-/* Bandeau de 40 px en haut de chaque colonne : une même ligne d'un bord à l'autre. */
+/* Un bandeau de 40 px (les onglets d'un groupe) : la même ligne d'un bord à l'autre de la fenêtre. */
 .vc-band { flex: none; height: 40px; box-sizing: border-box; box-shadow: inset 0 -1px 0 var(--vc-sep); }
-.vc-side-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 16px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--vc-heading);
-}
-.vc-side-title > span:last-child { min-width: 0; font-weight: 500; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
 
-/* ---- En-tête (vue C) : les agents, la branche · VibeCoder · Artefacts, Chercher, langue, outils ----
+/* ---- En-tête : les agents, la branche · VibeCoder · Chercher, outils ----
    Il sert de barre de titre (fenêtre sans cadre) : on le glisse pour déplacer la fenêtre, sauf ses
    contrôles ; à droite, la place des boutons de la fenêtre (env(titlebar-area-*), Window Controls Overlay). */
 .vc-top {
@@ -82,7 +59,7 @@
 }
 .vc-dot[data-busy] { animation: vc-pulse 1.4s ease-in-out infinite; }
 .vc-name { min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Les boutons texte de l'en-tête (Artefacts) : bord fin, sans fond ; ouvert : --vc-active-bg. */
+/* Le segment branche de l'en-tête : bord fin, sans fond ; son bloc à l'écran : --vc-active-bg. */
 .vc-top-btn {
   flex: none;
   height: 30px;
@@ -117,21 +94,6 @@
 .vc-search svg { width: 13px; height: 13px; }
 .vc-search kbd { padding: 1px 5px; border: 1px solid var(--vc-edge); border-radius: 4px; font: 10px var(--vc-mono); }
 .vc-tools { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-/* Un choix segmenté (onglets d'une liste, vues d'un cas) : choisi, le fond --vc-active-bg. */
-.vc-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--vc-radius); border: 1px solid var(--vc-line); background: transparent; }
-.vc-seg button {
-  padding: 0 8px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--vc-muted);
-  font: 500 11px/22px var(--vc-sans);
-  cursor: pointer;
-}
-.vc-seg button:hover { background: var(--vc-hover); color: var(--vc-text); }
-.vc-seg button[aria-pressed="true"], .vc-seg button[aria-selected="true"] { background: var(--vc-active-bg); color: var(--vc-active); }
-.vc-seg button:disabled { opacity: 0.4; cursor: default; }
-.vc-seg button:disabled:hover { background: transparent; color: var(--vc-muted); }
 .vc-icon {
   flex: none;
   display: inline-flex;
@@ -156,9 +118,8 @@
 .vc-side-toggle svg { width: 16px; height: 16px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 1.3; }
 .vc-side-toggle[aria-pressed="true"] { color: var(--vc-soft); }
 .vc-spin { animation: vc-spin 0.6s ease-out; }
-/* Le segment branche (vc-branch, avec .vc-top-btn : 30 px, bord fin, sans fond ; ouvert : --vc-active-bg) :
-   ici seulement sa mise en page — l'icône, la branche en JetBrains Mono, le chevron. Sans relevé des agents,
-   à la place des robots : le point et le nom de l'agent (vc-picker-static). */
+/* L'icône, la branche en JetBrains Mono, le chevron. Sans relevé des agents, à la place des robots : le point et le
+   nom de l'agent (vc-picker-static). */
 .vc-top .vc-branch {
   flex: 0 1 auto;
   display: flex;
@@ -190,87 +151,25 @@
 .vc-top .vc-branch svg:last-child { color: var(--vc-soft); }
 .vc-picker-static > .vc-name { font-size: 14px; }
 
-/* L'onglet Conversation : 🕘 au bout de la rangée d'onglets, l'historique à la place du fil. */
-.vc-side-tabs .vc-history { margin-left: auto; align-self: center; margin-right: 6px; }
-.vc-history-view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; overflow-y: auto; }
-.vc-history-view > .vc-mini { align-self: flex-start; }
-
-/* ---- Le panneau Artefacts : au centre, sa liste à gauche (.vc-art-side) et l'artefact ---- */
-.vc-arts { animation: vc-fade 0.2s ease-out; grid-area: main; min-width: 0; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-/* Sa grille n'a pas de zone « main » : .vc-center y prend la seconde colonne, sur toute la hauteur. */
-.vc-arts > .vc-center { grid-area: auto; }
-.vc-art-side {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  padding-bottom: 16px;
-  background: var(--vc-side);
-  border-right: 1px solid var(--vc-line);
-}
-.vc-art-side > * { flex: none; }
-.vc-art-side > .vc-band { position: sticky; top: 0; z-index: 2; margin-bottom: 8px; background: var(--vc-side); }
-
-/* Les fichiers d'un module (module-code). */
-.vc-jfiles { list-style: none; margin: 0; padding: 0; color: var(--vc-muted); font-size: 11px; line-height: 1.6; }
-.vc-jfiles button {
-  display: block;
-  width: 100%;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.vc-jfiles button:hover { background: var(--vc-hover); color: var(--vc-text); }
-
-/* ---- Centre : la bannière de Vibe, l'étape ---- */
-.vc-center { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--vc-editor); }
-/* Un onglet : ceux de la colonne de droite (vue C : soulignés de bleu quand choisis). */
-.vc-tab {
-  position: relative;
+/* ---- Ce qui ne va pas : le relevé, la disposition (au-dessus des blocs), un panneau (au-dessus de sa page) ---- */
+.vc-alerts { grid-area: alerts; display: flex; flex-direction: column; }
+.vc-error {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 14px;
-  border: 0;
-  background: transparent;
-  color: var(--vc-soft);
-  font: 13px/1 var(--vc-sans);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.vc-tab-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vc-warn-dot); }
-.vc-tab:hover { color: var(--vc-text); }
-.vc-tab[aria-selected="true"] { color: var(--vc-text); }
-.vc-tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--vc-accent); }
-.vc-error {
-  flex: none;
-  margin: 14px 16px 0;
-  padding: 10px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--vc-warn-edge);
+  gap: 10px;
+  padding: 5px 16px;
+  border-bottom: 1px solid var(--vc-warn-edge);
   background: var(--vc-warn-deep);
   color: var(--vc-soft);
-  font-size: 13px;
+  font-size: 12.5px;
 }
+.vc-error > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc-error b { color: var(--vc-warn); font-weight: 600; }
-.vc-step { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 20px; animation: vc-fade 0.2s ease-out; }
-.vc-step-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 10px; }
-.vc-step-head h2 { margin: 0; color: var(--vc-title); font-size: 15px; font-weight: 700; }
-/* Une étiquette d'état (faite, en cours, à lire) : la petite pastille de la vue C, coins de 4. */
-.vc-badge { padding: 2px 6px; border-radius: 4px; background: var(--vc-hover); color: var(--vc-soft); font-size: 11px; line-height: 1.3; }
-.vc-badge[data-status="done"] { background: var(--vc-ok-bg); color: var(--vc-ok-text); }
-.vc-badge[data-status="current"] { background: var(--vc-active-bg); color: var(--vc-active); }
-.vc-facts { color: var(--vc-muted); font-size: 12px; }
 
+/* ---- Les blocs ---- */
+.vc-panel { flex: 1 1 auto; min-height: 0; width: 100%; border: 0; background: transparent; }
+.vc-step { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 20px; animation: vc-fade 0.2s ease-out; }
 .vc-card { margin: 0 0 12px; border: 1px solid var(--vc-sep-soft); border-radius: 8px; background: var(--vc-card); overflow: hidden; }
 .vc-card-head {
   display: flex;
@@ -281,8 +180,7 @@
   font-size: 12px;
 }
 .vc-card-title { min-width: 0; color: var(--vc-heading); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vc-card-file { min-width: 0; color: var(--vc-faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vc-card-time { flex: none; margin-left: auto; padding-right: 4px; color: var(--vc-faint); }
+.vc-card-time { flex: none; padding-right: 4px; color: var(--vc-faint); }
 .vc-card-body { padding: 6px 14px 12px; }
 /* Le petit bouton texte : bord fin, sans fond, texte gris ; pressé : --vc-active-bg. */
 .vc-mini {
@@ -297,9 +195,10 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.vc-mini:disabled { opacity: 0.4; cursor: default; }
 .vc-mini:hover:not(:disabled) { border-color: var(--vc-edge); color: var(--vc-text); }
 .vc-mini[aria-pressed="true"] { border-color: transparent; background: var(--vc-active-bg); color: var(--vc-active); }
-/* Le bouton-icône (IconButton) : sans cadre, gris. Survol et pressé sous :where() : le .css d'une vue garde la main sur leurs couleurs (× rouge du brouillon). */
+/* Le bouton-icône (IconButton) : sans cadre, gris. */
 .vc-tool {
   flex: none;
   display: inline-flex;
@@ -316,18 +215,69 @@
   cursor: pointer;
 }
 .vc-tool svg { width: 14px; height: 14px; }
-.vc-tool:where(:hover, [aria-pressed="true"]) { background: var(--vc-hover); color: var(--vc-text); }
-.vc-tool:disabled { opacity: 0.4; background: transparent; color: var(--vc-muted); cursor: default; }
+.vc-tool:hover { background: var(--vc-hover); color: var(--vc-text); }
 .vc-empty { padding: 21px 18px; border: 1px dashed var(--vc-edge); border-radius: var(--vc-radius); color: var(--vc-muted); font-size: 13px; line-height: 1.6; text-align: center; }
 
-/* ---- Markdown (note, sorties) -------------------------------------------- */
+/* ---- Bouton d'une opération (bord fin, sans fond ; le principal : --vc-active-bg), son résultat dessous ---- */
+.vc-run {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--vc-line);
+  border-radius: var(--vc-radius);
+  background: transparent;
+  color: var(--vc-text);
+  font: 500 12.5px/1 var(--vc-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s, transform 0.08s;
+}
+.vc-run:hover:not(:disabled) { border-color: var(--vc-edge); background: var(--vc-hover); }
+.vc-run:active:not(:disabled) { transform: translateY(1px); }
+.vc-run[data-tone="accent"] { border-color: transparent; background: var(--vc-active-bg); color: var(--vc-active); }
+.vc-run[data-tone="accent"]:hover:not(:disabled) { border-color: transparent; background: var(--vc-active-hover); }
+.vc-run[data-tone="ghost"] { border-color: transparent; }
+.vc-run[data-tone="ghost"]:hover:not(:disabled) { border-color: var(--vc-line); }
+.vc-run:disabled { border: 1px dashed var(--vc-line); background: transparent; color: var(--vc-faint); cursor: default; }
+.vc-run[data-tone="ghost"]:disabled { border-color: transparent; }
+.vc-run-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Le bouton suit la ligne ; son résultat prend une ligne entière sous elle, coupé d'une ellipse tant qu'il est replié. */
+.vc-direct { display: contents; }
+.vc-direct-res { order: 1; flex: 1 0 100%; min-width: 0; color: var(--vc-muted); font-size: 12px; line-height: 18px; }
+.vc-direct-res[open] summary { white-space: normal; }
+.vc-direct-mark svg { width: 12px; height: 12px; vertical-align: -2px; }
+.vc-direct-res[data-state="ok"] .vc-direct-mark { color: var(--vc-ok); }
+.vc-direct-res[data-state="ko"] .vc-direct-mark { color: var(--vc-ko-text); }
+.vc-direct-res summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.vc-direct-res pre { max-height: 220px; margin: 5px 0 0; padding: 6px 8px; overflow: auto; border-radius: var(--vc-radius); background: var(--vc-deep); font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---- Rien encore, et ce qui le produit ---- */
+.vc-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px dashed var(--vc-line);
+  border-radius: var(--vc-radius);
+  color: var(--vc-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.vc-invite > div { flex: 1 1 220px; min-width: 0; }
+.vc-invite b { display: block; margin-bottom: 1px; color: var(--vc-heading); font-size: 13px; font-weight: 600; }
+
+/* ---- Markdown (note, artefacts, messages) -------------------------------------------- */
 /* Le Markdown se lit comme une feuille : une colonne centrée, de la largeur d'une page A4 (210mm, soit 794 px
    à 96 ppp), avec très peu de marge intérieure, et une couleur par niveau de titre, prise dans le thème.
-   Les bulles de la conversation, les remarques du brouillon et la relecture d'un diff gardent leur largeur. */
+   Les messages de la conversation gardent leur largeur. */
 .vc-md { box-sizing: border-box; max-width: 210mm; margin-inline: auto; padding-inline: 8px; color: var(--vc-text); font-size: 13.5px; line-height: 1.7; overflow-wrap: break-word; text-wrap: pretty; }
 /* break-word : un mot (un nom de classe, un chemin) passe entier à la ligne, il n'est coupé que s'il est plus long
    que la ligne elle-même ; text-wrap: pretty évite un mot seul en fin de paragraphe. */
-.vc-md .vc-md, .body .vc-md, .vc-draft-list .vc-md { max-width: none; margin-inline: 0; padding-inline: 0; }
+.body .vc-md, .vc-questions .vc-md { max-width: none; margin-inline: 0; padding-inline: 0; }
 .vc-md > :first-child, .vc-md > :first-child > :first-child { margin-top: 0; }
 .vc-md > :last-child, .vc-md > :last-child > :first-child { margin-bottom: 0; }
 .vc-md :is(h1, h2, h3, h4, h5, h6) { margin: 26px 0 10px; color: var(--vc-heading); font-weight: 600; line-height: 1.3; }
@@ -422,56 +372,14 @@
 .vc-block:has(> .vc-quote):hover, .vc-md li:has(> .vc-quote):hover:not(:has(li:hover)) { border-radius: 4px; background: var(--vc-hover); }
 .vc-quote svg { width: 14px; height: 14px; }
 .vc-quote:hover { background: var(--vc-hover); color: var(--vc-text); }
-.vc-quote[aria-pressed="true"] { opacity: 1; background: var(--vc-hover); color: var(--vc-text); }
 
-/* ---- Zone de commentaire (Relire) ------------------------------------------ */
-.vc-cbox { margin: 8px 0 4px; }
-.vc-cbox textarea {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 64px;
-  padding: 8px 10px;
-  border: 1px solid var(--vc-edge);
-  border-radius: 7px;
-  outline: none;
-  background: var(--vc-code);
-  color: var(--vc-text);
-  font: 13px/1.5 var(--vc-sans);
-  resize: vertical;
-}
-.vc-cbox textarea:focus { border-color: var(--vc-active-edge); }
-.vc-cbox-foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-.vc-cbox-hint { margin-left: auto; color: var(--vc-faint); font-size: 11.5px; }
+/* ---- Au-dessus du champ : les commandes du parcours, discrètes ---- */
+.vc-skills { flex: none; display: flex; gap: 4px; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; }
+.vc-chip { flex: none; padding: 0 9px; border: 1px solid var(--vc-line); border-radius: 11px; background: transparent; color: var(--vc-muted); font: 11.5px/20px var(--vc-sans); cursor: pointer; }
+.vc-chip:hover { border-color: var(--vc-edge); background: var(--vc-hover); color: var(--vc-text); }
+@container (max-width: 400px) { .vc-skills { gap: 3px; padding-inline: 8px; } .vc-chip { padding: 0 5px; } }
 
-/* Une action et sa course en cours (⏹) côte à côte. */
-.vc-run-group { display: inline-flex; align-items: center; gap: 2px; flex: none; }
-
-/* ---- Conversation (colonne de droite, vue C : fond --vc-side) -------------- */
-.vc-conv { position: relative; grid-area: conv; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--vc-sep); background: var(--vc-side); }
-/* La poignée, sur le bord gauche : glisser change la largeur. */
-.vc-resize { position: absolute; z-index: 5; top: 0; bottom: 0; left: -4px; width: 8px; padding: 0 3px; box-sizing: border-box; background-clip: content-box; cursor: col-resize; touch-action: none; }
-/* Survolée : un trait plein de 2 px au milieu (le contenu), sans dégradé. */
-.vc-resize:hover, .vc-resize:active, .vc-resize:focus-visible { outline: none; background-color: var(--vc-accent); }
-.vc-conv > .vc-band { background: var(--vc-side); }
-/* Ses onglets, Conversation (et son titre) | Actions | Tâches | Processus, puis 🕘. */
-.vc-side-tabs { display: flex; align-items: stretch; min-width: 0; }
-.vc-side-tabs .vc-tab:first-child { flex: 0 1 auto; min-width: 0; }
-.vc-conv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vc-muted); font-size: 12px; }
-.vc-conv #body { flex-direction: column; }
-.vc-conv #thread { padding: 14px; }
-/* L'onglet Tâches : par-dessus la conversation (qui garde sa place et son défilement). */
-.vc-tasks-tab { position: absolute; z-index: 4; inset: 40px 0 0; display: flex; flex-direction: column; background: var(--vc-side); }
-.vc-conv #tasks { flex: 1 1 auto; min-width: 0; max-width: none; border-left: 0; padding: 12px 16px; }
-
-/* ---- Au-dessus du champ : deux petits liens --------------------------------- */
-.vc-skills { flex: none; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 14px 0; }
-.vc-barlink { padding: 0; border: 0; background: none; color: var(--vc-muted); font: 12px/1.6 var(--vc-sans); cursor: pointer; }
-.vc-barlink:hover:not(:disabled) { color: var(--vc-text); text-decoration: underline; text-underline-offset: 2px; }
-.vc-barlink:disabled { color: var(--vc-faint); cursor: default; }
-.vc-skills-cancel { margin-left: auto; }
-
-/* ---- Barre d'état (vue C : 28 px, fond --vc-deep, libellés gris et valeurs claires) ---- */
+/* ---- Barre d'état : 28 px, fond --vc-deep, libellés gris et valeurs claires ---- */
 .vc-status {
   grid-area: status;
   display: flex;
@@ -513,20 +421,20 @@
   field-sizing: content;
 }
 .vc-choice option { background: var(--vc-card); color: var(--vc-text); }
-/* La jauge reprend l'anneau de l'en-tête de la conversation (#context-button), en petit. */
-.vc-status #context-button { height: auto; gap: 6px; padding: 0 9px; border: 0; border-radius: 0; background: transparent; color: inherit; font: 12px/1 var(--vc-sans); }
-.vc-status #context-button:hover, .vc-status #context-button[aria-pressed="true"] { background: var(--vc-hover); color: var(--vc-text); }
-.vc-status #context-button svg { width: 14px; height: 14px; }
-.vc-srun { width: 7px; height: 7px; border-radius: 50%; background: var(--vc-ok); animation: vc-pulse 1.4s ease-in-out infinite; }
+/* La jauge du contexte : un anneau et son pourcentage ; sa couleur selon ce qu'il reste. */
+#context-button { --pct: 0; --ring: var(--vc-accent); gap: 6px; }
+#context-button[data-level="warn"] { --ring: var(--vc-warn); }
+#context-button[data-level="high"] { --ring: var(--vc-ko); }
+#context-button svg { width: 14px; height: 14px; transform: rotate(-90deg); }
+#context-button circle { fill: none; stroke-width: 5; }
+#context-button .ring-bg { stroke: var(--vc-edge); }
+#context-button .ring { stroke: var(--ring); stroke-dasharray: 94.25; stroke-dashoffset: calc(94.25 * (1 - var(--pct) / 100)); stroke-linecap: round; }
+#context-button[data-level="unknown"] .ring { stroke-dashoffset: 94.25; }
 .vc-sstop { color: var(--vc-text); }
 .vc-sstop:hover { color: var(--vc-ko-text); }
 .vc-spacer { flex: 1; }
 .vc-sinfo { flex: none; display: flex; align-items: center; padding: 0 9px; color: var(--vc-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-@keyframes vc-ring {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--vc-accent) 55%, transparent); }
-  50% { box-shadow: 0 0 0 4px transparent; }
-}
 @keyframes vc-pulse { 50% { opacity: 0.35; } }
 @keyframes vc-fade { from { opacity: 0; } }
 @keyframes vc-tick { from { transform: rotate(45deg) scale(0); } }
@@ -535,15 +443,13 @@
   .vc *, .vc *::before, .vc *::after { animation: none !important; transition: none !important; }
 }
 
-/* ---- Onglet Processus : les commandes du projet ---------------------------- */
+/* ---- Le bloc Processus : les commandes du projet ---- */
 .vc-procs { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 14px; }
 .vc-proc { margin-bottom: 12px; }
 .vc-proc .vc-card-head { gap: 8px; padding-right: 6px; }
 /* Le nom en entier (coupé s'il est vraiment long) ; la commande en petit dessous. */
 .vc-proc-name { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; padding: 4px 0; }
 .vc-proc-run { color: var(--vc-faint); font: 11px/1.4 var(--vc-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vc-proc .vc-card-time { margin-left: 0; }
-.vc-proc .vc-icon { font-size: 13px; }
 .vc-proc .vc-icon:disabled { color: var(--vc-faint); opacity: 0.45; cursor: default; background: none; }
 .vc-proc-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--vc-faint); }
 .vc-proc[data-status="running"] .vc-proc-dot { background: var(--vc-ok); }
@@ -561,13 +467,15 @@
   overflow-wrap: anywhere;
 }
 .vc-proc-log[data-open] { max-height: 420px; }
+.vc-barlink { padding: 0; border: 0; background: none; color: var(--vc-muted); font: 12px/1.6 var(--vc-sans); cursor: pointer; }
+.vc-barlink:hover { color: var(--vc-text); text-decoration: underline; text-underline-offset: 2px; }
 .vc-proc-foot { display: flex; gap: 14px; padding: 4px 12px 8px; }
-.vc-procs-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.vc-procs-foot { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.vc-procs-foot > .vc-mini { height: 30px; }
 .vc-procs .vc-empty { margin-bottom: 12px; }
 
-/* CodeView (invariants-view, module-code, note-view) : l'éditeur CodeMirror, monospace, numéroté.
-   Un simple cadre : la hauteur est bornée sur .cm-editor et c'est .cm-scroller
-   qui défile (la configuration canonique de CodeMirror). */
+/* CodeView : l'éditeur CodeMirror, monospace, numéroté. Un simple cadre : la hauteur est bornée sur .cm-editor
+   et c'est .cm-scroller qui défile (la configuration canonique de CodeMirror). */
 .vc-src {
   margin: 0 0 12px;
   border: 1px solid var(--vc-sep);
@@ -596,46 +504,8 @@
 .vc-cx-function { color: var(--vc-cx-function); }
 .vc-cx-type { color: var(--vc-cx-type); }
 .vc-cx-attr { color: var(--vc-cx-attr); }
-.vc-src[data-locked] { opacity: 0.6; }
-.vc-src[data-locked] .cm-content { cursor: not-allowed; }
-.vc-src-tools { display: flex; gap: 6px; align-items: center; margin: -6px 0 12px; }
-.vc-src-tools button:disabled { opacity: 0.4; cursor: default; }
-
-/* ModuleCode : le code d'un module touché, déplié : sur une rangée, ses fichiers
-   (dossier, puis ses fichiers, à la suite) et le sélecteur Fichier | Diff, au
-   bout ; dessous, le fichier (CodeView) ou son diff (DiffView). */
-.vc-mod-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 6px; }
-.vc-mod-head > .vc-mod-bar { margin: 0 0 0 auto; }
-.vc-mod-tree { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
-.vc-mod-tree > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
-.vc-mod-tree-dir { color: var(--vc-faint); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
-.vc-mod-tree .vc-jfiles { display: flex; flex-wrap: wrap; gap: 2px; }
-.vc-mod-tree .vc-jfiles button { display: inline-block; width: auto; }
-.vc-mod-tree button[aria-current] { background: var(--vc-active-bg); color: var(--vc-active); }
-.vc-mod-main .vc-src .cm-editor { max-height: 420px; }
-/* Le sélecteur et, sur un diff, En ligne · Côte à côte (module-code). */
-.vc-mod-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
-.vc-mod-shown {
-  display: block;
-  height: 26px;
-  padding: 0 8px;
-  border: 1px solid var(--vc-line);
-  border-radius: var(--vc-radius);
-  outline: none;
-  background: transparent;
-  color: var(--vc-text);
-  font: 12px/1 var(--vc-sans);
-  cursor: pointer;
-}
-.vc-mod-shown:hover { border-color: var(--vc-edge); }
-.vc-mod-shown:focus-visible { outline: 2px solid var(--vc-ring); outline-offset: 1px; }
-.vc-mod-shown option { background: var(--vc-card); color: var(--vc-text); }
-/* Le pied d'un éditeur (DraftFoot : module-code, note-view) ; en bas d'une carte, sans marge. */
-.vc-mod-code-foot { display: flex; justify-content: flex-end; gap: 6px; margin: -6px 0 12px; }
-.vc-mod-code-foot:last-child { margin-bottom: 0; }
-.vc-mod-code-foot .vc-mini:disabled { opacity: 0.4; cursor: default; }
-/* Sous le code d'un module, le pied (Abandonner, Enregistrer) est dans la rangée vc-src-tools : sans marge, à droite. */
-.vc-src-tools .vc-mod-code-foot { margin: 0 0 0 auto; }
+/* Le pied d'un éditeur (DraftFoot). */
+.vc-draft-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 
 /* Le robot d'un agent (Robot, icons) : traits et yeux à currentColor. */
 .vc-robot :is(path, rect) { stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }

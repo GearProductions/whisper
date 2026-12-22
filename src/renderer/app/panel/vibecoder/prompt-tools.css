@@ -1,6 +1,5 @@
-/* Le micro et Envoyer d'un champ (prompt-tools, vue C) : deux ronds de 32 px ; le micro rose (fond et
-   bord rosés ; plein pendant l'enregistrement), Envoyer bleu plein, texte --vc-ink. Le cadre du champ
-   (.vc-prompt) : la zone sans bord, la paire en bas à droite. */
+/* Le micro et Envoyer d'un champ (prompt-tools) : deux ronds de 32 px ; le micro rose, plein pendant
+   l'enregistrement, Envoyer bleu plein. Le cadre du champ (.vc-prompt) : la zone sans bord, la paire en bas à droite. */
 .vc-prompt-tools { flex: none; display: inline-flex; align-items: center; gap: 8px; }
 .vc-mic, .vc-send { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; cursor: pointer; transition: background-color 0.12s, border-color 0.12s; }
 .vc-mic svg, .vc-send svg { width: 15px; height: 15px; }

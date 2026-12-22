@@ -1,35 +1,21 @@
-/** artifacts — les artefacts du projet d'un agent (le dossier du projet, ses anciens : vibecoder-out/<agent>/artifacts/) :
- *  le nom du dossier et du schéma qui les sert, le genre et le type MIME d'un
- *  fichier d'après son extension, la liste du relevé (ids a<i> dans l'ordre
- *  des noms, url, truncated ; sans la liste À faire, TODO_FILE à la racine, que seule sa vue montre :
- *  note 0.16.0-a-faire ; ni le fichier des issues lancées, ISSUES_FILE à la racine : note
- *  0.16.0-a-faire-issues-github), les dossiers du relevé (artifactDirs : ids d<i>
- *  dans l'ordre des noms), et l'artefact d'un id du dernier relevé (la page
- *  ne donne qu'un id, jamais un chemin : I-37 ; artifactItem : a<i> ou d<i>,
- *  folderOf : le dossier d'un d<i>, '' pour la racine, within : un nom est-il
- *  dans un dossier), les chemins d'un dépôt
- *  (droppedPaths : lus du File par le pont, revérifiés ici ; droppedFiles : ces
- *  chemins, plus les contenus reçus en base64 par le socket, nom sûr et bornes
- *  ADD_FILE_MAX / ADD_TOTAL_MAX vérifiés avant de décoder), la clé d'un
- *  dossier (folderKey : le même dossier, même parti ou derrière un lien), les
- *  deux libellés du dépôt et du déplacement en échec (addedLine, failedLine : fr et en), et
- *  l'emplacement par projet : la racine (ARTIFACTS_ROOT), la clé d'un projet
- *  (projectKey : le dossier git commun lu sur le disque), son dossier
- *  (projectFolder : 16 hexa du sha1), le propriétaire d'un ancien dossier
- *  (legacyOwner : la config, puis artifacts-left.json lu par leftEntries).
+/** artifacts — les artefacts du projet d'un agent : le nom du dossier et du
+ *  schéma qui les sert, le genre et le type MIME d'un fichier d'après son
+ *  extension, la liste du relevé (ids a<i> dans l'ordre des noms, url,
+ *  truncated), les dossiers du relevé (ids d<i>), l'élément d'un id du dernier
+ *  relevé (la page ne donne qu'un id, jamais un chemin : I-37 ; artifactItem,
+ *  folderOf, within), les chemins d'un dépôt (droppedPaths : lus du File par le
+ *  pont, revérifiés ici), ce que dit un dépôt (addedLine), et l'emplacement par
+ *  projet : la racine (ARTIFACTS_ROOT), la clé d'un projet (projectKey : le
+ *  dossier git commun lu sur le disque), son dossier (projectFolder : 16 hexa
+ *  du sha1).
  *  Ne connaît pas : Electron, le disque (realpath, fichiers et texte passés), git.
- *  Utilisé par : app/controllers (artifacts, artifact-migration,
- *  vibecoder, module-code, artifact-ops). */
+ *  Utilisé par : app/controllers (artifacts, artifact-ops, follow, panels). */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { commonDirOf } from 'core/family';
-import { plainName } from 'helpers';
 import type { VibeArtifact, VibeArtifactDir, VibeLang, VibeView } from 'shared/bridge';
 import type { TreeReport } from 'technicals/file-tree';
-import { TODO_FILE } from './todo';
-import { ISSUES_FILE } from './todo-issues';
 
-export const ARTIFACTS = 'artifacts';
 export const ARTIFACTS_ROOT = 'vibecoder-artifacts';
 export const ARTIFACT_SCHEME = 'vibe-artifact';
 
@@ -61,8 +47,7 @@ export function artifactType(name: string): string {
 export function artifactList(
   agentId: string, files: { name: string; size: number; time: number }[], max: number,
 ): VibeArtifact[] {
-  return files
-    .filter((f) => f.name !== TODO_FILE && f.name !== ISSUES_FILE)
+  return [...files]
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     .map((f, i) => {
       const id = `a${i}`;
@@ -120,42 +105,8 @@ export function droppedPaths(list: unknown): { paths: string[]; noPath: number }
   return { paths, noPath };
 }
 
-// Les bornes d'un dépôt par contenu, en octets décodés : par fichier, par demande.
-export const ADD_FILE_MAX = 10 * 2 ** 20;
-export const ADD_TOTAL_MAX = 25 * 2 ** 20;
-
-const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/; // plat : un groupe répété ferait déborder la pile sur des Mio
-
-// Les chemins comme droppedPaths ({ path } ou le chemin seul), les contenus { name, content en base64 } décodés ;
-// un contenu refusé (nom pas sûr, base64 invalide, trop gros) est listé { path: son nom, error: la raison } (nom, base64, taille, demande).
-// La taille décodée est tirée de la longueur avant de décoder : un refus ne décode rien.
-export function droppedFiles(list: unknown): {
-  paths: string[]; contents: { name: string; bytes: Buffer }[]; noPath: number; refused: { path: string; error: string }[];
-} {
-  const contents: { name: string; bytes: Buffer }[] = [];
-  const refused: { path: string; error: string }[] = [];
-  const rest: unknown[] = [];
-  let total = 0;
-  for (const item of Array.isArray(list) ? list : []) {
-    const f = item && typeof item === 'object' ? (item as Record<string, unknown>) : null;
-    if (!f || !('content' in f)) { rest.push(f ? f.path : item); continue; }
-    const { content } = f;
-    const name = plainName(f.name, false);
-    const fail = (error: string) => refused.push({ path: String(f.name), error });
-    if (name === null) { fail('nom'); continue; }
-    if (typeof content !== 'string' || content.length % 4 !== 0) { fail('base64'); continue; }
-    const size = (content.length / 4) * 3 - (content.endsWith('==') ? 2 : content.endsWith('=') ? 1 : 0);
-    if (size > ADD_FILE_MAX) { fail('taille'); continue; }
-    if (!BASE64.test(content)) { fail('base64'); continue; }
-    if (total + size > ADD_TOTAL_MAX) { fail('demande'); continue; }
-    total += size;
-    contents.push({ name, bytes: Buffer.from(content, 'base64') });
-  }
-  return { ...droppedPaths(rest), contents, refused };
-}
-
 // Le dossier tel qu'on le compare une fois parti : le plus long début qui existe, résolu, plus la suite.
-export function folderKey(dir: string, realpath: (p: string) => string): string {
+function folderKey(dir: string, realpath: (p: string) => string): string {
   const rest: string[] = [];
   let head = path.resolve(dir);
   for (;;) {
@@ -193,13 +144,6 @@ export function addedLine(r: ArtifactsReport, lang: VibeLang): string {
   return out.join(' ');
 }
 
-// Des artefacts n'ont pas pu partir : ils restent sur le disque.
-export function failedLine(failed: number, lang: VibeLang): string {
-  return lang === 'fr'
-    ? `${failed} artefact${failed > 1 ? 's' : ''} resté${failed > 1 ? 's' : ''} sur le disque.`
-    : `${failed} artifact${failed > 1 ? 's' : ''} left on disk.`;
-}
-
 // La clé d'un projet : le dossier git commun résolu (la valeur de git rev-parse
 // --git-common-dir), lu sur le disque sans lancer git ; hors git, folderKey(dir).
 // Le dossier est résolu avant de remonter : un sous-dossier atteint par un lien
@@ -212,18 +156,3 @@ export function projectKey(dir: string, read: (file: string) => string | null, r
 
 // Le nom du dossier d'artefacts d'une clé : les 16 premiers hexa de son sha1.
 export const projectFolder = (key: string): string => createHash('sha1').update(key).digest('hex').slice(0, 16);
-
-// Le dossier de l'ancien artefact d'un agent : celui de la config, sinon celui
-// d'artifacts-left.json ; null si l'id n'est connu de nulle part.
-export function legacyOwner(id: string, agents: { id: string; dir: string }[], left: Record<string, string>): string | null {
-  return agents.find((a) => a.id === id)?.dir ?? (Object.hasOwn(left, id) ? left[id] : null);
-}
-
-// artifacts-left.json lu : { id → dossier } ; absent, illisible, pas un objet : rien ; une valeur
-// qui n'est pas une chaîne est écartée. Ne lève jamais.
-export function leftEntries(text: string | null): Record<string, string> {
-  let parsed: unknown = null;
-  try { parsed = text === null ? null : JSON.parse(text); } catch { /* illisible : rien */ }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-  return Object.fromEntries(Object.entries(parsed).filter((e): e is [string, string] => typeof e[1] === 'string'));
-}

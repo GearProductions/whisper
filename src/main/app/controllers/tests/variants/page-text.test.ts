@@ -1,16 +1,13 @@
 // Variants de la dictée et des pièces jointes, côté principal : ce qui a quitté
 // invariants/page-text.test.ts au critère de la 0.15.0 (une refonte peut les changer).
 //   - le texte rendu à la page est celui que whisper vient de rendre ;
-//   - pas de whisper sur du silence ni sur un enregistrement trop court (I-10) ;
-//   - les pièces jointes des réponses partent avec Envoyer les réponses.
+//   - pas de whisper sur du silence ni sur un enregistrement trop court.
 // Ne connaît pas : le reste du principal que par ses contrôleurs ; whisper-cli et le SDK sont faux.
 // Sur le vrai principal et le décor commun (app/tests/harness) ; faux : Electron (le décodeur
-// d'images ne lit rien, un GIF passe tel quel), le SDK de Claude Code (chaque message est relevé),
+// d'images ne lit rien), le SDK de Claude Code (chaque message est relevé),
 // whisper-cli (ce qu'on lui donne est relevé).
-import os from 'node:os';
-import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { closeAll, fakeElectron, openPanel, profile, repo, repoResources, settle as wait, write, writeConfig } from 'app/tests/harness';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeElectron, profile, repoResources, writeConfig } from 'app/tests/harness';
 
 // Ce que whisper rend, la taille de chaque audio qu'il a reçu, chaque message reçu par un agent.
 const fake = { whisperSays: '', whisperRuns: [] as number[], prompts: [] as unknown[] };
@@ -43,10 +40,9 @@ vi.mock('technicals/whisper-cli', async (original) => ({
   runWhisper: async (_dirs: string[], pcm: Buffer) => { fake.whisperRuns.push(pcm.length); return fake.whisperSays; },
 }));
 
-// Les actions livrées.
+// Le plugin livré.
 vi.mock('technicals/paths', () => repoResources());
 
-const settle = () => wait(200);
 const RATE = 16000;
 // Une seconde de parole : un signal franc, bien au-dessus du seuil du silence.
 const speech = () => new Int16Array(RATE).fill(0.2 * 0x7fff).buffer;
@@ -80,7 +76,7 @@ describe('la transcription est rendue à la page, telle que whisper l’a rendue
   });
 });
 
-describe('pas de whisper sur du silence (I-10)', () => {
+describe('pas de whisper sur du silence', () => {
   it.each([
     ['muet', mute],
     ['trop court', tooShort],
@@ -92,46 +88,5 @@ describe('pas de whisper sur du silence (I-10)', () => {
 
     // whisper n'a reçu aucun audio.
     expect(fake.whisperRuns).toEqual([]);
-  });
-});
-
-describe('les pièces jointes d’une action', () => {
-  // Le texte du champ, et ses pièces jointes : une sélection, un fichier par son chemin, une image (un GIF).
-  const SELECTION = 'la sélection jointe au champ';
-  const FILE = path.join(os.tmpdir(), 'joint', 'document-joint.txt');
-  const GIF = Buffer.from('GIF89a une image jointe au champ');
-  const pieces = () => ({ selection: SELECTION, files: [FILE], images: [{ name: 'image.gif', type: 'image/gif', data: new Uint8Array(GIF).buffer }] });
-  // Ce que les agents ont reçu, en un texte.
-  const received = () => JSON.stringify(fake.prompts);
-
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }); // le relevé des 4 s ne tourne pas
-    // Un dépôt sur une branche dont la note est écrite : la Forme est proposée.
-    const dir = path.join(root, 'projet');
-    repo(dir, { branch: 'feat/0.14.0-essai', note: '# 0.14.0 — essai\n\n## Ce que ça fait\n\n- un essai\n' });
-    writeConfig(root, [{ id: 'a1', dir, name: 'essai', model: 'opus', effort: 'high', mode: 'default', sessionId: null, view: 'vibecoder',
-      vibe: { flow: 'create', pr: null } }], { agentSelected: 'a1' });
-  });
-  afterEach(closeAll);
-
-  // Envoyer les réponses : son gabarit lit {{answers}}, pas {{text}}.
-  it('les pièces jointes des réponses partent avec Envoyer les réponses', async () => {
-    // Une question ouverte laissée par la note : Envoyer les réponses est proposé.
-    write(path.join(root, 'vibecoder-out', 'a1', 'questions.md'), '## 1. Une question ?\n');
-    await openPanel('a1');
-    const { runVibeAction } = await import('app/controllers');
-    const ANSWER = 'la réponse à la question ouverte';
-
-    runVibeAction('answers', { answers: [ANSWER], pieces: pieces() });
-    await settle();
-
-    // La réponse est partie.
-    expect(received()).toContain(ANSWER);
-    // La sélection jointe est partie.
-    expect(received()).toContain(SELECTION);
-    // Le chemin du fichier joint est parti.
-    expect(received()).toContain(JSON.stringify(FILE).slice(1, -1));
-    // L'image jointe est partie.
-    expect(received()).toContain(GIF.toString('base64'));
   });
 });

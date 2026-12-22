@@ -1,124 +1,33 @@
 // @vitest-environment happy-dom
-// MarkdownView (markdown-view.tsx) : avec onAsk, le bouton « Poser une question à l'agent » à côté du 💬
-// d'un bloc appelle onAsk(son texte) ; sans onAsk, aucun ; blockEnd rend après le bloc cité.
+// MarkdownView : le 💬 qui cite un bloc, jamais de HTML, les retraits rendus à leur place (removed), les lignes
+// changées, les rubriques `##` repliables (folding).
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
-import { noteSections, t } from 'core/vibecoder';
+import { noteSections } from 'core/vibecoder';
+import { T } from '../../../tests/fixtures';
 import { MarkdownView } from '../../markdown-view';
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const page = document.createElement('div');
 document.body.append(page);
 const root = createRoot(page);
-const draw = (props: Record<string, unknown>) => act(() => root.render(createElement(MarkdownView, { md: 'Un paragraphe.\n\n- un item', t: t('fr'), onOpenLink: () => {}, onQuote: () => {}, ...props })));
-const ask = () => [...page.querySelectorAll<HTMLButtonElement>('button[aria-label="Poser une question à l\'agent"]')];
+const draw = (props: Record<string, unknown>) => act(() => root.render(createElement(MarkdownView, { md: '', t: T, onOpenLink: () => {}, onQuote: () => {}, ...props })));
 
-it('avec onAsk : le bouton d\'un paragraphe et d\'un élément appelle onAsk(son texte)', async () => {
-  const asked: string[] = [];
-  await draw({ onAsk: (x: string) => asked.push(x) });
-  expect(ask()).toHaveLength(2);
-  ask().forEach((b) => b.click());
-  expect(asked).toEqual(['Un paragraphe.', 'un item']);
-});
-
-it('sans onAsk : aucun bouton', async () => {
-  await draw({});
-  expect(ask()).toHaveLength(0);
-});
-
-it('blockEnd : après le bloc cité, avec son texte', async () => {
-  await draw({ blockEnd: (x: string) => createElement('i', { className: 'after' }, x) });
-  expect([...page.querySelectorAll('.vc-block > .after')].map((e) => e.textContent)).toEqual(['Un paragraphe.']);
-});
-
-// focus et tagged (les fichiers de retour du créateur).
-const html = () => page.innerHTML;
-
-it('focus : l\'élément de liste de cette ligne, data-focus, défilé', async () => {
-  const scrolled: Element[] = [];
-  const proto = Element.prototype as { scrollIntoView?: () => void };
-  const before = proto.scrollIntoView;
-  proto.scrollIntoView = function (this: Element) { scrolled.push(this); };
-  try {
-    await draw({ md: 'Un paragraphe.\n\n- un\n- deux', focus: 3 });
-  } finally { proto.scrollIntoView = before; }
-  const hit = page.querySelectorAll('[data-focus]');
-  expect(hit).toHaveLength(1);
-  expect(hit[0].tagName).toBe('LI');
-  expect(hit[0].textContent).toContain('deux');
-  expect(scrolled).toEqual([hit[0]]);
-});
-
-it('focus : un paragraphe, et sans scrollIntoView rien ne casse', async () => {
-  const proto = Element.prototype as { scrollIntoView?: () => void };
-  const before = proto.scrollIntoView;
-  delete proto.scrollIntoView;
-  try { await draw({ md: 'Un paragraphe.\n\n- un', focus: 0 }); } finally { proto.scrollIntoView = before; }
-  expect(page.querySelector('[data-focus]')?.textContent).toContain('Un paragraphe.');
-  await draw({ md: 'Un paragraphe.\n\n- un' });
-  expect(page.querySelector('[data-focus]')).toBeNull();
-});
-
-it('tagged, `- [agent] a` : le badge, plus de « [agent] » dans le texte, data-tag agent ; un sous-point [toi] : le sien', async () => {
-  await draw({ md: '- [agent] a\n  - [toi] b\n  - c', tagged: true });
-  expect(page.textContent).not.toContain('[');
-  const [outer, inner, plain] = [...page.querySelectorAll('li')];
-  expect(outer.getAttribute('data-tag')).toBe('agent');
-  expect(outer.querySelector(':scope > .vc-tag-badge')?.textContent).toBe('pour l\'agent');
-  expect(inner.getAttribute('data-tag')).toBe('toi');
-  expect(inner.querySelector(':scope > .vc-tag-badge')?.textContent).toBe('pour toi');
-  expect(plain.hasAttribute('data-tag')).toBe(false);
-  expect(plain.querySelector('.vc-tag-badge')).toBeNull();
-});
-
-it('tagged, une remarque `a.ts:L3` [agent] — b : l\'adresse, le badge, puis « — b »', async () => {
-  await draw({ md: '- `a.ts:L3` [agent] — b', tagged: true });
-  const li = page.querySelector('li')!;
-  expect([...li.childNodes].map((n) => n.textContent).filter((x) => x?.trim())).toEqual(['a.ts:L3', 'pour l\'agent', '— b']);
-  expect(li.firstElementChild?.tagName).toBe('CODE');
-});
-
-it('tagged, `## [agent] A` : la rubrique entière data-tag agent, le titre sans crochets', async () => {
-  await draw({ md: '## [agent] A\n\ntexte\n\n## B\n\nautre', tagged: true });
-  const blocks = [...page.querySelectorAll('.vc-block')];
-  expect(blocks.map((b) => b.getAttribute('data-tag'))).toEqual(['agent', 'agent', null, null]);
-  expect(page.querySelector('h2')?.textContent).toBe('pour l\'agent A');
-});
-
-it('sans tagged : [agent] reste du texte, sans badge ni data-tag ; jamais de HTML', async () => {
-  await draw({ md: '## [agent] A\n\n- [agent] a <b>x</b>' });
-  expect(page.textContent).toContain('[agent] a <b>x</b>');
-  expect(page.querySelector('.vc-tag-badge, [data-tag], b')).toBeNull();
-  expect(html()).not.toContain('<b>');
-});
-
-it('focus : la note change (l\'agent écrit ailleurs), la ligne visée est la même : la vue n\'y est pas ramenée', async () => {
-  const proto = Element.prototype as { scrollIntoView?: () => void };
-  const before = proto.scrollIntoView;
-  let scrolls = 0;
-  proto.scrollIntoView = () => { scrolls++; };
-  try {
-    await draw({ md: 'Un paragraphe.\n\n- un\n- deux', focus: 3 });
-    expect(scrolls).toBe(1);
-    await draw({ md: 'Un paragraphe changé.\n\n- un\n- deux', focus: 3 });
-    expect(scrolls).toBe(1);
-    await draw({ md: 'Un paragraphe changé.\n\n- un\n- deux', focus: 2 });
-    expect(scrolls).toBe(2);
-  } finally { proto.scrollIntoView = before; }
+it('💬 cite le texte de son bloc ; sans onQuote, aucun ; jamais de HTML', async () => {
+  const quoted: string[] = [];
+  const md = 'Un <b>paragraphe</b>.\n\n- un item';
+  await draw({ md, onQuote: (x: string) => quoted.push(x) });
+  page.querySelectorAll<HTMLButtonElement>('.vc-quote').forEach((b) => b.click());
+  expect(quoted).toEqual(['Un <b>paragraphe</b>.', 'un item']);
+  expect(page.querySelector('b')).toBeNull();
+  await draw({ md, onQuote: undefined });
+  expect(page.querySelector('.vc-quote')).toBeNull();
 });
 
 // removed : les retraits, rendus à part, barrés, en lecture seule, devant ce qui les suit.
 const gone = (before: [number, string][] = [], end: string | null = null) => ({ removed: { before: new Map(before), end } });
 const removed = () => [...page.querySelectorAll('.vc-removed')];
-const marks = {
-  onComment: () => {}, onAsk: () => {},
-  tag: () => createElement('i', { className: 'm-tag' }),
-  itemStart: () => createElement('i', { className: 'm-start' }),
-  itemEnd: () => createElement('i', { className: 'm-end' }),
-  blockEnd: () => createElement('i', { className: 'm-block' }),
-};
+const marks = { tag: () => createElement('i', { className: 'm-tag' }) };
 
 it('removed : devant un paragraphe, à sa place, vc-removed', async () => {
   await draw({ md: 'Un.\n\nDeux.', ...gone([[2, 'Ancien.']]) });
@@ -189,34 +98,23 @@ it('removed : un retrait qui est un bloc de code, devant un bloc', async () => {
   expect(removed()[0].querySelector('pre code')?.textContent).toBe('x <b>');
 });
 
-it('removed : du HTML dans un retrait est rendu en texte (I-40)', async () => {
+it('removed : du HTML dans un retrait est rendu en texte', async () => {
   await draw({ md: 'Un.', ...gone([[0, '<b>gras</b> <img src=x onerror=alert(1)>']], '- <script>x</script>') });
   expect(page.querySelector('b, img, script')).toBeNull();
   expect(removed()[0].textContent).toContain('<b>gras</b>');
   expect(removed()[1].textContent).toContain('<script>x</script>');
 });
 
-it('removed : onQuote, onComment, onAsk, tag, itemStart, itemEnd, blockEnd : rien sur un retrait', async () => {
-  await draw({ md: 'Un.\n\n- a', ...marks, ...gone([[0, 'P'], [2, '- I']], 'Fin.') });
+it('removed : ni 💬 ni pastille sur un retrait ; changed vise les lignes du texte actuel', async () => {
+  await draw({ md: 'Un.\n\n- a\n- b', changed: new Set([2]), ...marks, ...gone([[0, 'P'], [3, 'x']], 'Fin.') });
   expect(removed()).toHaveLength(3);
-  for (const r of removed()) expect(r.querySelector('button, .vc-quote, .m-tag, .m-start, .m-end, .m-block, textarea')).toBeNull();
-  expect(page.querySelectorAll('.vc-quote').length).toBeGreaterThan(0);   // le texte actuel les garde
-  expect(page.querySelectorAll('.m-start').length).toBe(1);
-});
-
-it('removed : focus et changed visent les lignes du texte actuel', async () => {
-  const proto = Element.prototype as { scrollIntoView?: () => void };
-  const before = proto.scrollIntoView;
-  proto.scrollIntoView = () => {};
-  try {
-    await draw({ md: 'Un.\n\n- a\n- b', focus: 3, changed: new Set([2]), ...gone([[0, 'P'], [3, 'x']], 'Fin.') });
-  } finally { proto.scrollIntoView = before; }
-  expect([...page.querySelectorAll('[data-focus]')].map((e) => e.textContent)).toEqual(['b']);
+  for (const r of removed()) expect(r.querySelector('button, .m-tag, [data-changed]')).toBeNull();
+  expect(page.querySelectorAll('.vc-quote')).toHaveLength(3);
+  expect(page.querySelectorAll('.m-tag')).toHaveLength(2);
   expect([...page.querySelectorAll('[data-changed]')].map((e) => e.textContent)).toEqual(['a']);
-  expect(page.querySelector('.vc-removed [data-focus], .vc-removed [data-changed]')).toBeNull();
 });
 
-// folding : les rubriques `##` repliables (note 0.16.0-liste-a-faire).
+// folding : les rubriques `##` repliables.
 const NOTE = 'Intro.\n\n## A\n\nPremier a. Suite.\n\n- item a\n\n## B\n\nTexte b.\n\n## C\n\n## D\n\nTexte d.';
 const fold = (open: string[], read: string[] = [], over: Record<string, unknown> = {}) => {
   const calls: string[] = [];
@@ -226,7 +124,6 @@ const fold = (open: string[], read: string[] = [], over: Record<string, unknown>
   };
   return { calls, props: { md: NOTE, folding, ...over } };
 };
-const texts = () => [...page.querySelectorAll('.vc-md > *')].map((k) => k.textContent);
 
 it('folding, fermée : son titre et son résumé, aucun de ses blocs', async () => {
   await draw(fold(['B']).props);
@@ -304,5 +201,5 @@ it('folding : un titre `##` dans un bloc de code ne coupe pas la rubrique', asyn
 it('sans folding : rendu inchangé, pas de bouton de repli ni de coche', async () => {
   await draw({ md: NOTE });
   expect(page.querySelector('.vc-fold, .vc-read, .vc-summary')).toBeNull();
-  expect(texts().join('')).toContain('Texte d.');
+  expect(page.textContent).toContain('Texte d.');
 });

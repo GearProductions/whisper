@@ -14,7 +14,7 @@ describe('plainName', () => {
     for (const n of ['a/b', '../x', '/etc/passwd', 'a\\b', 'a\0b', '..\\x'])
       expect(plainName(n, false)).toBeNull();
   });
-  it('un dossier ne commence pas par un point (F-95)', () => {
+  it('un dossier ne commence pas par un point', () => {
     expect(plainName('.cache', true)).toBeNull();
     expect(plainName('.cache', false)).toBe('.cache');
   });

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Palette (palette.tsx) : les groupes (dépôt, actions), la recherche, Tab change de portée, flèches + Entrée / Maj+Entrée
+// Palette (palette.tsx) : les groupes (dépôt, actions), la recherche, Tab change de portée, flèches + Entrée
 // rendent le déplacement de core/switcher, Échap et le fond ferment.
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -14,7 +14,7 @@ const page = document.createElement('div');
 document.body.append(page);
 const root = createRoot(page);
 const agent = (id: string, name: string, repo: string): AgentView =>
-  ({ id, name, color: '#c00', repo, title: 'main', branch: 'main', step: null, activity: 'working', detail: null, parent: null });
+  ({ id, name, color: '#c00', repo, title: 'main', branch: 'main', activity: 'working', detail: null, parent: null });
 const agents = [agent('a', 'Alice', 'gear'), agent('b', 'Bob', 'other')];
 
 let calls: unknown[] = [];
@@ -22,8 +22,8 @@ beforeEach(() => { calls = []; act(() => root.render(null)); });
 const draw = (scope: 'all' | 'agents' = 'all') => act(() => {
   root.render(createElement(Palette, { agents, view: null, scope, t: t('fr'), onPick: (m) => calls.push(m), onClose: () => calls.push('close') }));
 });
-const key = (k: string, init: KeyboardEventInit = {}) => act(() => {
-  page.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }));
+const key = (k: string) => act(() => {
+  page.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 });
 const text = (sel: string) => [...page.querySelectorAll(sel)].map((e) => e.textContent);
 
@@ -38,18 +38,18 @@ it('les groupes : un par dépôt, puis les actions ; la recherche filtre', async
   expect(text('.vc-pal-group')).toEqual(['other']);
 });
 
-it('Tab change de portée ; flèches puis Entrée : le déplacement de la ligne ; Maj+Entrée', async () => {
+it('Tab change de portée ; flèches puis Entrée : le déplacement de la ligne', async () => {
   await draw('agents');
   expect(page.querySelector('[data-on]')!.textContent).toBe('Agents');
   await key('Tab');
-  expect(page.querySelector('[data-on]')!.textContent).toBe('Branches');
+  expect(page.querySelector('[data-on]')!.textContent).toBe('Écran');
   await key('Tab');
   await key('Tab');
   expect(page.querySelector('[data-on]')!.textContent).toBe('Tout');
   await key('ArrowDown');
   await key('Enter');
   await key('ArrowDown');
-  await key('Enter', { shiftKey: true });
+  await key('Enter');
   expect(calls).toEqual([{ show: 'b' }, { add: true }]);
 });
 

@@ -16,3 +16,5 @@
 .vc-ctxmenu button { padding: 5px 10px; border: 0; border-radius: 4px; background: none; color: var(--vc-text); font: inherit; text-align: left; cursor: pointer; }
 .vc-ctxmenu button:hover:not(:disabled), .vc-ctxmenu button:focus-visible { background: var(--vc-active-bg); color: var(--vc-active); outline: none; }
 .vc-ctxmenu button:disabled { color: var(--vc-faint); cursor: default; }
+.vc-ctxmenu button[data-apart] { position: relative; margin-top: 9px; }
+.vc-ctxmenu button[data-apart]::before { content: ""; position: absolute; inset: -5px 0 auto; height: 1px; background: var(--vc-sep); }
