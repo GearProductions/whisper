@@ -26,7 +26,7 @@ beforeEach(() => { act(() => root.render(null)); calls = []; runs = []; });
 const draw = (artifacts: VibeArtifact[], code: VibeCode | null = null, dirs: VibeArtifactDir[] = [], ops: VibeView['ops'] = {}) => act(() => {
   root.render(createElement(ArtifactsView, {
     view: vibeView({ artifacts, artifactDirs: dirs, ops }), t: T, code, onChoose: (id) => calls.push(`choose ${id}`),
-    act: { open: (id) => calls.push(`open ${id}`), run: (op, args = {}) => runs.push({ op, args }), drop: (files, folder) => calls.push(`drop ${files.length} ${folder ?? '-'}`) },
+    act: { open: (id) => calls.push(`open ${id}`), run: async (op, args = {}) => { runs.push({ op, args }); return true; }, drop: (files, folder) => calls.push(`drop ${files.length} ${folder ?? '-'}`) },
   }));
 });
 const row = (key: string) => [...page.querySelectorAll<HTMLElement>('.vc-tree-row')].find((r) => r.dataset.key === key)!;
@@ -67,6 +67,13 @@ it('un id qui glisse (un ajout avant lui) est annoncé à nouveau ; le choisi di
   expect(heading()).toBeNull();
 });
 
+it('un autre fichier sous le même id (renommé, ou venu en tête de liste) est annoncé à nouveau', async () => {
+  await draw([art('a0', 'a.txt')]);
+  await draw([art('a0', '0.txt'), art('a1', 'a.txt')]);
+  expect(heading()).toBe('0.txt');
+  expect(calls).toEqual(['choose a0', 'choose a0']);
+});
+
 it('le texte : celui de son id seulement, « fichier tronqué » si truncated', async () => {
   await draw([art('a0', 'a.txt')], { id: 'a9', text: 'autre', time: 1 });
   expect(page.querySelector('.vc-src')).toBeNull();
@@ -104,6 +111,16 @@ it('les dossiers sont pliés au départ ; le chevron déplie ; Tout replier les 
   expect(keys()).toEqual(['doc', 'doc/x.md', 'z.txt']);
   await click(button('Tout replier'));
   expect(keys()).toEqual(['doc', 'z.txt']);
+});
+
+it('un clic sur un dossier le déplie, un second le replie ; avec Ctrl il est seulement choisi', async () => {
+  await draw([art('a0', 'doc/x.md', 'markdown')], null, [dir('d0', 'doc')]);
+  await click(row('doc'), { ctrlKey: true });
+  expect(keys()).toEqual(['doc']);
+  await click(row('doc'));
+  expect(keys()).toEqual(['doc', 'doc/x.md']);
+  await click(row('doc'));
+  expect(keys()).toEqual(['doc']);
 });
 
 it('un dossier ou plusieurs éléments sélectionnés : le centre reste vide', async () => {

@@ -79,20 +79,15 @@ it('un panneau qui apparaît devient l\'actif de son groupe, rien n\'est enregis
   await again({ panels: [panel('un'), panel('deux')] });
   expect(visible()).toEqual(['conversation', 'panel:deux']);
   await click(find('.vc-tab', 'Note'));
-  await again({ panels: [panel('un'), panel('deux')], time: 1 });
+  await again({ panels: [panel('un'), panel('deux')], ops: {} });
   expect(visible()).toEqual(['conversation', 'note']);
   expect(act.set).not.toHaveBeenCalled();
 });
 
-it('Tâches et Processus comptent ce qui tourne ; la barre d\'état y mène, puis revient', async () => {
+it('l\'onglet Tâches compte ce qui tourne', async () => {
   const task = { id: 't', status: 'running' } as never;
-  const { find, visible } = await shown({}, { thread: threadOf({ tasks: [task] }) });
+  const { find } = await shown({}, { thread: threadOf({ tasks: [task] }) });
   expect(find('.vc-tab', 'Tâches').textContent).toBe('Tâches (1)');
-  const status = () => find('.vc-status button', 'Tâches (1)');
-  await click(status());
-  expect(visible()).toEqual(['note', 'tasks']);
-  await click(status());
-  expect(visible()).toEqual(['conversation', 'note']);
 });
 
 it('un bloc qui plante : son message et Réessayer, le reste tient', async () => {

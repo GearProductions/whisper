@@ -7,9 +7,9 @@ import { click, mount, T, type, vibeView } from '../../../tests/fixtures';
 import type { VibeOpArgs, VibeView } from 'technicals/bridge';
 import { BranchesView } from '../../branches-view';
 
-async function shown(over: Partial<VibeView> = {}) {
+async function shown(over: Partial<VibeView> = {}, done = true) {
   const runs: [string, VibeOpArgs?][] = [];
-  const ui = await mount(createElement(BranchesView, { view: vibeView(over), t: T, act: { run: (...a) => { runs.push(a); } } }));
+  const ui = await mount(createElement(BranchesView, { view: vibeView(over), t: T, act: { run: async (...a) => { runs.push(a); return done; } } }));
   const rows = () => [...ui.page.querySelectorAll('.vc-br-list li button')].map((b) => b.textContent);
   return { ...ui, runs, rows, button: (text: string) => ui.find<HTMLButtonElement>('button', text) };
 }
@@ -39,6 +39,16 @@ it('créer une branche : grisé sans nom ; ici, ou dans un worktree d\'un dépar
   await type(page.querySelector<HTMLSelectElement>('.vc-br-new select')!, 'fix/y');
   await click(button('Nouveau worktree'));
   expect(runs).toEqual([['new-here', { branch: 'feat/z' }], ['new-worktree', { branch: 'feat/w', start: 'fix/y' }]]);
+});
+
+it('créer refusé : le nom tapé revient ; créé, le champ se vide', async () => {
+  for (const [done, left] of [[false, 'feat/z'], [true, '']] as const) {
+    const { page, button } = await shown({}, done);
+    const name = page.querySelector<HTMLInputElement>('.vc-br-new input')!;
+    await type(name, 'feat/z');
+    await click(button('Créer ici'));
+    expect(name.value).toBe(left);
+  }
 });
 
 it('rebaser sur la base, ou sur une branche choisie ; pas de Rebase sur la branche de base', async () => {

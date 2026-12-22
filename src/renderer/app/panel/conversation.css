@@ -86,7 +86,7 @@ body {
 .session.current { border-color: transparent; background: var(--vc-active-bg); color: var(--vc-active); }
 .session-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-date { font-size: 11px; color: var(--vc-muted); }
-#thread:empty::before { content: "Aucun échange pour l'instant : sélectionnez l'agent puis dictez."; color: var(--vc-muted); }
+#thread:empty::before { content: "Aucun échange pour l'instant : écrivez ou dictez votre demande."; color: var(--vc-muted); }
 
 /* Le message envoyé, une bulle bleue à droite ; la réponse, à même la colonne, sous un liseré. */
 .message { min-width: 0; overflow-wrap: anywhere; margin: 0 0 14px; contain-intrinsic-size: auto 160px; }

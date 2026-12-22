@@ -204,7 +204,7 @@ commande, son état et la fin de son journal. L'agent peut les lire et les relan
 ### Les artefacts
 
 Des documents du projet hors du dépôt : maquettes, rapports, comptes rendus.
-Demandez-les à l'agent, déposez-en, éditez-les. Écrivez `@` dans le champ pour en
+Demandez-les à l'agent, déposez-en, ouvrez-les dans votre éditeur. Écrivez `@` dans le champ pour en
 citer un. *Copier dans le projet* en fait un fichier du dépôt.
 
 ### Les panneaux

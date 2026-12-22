@@ -175,7 +175,6 @@ export interface ConvApi {
   /** Un élément du relevé dans l'éditeur, par son id : la note ('n'), un artefact ('a<i>', 'dir:a<i>' : son dossier), un
    *  panneau ('panel:<nom>'), la disposition ('layout') — jamais un chemin. */
   vibeOpen(id: string, line?: number): void;
-  vibeRefresh(): void;
   /** Processus : une commande du fichier du projet par son rang dans VibeView.processes, ou le fichier du projet
    *  ('edit', 'setup') — jamais un texte ni un chemin. */
   vibeProcess(op: VibeProcessOp, index?: number): void;
@@ -324,7 +323,6 @@ export type VibeView = {
   layout: Layout;                        // la disposition de la fenêtre (panels/layout.json) : la dernière bonne
   layoutError: string | null;            // pourquoi le fichier d'aujourd'hui n'est pas suivi
   dev: 'install' | 'reload' | 'restart' | null;   // depuis les sources : une dépendance en retard (npm install), les pages reconstruites (recharger), le principal (redémarrer)
-  time: number;                          // heure du relevé
 };
 
 export type VibePatch = {

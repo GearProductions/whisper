@@ -109,7 +109,6 @@
 .vc-dev-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--vc-warn-dot); }
 .vc-side-toggle svg { width: 16px; height: 16px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 1.3; }
 .vc-side-toggle[aria-pressed="true"] { color: var(--vc-soft); }
-.vc-spin { animation: vc-spin 0.6s ease-out; }
 /* L'icône, la branche en JetBrains Mono, ce qu'il y a à récupérer (accent) et à pousser. */
 .vc-top .vc-branch {
   flex: 0 1 auto;
@@ -411,7 +410,6 @@
 
 @keyframes vc-fade { from { opacity: 0; } }
 @keyframes vc-tick { from { transform: rotate(45deg) scale(0); } }
-@keyframes vc-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .vc *, .vc *::before, .vc *::after { animation: none !important; transition: none !important; }
 }

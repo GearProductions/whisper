@@ -15,7 +15,6 @@ type OwnBlock = Exclude<BlockId, `panel:${string}`>;
 
 const fr = {
   locale: 'fr-FR',
-  refresh: 'Relever maintenant (dépôt, note, artefacts)',
   reloadUi: 'Recharger l\'interface',
   reloadUiTitle: 'Les pages ont été reconstruites : recharger la fenêtre avec elles. Le principal et les agents continuent.',
   installDeps: 'npm install, puis redémarrer',
@@ -97,7 +96,6 @@ const fr = {
   context: 'Contexte',
   contextTitle: 'Contexte de la conversation : cliquer pour le détail',
   changed: (n: number) => (n > 1 ? `${n} fichiers modifiés` : `${n} fichier modifié`),
-  at: (time: string) => `relevé à ${time}`,
   // Les opérations que l'appli fait elle-même (git, worktree) : [libellé, infobulle].
   ops: {
     fetch: ['Actualiser', 'Récupère l\'état du dépôt distant (git fetch), que lisent Pull et Rebase ; jamais automatique.'],
@@ -126,7 +124,7 @@ const fr = {
     taken: 'Ce nom est déjà pris.',
   } as Record<NameProblem, string>,
   artifactConfirm: (n: number, name: string) => (n > 1 ? `Supprimer ces ${n} éléments ?` : `Supprimer « ${name} » ?`),
-  artifactConfirmHint: 'Ils vont dans la corbeille du système : on peut les y récupérer.',
+  artifactConfirmHint: 'La corbeille du système permet de revenir en arrière.',
   artifactConfirmNo: 'Annuler',
   artifactTruncated: 'Fichier tronqué : Ouvrir dans l\'éditeur montre la suite.',
   artifactUnreadable: 'Fichier illisible.',
@@ -196,7 +194,7 @@ const fr = {
     vibeLang: 'Langue de l\'interface', agentLang: 'Langue de ce qu\'écrivent les agents',
     vibeTheme: 'Apparence', vibeZoom: 'Taille du texte',
     artifactTextMax: 'Taille au-delà de laquelle un artefact est tronqué (octets)',
-    agentCommand: 'Commande de lancement', editorCommand: 'Éditeur', terminalCommand: 'Terminal',
+    agentCommand: 'Commande de lancement', editorCommand: 'Commande de l\'éditeur', terminalCommand: 'Terminal',
     vibeCommandPrefix: 'Préfixe des commandes du projet et de gh',
   } as Record<SettingKey, string>,
   settingMic: 'Micro',
@@ -219,7 +217,6 @@ export type Strings = typeof fr;
 
 const en: Strings = {
   locale: 'en-GB',
-  refresh: 'Refresh now (repository, note, artifacts)',
   reloadUi: 'Reload the interface',
   reloadUiTitle: 'The pages were rebuilt: reload the window with them. The main process and the agents keep going.',
   installDeps: 'npm install, then restart',
@@ -296,7 +293,6 @@ const en: Strings = {
   context: 'Context',
   contextTitle: 'Conversation context: click for the detail',
   changed: (n) => `${n} file${n === 1 ? '' : 's'} changed`,
-  at: (time) => `read at ${time}`,
   ops: {
     fetch: ['Refresh', 'Fetches the remote repository\'s state (git fetch), which Pull and Rebase read; never automatic.'],
     pull: ['Pull', 'Brings in the commits of the tracked remote branch, fast-forward only; uncommitted changes are put aside then brought back.'],
@@ -324,7 +320,7 @@ const en: Strings = {
     taken: 'This name is already taken.',
   },
   artifactConfirm: (n, name) => (n > 1 ? `Delete these ${n} items?` : `Delete "${name}"?`),
-  artifactConfirmHint: 'They go to the system trash: they can be recovered there.',
+  artifactConfirmHint: 'Recoverable from the system trash.',
   artifactConfirmNo: 'Cancel',
   artifactTruncated: 'File truncated: Open in the editor shows the rest.',
   artifactUnreadable: 'Unreadable file.',
@@ -388,7 +384,7 @@ const en: Strings = {
     vibeLang: 'Interface language', agentLang: 'Language of what the agents write',
     vibeTheme: 'Appearance', vibeZoom: 'Text size',
     artifactTextMax: 'Size beyond which an artifact is truncated (bytes)',
-    agentCommand: 'Launch command', editorCommand: 'Editor', terminalCommand: 'Terminal',
+    agentCommand: 'Launch command', editorCommand: 'Editor command', terminalCommand: 'Terminal',
     vibeCommandPrefix: 'Prefix of the project commands and gh',
   },
   settingMic: 'Microphone',

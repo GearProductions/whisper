@@ -9,7 +9,7 @@
  *  Pas de note : ce qui en donne une. Styles : note-view.css.
  *  Ne connaît pas : le pont (rappels passés), le disque. Utilisé par : vibe-coder. */
 import { useMemo } from 'react';
-import { changedLines, lineDiff, noteMarks, noteSections, parseMarkdown, placeRemoved, removedGroups, type Mark, type Strings } from 'core/vibecoder';
+import { changedLines, lineDiff, noteMarks, noteSections, parseMarkdown, placeRemoved, removedGroups, withoutMarks, type Mark, type Strings } from 'core/vibecoder';
 import { ui } from 'shared/guide';
 import type { VibeLang, VibeNote, VibeView } from 'technicals/bridge';
 import type { VibeActs } from './acts';
@@ -88,6 +88,7 @@ function Note({ note, s, t, act }: { note: VibeNote; s: typeof fr; t: Strings; a
   const shown = editing ? d.text : text;
   const changed = useMemo(() => (before === null ? undefined : changedLines(lineDiff(before, shown))), [before, shown]);
   const marks = useMemo(() => noteMarks(shown), [shown]);
+  const rendered = useMemo(() => withoutMarks(text, noteMarks(text)), [text]);
 
   // Les rubriques : une que l'utilisateur n'a pas touchée suit noteSections, donc s'ouvre quand un changement y arrive.
   const [toggled, setToggled] = useKept<Record<string, boolean>>('sections', {});
@@ -124,7 +125,7 @@ function Note({ note, s, t, act }: { note: VibeNote; s: typeof fr; t: Strings; a
             <DraftFoot d={d} t={t} />
           </>
         ) : (
-          <MarkdownView md={text} t={t} onOpenLink={act.openLink} onQuote={act.quote} changed={changed}
+          <MarkdownView md={rendered} t={t} onOpenLink={act.openLink} onQuote={act.quote} changed={changed}
             removed={places}
             tag={(line) => { const m = marks.get(line); return m ? <span className={`vc-mn vc-mn-${m}`} title={s.marks[m]}>{m}</span> : null; }}
             folding={{

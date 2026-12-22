@@ -58,7 +58,6 @@ export function ArtifactsView({ view, t, code, act, onChoose }: Props) {
   const cur: Selection = sel ?? { keys: first ? [first.key] : [], anchor: first?.key ?? null };
   const node = (key: string) => nodes.find((n) => n.key === key);
   const chosen = cur.keys.length === 1 ? node(cur.keys[0])?.artifact : undefined;
-  const id = chosen?.id ?? null;
 
   // La sélection suit le nom attendu dès qu'il est au relevé ; sinon elle perd ce qui a disparu.
   useEffect(() => {
@@ -74,13 +73,14 @@ export function ArtifactsView({ view, t, code, act, onChoose }: Props) {
   const failedAt = result.last && !result.last.ok ? result.last.time : null;
   useEffect(() => { if (failedAt) want.current = null; }, [failedAt]);
 
-  // L'id affiché annoncé une fois par changement (par défaut, au clic, quand il glisse).
+  // Le fichier affiché annoncé une fois par changement : un autre id, ou un autre nom sous le même id (renommé, liste changée).
   const sent = useRef<string | null>(null);
+  const shown = chosen ? `${chosen.id} ${chosen.name}` : null;
   useEffect(() => {
-    if (!id || id === sent.current) return;
-    sent.current = id;
-    onChoose(id);
-  }, [id]);
+    if (!shown || shown === sent.current) return;
+    sent.current = shown;
+    onChoose(chosen!.id);
+  }, [shown]);
   useEffect(() => () => onChoose(null), []);
 
   const run = (op: VibeOpId, args: VibeOpArgs) => act.run(op, args);
@@ -178,10 +178,7 @@ export function ArtifactsView({ view, t, code, act, onChoose }: Props) {
   return (
     <div className="vc-arts">
       <nav ref={side} className="vc-art-side scroll" aria-label={t.blocks.artifacts}>
-        <div className="vc-art-top">
-          <span>{nodes.length || ''}</span>
-          {open.size ? <button type="button" className="vc-mini" onClick={() => setOpen(new Set())}>{t.artifactCollapseAll}</button> : null}
-        </div>
+        {open.size ? <div className="vc-art-top"><button type="button" className="vc-mini" onClick={() => setOpen(new Set())}>{t.artifactCollapseAll}</button></div> : null}
         {nodes.length ? null : <p className="vc-art-none">{t.artifactsNone}</p>}
         <ArtifactTreeView rows={rows} open={open} selected={cur.keys} focus={focus}
           editing={edit && { key: edit.key, folder: edit.folder, parent: edit.parent }}
@@ -233,7 +230,7 @@ export function ArtifactsView({ view, t, code, act, onChoose }: Props) {
           }))} />
       ) : null}
       {confirm ? (
-        <ConfirmBox message={`${t.artifactConfirm(confirm.length, confirm[0])} ${t.artifactConfirmHint}`} items={confirm}
+        <ConfirmBox message={`${t.artifactConfirm(confirm.length, confirm[0])} ${t.artifactConfirmHint}`} items={confirm.length > 1 ? confirm : []}
           confirm={t.artifactMenu.trash} cancel={t.artifactConfirmNo} onConfirm={trash} onCancel={() => setConfirm(null)} />
       ) : null}
     </div>

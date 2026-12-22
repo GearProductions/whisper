@@ -10,7 +10,7 @@
 export const PANEL_CHANNELS = {
   send: ['conv:ready', 'conv:open', 'conv:resume', 'conv:current',
     'conv:attach', 'conv:answer', 'conv:openLink', 'conv:showFile',
-    'conv:vibeSet', 'conv:vibeOpen', 'conv:vibeRefresh', 'conv:vibeProcess', 'conv:vibeFollow',
+    'conv:vibeSet', 'conv:vibeOpen', 'conv:vibeProcess', 'conv:vibeFollow',
     'panel:error', 'dictation:recording', 'config:setDevice', 'tts:cancel',
     'agent:show', 'agent:menu', 'agent:add'],
   invoke: ['conv:history', 'conv:probe', 'conv:send', 'conv:vibeRun', 'conv:vibeSave',

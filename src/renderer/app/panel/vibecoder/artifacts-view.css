@@ -1,13 +1,13 @@
 /* Le bloc Artefacts (artifacts-view) : l'arborescence à gauche (.vc-art-side), l'artefact choisi à côté ; dans un
    bloc étroit, l'arborescence passe au-dessus. */
 .vc-arts { flex: 1 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 248px minmax(0, 1fr); }
-.vc-art-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 12px; border-right: 1px solid var(--vc-sep); }
+.vc-art-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; padding: 8px 0 12px; border-right: 1px solid var(--vc-sep); }
 .vc-art-side > * { flex: none; }
 @container (max-width: 620px) {
   .vc-arts { grid-template: minmax(0, 38%) minmax(0, 1fr) / minmax(0, 1fr); }
   .vc-art-side { border-right: 0; border-bottom: 1px solid var(--vc-sep); }
 }
-.vc-art-top { display: flex; align-items: center; justify-content: space-between; min-height: 26px; padding: 6px 8px 4px 14px; color: var(--vc-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.vc-art-top { display: flex; justify-content: flex-end; padding: 0 8px; }
 .vc-art-result { margin: 8px 8px 0; }
 .vc-art-none { margin: 0; padding: 3px 14px; color: var(--vc-faint); font-size: 12px; line-height: 1.5; }
 .vc-art-multi { margin: 8px 8px 0; }

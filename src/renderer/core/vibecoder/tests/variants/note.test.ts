@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changedLines, excerpt, lineDiff, noteMarks, noteSections, parseMarkdown, placeRemoved, removedGroups, SUMMARY_MAX, type DiffLine } from 'core/vibecoder';
+import { changedLines, excerpt, lineDiff, noteMarks, noteSections, parseMarkdown, placeRemoved, removedGroups, SUMMARY_MAX, withoutMarks, type DiffLine } from 'core/vibecoder';
 
 const same = (text: string): DiffLine => ({ kind: 'same', text });
 const added = (text: string): DiffLine => ({ kind: 'added', text });
@@ -155,6 +155,13 @@ describe('noteMarks', () => {
     expect([...noteMarks('## What it must NOT do\r\n* Leak a path -> invariant')]).toEqual([[1, 'invariant']]);
     expect(noteMarks('## Forme\n- X → invariant').size).toBe(0);
   });
+});
+
+it('withoutMarks : la marque au bout d’une puce, dite par sa pastille, ne se répète pas ; le reste et les lignes ne bougent pas', () => {
+  const md = '- Lire → invariant\n## Ce que ça ne doit pas faire\n- Perdre la couleur → invariant\n- Clignoter → variant suffit.\n- Fuir\n  vers a → b -> structure\n- Un cas → invariant (I-3)';
+  expect(withoutMarks(md, noteMarks(md)).split('\n')).toEqual([
+    '- Lire → invariant', '## Ce que ça ne doit pas faire', '- Perdre la couleur', '- Clignoter', '- Fuir', '  vers a → b', '- Un cas → invariant (I-3)',
+  ]);
 });
 
 describe('noteSections', () => {

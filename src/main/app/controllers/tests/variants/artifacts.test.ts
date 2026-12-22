@@ -147,7 +147,7 @@ describe('resolveArtifact', () => {
     write(path.join(arts, 'b.png'), 'i');
     write(path.join(arts, 'c.md'), 't');
     survey();
-    expect(resolveArtifact(new URL(`vibe-artifact://a1/${idOf('a.html')}`))).toMatchObject({ type: 'text/html', csp: FRAME_CSP });
+    expect(resolveArtifact(new URL(`vibe-artifact://a1/${idOf('a.html')}`))).toMatchObject({ type: 'text/html; charset=utf-8', csp: FRAME_CSP });
     const media = resolveArtifact(new URL(`vibe-artifact://a1/${idOf('b.png')}`));
     expect(media).toMatchObject({ type: 'image/png' });
     expect(media).not.toHaveProperty('csp');

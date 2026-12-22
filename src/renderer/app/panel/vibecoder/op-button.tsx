@@ -15,10 +15,12 @@ export function OpResult({ op }: { op: Result | null | undefined }) {
   if (op?.running) return <span className="vc-direct-res" data-state="running">…</span>;
   const last = op?.last;
   if (!last?.line) return null;
+  const said = <><span className="vc-direct-mark"><Icon name={last.ok ? 'ok' : 'ko'} /></span> {last.line}</>;
+  if (!last.detail) return <span className="vc-direct-res" data-state={last.ok ? 'ok' : 'ko'} title={last.line}>{said}</span>;
   return (
     <details className="vc-direct-res" data-state={last.ok ? 'ok' : 'ko'}>
-      <summary title={last.line}><span className="vc-direct-mark"><Icon name={last.ok ? 'ok' : 'ko'} /></span> {last.line}</summary>
-      {last.detail ? <pre className="vc-mono">{last.detail}</pre> : null}
+      <summary title={last.line}>{said}</summary>
+      <pre className="vc-mono">{last.detail}</pre>
     </details>
   );
 }

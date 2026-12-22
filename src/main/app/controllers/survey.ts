@@ -71,11 +71,11 @@ export async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView>
     branches, sync, ops: opsOf(agent.id), ...processView(agent, cfg),
     artifacts, artifactsDir: root, artifactDirs: dirs,
     panels: listPanels(agent), ...layoutOf(agent),
-    dev: devState(), time: Date.now(),
+    dev: devState(),
   };
 }
 
-const same = (a: VibeView | null, b: VibeView) => !!a && JSON.stringify({ ...a, time: 0 }) === JSON.stringify({ ...b, time: 0 });
+const same = (a: VibeView | null, b: VibeView) => !!a && JSON.stringify(a) === JSON.stringify(b);
 
 let running: Promise<void> | null = null;
 let again = false;

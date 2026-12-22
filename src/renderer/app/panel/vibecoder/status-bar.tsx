@@ -1,14 +1,11 @@
 /** status-bar — la barre d'état : modèle, effort et mode de l'agent (une liste
- *  chacun, comme son menu), jauge du contexte (clic : le détail), Tâches (clic :
- *  leur bloc, ou la conversation), ⏹ Arrêter quand l'agent travaille, fichiers
- *  modifiés, heure du dernier relevé et ↻ (relever maintenant ; il tourne une
- *  fois par clic).
+ *  chacun, comme son menu), jauge du contexte (clic : le détail), ⏹ Arrêter
+ *  quand l'agent travaille, fichiers modifiés.
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : vibe-coder. */
-import { useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { gauge } from 'core/conversation';
 import type { Strings } from 'core/vibecoder';
 import { ui, type ControlId } from 'shared/guide';
-import { Icon } from './icons';
 import type { Thread, VibePatch, VibeView } from 'technicals/bridge';
 
 type Props = {
@@ -16,17 +13,12 @@ type Props = {
   thread: Thread;
   t: Strings;
   busy: boolean;
-  tasks: string;               // « Tâches (2) »
-  tasksOpen: boolean;
   contextOpen: boolean;
   onSet(patch: VibePatch): void;
   onGauge(): void;
-  onTasks(): void;
-  onRefresh(): void;
 };
 
-export function StatusBar({ view, thread, t, busy, tasks, tasksOpen, contextOpen, onSet, onGauge, onTasks, onRefresh }: Props) {
-  const [spins, setSpins] = useState(0); // ↻ tourne une fois par clic
+export function StatusBar({ view, thread, t, busy, contextOpen, onSet, onGauge }: Props) {
   const g = gauge(thread.context);
   return (
     <div className="vc-status">
@@ -38,18 +30,9 @@ export function StatusBar({ view, thread, t, busy, tasks, tasksOpen, contextOpen
         <svg viewBox="0 0 36 36" aria-hidden="true"><circle className="ring-bg" cx="18" cy="18" r="15" /><circle className="ring" cx="18" cy="18" r="15" /></svg>
         {g.level === 'unknown' ? t.context : `${t.context} ${g.pct} %`}
       </button>
-      <button type="button" className="vc-sitem" {...ui('status.tasks')} title={t.blockTitles.tasks} aria-pressed={tasksOpen} onClick={onTasks}>
-        {`⚙ ${tasks}`}
-      </button>
       {busy ? <button type="button" className="vc-sitem vc-sstop" title={t.stopTitle} onClick={() => onSet({ interrupt: true })}>{t.stop}</button> : null}
       <span className="vc-spacer" />
-      {view.repo ? <span className="vc-sinfo">{t.changed(view.repo.changed)}</span> : null}
-      <span className="vc-sinfo" title={new Date(view.time).toLocaleString(t.locale)}>
-        {t.at(new Date(view.time).toLocaleTimeString(t.locale))}
-      </span>
-      <button type="button" className="vc-icon" title={t.refresh} aria-label={t.refresh} onClick={() => { setSpins((n) => n + 1); onRefresh(); }}>
-        <span key={spins} className={spins ? 'vc-spin' : undefined}><Icon name="refresh" /></span>
-      </button>
+      {view.repo?.changed ? <span className="vc-sinfo">{t.changed(view.repo.changed)}</span> : null}
     </div>
   );
 }

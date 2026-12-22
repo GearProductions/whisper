@@ -48,7 +48,6 @@ const conv: ConvApi = {
   vibeRun: (op, args) => ipcRenderer.invoke('conv:vibeRun', op, args),       // une opération par son nom : le principal vérifie ses arguments
   vibeSet: (patch) => ipcRenderer.send('conv:vibeSet', patch),               // modèle, effort, mode, disposition…
   vibeOpen: (id, line) => ipcRenderer.send('conv:vibeOpen', id, line),       // un fichier du relevé, par son id : jamais un chemin
-  vibeRefresh: () => ipcRenderer.send('conv:vibeRefresh'),                   // relever maintenant
   vibeProcess: (op, index) => ipcRenderer.send('conv:vibeProcess', op, index), // une commande du projet par son rang : jamais un texte
   // Le fichier suivi, par son id (null : plus aucun) ; son texte revient par onVibeCode.
   vibeFollow: (id) => ipcRenderer.send('conv:vibeFollow', id),

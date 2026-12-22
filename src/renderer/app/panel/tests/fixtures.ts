@@ -19,7 +19,7 @@ export const vibeView = (over: Partial<VibeView> = {}): VibeView => ({
   agentId: 'a1', lang: 'fr', agent: { model: '', effort: '', mode: 'default' }, repo: { branch: 'feat/x', base: 'master', changed: 0 },
   error: null, child: false, note: null, branches: ['master', 'feat/x', 'fix/y'], sync: { behind: 0, ahead: 0, baseAhead: 0 }, ops: {},
   processes: [], projectFile: false, setup: false, recipe: null, artifacts: [], artifactsDir: '/art', artifactDirs: [],
-  panels: [], layout: DEFAULT_LAYOUT, layoutError: null, dev: null, time: 0, ...over,
+  panels: [], layout: DEFAULT_LAYOUT, layoutError: null, dev: null, ...over,
 });
 
 export const threadOf = (over: Partial<Thread> = {}): Thread =>

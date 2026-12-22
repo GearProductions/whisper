@@ -82,7 +82,9 @@ const API = `(() => {
 })();`;
 
 // L'allure de l'appli, avant les styles du panneau, qui gagnent : il n'écrit que ce qui lui est propre.
-const BASE = "body{margin:0;padding:14px 16px;font:14px/1.55 'Inter',system-ui,sans-serif;color:var(--vc-text);background:var(--vc-bg)}";
+const BASE = "body{margin:0;padding:14px 16px;font:14px/1.55 'Inter',system-ui,sans-serif;color:var(--vc-text);background:var(--vc-bg)}"
+  + '::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}'
+  + '::-webkit-scrollbar-thumb{background:var(--vc-edge);border-radius:4px}';
 
 // La page du panneau, l'API en tête (avant tout autre script) ; font : Inter en data: (la police de l'appli), '' sans elle.
 export function panelPage(html: string, font = ''): string {

@@ -46,7 +46,6 @@ export const CONTROLS = {
   'status.effort': 'the agent\'s effort',
   'status.mode': 'the agent\'s mode: manual, accept edits, auto, plan',
   'status.context': 'how full the context is, and what fills it',
-  'status.tasks': 'what the agent runs in the background',
 } as const;
 
 export type ControlId = keyof typeof CONTROLS;
