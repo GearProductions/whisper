@@ -24,15 +24,17 @@ function setup(start: SpeakStart | Promise<SpeakStart> = { ok: true, id: 7 }) {
   const messages: (string | undefined)[] = [];
   const { ctx, sources } = fakeContext();
   const cancelSpeak = vi.fn();
+  const parts: number[] = [];
   const speak = vi.fn(() => Promise.resolve(start));
-  let chunk: (id: number, pcm: Uint8Array, rate: number) => void = () => {};
+  let chunk: (id: number, pcm: Uint8Array, rate: number, part: number) => void = () => {};
   let end: (id: number, error: string | null) => void = () => {};
   const player = createSpeechPlayer({
     api: { speak, cancelSpeak, onSpeakChunk: (f) => { chunk = f; }, onSpeakEnd: (f) => { end = f; } },
     newContext: () => ctx,
     onChange: (p, m) => { phases.push(p); messages.push(m); },
+    onPart: (n) => parts.push(n),
   });
-  return { player, phases, messages, sources, speak, cancelSpeak, chunk: (...a: Parameters<typeof chunk>) => chunk(...a), end: (...a: Parameters<typeof end>) => end(...a) };
+  return { player, parts, phases, messages, sources, speak, cancelSpeak, chunk: (...a: Parameters<typeof chunk>) => chunk(...a), end: (...a: Parameters<typeof end>) => end(...a) };
 }
 const pcm = () => new Uint8Array(4800);
 const tick = async () => { await Promise.resolve(); await Promise.resolve(); };
@@ -43,7 +45,7 @@ describe('lecteur', () => {
     player.play(0);
     expect(player.phase).toBe('loading');
     await tick();
-    chunk(7, pcm(), 24000);
+    chunk(7, pcm(), 24000, 0);
     expect(player.phase).toBe('playing');
     end(7, null);
     sources[0].onended!();
@@ -54,7 +56,7 @@ describe('lecteur', () => {
     let resolve: (s: SpeakStart) => void = () => {};
     const { player, chunk } = setup(new Promise<SpeakStart>((r) => { resolve = r; }));
     player.play(0);
-    chunk(7, pcm(), 24000);
+    chunk(7, pcm(), 24000, 0);
     expect(player.phase).toBe('loading');
     resolve({ ok: true, id: 7 });
     await vi.waitFor(() => expect(player.phase).toBe('playing'));
@@ -64,7 +66,7 @@ describe('lecteur', () => {
     const { player, chunk } = setup();
     player.play(0);
     await tick();
-    chunk(3, pcm(), 24000);
+    chunk(3, pcm(), 24000, 0);
     expect(player.phase).toBe('loading');
   });
 
@@ -72,7 +74,7 @@ describe('lecteur', () => {
     const { player, cancelSpeak, chunk } = setup();
     player.play(0);
     await tick();
-    chunk(7, pcm(), 24000);
+    chunk(7, pcm(), 24000, 0);
     player.stop();
     expect(player.phase).toBe('idle');
     expect(cancelSpeak).toHaveBeenCalledWith(7);
@@ -91,7 +93,7 @@ describe('lecteur', () => {
     const { player, speak, cancelSpeak, chunk } = setup();
     player.play(0);
     await tick();
-    chunk(7, pcm(), 24000);
+    chunk(7, pcm(), 24000, 0);
     player.play(1);
     expect(cancelSpeak).toHaveBeenCalledWith(7);
     expect(speak).toHaveBeenLastCalledWith(1);
@@ -109,9 +111,25 @@ describe('lecteur', () => {
     const { player, messages, chunk, end } = setup();
     player.play(0);
     await tick();
-    chunk(7, pcm(), 24000);
+    chunk(7, pcm(), 24000, 0);
     end(7, 'boum');
     expect(player.phase).toBe('error');
     expect(messages.at(-1)).toBe('boum');
+  });
+
+  it('la phrase dite est annoncée quand on l’entend, une fois ; plus rien après l’arrêt', async () => {
+    vi.useFakeTimers();
+    const { player, parts, chunk } = setup();
+    player.play(0);
+    await tick();
+    for (const n of [0, 0, 1, 2]) chunk(7, pcm(), 24000, n);   // 0,1 s par morceau
+    vi.advanceTimersByTime(60);
+    expect(parts).toEqual([0]);
+    vi.advanceTimersByTime(200);
+    expect(parts).toEqual([0, 1]);
+    player.stop();
+    vi.advanceTimersByTime(1000);
+    expect(parts).toEqual([0, 1]);
+    vi.useRealTimers();
   });
 });

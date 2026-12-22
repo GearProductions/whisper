@@ -132,7 +132,7 @@ describe('écrire', () => {
 describe('la page servie', () => {
   it('pour l’agent affiché : PANEL_CSP, l’API avant les scripts de la page', async () => {
     const { resolvePanel } = await open();
-    const served = resolvePanel(new URL('vibe-panel://a1/essai/index.html')) as { body: string; csp: string };
+    const served = resolvePanel(new URL('vibe-panel://essai.a1/index.html')) as { body: string; csp: string };
     expect(served.csp).toBe(PANEL_CSP);
     expect(served.body.indexOf('window.vibe')).toBeGreaterThan(-1);
     expect(served.body.indexOf('window.vibe')).toBeLessThan(served.body.indexOf('page()'));
@@ -141,8 +141,8 @@ describe('la page servie', () => {
   it('un autre agent, un autre chemin : rien', async () => {
     const { resolvePanel } = await open();
     for (const url of [
-      'vibe-panel://a2/essai/index.html', 'vibe-panel://a1/essai/panel.json', 'vibe-panel://a1/essai/state.json',
-      'vibe-panel://a1/..%2Fessai/index.html', 'vibe-panel://a1/absent/index.html',
+      'vibe-panel://essai.a2/index.html', 'vibe-panel://essai.a1/panel.json', 'vibe-panel://essai.a1/state.json',
+      'vibe-panel://essai.a1/..%2Findex.html', 'vibe-panel://..%2Fessai.a1/index.html', 'vibe-panel://absent.a1/index.html', 'vibe-panel://a1/index.html',
     ]) expect(resolvePanel(new URL(url))).toBeNull();
   });
 });

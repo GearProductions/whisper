@@ -1,5 +1,6 @@
 /** thread — le fil : les messages (heure, texte, actions de l'agent repliées en
- *  une ligne, pièces jointes, Écouter) ; celui de l'agent en Markdown, les autres
+ *  une ligne, pièces jointes, Écouter : le résumé oral dessous, la phrase dite
+ *  surlignée) ; celui de l'agent en Markdown, les autres
  *  tels quels avec leurs liens et blocs de code ; au bas, ce que l'agent demande
  *  (autorisation, questions, plan) ou qu'il travaille.
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : panel-app. */
@@ -16,10 +17,12 @@ import { PlanCard, QuestionsCard } from './questions-card';
 export type ThreadActions = {
   openLink(url: string): void;
   showFile(file: string): void;
-  listen(index: number): void;
+  listen(index: number): void;   // lire ce message, ou arrêter sa lecture
   zoom(src: string): void;
   answer(decision: Decision, key: number, answers?: Answers): boolean;
 };
+// Le message lu à voix haute et sa phrase en cours (-1 : pas encore de son).
+export type Speaking = { index: number; part: number };
 
 // Un message de l'agent : en Markdown (jamais de HTML, liens http(s) seulement).
 // Les autres : le texte tel quel, liens cliquables ; seuls les blocs ``` deviennent des blocs de code.
@@ -49,14 +52,14 @@ function Tools({ tools }: { tools: string[] }) {
 
 function who(m: Message, data: ThreadData) {
   if (m.role === 'user') return 'Vous';
-  if (m.role === 'system') return m.kind === 'compact' ? 'Contexte compacté' : 'Sortie de la commande';
+  if (m.role === 'system') return m.kind === 'compact' ? 'Contexte compacté' : m.kind === 'error' ? 'Le tour a échoué' : 'Sortie de la commande';
   return data.name;
 }
 
-function MessageView({ m, index, data, t, act }: { m: Message; index: number; data: ThreadData; t: Strings; act: ThreadActions }) {
+function MessageView({ m, index, data, t, act, part }: { m: Message; index: number; data: ThreadData; t: Strings; act: ThreadActions; part: number | null }) {
   const body = <Body text={m.text} role={m.role} t={t} openLink={act.openLink} />;
   return (
-    <article className={`message ${m.role}`}>
+    <article className={`message ${m.role}`} data-kind={m.kind ?? undefined}>
       <div className="who">
         {who(m, data)}
         {m.time ? <time title={fullDate(m.time)}>{clock(m.time)}</time> : null}
@@ -79,7 +82,10 @@ function MessageView({ m, index, data, t, act }: { m: Message; index: number; da
           </button>
         ))}
       </div>
-      <button className="listen" type="button" hidden={m.role !== 'assistant' || !m.audio} onClick={() => act.listen(index)}>▶ Écouter</button>
+      {part === null ? null : <p className="spoken">{(m.audio ?? []).map((s, i) => <span key={i} data-on={i === part || undefined}>{s} </span>)}</p>}
+      <button className="listen" type="button" hidden={m.role !== 'assistant' || !m.audio?.length} onClick={() => act.listen(index)}>
+        {part === null ? '▶ Écouter' : '■ Arrêter'}
+      </button>
     </article>
   );
 }
@@ -113,10 +119,12 @@ function Ask({ p, t, act }: { p: Permission; t: Strings; act: ThreadActions }) {
 
 // Les enfants de #thread, pour une conversation. Monté de nouveau quand elle change
 // (clé) : ses <details> repartent fermés.
-export function ThreadContent({ data, t, act }: { data: ThreadData; t: Strings; act: ThreadActions }) {
+export function ThreadContent({ data, t, act, speaking = null }: { data: ThreadData; t: Strings; act: ThreadActions; speaking?: Speaking | null }) {
   return (
     <>
-      {data.messages.map((m, index) => <MessageView key={index} m={m} index={index} data={data} t={t} act={act} />)}
+      {data.messages.map((m, index) => (
+        <MessageView key={index} m={m} index={index} data={data} t={t} act={act} part={speaking?.index === index ? speaking.part : null} />
+      ))}
       {data.permission ? <Ask key={data.permission.key} p={data.permission} t={t} act={act} /> : null}
       {showsWorking(data) ? <Working data={data} /> : null}
     </>

@@ -1,9 +1,10 @@
 /** speech — la lecture à voix haute côté appli : l'installation de Pocket TTS
  *  au premier usage, la lecture du résumé retenu pour la réponse d'agent de ce
  *  rang (au panneau) : le texte ne vient jamais de la page (I-3). L'audio suit
- *  par morceaux (`tts:chunk`), puis `tts:end`.
+ *  par morceaux (`tts:chunk`, avec le rang de la phrase dite), puis `tts:end`.
  *  Ne connaît pas : les agents (seulement le résumé retenu).
  *  Utilisé par : app/ipc, app/controllers (settings). */
+import { sentences } from 'core/agents';
 import { speakVolume, type Config } from 'core/config';
 import * as tts from 'technicals/pocket-tts';
 import { loadConfig } from 'app/settings';
@@ -47,8 +48,8 @@ export async function speakReply(index: unknown) {
     return { ok: false, error: SPEAK_MESSAGES.failed };
   }
   try {
-    const id: number = tts.speak(audio, speakOptions(cfg),
-      (pcm, rate) => state.panel?.webContents.send('tts:chunk', id, scaled(pcm), rate),
+    const id: number = tts.speak(sentences(audio), speakOptions(cfg),
+      (pcm, rate, part) => state.panel?.webContents.send('tts:chunk', id, scaled(pcm), rate, part),
       (code) => state.panel?.webContents.send('tts:end', id, code ? SPEAK_MESSAGES[code] || SPEAK_MESSAGES.failed : null));
     return { ok: true, id };
   } catch (err) {

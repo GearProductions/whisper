@@ -248,7 +248,7 @@ describe('copyArtifact', () => {
   it('un id inconnu : refusé, aucune boîte de dialogue', async () => {
     write(path.join(arts, 'notes.md'), 'NOTES');
     survey();
-    expect(await copyArtifact(agent, ['a99'])).toMatchObject({ ok: false, line: 'Refused: unknown artifact.' });
+    expect(await copyArtifact(agent, ['a99'])).toMatchObject({ ok: false, line: 'Refusé : artefact inconnu.' });
     expect((await copyArtifact(agent, ['../x'])).ok).toBe(false);
     expect(fake.opened).toEqual([]);
     expect(fake.asked).toEqual([]);
@@ -315,7 +315,7 @@ describe('addArtifacts', () => {
     survey();
     for (const folder of ['d99', '../..', fake.userData, 'a0', 'maquettes', null, 7]) {
       const r = await addArtifacts(agent, [dropped()], folder);
-      expect(r).toMatchObject({ ok: false, line: 'Refused: unknown folder.' });
+      expect(r).toMatchObject({ ok: false, line: 'Refusé : dossier inconnu.' });
     }
     expect(fs.readdirSync(arts)).toEqual(['maquettes']);
     expect(fs.readdirSync(path.join(arts, 'maquettes'))).toEqual(['x.md']);
@@ -335,7 +335,7 @@ describe('addArtifacts', () => {
     const id = dirOf('maquettes');
     fs.rmSync(path.join(arts, 'maquettes'), { recursive: true });
     fs.symlinkSync(path.join(fake.userData, 'dehors'), path.join(arts, 'maquettes'));
-    expect(await addArtifacts(agent, [dropped()], id)).toMatchObject({ ok: false, line: 'Refused: unknown folder.' });
+    expect(await addArtifacts(agent, [dropped()], id)).toMatchObject({ ok: false, line: 'Refusé : dossier inconnu.' });
   });
 
   it('un échec (un chemin absent) : le tout en échec, le bon copié ; tout réussi : ok', async () => {

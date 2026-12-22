@@ -54,6 +54,7 @@ const API = `(() => {
   addEventListener('message', (e) => {
     const m = e.data;
     if (e.source !== parent || !m || m.vibe !== 1) return;
+    if (m.type === 'ping') return post({ type: 'pong' });
     if (m.type === 'theme') {
       const root = document.documentElement;
       root.dataset.theme = m.theme; root.style.colorScheme = m.theme;

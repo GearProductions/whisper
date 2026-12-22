@@ -93,7 +93,7 @@ describe('createWindow : la frontière de la page (I-20, I-21)', () => {
     return preventDefault;
   }
 
-  it.each([ELSEWHERE, 'vibe-panel://a1/x/index.html', 'vibe-artifact://a1/a0'])('une navigation de la page (%s) est empêchée', (url) => {
+  it.each([ELSEWHERE, 'vibe-panel://x.a1/index.html', 'vibe-artifact://a1/a0'])('une navigation de la page (%s) est empêchée', (url) => {
     // la page ne quitte pas l'appli
     expect(navigate(url, true)).toHaveBeenCalled();
   });
@@ -102,7 +102,7 @@ describe('createWindow : la frontière de la page (I-20, I-21)', () => {
     expect(navigate(url, false)).toHaveBeenCalled();
   });
 
-  it.each(['vibe-panel://a1/x/index.html', 'vibe-artifact://a1/a0'])('un cadre reste sur son schéma (%s)', (url) => {
+  it.each(['vibe-panel://x.a1/index.html', 'vibe-artifact://a1/a0'])('un cadre reste sur son schéma (%s)', (url) => {
     expect(navigate(url, false)).not.toHaveBeenCalled();
   });
 

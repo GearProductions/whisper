@@ -71,8 +71,9 @@ partagent le même dossier.
 
 *Écouter*, sous une réponse, lit son résumé (le bloc `<audio>` que la consigne
 demande à l'agent), sinon son texte. Pocket TTS s'installe seul au premier usage,
-en local, sur le processeur. La langue est détectée sur le texte entier. Une
-dictée arrête la lecture.
+en local, sur le processeur. La langue est détectée sur le texte entier. Pendant la
+lecture, ce texte s'affiche sous la réponse, la phrase dite surlignée ; *Arrêter* ou
+une dictée la coupe.
 
 ## 5. Les agents
 
@@ -92,6 +93,13 @@ dictée arrête la lecture.
   erreur. Il porte un repère, l'icône de l'appli les compte, une notification du
   système et un bip le disent une fois. L'agent affiché, fenêtre au premier plan,
   ne notifie pas.
+- **Échec.** Un tour en échec dit pourquoi, dans le fil : la limite d'usage et
+  l'heure où elle se libère, ou l'erreur de Claude Code. Le message envoyé reste
+  affiché. Une conversation que Claude Code a effacée est remplacée par une neuve,
+  et le message repart.
+- **Conversation refroidie.** Après une heure sans échange, au-delà de 100 000
+  jetons, l'appli dit ce que coûte la reprise et propose de compacter, ou de
+  repartir à neuf, sur la note de la branche s'il y en a une.
 - **Anciennes conversations** du dossier : on les lit, on les reprend.
 
 ### Demandes de l'agent
@@ -196,11 +204,13 @@ Il reçoit `window.vibe` :
 |---|---|
 | `read(source)`, `watch(source, rappel)` | un fichier des artefacts déclaré dans `reads`, ou `app:metrics` |
 | `save(état)` | son `state.json`, lisible par l'agent |
-| `propose(texte)` | un texte dans le champ, que l'utilisateur relit et envoie |
+| `propose(texte)` | après un clic dans le panneau : un texte dans le champ, que l'utilisateur relit et envoie |
 | `open(nom)` | un artefact, un bloc ou un autre panneau |
 
 Le thème de l'appli arrive dans `data-theme` et les variables `--vc-*`. Une erreur
-de son code s'affiche au-dessus de lui et se lit par l'outil `screen`.
+de son code s'affiche au-dessus de lui et se lit par l'outil `screen`. Un panneau qui
+ne répond plus depuis une douzaine de secondes est arrêté, sans gêner les autres :
+*Réessayer* le relance.
 
 Livrés : **À faire** (la liste `a-faire.md` : un clic propose la demande) et
 **Métriques** (le coût de Claude Code sur la machine, par projet, branche, skill et

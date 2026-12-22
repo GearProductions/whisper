@@ -136,7 +136,7 @@ export function install(): Promise<boolean> {
 
 /* ---- Processus Python ---------------------------------------------------- */
 
-type Job = { onChunk: (pcm: Buffer, rate: number) => void; onEnd: (code: string | null) => void };
+type Job = { onChunk: (pcm: Buffer, rate: number, part: number) => void; onEnd: (code: string | null) => void };
 type Helper = { child: ChildProcess; jobs: Map<number, Job> };
 let helper: Helper | null = null;
 let nextId = 1;
@@ -158,7 +158,7 @@ function startHelper(python: string): Helper {
   const h: Helper = { child, jobs: new Map() };
   // Flux : une ligne JSON d'en-tête, puis `bytes` octets de PCM s'il y en a.
   let buf = Buffer.alloc(0);
-  let header: { id?: number; bytes?: number; rate?: number; done?: boolean; error?: string } | null = null;
+  let header: { id?: number; bytes?: number; rate?: number; part?: number; done?: boolean; error?: string } | null = null;
   child.stdout!.on('data', (data: Buffer) => {
     buf = Buffer.concat([buf, data]);
     for (;;) {
@@ -176,7 +176,7 @@ function startHelper(python: string): Helper {
       header = null;
       const job = h.jobs.get(msg.id!);
       if (!job) continue;
-      if (size) job.onChunk(Buffer.from(pcm), msg.rate!);
+      if (size) job.onChunk(Buffer.from(pcm), msg.rate!, msg.part ?? 0);
       else if (msg.done || msg.error) {
         h.jobs.delete(msg.id!);
         if (msg.error) console.error(`pocket-tts : ${msg.error}`);
@@ -210,12 +210,14 @@ export function pickVoice(lang: SpeechLang, chosen?: Partial<Record<string, stri
   return voices.find((v) => v.id === (chosen && chosen[lang])) || voices[0];
 }
 
-function cleanText(text: unknown) {
-  return String(text || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim().slice(0, MAX_CHARS);
+// Les phrases à lire, dans l'ordre, jusqu'à MAX_CHARS en tout.
+function readable(parts: string[]) {
+  let left = MAX_CHARS;
+  return parts.map((p) => { const text = p.slice(0, left); left -= text.length; return text; });
 }
 
 // Lecture par Pocket TTS, sous l'identifiant `id`.
-function speakPocket(id: number, python: string, input: string, lang: SpeechLang, voice: string, onChunk: Job['onChunk'], onEnd: Job['onEnd']) {
+function speakPocket(id: number, python: string, parts: string[], lang: SpeechLang, voice: string, onChunk: Job['onChunk'], onEnd: Job['onEnd']) {
   clearTimeout(idleTimer);
   if (!helper) helper = startHelper(python);
   const h: Helper = helper;
@@ -226,24 +228,25 @@ function speakPocket(id: number, python: string, input: string, lang: SpeechLang
       onEnd(code);
     },
   });
-  send({ id, text: input, model: LANGS[lang].model, voice });
+  send({ id, parts, model: LANGS[lang].model, voice });
 }
 
-// Lance une lecture et rend son identifiant. `lang` : 'auto' ou une langue de
-// LANGS. `onChunk(pcm, rate)` reçoit du PCM 16 bits mono au fil de la
-// génération ; `onEnd(code)` une fois, avec null ou 'failed'. Lance 'empty' ou
+// Lance la lecture de `sentences`, l'une après l'autre, et rend son identifiant.
+// `lang` : 'auto' ou une langue de LANGS. `onChunk(pcm, rate, part)` reçoit du PCM
+// 16 bits mono au fil de la génération, `part` le rang de la phrase dite ; `onEnd(code)` une fois, avec null ou 'failed'. Lance 'empty' ou
 // 'notInstalled'.
 export type SpeakOptions = { lang?: string; voices?: Partial<Record<string, string>> | null };
 const langOf = (lang: string, input: string): SpeechLang => (lang in LANGS ? lang as SpeechLang : detectLanguage(input, Object.keys(LANGS)) as SpeechLang);
 
-export function speak(text: unknown, { lang = 'auto', voices }: SpeakOptions, onChunk: Job['onChunk'], onEnd: Job['onEnd']) {
-  const input = cleanText(text);
+export function speak(sentences: string[], { lang = 'auto', voices }: SpeakOptions, onChunk: Job['onChunk'], onEnd: Job['onEnd']) {
+  const parts = readable(sentences);
+  const input = parts.join(' ').trim();
   if (!input) throw new Error('empty');
   const python = findPython();
   if (!python) throw new Error('notInstalled');
   const l = langOf(lang, input);
   const id = nextId++;
-  speakPocket(id, python, input, l, pickVoice(l, voices).id, onChunk, onEnd);
+  speakPocket(id, python, parts, l, pickVoice(l, voices).id, onChunk, onEnd);
   return id;
 }
 

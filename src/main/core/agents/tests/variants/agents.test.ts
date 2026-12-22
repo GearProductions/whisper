@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAgentRuntime, createSessions, parseThread, queryOptions, sessionDirs, splitReply, type AgentConfig } from 'core/agents';
+import { createAgentRuntime, createSessions, parseThread, queryOptions, sentences, sessionDirs, splitReply, type AgentConfig } from 'core/agents';
 
 const agent: AgentConfig = { id: 'a1', name: 'alpha', dir: '/home/u/p', mode: 'default', model: '', effort: '', sessionId: null };
 
@@ -8,6 +8,11 @@ describe('réponse', () => {
     expect(splitReply('Fait.\n```js\nx\n```\n<audio>C\'est **fait**.</audio>')).toEqual({ text: 'Fait.\n```js\nx\n```', audio: 'C\'est fait.' });
     expect(splitReply('Sans bloc, avec [un lien](https://x) et `code`.')).toEqual({ text: 'Sans bloc, avec [un lien](https://x) et `code`.', audio: 'Sans bloc, avec un lien et code.' });
     expect(splitReply('<audio>Seulement l\'audio.</audio>')).toEqual({ text: 'Seulement l\'audio.', audio: 'Seulement l\'audio.' });
+  });
+
+  it('les phrases du résumé, une à une', () => {
+    expect(sentences('C\'est fait. La 0.17.0 est là ! On teste ?')).toEqual(['C\'est fait.', 'La 0.17.0 est là !', 'On teste ?']);
+    expect(sentences('')).toEqual([]);
   });
 });
 

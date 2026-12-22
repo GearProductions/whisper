@@ -7,7 +7,7 @@ import { act, createElement } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { ConvApi } from 'technicals/bridge';
 import { PanelApp } from '../../panel-app';
-import { click, mount, threadOf, type, vibeView } from '../fixtures';
+import { click, gesture, mount, T, threadOf, type, vibeView } from '../fixtures';
 
 // Le micro et le bip : un flux et un enregistrement factices, assez longs et forts pour être transcrits.
 vi.mock('technicals/audio', async (orig) => ({
@@ -129,7 +129,9 @@ it('la proposition d\'un panneau s\'ajoute au champ et ne part pas ; celle d\'un
   });
   await say(window);
   expect(field().value).toBe('déjà là');
+  const release = gesture(find<HTMLIFrameElement>('iframe'));
   await say(find<HTMLIFrameElement>('iframe').contentWindow);
+  release();
   expect(field().value).toBe('déjà là\ncorrige le test');
   expect(document.activeElement).toBe(field());
   expect(called('send')).toEqual([]);
@@ -164,4 +166,18 @@ it('répondre au formulaire de l\'agent : conv.answer, une seule fois', async ()
   await click(find('button', 'Envoyer les réponses'));
   await click(find('button', 'Envoyer les réponses'));
   expect(called('answer')).toEqual([['allow', 4, { 'Laquelle ?': 'A' }]]);
+});
+
+it('une grosse conversation refroidie : la compacter, ou repartir de la note sans rien envoyer d\'elle', async () => {
+  const cold = { context: { used: 250_000, max: 1_000_000 }, messages: [{ role: 'user' as const, text: 'x', time: Date.now() - 3 * 3_600_000 }] };
+  await show({}, cold);
+  expect(find('.cold').textContent).toContain('3 h');
+  await click(find('.cold button', T.coldCompact));
+  expect(called('send').map(([m]) => (m as { text: string }).text)).toEqual(['/compact']);
+  await show({ note: { path: 'docs/tickets/feat/x.md', text: '# T', before: null } }, cold);
+  await click(find('.cold button', T.coldFromNote));
+  expect(called('send').map(([m]) => (m as { text: string }).text)).toEqual(['/compact', '/clear']);
+  expect(field().value).toBe(T.fromNote('docs/tickets/feat/x.md'));
+  await show();
+  expect(page.querySelector('.cold')).toBeNull();
 });

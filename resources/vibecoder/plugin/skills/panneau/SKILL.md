@@ -18,8 +18,10 @@ In the page, `window.vibe`:
 - `await vibe.read(source)`: its text. A file you keep up to date makes a live panel: write the data, not the page.
 - `vibe.watch(source, (text, error) => …)`: now, then at each change.
 - `vibe.save(object)`: into the panel's `state.json`, the only thing it can write. Read it back with `vibe.read('state.json')`; you read it too.
-- `vibe.propose(text)`: puts text in the user's message field. They send it. This is how a button talks to you.
-- `vibe.open(name)`: shows an artifact.
+- `vibe.propose(text)`: puts text in the user's message field. They send it. This is how a button talks to you: it works only after a click or a key in the panel, never on its own.
+- `vibe.open(name)`: shows an artifact, a block or another panel.
+
+A panel that stops answering for some 12 seconds (an endless loop) is stopped, and `screen` says so.
 
 Look like the app: colours from its variables, already set and following the light and dark themes: `--vc-bg`, `--vc-side`, `--vc-card`, `--vc-line`, `--vc-text`, `--vc-soft`, `--vc-accent`, `--vc-ok`, `--vc-warn`, `--vc-ko`. The page already has the app's font, text and background colours and padding on `body`: write only what is specific. It is often narrow: let it wrap, scroll wide tables on their own. Text that comes from a file goes in with `textContent`, never `innerHTML`.
 

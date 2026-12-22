@@ -5,10 +5,10 @@ et voix en mémoire d'une lecture à l'autre, et renvoie l'audio par morceaux au
 fil de la génération.
 
 Commandes sur stdin, une ligne JSON chacune :
-  {"id": 1, "text": "…", "model": "french_24l", "voice": "estelle"}
+  {"id": 1, "parts": ["Une phrase.", "Une autre."], "model": "french_24l", "voice": "estelle"}
   {"cancel": 1}
 Réponses sur stdout, une ligne JSON d'en-tête, suivie d'octets s'il y en a :
-  {"id": 1, "rate": 24000, "bytes": N}   puis N octets PCM 16 bits mono
+  {"id": 1, "part": 0, "rate": 24000, "bytes": N}   puis N octets PCM 16 bits mono ; part : le rang de la phrase
   {"id": 1, "done": true}  ou  {"id": 1, "error": "…"}
 """
 
@@ -77,9 +77,14 @@ while (cmd := jobs.get()) is not None:
     try:
         if not stop.is_set():
             model, voice = load(cmd["model"], cmd["voice"])
-            for chunk in model.generate_audio_stream(voice, cmd["text"], stop=stop):
-                pcm = (np.clip(chunk.numpy(), -1, 1) * 32767).astype("<i2").tobytes()
-                send({"id": job, "rate": model.sample_rate, "bytes": len(pcm)}, pcm)
+            for part, text in enumerate(cmd["parts"]):
+                if stop.is_set():
+                    break
+                if not text.strip():
+                    continue
+                for chunk in model.generate_audio_stream(voice, text, stop=stop):
+                    pcm = (np.clip(chunk.numpy(), -1, 1) * 32767).astype("<i2").tobytes()
+                    send({"id": job, "part": part, "rate": model.sample_rate, "bytes": len(pcm)}, pcm)
         send({"id": job, "done": True})
     except Exception as err:  # noqa: BLE001 — tout échec est rapporté à l'appli
         send({"id": job, "error": f"{type(err).__name__}: {err}"})

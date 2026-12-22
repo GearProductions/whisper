@@ -11,7 +11,7 @@ import type { AgentConfig, Sdk, SdkMessage } from './types';
 export type ThreadEntry =
   | { role: 'user'; text: string; images: SdkMessage[]; time: number | null }
   | { role: 'assistant'; text: string; audio?: string; tools: { tool: string; input: unknown }[]; time?: number | null }
-  | { role: 'system'; kind: 'compact' | 'output'; text: string; time: number | null };
+  | { role: 'system'; kind: 'compact' | 'output' | 'error'; text: string; time: number | null };
 export type Thread = ThreadEntry[] & { contextTokens?: number | null };
 
 // Les chemins sous lesquels Claude Code a pu ranger les sessions du dossier.

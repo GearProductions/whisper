@@ -118,7 +118,7 @@ describe('supprimer', () => {
   it('une corbeille qui échoue sur un élément : les autres partent, le tout est en échec', async () => {
     const r = await ops.trashArtifacts(agent, [f('notes.md'), f('plan.md')], ['notes.md', 'plan.md'],
       async (file) => { if (file.endsWith('notes.md')) throw new Error('non'); trashed.push(file); });
-    expect(r).toMatchObject({ ok: false, line: expect.stringMatching(/refused/i) });
+    expect(r).toMatchObject({ ok: false, line: expect.stringMatching(/refus/i) });
     expect(r.detail).toContain('notes.md');
     expect(trashed).toEqual([path.join(arts, 'plan.md')]);
   });
@@ -143,13 +143,13 @@ describe('déplacer', () => {
 
   it('un dossier dans lui-même ou dessous : refusé, rien ne change', async () => {
     const before = tree();
-    expect(await ops.moveArtifacts(agent, [d('a')], d('a'))).toMatchObject({ ok: false, line: expect.stringMatching(/refused/i) });
-    expect(await ops.moveArtifacts(agent, [d('a')], d('a/b'))).toMatchObject({ ok: false, line: expect.stringMatching(/refused/i) });
+    expect(await ops.moveArtifacts(agent, [d('a')], d('a'))).toMatchObject({ ok: false, line: expect.stringMatching(/refus/i) });
+    expect(await ops.moveArtifacts(agent, [d('a')], d('a/b'))).toMatchObject({ ok: false, line: expect.stringMatching(/refus/i) });
     expect(tree()).toEqual(before);
   });
 
   it('déjà dans ce dossier : rien, sans échec ni numéro', async () => {
-    expect(await ops.moveArtifacts(agent, [f('notes.md')], undefined)).toMatchObject({ ok: true, line: 'Moved 0.' });
+    expect(await ops.moveArtifacts(agent, [f('notes.md')], undefined)).toMatchObject({ ok: true, line: 'Déplacé : 0.' });
     expect(await ops.moveArtifacts(agent, [f('a/x.md')], d('a'))).toMatchObject({ ok: true });
     expect(Object.keys(tree())).not.toContain('a/x-2.md');
   });
@@ -164,14 +164,14 @@ describe('déplacer', () => {
 
 // Chaque refus ou échec dit lequel dans sa ligne.
 describe('chaque refus dit pourquoi', () => {
-  const unknown = { ok: false, line: expect.stringMatching(/^Refused: unknown /) };
-  const refused = { ok: false, line: expect.stringMatching(/refused/i) };
+  const unknown = { ok: false, line: expect.stringMatching(/^Refusé : (artefact|dossier) inconnu/) };
+  const refused = { ok: false, line: expect.stringMatching(/refus/i) };
 
   it('renommer : id inconnu, nom avec /, nom pris, un lien sous le dossier', async () => {
     expect(await ops.renameArtifact(agent, 'a99', 'x.md')).toMatchObject(unknown);
     expect(await ops.renameArtifact(agent, undefined, 'x.md')).toMatchObject(unknown);
-    expect(await ops.renameArtifact(agent, f('notes.md'), 'a/b.md')).toMatchObject({ ok: false, line: 'Refused: invalid name.' });
-    expect(await ops.renameArtifact(agent, f('notes.md'), 7)).toMatchObject({ ok: false, line: 'Refused: invalid name.' });
+    expect(await ops.renameArtifact(agent, f('notes.md'), 'a/b.md')).toMatchObject({ ok: false, line: 'Refusé : nom non valable.' });
+    expect(await ops.renameArtifact(agent, f('notes.md'), 7)).toMatchObject({ ok: false, line: 'Refusé : nom non valable.' });
     expect(await ops.renameArtifact(agent, f('notes.md'), 'plan.md')).toMatchObject(refused);
     // un id inconnu l'emporte sur un mauvais nom
     expect(await ops.renameArtifact(agent, 'a99', 'a/b')).toMatchObject(unknown);
@@ -193,8 +193,8 @@ describe('chaque refus dit pourquoi', () => {
     expect(await ops.newArtifact(agent, f('notes.md'), 'n.md', false)).toMatchObject(unknown);
     expect(await ops.newArtifact(agent, undefined, 'notes.md', false)).toMatchObject(refused);
     expect(await ops.newArtifact(agent, undefined, 'a', true)).toMatchObject(refused);
-    expect(await ops.newArtifact(agent, undefined, '.h', true)).toMatchObject({ ok: false, line: 'Refused: invalid name.' });
-    expect(await ops.newArtifact(agent, undefined, '../x.md', false)).toMatchObject({ ok: false, line: 'Refused: invalid name.' });
+    expect(await ops.newArtifact(agent, undefined, '.h', true)).toMatchObject({ ok: false, line: 'Refusé : nom non valable.' });
+    expect(await ops.newArtifact(agent, undefined, '../x.md', false)).toMatchObject({ ok: false, line: 'Refusé : nom non valable.' });
     // un dossier inconnu l'emporte sur un mauvais nom
     expect(await ops.newArtifact(agent, 'd99', '../x', false)).toMatchObject(unknown);
   });
@@ -204,8 +204,8 @@ describe('chaque refus dit pourquoi', () => {
     const z = path.join(arts, 'z');
     fs.chmodSync(z, 0o500);
     try {
-      expect(await ops.newArtifact(agent, d('z'), 'n.md', false)).toMatchObject({ ok: false, line: expect.stringMatching(/failed/i) });
-      expect(await ops.newArtifact(agent, d('z'), 'sous', true)).toMatchObject({ ok: false, line: expect.stringMatching(/failed/i) });
+      expect(await ops.newArtifact(agent, d('z'), 'n.md', false)).toMatchObject({ ok: false, line: expect.stringMatching(/échec/i) });
+      expect(await ops.newArtifact(agent, d('z'), 'sous', true)).toMatchObject({ ok: false, line: expect.stringMatching(/échec/i) });
     } finally { fs.chmodSync(z, 0o700); }
   });
 
@@ -267,7 +267,7 @@ describe('coller, dupliquer', () => {
 
   it('coller un dossier dans lui-même : en échec, sans boucle', async () => {
     const r = await ops.copyArtifacts(agent, [d('a')], d('a/b'));
-    expect(r).toMatchObject({ ok: false, line: expect.stringMatching(/refused/i) });
+    expect(r).toMatchObject({ ok: false, line: expect.stringMatching(/refus/i) });
     expect(Object.keys(tree()).filter((n) => n.startsWith('a/b/a'))).toEqual([]);
   });
 

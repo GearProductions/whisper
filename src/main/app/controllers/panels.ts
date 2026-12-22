@@ -55,7 +55,7 @@ export function listPanels(agent: AgentConfig): VibePanel[] {
     const failed = errors.get(`${agent.id}/${name}`);
     const error = def.error ?? (failed?.time === time ? failed.message : undefined);
     return [{
-      name, title: def.title, url: `${PANEL_SCHEME}://${agent.id}/${name}/${PAGE}?t=${time}`,
+      name, title: def.title, url: `${PANEL_SCHEME}://${name}.${agent.id}/${PAGE}?t=${time}`,
       ...(at.shipped ? { shipped: true as const } : {}), ...(error ? { error } : {}),
     }];
   });
@@ -72,11 +72,12 @@ function panelFont(): string {
   return font;
 }
 
-// vibe-panel://<agent>/<nom>/index.html, pour l'agent affiché seulement ; sinon null (404).
+// vibe-panel://<nom>.<agent>/index.html, pour l'agent affiché seulement ; sinon null (404). Un hôte par panneau :
+// Chromium donne à chacun son processus, une boucle sans fin n'en fige qu'un.
 export function resolvePanel(url: URL): Served | null {
   const agent = viewAgent();
-  const name = /^\/([a-z0-9-]+)\/index\.html$/.exec(url.pathname)?.[1];
-  const at = agent?.id === url.hostname && name ? panelDir(agent, name) : null;
+  const [, name, id] = /^([a-z0-9-]+)\.([^.]+)$/.exec(url.hostname) ?? [];
+  const at = agent && agent.id === id && url.pathname === `/${PAGE}` ? panelDir(agent, name) : null;
   const html = at && readFile(path.join(at.dir, PAGE));
   return html === null ? null : { body: panelPage(html, panelFont()), type: 'text/html; charset=utf-8', csp: PANEL_CSP };
 }

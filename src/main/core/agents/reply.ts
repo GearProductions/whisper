@@ -1,6 +1,6 @@
 /** reply — une réponse de l'agent : le texte (sans le bloc <audio>) pour le
  *  panneau, le résumé audio pour le lecteur ; sans bloc, le texte dépouillé de
- *  son formatage. Ce sur quoi porte un outil (sa commande, son fichier…).
+ *  son formatage ; ses phrases, dites et surlignées une à une (sentences). Ce sur quoi porte un outil (sa commande, son fichier…).
  *  Pur. Utilisé par : core/agents, core/conversation. */
 
 export function splitReply(reply: unknown) {
@@ -11,6 +11,9 @@ export function splitReply(reply: unknown) {
     .replace(/\s+/g, ' ').trim();
   return { text: text || (m ? m[1].trim() : ''), audio: m ? plain(m[1]) : plain(text) };
 }
+
+const bySentence = new Intl.Segmenter('fr', { granularity: 'sentence' });
+export const sentences = (audio: string): string[] => [...bySentence.segment(audio)].map((s) => s.segment.trim()).filter(Boolean);
 
 // Ce sur quoi porte un outil : sa commande, son fichier, son adresse…
 export const toolTarget = (input: unknown): unknown => {
