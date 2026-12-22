@@ -9,7 +9,7 @@
 //   - écrire ailleurs que sous la racine (un nom en `..` compris) ;
 //   - suivre un lien : ni un lien sous la source, ni une source ou une racine qui
 //     serait un lien, seul ou dans un dossier.
-// Les cas de rapport, de complétude et de hasFiles : ../variants/file-tree.test.ts.
+// Les cas de rapport, de complétude : ../variants/file-tree.test.ts.
 // Le côté des agents (parent, retour, ajout) : app/controllers/tests/invariants/artifact-moves.test.ts.
 // Protégé : si un test échoue, corriger le code.
 //
@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { copyInto, moveContents } from 'technicals/file-tree';
+import { copyInto, moveInto } from 'technicals/file-tree';
 
 const write = (file: string, content: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); };
 const read = (file: string) => fs.readFileSync(file, 'utf8');
@@ -28,7 +28,7 @@ const posix = describe.skipIf(process.platform === 'win32');
 
 let tmp = '';     // tout le cas se passe ici
 let src = '';     // ce qu'on dépose (copyInto)
-let from = '';    // ce qu'on déplace (moveContents)
+let from = '';    // ce qu'on déplace (moveInto)
 let root = '';    // la racine d'arrivée, pas encore créée
 let out = '';     // un dossier hors de tout, à ne pas toucher
 
@@ -155,121 +155,21 @@ describe('copyInto : jamais d’écrasement', () => {
   });
 });
 
-describe('moveContents : jamais d’écrasement', () => {
-  it('témoin : un fichier arrive sous son chemin, et la source est effacée', async () => {
-    write(path.join(from, 'maquettes', 'accueil.html'), 'PAGE');
+posix('moveInto : une copie qui échoue en route ne perd rien', () => {
+  it('un fichier illisible du dossier : il reste où il était, l’échec est rapporté', async () => {
+    write(path.join(from, 'a.md'), 'AVANT');
+    write(path.join(from, 'm.md'), 'ILLISIBLE');
+    lock(path.join(from, 'm.md'), 0o000);
 
-    await moveContents(from, root);
-
-    // arrivé, sous-dossier compris
-    expect(read(path.join(root, 'maquettes', 'accueil.html'))).toBe('PAGE');
-    // la source n'a plus ce fichier
-    expect(fs.existsSync(path.join(from, 'maquettes', 'accueil.html'))).toBe(false);
-  });
-
-  it('un fichier du même nom : l’existant garde son texte, le nouveau arrive', async () => {
-    write(path.join(root, 'rapport.md'), 'ANCIEN');
-    write(path.join(from, 'rapport.md'), 'NOUVEAU');
-
-    await moveContents(from, root);
-
-    // l'existant n'a pas changé
-    expect(read(path.join(root, 'rapport.md'))).toBe('ANCIEN');
-    // le nouveau est arrivé
-    expect(contents(root)).toContain('NOUVEAU');
-  });
-
-  it('un fichier du même nom dans un sous-dossier : l’existant garde son texte, le nouveau arrive', async () => {
-    write(path.join(root, 'sous', 'rapport.md'), 'ANCIEN');
-    write(path.join(from, 'sous', 'rapport.md'), 'NOUVEAU');
-
-    await moveContents(from, root);
-
-    // l'existant n'a pas changé
-    expect(read(path.join(root, 'sous', 'rapport.md'))).toBe('ANCIEN');
-    // le nouveau est arrivé
-    expect(contents(root)).toContain('NOUVEAU');
-  });
-
-  // Un rename ou une écriture sans contrôle : le second écraserait le premier.
-  it('deux déplacements en même temps, même nom, même racine : aucun des deux n’est perdu', async () => {
-    const other = path.join(tmp, 'sorties', 'autre');
-    write(path.join(from, 'rapport.md'), 'UN');
-    write(path.join(other, 'rapport.md'), 'DEUX');
-
-    await Promise.all([moveContents(from, root), moveContents(other, root)]);
-
-    const everywhere = [...contents(root), ...contents(from), ...contents(other)];
-    // le premier est quelque part
-    expect(everywhere).toContain('UN');
-    // le second aussi
-    expect(everywhere).toContain('DEUX');
-  });
-});
-
-describe('moveContents : rien de perdu', () => {
-  // Il n'est pas transféré : il n'est pas non plus effacé avec le dossier vidé.
-  it('un dossier caché, pas transféré, n’est pas effacé', async () => {
-    write(path.join(from, '.cache', 'x'), 'CACHE');
-
-    await moveContents(from, root);
-
-    // il reste à la source
-    expect(read(path.join(from, '.cache', 'x'))).toBe('CACHE');
-    // il n'est pas arrivé
-    expect(contents(root)).not.toContain('CACHE');
-  });
-});
-
-posix('moveContents : une copie qui échoue en route ne perd rien', () => {
-  // Le sous-dossier d'arrivée est en lecture seule : la copie de ce fichier-là échoue.
-  it('le fichier qui n’a pas pu arriver reste à la source, intact', async () => {
-    write(path.join(from, 'sous', 'x.md'), 'BLOQUE');
-    fs.mkdirSync(path.join(root, 'sous'), { recursive: true });
-    lock(path.join(root, 'sous'));
-
-    await moveContents(from, root);
-
-    // le fichier est toujours là, avec son texte
-    expect(read(path.join(from, 'sous', 'x.md'))).toBe('BLOQUE');
-  });
-
-  // La source ne se lit pas : la copie échoue, et rien n'efface le fichier.
-  it('un fichier illisible reste à la source', async () => {
-    write(path.join(from, 'x.md'), 'ILLISIBLE');
-    lock(path.join(from, 'x.md'), 0o000);
-
-    const report = await moveContents(from, root);
+    const report = await moveInto(from, root);
     unlock();
 
-    // le fichier est toujours là, avec son texte
-    expect(read(path.join(from, 'x.md'))).toBe('ILLISIBLE');
     // l'échec est rapporté
     expect(report.failed.length).toBeGreaterThan(0);
-  });
-
-  // La racine ne peut pas être créée : rien n'arrive, donc rien ne part.
-  it('une racine impossible à créer : tout reste à la source', async () => {
-    write(path.join(from, 'x.md'), 'RESTE');
-    lock(path.dirname(root));
-
-    const report = await moveContents(from, root);
-
-    // le fichier est toujours là
-    expect(read(path.join(from, 'x.md'))).toBe('RESTE');
-    // l'échec est rapporté
-    expect(report.failed.length).toBeGreaterThan(0);
-  });
-
-  // Arrivé mais pas effaçable : il peut rester aux deux endroits, jamais à aucun.
-  it('une source impossible à effacer : le fichier reste au moins d’un côté', async () => {
-    write(path.join(from, 'sous', 'x.md'), 'COLLE');
-    lock(path.join(from, 'sous'));
-
-    await moveContents(from, root);
-
-    // il est quelque part
-    expect([...contents(root), ...contents(from)]).toContain('COLLE');
+    // celui qui n'est pas arrivé est resté
+    expect(read(path.join(from, 'm.md'))).toBe('ILLISIBLE');
+    // l'autre est arrivé
+    expect(contents(root)).toContain('AVANT');
   });
 });
 
@@ -364,18 +264,6 @@ describe('rien n’est écrit hors de la racine', () => {
     expect(outsideRoot()).toEqual(before);
   });
 
-  it('moveContents : rien n’arrive hors de la racine, le reste ne bouge pas', async () => {
-    write(path.join(from, 'sous', 'a.md'), 'A');
-    write(path.join(out, 'garde.md'), 'GARDE');
-    const before = snapshot(out);
-
-    await moveContents(from, root);
-
-    // il est arrivé
-    expect(contents(root)).toContain('A');
-    // le dehors n'a pas changé
-    expect(snapshot(out)).toEqual(before);
-  });
 });
 
 posix('copyInto : un lien n’est jamais suivi', () => {
@@ -497,90 +385,19 @@ posix('copyInto : un lien n’est jamais suivi', () => {
   });
 });
 
-posix('moveContents : un lien n’est jamais suivi', () => {
-  beforeEach(() => { write(path.join(out, 'secret.md'), 'SECRET'); });
-
-  it('une source qui est un lien : rien n’est transféré, sa cible est intacte', async () => {
-    const linked = path.join(tmp, 'sorties', 'lien');
-    fs.symlinkSync(out, linked);
-    const before = snapshot(out);
-
-    await moveContents(linked, root);
-
-    // la cible n'a pas changé
-    expect(snapshot(out)).toEqual(before);
-    // rien n'est arrivé
-    expect(contents(root)).not.toContain('SECRET');
-  });
-
-  it('un lien vers un fichier sous la source : pas transféré, sa cible est intacte', async () => {
-    write(path.join(from, 'a.md'), 'A');
-    fs.symlinkSync(path.join(out, 'secret.md'), path.join(from, 'lien.md'));
-
-    await moveContents(from, root);
-
-    // témoin : le fichier ordinaire est arrivé
-    expect(contents(root)).toContain('A');
-    // la cible n'est pas sous la racine
-    expect(contents(root)).not.toContain('SECRET');
-    // la cible n'a pas changé
-    expect(read(path.join(out, 'secret.md'))).toBe('SECRET');
-  });
-
-  it('un lien vers un dossier sous la source : on n’y entre pas, sa cible est intacte', async () => {
+posix('moveInto : un lien n’est jamais suivi', () => {
+  it('un lien du dossier déplacé : sa cible reste, rien n’en arrive sous la racine', async () => {
+    write(path.join(out, 'secret.md'), 'SECRET');
     write(path.join(from, 'a.md'), 'A');
     fs.symlinkSync(out, path.join(from, 'lien'));
 
-    await moveContents(from, root);
+    await moveInto(from, root);
 
-    // témoin : le fichier ordinaire est arrivé
-    expect(contents(root)).toContain('A');
-    // la cible n'est pas sous la racine
+    // la cible n'a pas changé
+    expect(read(path.join(out, 'secret.md'))).toBe('SECRET');
+    // rien n'en est arrivé
     expect(contents(root)).not.toContain('SECRET');
-    // la cible n'a pas changé
-    expect(read(path.join(out, 'secret.md'))).toBe('SECRET');
-  });
-
-  it('une racine qui est un lien : rien n’arrive dans sa cible, tout reste à la source', async () => {
-    write(path.join(from, 'a.md'), 'A');
-    fs.symlinkSync(out, root);
-    const before = snapshot(out);
-
-    const report = await moveContents(from, root);
-
-    // la cible n'a pas changé
-    expect(snapshot(out)).toEqual(before);
-    // le fichier est toujours à la source
-    expect(read(path.join(from, 'a.md'))).toBe('A');
-    // l'échec est rapporté
-    expect(report.failed.length).toBeGreaterThan(0);
-  });
-
-  // Écrire sous ce nom écrirait dans la cible, et la source partirait.
-  it('un lien sous la racine qui porte le nom du fichier : sa cible garde son texte, le fichier n’est pas perdu', async () => {
-    write(path.join(from, 'rapport.md'), 'NOUVEAU');
-    fs.mkdirSync(root, { recursive: true });
-    fs.symlinkSync(path.join(out, 'secret.md'), path.join(root, 'rapport.md'));
-
-    await moveContents(from, root);
-
-    // la cible n'a pas changé
-    expect(read(path.join(out, 'secret.md'))).toBe('SECRET');
-    // le fichier est quelque part
-    expect([...contents(root), ...contents(from)]).toContain('NOUVEAU');
-  });
-
-  it('un lien sous la racine qui porte le nom d’un sous-dossier : rien n’arrive dans sa cible, le fichier n’est pas perdu', async () => {
-    write(path.join(from, 'a', 'x.md'), 'NOUVEAU');
-    fs.mkdirSync(root, { recursive: true });
-    fs.symlinkSync(out, path.join(root, 'a'));
-    const before = snapshot(out);
-
-    await moveContents(from, root);
-
-    // la cible n'a pas changé
-    expect(snapshot(out)).toEqual(before);
-    // le fichier est quelque part
-    expect([...contents(root), ...contents(from)]).toContain('NOUVEAU');
+    // le lien est resté où il était
+    expect(fs.lstatSync(path.join(from, 'lien')).isSymbolicLink()).toBe(true);
   });
 });

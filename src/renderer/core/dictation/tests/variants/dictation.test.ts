@@ -37,7 +37,7 @@ describe('audio', () => {
 });
 
 describe('dictée', () => {
-  it('silence : whisper n’est pas appelé (I-10)', async () => {
+  it('silence : whisper n’est pas appelé', async () => {
     const { d, phases, transcribe } = run({ chunks: [], length: RATE * 0.2, peak: 0.3, release: vi.fn() }, { ok: true, text: 'x' });
     await d.start();
     await d.stop();

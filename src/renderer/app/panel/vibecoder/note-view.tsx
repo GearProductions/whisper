@@ -1,96 +1,41 @@
-/** note-view — l'étape Note : la note du ticket, à jour pendant que l'agent
- *  l'écrit, rendue d'emblée (MarkdownView, sans attendre le texte suivi).
- *  Créer : *Modifier* ouvre l'édition, mise en forme au fil de la frappe
- *  (NoteEditor), ou Brut, le Markdown en texte (DraftEditor) ; la note est
- *  alors suivie par son id (act.follow('n') ; *Fermer* ou le changement
- *  d'étape, par vibe-coder, cessent de la suivre) ; la modification gardée
- *  (drafts : *Fermer* ne la jette pas), Ctrl+S, Enregistrer, Abandonner :
- *  useFileDraft, DraftFoot et DraftEditor (file-draft), grisés si note.locked
- *  (le motif en titre) ; avant le premier texte poussé, rendue en lecture.
- *  Relire : rendue, en lecture ; les remarques du brouillon sur la note sont
- *  sous son en-tête, celles d'un passage sous lui, grisées (DraftRemarks,
- *  remarksAt : crayon, croix), de même celles d'un bloc ; *Poser une question
- *  à l'agent*, à côté du 💬 (onAsk), cite le passage dans le champ (prefill, rien
- *  n'est envoyé) ; sur « À revoir », le bouton de
- *  remarque ouvre la zone, qui ne s'ouvre pas d'elle-même. Ce qui a changé
- *  depuis la note de référence (note.before : posée par le principal, changée par Vu ou la validation)
- *  a un liseré vert, et ce qui en a été retiré est rendu à sa place, barré en rouge, en lecture seule
- *  (removedGroups, placeRemoved d'après la note actuelle, MarkdownView removed ; en mode rendu seulement, disparu avec Vu ou
- *  la validation), « Changée depuis votre dernière relecture » ; « Voir les
- *  modifications » montre le diff brut, retraits compris, replié autour des
- *  changements (DiffView) ; « Vu » (Icon ok + texte) repart de la note actuelle. Les lignes de « Ce que ça
- *  ne doit pas faire » portent leur marque en pastille (variant : un bleu plus clair que invariant, même
- *  famille, dans les deux thèmes). Venue d'un cas d'invariant (noteFocus) : dans son affichage courant
- *  (rendue : MarkdownView focus ; Modifier : NoteEditor focus ; Brut : DraftEditor at), défilée à cette
- *  ligne (mustNotLine) et mise en évidence ; plus dans la note, ou le diff affiché : en haut, rien de mis
- *  en évidence ; puis goToNote(null). 💬 sur un bloc le cite
- *  dans le champ (Relire : il ouvre sous le bloc une zone de commentaire, pour
- *  le brouillon de revue ; ✗ sur la note aussi, sous son en-tête). En tête :
- *  son chemin, Ouvrir (IconButton open), Modifier ou Fermer et Brut (Créer), sa validation (Créer : Vérifier, puis Valider la note ou
- *  Revalider, deux boutons ; la course design-check en cours ou en attente à côté de Vérifier :
- *  d'après view.runs et view.queued, son ⏹ par act.runOp ; Relire : Valider ou À revoir).
- *  Au-dessus, Créer : les questions ouvertes (questions-view) ; Relire : la
- *  relecture de la note par l'agent (sans bouton). Pas de note : ce qu'il faut
- *  faire pour en avoir une. Styles : note-view.css.
- *  Le contrôle en trois points (note 0.16.0-controle-en-trois-points) : en créateur, deux gestes (MarkControl).
- *  Vérifier lance la vérification de conception (act.run('design-check')) et ne valide rien ; ses suggestions sont au
- *  questionnaire au-dessus. Valider la note (act.mark('note', 'ok')) n'est montré que si la dernière vérification
- *  n'a rien trouvé (note.verified, passé à MarkControl), et ne lance aucune vérification ; la note modifiée depuis
- *  cette vérification ('edited') : MarkControl le dit, Valider la note reste.
- *  L'écran de l'essentiel (note 0.16.0-ecran-essentiel), en créateur : pas de note, une phrase (« Demandez la note à l'agent, dans la
- *  conversation »), sans bouton Rédiger la note ni Nouvelle demande (elles restent lançables par la CLI) ; restent Vérifier, Valider la note, le
- *  questionnaire, Modifier (la note reste modifiable à l'écran : le document de l'utilisateur) et 💬 sur une ligne.
- *  La revue essentielle (note 0.16.0-revue-essentielle), en relecteur : la relecture de la note par l'agent
- *  (pr-<n>-note.md) reste au-dessus de la note, sans bouton à elle — ni Relire la note, ni Relancer (Préparer la revue,
- *  au fil d'Ariane, la lance ; la CLI aussi) ; pas encore de relecture : rien à sa place. Juger la note (Valider, À
- *  revoir, les remarques sur ses lignes, Poser une question à l'agent) : inchangé.
- *  Une lecture guidée (note 0.16.0-liste-a-faire), la note rendue en lecture seulement : ses rubriques `##` se
- *  replient (noteSections, MarkdownView folding) ; ouvertes au départ, celles de l'utilisateur et celles qui portent
- *  une ligne signalée (changée, retirée, remarquée au brouillon, venue d'un cas d'invariant) ; les autres fermées.
- *  L'état replié et la coche « lue », par titre, gardés pour la session (useKept), jamais écrits ni envoyés.
- *  Modifier et Brut montrent la note entière. Le corps de la carte : environ 70 caractères par ligne au plus.
- *  Ne connaît pas : le pont (rappels passés), le disque. Utilisé par : step-views. */
-import { useEffect, useMemo, useState } from 'react';
-import { blockQuotes, changedLines, excerpt, fileParts, isLive, lineDiff, mustNotLine, mustNotTags, noteSections, parseMarkdown, placeRemoved, remark, remarksAt, removedGroups } from 'core/vibecoder';
-import type { MustNotMark, VibeLang } from 'technicals/bridge';
-import { CommentBox } from './comment-box';
-import { DraftRemarks } from './draft-remarks';
-import { DiffView } from './diff-view';
-import { DraftEditor, DraftFoot, useFileDraft } from './file-draft';
-import { MarkdownView } from './markdown-view';
-import { NoteEditor } from './note-editor';
-import { QuestionsView } from './questions-view';
-import { Invite, OutputCard, StepHead } from './step-parts';
-import type { StepProps } from './step-views';
+/** note-view — le bloc Note : la note du ticket de la branche, à jour pendant
+ *  que l'agent l'écrit. Rendue (MarkdownView) : ses rubriques `##` se replient,
+ *  une coche les dit lues (par note et par titre, gardées pour la session) ; les
+ *  marques de « Ce que ça ne doit pas faire » en pastilles ; 💬 cite un bloc ou
+ *  sa sélection dans le champ. Ce qui a changé depuis la note de référence
+ *  (note.before) a un liseré vert, ce qui en a été retiré est barré à sa place ;
+ *  « Vu » fait de la note actuelle la référence. *Modifier* ouvre l'éditeur
+ *  (NoteEditor) sur la modification gardée (useFileDraft) ; *Fermer* la garde.
+ *  Pas de note : ce qui en donne une. Styles : note-view.css.
+ *  Ne connaît pas : le pont (rappels passés), le disque. Utilisé par : vibe-coder. */
+import { useMemo } from 'react';
+import { changedLines, lineDiff, noteMarks, noteSections, parseMarkdown, placeRemoved, removedGroups, type Mark, type Strings } from 'core/vibecoder';
+import type { VibeLang, VibeNote, VibeView } from 'technicals/bridge';
+import type { VibeActs } from './acts';
+import { DraftFoot, useFileDraft, type Drafts } from './file-draft';
 import { Icon, IconButton } from './icons';
 import { useKept } from './kept-scope';
-import { MarkControl } from './validation';
+import { MarkdownView } from './markdown-view';
+import { NoteEditor } from './note-editor';
 import './note-view.css';
 
 const fr = {
   changes: 'Changée depuis votre dernière relecture',
   added: 'lignes ajoutées ou changées',
   removed: 'lignes retirées',
-  showDiff: 'Voir les modifications',
-  showNote: 'Voir la note',
   edit: 'Modifier',
   editTitle: 'Modifier la note ici (Fermer garde la modification)',
-  raw: 'Brut',
-  rendered: 'Rendu',
-  rawTitle: 'Le Markdown tel qu\'il est dans le fichier',
   seen: 'Vu',
   seenTitle: 'Ne plus surligner : la note actuelle devient la référence',
   marks: {
-    invariant: ['invariant', 'Critique et invisible à l\'écran : un test d\'invariant, protégé'],
-    variant: ['variant', 'Un test ordinaire (variant) suffit'],
-    review: ['review', 'Vu en review'],
-    structure: ['structure', 'Garanti par la structure du code'],
-    none: ['à classer', 'Sans marque : → invariant, variant, review ou structure ?'],
-  } as Record<NonNullable<MustNotMark> | 'none', [string, string]>,
-  noNote: 'Pas encore de note pour cette branche',
-  noNoteText: ' Demandez la note à l\'agent, dans la conversation : il la rédige sous docs/tickets/ et pose à part ses questions ouvertes.',
-  noNoteReview: 'Pas de note de ticket dans cette PR',
-  noNoteReviewText: ' Une note se cherche sous docs/tickets/, d\'après la branche de la PR ; chargez d\'abord la PR à l\'étape PR.',
+    invariant: 'Critique et invisible à l\'écran : un test d\'invariant, protégé',
+    variant: 'Un test ordinaire (variant) suffit',
+    review: 'Vu en review',
+    structure: 'Garanti par la structure du code',
+  } as Record<Mark, string>,
+  none: 'Pas encore de note pour cette branche',
+  noneText: 'Dites à l\'agent ce que vous voulez : il pose ses questions, puis écrit la note dans le dépôt.',
+  write: 'Écrire la note',
 };
 const S: Record<VibeLang, typeof fr> = {
   fr,
@@ -98,176 +43,96 @@ const S: Record<VibeLang, typeof fr> = {
     changes: 'Changed since your last review',
     added: 'lines added or changed',
     removed: 'lines removed',
-    showDiff: 'Show the changes',
-    showNote: 'Show the note',
     edit: 'Edit',
     editTitle: 'Edit the note here (Close keeps the change)',
-    raw: 'Raw',
-    rendered: 'Rendered',
-    rawTitle: 'The Markdown as it is in the file',
     seen: 'Seen',
     seenTitle: 'Stop highlighting: the current note becomes the reference',
     marks: {
-      invariant: ['invariant', 'Critical and invisible on screen: a protected invariant test'],
-      variant: ['variant', 'An ordinary test (variant) is enough'],
-      review: ['review', 'Checked in review'],
-      structure: ['structure', 'Guaranteed by the code\'s structure'],
-      none: ['unmarked', 'No mark: → invariant, variant, review or structure?'],
+      invariant: 'Critical and invisible on screen: a protected invariant test',
+      variant: 'An ordinary test (variant) is enough',
+      review: 'Checked in review',
+      structure: 'Guaranteed by the code\'s structure',
     },
-    noNote: 'No note for this branch yet',
-    noNoteText: ' Ask the agent for the note, in the conversation: it writes it under docs/tickets/ and asks its open questions apart.',
-    noNoteReview: 'No ticket note in this PR',
-    noNoteReviewText: ' A note is looked for under docs/tickets/, after the PR\'s branch; load the PR first, at the PR step.',
+    none: 'No note for this branch yet',
+    noneText: 'Tell the agent what you want: it asks its questions, then writes the note in the repository.',
+    write: 'Write the note',
   },
 };
 
-export function NoteView(p: StepProps) {
-  const { view, t, act, busy, answers, onAnswer } = p;
+type Props = { view: VibeView; t: Strings; act: VibeActs };
+
+export function NoteView({ view, t, act }: Props) {
   const s = S[view.lang];
-  const { note } = view;
-  const review = view.flow === 'review';
-  const [raw, setRaw] = useState(false);
-  const [brut, setBrut] = useKept('brut', false); // gardé par agent et par étape (T-20)
-  const before = note?.before ?? null, text = note?.text ?? '';
-  const diff = useMemo(() => (before === null ? null : lineDiff(before, text)), [before, text]);
+  if (view.note) return <Note key={view.note.path} note={view.note} s={s} t={t} act={act} />;
+  return (
+    <div className="vc-invite">
+      <div><b>{s.none}</b>{s.noneText}</div>
+      <button type="button" className="vc-run" data-tone="accent" title={t.skills.note[1]} onClick={() => act.skill('note')}>{s.write}</button>
+    </div>
+  );
+}
 
-  // Créer : la note suivie, modifiable, une fois Modifier cliqué ; Fermer cesse de la suivre (la modification reste dans drafts).
-  const [open, setOpen] = useState(false);
-  const editable = !review && note && open ? note : null;
-  useEffect(() => { if (editable) act.follow(editable.id); }, [editable?.id]);
-  const toggle = () => { if (open) act.follow(null); setOpen(!open); };
-  const locked = note?.locked ?? null;
-  const d = useFileDraft(editable, p.code, locked, act.save, p.drafts);
-  const editing = !!editable && d.text != null;
-  // Les retraits depuis la référence, rendus à leur place : la note actuelle contre la référence, jamais le texte en édition.
-  const removedAt = useMemo(() => (diff ? placeRemoved(removedGroups(diff), parseMarkdown(text), text) : undefined), [diff, text]);
-  const shown = editing ? d.text! : text; // les pastilles et le liseré suivent le texte affiché
+function Note({ note, s, t, act }: { note: VibeNote; s: typeof fr; t: Strings; act: VibeActs }) {
+  const { path, text, before } = note;
+  const [editing, setEditing] = useKept('editing', false);
+  const d = useFileDraft(note, act.saveNote, useKept<Drafts>('drafts', {}));
+  const name = path.lastIndexOf('/') + 1;
+
+  // Les retraits et les comptes : la note du disque ; le liseré et les pastilles suivent le texte affiché.
+  const diff = useMemo(() => (before === null ? [] : lineDiff(before, text)), [before, text]);
+  const gone = useMemo(() => removedGroups(diff), [diff]);
+  const places = useMemo(() => placeRemoved(gone, parseMarkdown(text), text), [gone, text]);
+  const added = changedLines(diff).size;
+  const removed = diff.filter((l) => l.kind === 'removed').length;
+  const shown = editing ? d.text : text;
   const changed = useMemo(() => (before === null ? undefined : changedLines(lineDiff(before, shown))), [before, shown]);
-  const tags = mustNotTags(shown, note?.mustNot ?? []);
-  const output = review && view.pr ? view.outputs[`pr-${view.pr.number}-note.md`] : undefined;
+  const marks = useMemo(() => noteMarks(shown), [shown]);
 
-  // 💬 : Créer, cité dans le champ ; Relire, une zone de commentaire sous le bloc, pour le brouillon de revue.
-  const quote = !review && view.actions.some((a) => a.id === 'comment') ? (q: string) => act.prefill('comment', q) : undefined;
-  const itemTarget = (q: string) => `note: ${excerpt(q, 80)}`;
-  const comment = review ? (q: string, text: string) => act.draft({ add: remark(itemTarget(q), text) }) : undefined;
-  // Relire, le bouton de remarque d'un « À revoir » : la zone de commentaire sous l'en-tête de la note.
-  const [refusing, setRefusing] = useState(false);
-  // Relire : les remarques du brouillon sur la note (sous l'en-tête), sur un bloc ou un élément de liste (sous lui).
-  const onRemarks = { onDraft: act.draft, onOpenLink: act.openLink };
-  const noteRemarks = review && note ? remarksAt(view.draft, 'note') : [];
-  const remarksUnder = !review ? undefined : (q: string) => {
-    const at = remarksAt(view.draft, itemTarget(q));
-    return at.length ? <DraftRemarks remarks={at} t={t} {...onRemarks} /> : null;
-  };
-  const ask = review && view.actions.some((a) => a.id === 'comment') ? (q: string) => act.prefill('comment', q) : undefined;
-  const tag = (line: number) => {
-    if (!tags.has(line)) return null;
-    const [label, title] = s.marks[tags.get(line) ?? 'none'];
-    return <span className="vc-mn" data-mark={tags.get(line) ?? 'none'} title={title}>{label}</span>;
-  };
-  // Les pastilles : celles du rendu (vc-mn), la marque en classe (une gouttière ne pose pas data-mark).
-  const editorTags = [...tags].map(([line, m]) => {
-    const [label, title] = s.marks[m ?? 'none'];
-    return { line, text: label, title, cls: `vc-mn vc-mn-${m ?? 'none'}` };
-  });
-  // Venue d'un cas : la ligne, dans l'affichage courant (le diff : aucune) ; gardée après goToNote(null), qui n'attend que l'arrivée.
-  const [kept, setKept] = useState<string | null>(null);
-  useEffect(() => { if (p.noteFocus != null) { setKept(p.noteFocus); p.goToNote?.(null); } }, [p.noteFocus]);
-  const target = p.noteFocus ?? kept;
-  const focus = (raw && diff) || target == null ? undefined : mustNotLine(shown, target) ?? undefined;
-  // La note guidée : les lignes que l'écran signale ouvrent leur rubrique ; les choix de l'utilisateur (replié ou déplié,
-  // lue) gardés par titre pour la session — une rubrique jamais touchée suit noteSections (open), donc s'ouvre si on la signale.
-  // La clé : le chemin de la note et le titre, pour qu'une autre note (ou une Forme réécrite sous un autre fichier) ne reprenne pas l'état d'une rubrique de même titre.
+  // Les rubriques : une que l'utilisateur n'a pas touchée suit noteSections, donc s'ouvre quand un changement y arrive.
   const [toggled, setToggled] = useKept<Record<string, boolean>>('sections', {});
-  const [readTitles, setReadTitles] = useKept<Record<string, boolean>>('read', {});
-  const keyOf = (title: string) => `${note?.path ?? ''}\n${title}`;
-  const sections = useMemo(() => {
-    const marked = new Set<number>(changed);
-    if (diff) for (const g of removedGroups(diff)) marked.add(Math.max(0, g.at - 1));   // le retrait suit la ligne d'avant : sa rubrique
-    if (review) for (const q of blockQuotes(text)) if (remarksAt(view.draft, itemTarget(q.text)).length) marked.add(q.line);
-    if (focus !== undefined) marked.add(focus);
-    const list = noteSections(text, marked);
-    return { list, hit: focus === undefined ? undefined : list.find((x) => focus >= x.line && focus < x.end)?.title };
-  }, [text, changed, diff, review, view.draft, focus]);
-  // La ligne d'un cas d'invariant doit se voir : sa rubrique s'ouvre à l'arrivée, même repliée à la main avant
-  // (les rubriques seulement changées ou remarquées gardent le choix de l'utilisateur).
-  useEffect(() => {
-    const k = sections.hit === undefined ? null : keyOf(sections.hit);
-    if (k !== null && k in toggled) setToggled(({ [k]: _, ...o }) => o);
-  }, [sections.hit, focus]);
-  const openTitles = new Set(sections.list.filter((x) => toggled[keyOf(x.title)] ?? x.open).map((x) => x.title));
-  const folding = {
-    sections: sections.list, open: openTitles, read: new Set(sections.list.filter((x) => readTitles[keyOf(x.title)]).map((x) => x.title)),
-    onToggle: (title: string) => setToggled((o) => ({ ...o, [keyOf(title)]: !openTitles.has(title) })),
-    onRead: (title: string) => setReadTitles((o) => ({ ...o, [keyOf(title)]: !o[keyOf(title)] })),
-  };
-  // La vérification de conception : sa course en cours (isLive), ou en file.
-  const dc = view.runs?.find((r) => r.id === 'design-check')?.state;
-  const designRun = dc && isLive(dc) ? { state: dc as 'running' | 'asking' | 'stopped', onStop: () => act.runOp('design-check', 'stop') }
-    : view.queued?.includes('design-check') ? { state: 'queued' as const } : undefined;
-  const added = diff ? changedLines(diff).size : 0;
-  const removed = diff ? diff.filter((l) => l.kind === 'removed').length : 0;
+  const [read, setRead] = useKept<Record<string, boolean>>('read', {});
+  const keyOf = (title: string) => `${path}\n${title}`;
+  // un retrait suit la ligne d'avant : il ouvre sa rubrique
+  const sections = useMemo(() => noteSections(text, [...changedLines(diff), ...gone.map((g) => Math.max(0, g.at - 1))]), [text, diff, gone]);
+  const open = new Set(sections.filter((x) => toggled[keyOf(x.title)] ?? x.open).map((x) => x.title));
 
   return (
-    <>
-      <StepHead p={p} />
-      {!review && view.questions.length ? <QuestionsView view={view} t={t} act={act} busy={busy} answers={answers} onAnswer={onAnswer} {...p.questions} /> : null}
-      {output ? (
-        <OutputCard title={t.outputs['pr-#-note.md']} file={`pr-${view.pr!.number}-note.md`} time={output.time} t={t}>
-          <MarkdownView md={output.text} t={t} onOpenLink={act.openLink} onQuote={quote} onComment={comment} />
-        </OutputCard>
+    <section className="vc-card vc-note">
+      <div className="vc-card-head">
+        <span className="vc-note-path vc-mono" title={path}><span>{path.slice(0, name)}</span><b>{path.slice(name)}</b></span>
+        <IconButton icon="open" label={t.openTitle} onClick={() => act.open('n')} />
+        <button type="button" className="vc-mini vc-note-edit" aria-pressed={editing} title={editing ? undefined : s.editTitle}
+          onClick={() => setEditing(!editing)}>{editing ? t.close : s.edit}</button>
+      </div>
+      {added || removed ? (
+        <div className="vc-note-changes" role="status">
+          <span className="vc-note-pulse" aria-hidden="true" />
+          <span className="vc-note-what">
+            {s.changes}
+            {added ? <span className="vc-note-n" data-kind="added" title={s.added}>{`+${added}`}</span> : null}
+            {removed ? <span className="vc-note-n" data-kind="removed" title={s.removed}>{`−${removed}`}</span> : null}
+          </span>
+          <button type="button" className="vc-mini" title={s.seenTitle} onClick={() => act.set({ seen: true })}><Icon name="ok" />{s.seen}</button>
+        </div>
       ) : null}
-      {note ? (
-        <section className="vc-card vc-note">
-          <div className="vc-card-head">
-            <span className="vc-note-file">📄</span>
-            <span className="vc-note-path vc-mono" title={note.path}><span>{fileParts(note.path).dir}</span><b>{fileParts(note.path).name}</b></span>
-            <IconButton icon="open" className="vc-note-open" label={t.openTitle} onClick={() => act.open(note.id)} />
-            {!review ? (
-              <button type="button" className="vc-mini" aria-pressed={open} title={open ? undefined : s.editTitle} onClick={toggle}>{open ? t.close : s.edit}</button>
-            ) : null}
-            {editing ? (
-              <button type="button" className="vc-mini" aria-pressed={brut} title={s.rawTitle} onClick={() => setBrut(!brut)}>{brut ? s.rendered : s.raw}</button>
-            ) : null}
-            <span className="vc-note-mark"><MarkControl state={note.mark} review={review} lang={view.lang} onMark={(v) => act.mark('note', v)} onRemark={review ? () => setRefusing(true) : undefined}
-              run={designRun} onCheck={review ? undefined : () => act.run('design-check')} verified={note.verified} /></span>
-          </div>
-          {refusing ? (
-            <div className="vc-note-refuse">
-              <CommentBox t={t} onCancel={() => setRefusing(false)}
-                onSave={(text) => { act.draft({ add: remark('note', text) }); setRefusing(false); }} />
-            </div>
-          ) : null}
-          {noteRemarks.length ? <div className="vc-note-refuse"><DraftRemarks remarks={noteRemarks} t={t} {...onRemarks} /></div> : null}
-          {diff && (added || removed) ? (
-            <div className="vc-note-changes" role="status">
-              <span className="vc-note-pulse" aria-hidden="true" />
-              <span className="vc-note-what">
-                {s.changes}
-                {added ? <span className="vc-note-n" data-kind="added" title={s.added}>{`+${added}`}</span> : null}
-                {removed ? <span className="vc-note-n" data-kind="removed" title={s.removed}>{`−${removed}`}</span> : null}
-              </span>
-              <button type="button" className="vc-mini" aria-pressed={raw} onClick={() => setRaw(!raw)}>{raw ? s.showNote : s.showDiff}</button>
-              <button type="button" className="vc-mini" title={s.seenTitle} onClick={() => { setRaw(false); act.set({ seen: true }); }}><Icon name="ok" />{s.seen}</button>
-            </div>
-          ) : null}
-          <div className="vc-card-body">
-            {raw && diff ? <DiffView diff={diff} lang={view.lang} />
-              : editing && brut ? <DraftEditor d={d} file={note} locked={locked} t={t} at={focus === undefined ? undefined : focus + 1} />
-              : editing ? (
-                <>
-                  <NoteEditor text={d.text!} locked={locked} changed={changed} tags={editorTags} focus={focus}
-                    onChange={d.change} onSave={d.save} onQuote={quote} quoteLabel={t.quote} onOpenLink={act.openLink} />
-                  <DraftFoot d={d} locked={locked} t={t} />
-                </>
-              )
-              : editable && d.tooBig ? <div className="vc-empty">{t.tooBig}</div>
-              : <MarkdownView md={note.text} t={t} onOpenLink={act.openLink} onQuote={quote} onComment={comment} changed={changed} tag={tag} focus={focus} onAsk={ask} blockEnd={remarksUnder} itemEnd={remarksUnder} removed={removedAt} folding={folding} />}
-          </div>
-        </section>
-      ) : (
-        <Invite title={review ? s.noNoteReview : s.noNote} text={review ? s.noNoteReviewText : s.noNoteText} />
-      )}
-    </>
+      <div className="vc-card-body">
+        {editing ? (
+          <>
+            <NoteEditor text={d.text} changed={changed} tags={[...marks].map(([line, m]) => ({ line, text: m, title: s.marks[m], cls: `vc-mn vc-mn-${m}` }))}
+              onChange={d.change} onSave={d.save} onQuote={act.quote} quoteLabel={t.quote} onOpenLink={act.openLink} />
+            <DraftFoot d={d} t={t} />
+          </>
+        ) : (
+          <MarkdownView md={text} t={t} onOpenLink={act.openLink} onQuote={act.quote} changed={changed}
+            removed={places}
+            tag={(line) => { const m = marks.get(line); return m ? <span className={`vc-mn vc-mn-${m}`} title={s.marks[m]}>{m}</span> : null; }}
+            folding={{
+              sections, open, read: new Set(sections.filter((x) => read[keyOf(x.title)]).map((x) => x.title)),
+              onToggle: (title) => setToggled((o) => ({ ...o, [keyOf(title)]: !open.has(title) })),
+              onRead: (title) => setRead((o) => ({ ...o, [keyOf(title)]: !o[keyOf(title)] })),
+            }} />
+        )}
+      </div>
+    </section>
   );
 }

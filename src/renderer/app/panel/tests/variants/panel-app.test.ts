@@ -1,15 +1,13 @@
 // @vitest-environment happy-dom
-// PanelApp (panel-app.tsx), la dictée : insérée dans la zone de texte qui a le clavier (son onChange
-// suit), rien au-delà de sa longueur ; aucune zone, un <input> ou un éditeur CodeMirror : au champ
-// de la conversation (le micro donne le clavier à son champ à l'appui : la zone le reprend avant la fin
-// de la transcription) ; le trombone : son choix va au champ qui l'a ouvert, sinon à la conversation.
+// PanelApp : la dictée va à la zone de texte qui a le clavier, sinon au champ ; un fichier déposé le rejoint ; un skill,
+// une citation, la proposition d'un panneau s'y écrivent sans jamais rien envoyer ; la dernière paire cohérente reste à
+// l'écran ; la note s'enregistre par le fichier suivi ; répondre au formulaire.
 import { EditorView } from '@codemirror/view';
 import { act, createElement } from 'react';
-import { createRoot } from 'react-dom/client';
-import { expect, it, vi } from 'vitest';
-import { DRAFT_MAX } from 'core/vibecoder';
+import { beforeEach, expect, it, vi } from 'vitest';
 import type { ConvApi } from 'technicals/bridge';
 import { PanelApp } from '../../panel-app';
+import { click, mount, threadOf, type, vibeView } from '../fixtures';
 
 // Le micro et le bip : un flux et un enregistrement factices, assez longs et forts pour être transcrits.
 vi.mock('technicals/audio', async (orig) => ({
@@ -19,189 +17,151 @@ vi.mock('technicals/audio', async (orig) => ({
   beep: () => {},
 }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-// Le pont : chaque on…(cb) retient son rappel ; le reste ne fait rien.
-const on: Record<string, (v: unknown) => void> = {};
-const own: Record<string, unknown> = {}; // les méthodes qu'un test remplace
+// Le pont : chaque on…(cb) retient son rappel ; le reste note son appel et rend `replies`.
+const on: Record<string, (v?: unknown) => void> = {};
+const calls: unknown[][] = [];
+const replies: Record<string, unknown> = { getConfig: {}, vibeSave: { ok: true }, send: { ok: true } };
 const conv = new Proxy({}, {
-  get: (_, k: string) => k in own ? own[k] : (cb: (v: unknown) => void) => { if (k.startsWith('on')) on[k] = cb; return Promise.resolve(null); },
+  get: (_, k: string) => (...args: unknown[]) => {
+    if (k.startsWith('on')) { on[k] = args[0] as (v?: unknown) => void; return undefined; }
+    calls.push([k, ...args]);
+    return k === 'pathFor' ? `/tmp/${(args[0] as File).name}` : Promise.resolve(replies[k] ?? null);
+  },
 }) as unknown as ConvApi;
+const called = (name: string) => calls.filter(([k]) => k === name).map(([, ...args]) => args);
 
 // happy-dom n'a pas execCommand : insérer à la place de la sélection, comme Chromium.
-const inserted: string[] = [];
 document.execCommand = (_cmd: string, _ui?: boolean, text = '') => {
   const f = document.activeElement as HTMLTextAreaElement;
-  inserted.push(text);
   f.setRangeText(text, f.selectionStart, f.selectionEnd, 'end');
   f.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 };
 
-const page = document.body.appendChild(document.createElement('div'));
-await act(() => { createRoot(page).render(createElement(PanelApp, { conv })); });
-// VibeCoder, seul écran : la conversation de a1 et son relevé arrivent, le champ est monté.
-await act(() => {
-  on.onThread({ key: 'a1', live: true, name: 'A', color: '#fff', title: 't', status: 'idle', messages: [] });
-  on.onVibe({ lang: 'fr', agentId: 'a1', steps: [], actions: [], runs: [], processes: [], commits: [], agent: {}, time: 0, flow: 'create', repo: { branch: 'master', base: 'master', changed: 0 } });
-});
-const input = page.querySelector<HTMLTextAreaElement>('#message')!;
+const { page, find } = await mount(createElement(PanelApp, { conv }));
+const show = (view = {}, thread = {}) => act(async () => { on.onThread(threadOf(thread)); on.onVibe(vibeView(view)); });
+await show();
+const field = () => page.querySelector<HTMLTextAreaElement>('#message')!;
+beforeEach(async () => { await show(); await type(field(), ''); calls.length = 0; });
+
 // Une dictée de bout en bout : le micro (#mic) maintenu puis relâché, whisper rend `text`.
 const dictate = async (text: string, keyboard?: HTMLElement) => {
-  own.getConfig = () => Promise.resolve({});
-  own.transcribe = () => Promise.resolve({ ok: true, text });
+  replies.transcribe = { ok: true, text };
   const mic = page.querySelector('#mic')!;
   await act(async () => { mic.dispatchEvent(new Event('pointerdown', { bubbles: true })); });
   keyboard?.focus();
   await act(async () => { mic.dispatchEvent(new Event('pointerup', { bubbles: true })); });
 };
-const area = (value = '', maxLength?: number) => {
-  const f = document.body.appendChild(document.createElement('textarea'));
-  f.value = value;
-  if (maxLength !== undefined) f.maxLength = maxLength;
-  f.focus();
-  f.setSelectionRange(value.length, value.length);
-  return f;
-};
 
-it('aucune zone de texte n\'a le clavier : la dictée va au champ de la conversation', async () => {
+it('la dictée : au champ de la conversation, sans rien envoyer', async () => {
   (document.activeElement as HTMLElement | null)?.blur();
   await dictate('bonjour');
-  expect(input.value).toBe('bonjour');
+  expect(field().value).toBe('bonjour');
+  expect(called('send')).toEqual([]);
 });
 
-it('une zone de texte a le clavier : la dictée s\'y insère, son onChange suit', async () => {
-  const f = area('Salut');
+it('une zone de texte a le clavier : la dictée s\'y insère, son onChange suit, jamais au-delà de sa longueur', async () => {
+  const f = document.body.appendChild(document.createElement('textarea'));
+  f.value = 'Salut';
   let changed = '';
   f.addEventListener('input', () => { changed = f.value; });
+  f.focus();
+  f.setSelectionRange(5, 5);
   await dictate('toi', f);
-  expect(f.value).toBe('Salut toi');
-  expect(changed).toBe('Salut toi');
-  expect(input.value).toBe('bonjour');
-  f.remove();
-});
-
-it('une zone de commentaire à sa limite : rien au-delà de DRAFT_MAX, rien perdu ailleurs', async () => {
-  const f = area('x'.repeat(DRAFT_MAX), DRAFT_MAX);
-  inserted.length = 0;
+  expect([f.value, changed, field().value]).toEqual(['Salut toi', 'Salut toi', '']);
+  f.maxLength = f.value.length;
   await dictate('encore', f);
-  expect(inserted).toEqual([]);
-  expect(f.value).toHaveLength(DRAFT_MAX);
-  expect(input.value).toBe('bonjour');
-  f.value = 'x'.repeat(DRAFT_MAX - 3);
-  f.setSelectionRange(f.value.length, f.value.length);
-  await dictate('encore', f);
-  expect(f.value).toHaveLength(DRAFT_MAX);
+  expect([f.value, field().value]).toEqual(['Salut toi', '']);
   f.remove();
 });
 
 it('un <input> ou un éditeur CodeMirror a le clavier : la dictée va au champ de la conversation', async () => {
   const one = document.body.appendChild(document.createElement('input'));
-  one.focus();
-  expect(document.activeElement).toBe(one);
   await dictate('un', one);
   expect(one.value).toBe('');
   const cm = new EditorView({ doc: 'note', parent: document.body.appendChild(document.createElement('div')) });
-  cm.contentDOM.focus();
-  expect(document.activeElement).toBe(cm.contentDOM);
   await dictate('deux', cm.contentDOM);
   expect(cm.state.doc.toString()).toBe('note');
-  expect(input.value).toBe('bonjour un deux');
+  expect(field().value).toBe('un deux');
 });
 
-// Le dépôt sur la page : un fichier extérieur rejoint la conversation (le pont lit son chemin),
-// sauf sous [data-own-drop] ; un glisser interne de l'arborescence (aucun File) ne joint rien.
-const dropOn = (target: Element, files: File[]) => act(async () => {
-  const e = new Event('drop', { bubbles: true, cancelable: true });
-  Object.defineProperty(e, 'dataTransfer', { value: { files } });
-  target.dispatchEvent(e);
-});
-
-it('un fichier lâché hors de l\'arborescence est joint ; sous [data-own-drop] ou en glisser interne, rien', async () => {
-  const asked: File[] = [];
-  own.pathFor = (f: File) => { asked.push(f); return `/tmp/${f.name}`; };
-  await act(() => {
-    on.onThread({ key: 'a1', live: true, name: 'A', color: '#fff', title: 't', status: 'idle', messages: [] });
+it('un fichier lâché sur la page est joint ; sous [data-own-drop] ou en glisser interne, rien', async () => {
+  const dropOn = (target: Element, files: File[]) => act(async () => {
+    target.dispatchEvent(Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { dataTransfer: { files } }));
   });
   const tree = page.appendChild(document.createElement('div'));
   tree.setAttribute('data-own-drop', '');
-  const row = tree.appendChild(document.createElement('span'));
   const file = new File(['x'], 'a.md');
-
-  await dropOn(row, [file]);
-  expect(asked).toEqual([]);
-  await dropOn(row, []);   // un artefact glissé dans l'arborescence
-  await dropOn(document.body, []);   // le même, lâché hors de l'arborescence
-  expect(asked).toEqual([]);
+  await dropOn(tree, [file]);
+  await dropOn(document.body, []);
+  expect(page.querySelector('#composer .piece')).toBeNull();
   await dropOn(document.body, [file]);
-  expect(asked).toEqual([file]);
+  expect(find('#composer .piece').textContent).toContain('a.md');
   tree.remove();
+  await click(find('#composer .piece .remove'));
 });
 
-it('la conversation d\'un autre agent avant son relevé : l\'écran d\'avant reste (pas de page vide), rien ne plante', async () => {
-  await act(() => { on.onThread({ key: 'a2', live: true, name: 'B', color: '#fff', title: 't', status: 'idle', messages: [] }); });
+it('le fil d\'un autre agent avant son relevé : l\'écran d\'avant reste, rien ne plante', async () => {
+  await act(async () => { on.onThread(threadOf({ key: 'a2', name: 'beta', messages: [{ role: 'assistant', text: 'de beta' }] })); });
   expect(page.querySelector('.vc')).not.toBeNull();
-  await act(() => { (on.onFocusInput as () => void)(); });   // le focus du champ, demandé avant que l'écran soit là
+  expect(page.textContent).not.toContain('de beta');
+  await act(async () => { on.onFocusInput(); });
+  await act(async () => { on.onVibe(vibeView({ agentId: 'a2' })); });
+  expect(page.textContent).toContain('de beta');
 });
 
-// Le trombone : le choix du dialogue va au champ qui l'a ouvert (le dernier 📎 cliqué : le questionnaire), sinon à la conversation.
-it('le trombone du questionnaire : son choix va à ce champ, pas à la conversation ; celui de la conversation, à la conversation', async () => {
-  const attached: string[] = [];
-  own.attach = () => { attached.push('attach'); };
-  const act1 = { id: 'note', step: 'note', label: 'Écrire la note', hint: '', who: 'agent', models: [], model: null, kind: 'send', needs: 'text', usesText: true, primary: true, disabled: null, hidden: false };
-  await act(() => {
-    on.onThread({ key: 'a1', live: true, name: 'A', color: '#fff', title: 't', status: 'idle', messages: [] });
-    on.onVibe({ lang: 'fr', agentId: 'a1', steps: [{ id: 'note', status: 'current' }], actions: [act1], runs: [], processes: [], commits: [], agent: {}, time: 0, flow: 'create',
-      outputs: {}, files: [], questions: [{ n: 1, text: 'Quoi ?', options: ['a'] }], invariants: [], artifacts: [], modules: [], repo: { branch: 'master', base: 'master', changed: 0 } });
+it('une commande du parcours s\'écrit en tête du champ, prend le clavier, et ne part pas', async () => {
+  await type(field(), 'un export PDF');
+  await click(find('.vc-chip', 'Note'));
+  expect(field().value).toBe('/vibecoder:note un export PDF');
+  await click(find('.vc-chip', 'Coder'));
+  expect(field().value).toBe('/vibecoder:coder un export PDF');
+  expect(document.activeElement).toBe(field());
+  expect(called('send')).toEqual([]);
+});
+
+it('la proposition d\'un panneau s\'ajoute au champ et ne part pas ; celle d\'une autre page est ignorée', async () => {
+  const layout = { layout: { row: ['panel:tests' as const, 'conversation' as const] } };
+  await show({ panels: [{ name: 'tests', title: 'Les tests', url: 'about:blank' }], layout });
+  await type(field(), 'déjà là');
+  const say = (source: unknown) => act(async () => {
+    window.dispatchEvent(Object.assign(new Event('message'), { source, data: { vibe: 1, type: 'propose', text: 'corrige le test' } }));
   });
-  const pieces = (sel: string) => [...page.querySelectorAll(`${sel} .piece`)].map((p) => p.textContent ?? '');
-  await act(() => { page.querySelector<HTMLButtonElement>('.vc-q .vc-attach')!.click(); });
-  await act(() => { (on.onAttached as (v: unknown) => void)({ files: ['/p/reponse.md'] }); });
-  expect(attached).toEqual(['attach']);
-  expect(pieces('.vc-q')).toHaveLength(1);
-  expect(pieces('#composer').join()).not.toContain('reponse.md');
-  await act(() => { page.querySelector<HTMLButtonElement>('#attach')!.click(); });
-  await act(() => { (on.onAttached as (v: unknown) => void)({ files: ['/p/conv.md'] }); });
-  expect(pieces('.vc-q')).toHaveLength(1);
-  expect(pieces('#composer').join()).toContain('conv.md');
-  expect(pieces('.vc-q').join()).not.toContain('conv.md');
+  await say(window);
+  expect(field().value).toBe('déjà là');
+  await say(find<HTMLIFrameElement>('iframe').contentWindow);
+  expect(field().value).toBe('déjà là\ncorrige le test');
+  expect(document.activeElement).toBe(field());
+  expect(called('send')).toEqual([]);
 });
 
-// Les actions qui prennent la demande dans le champ de la conversation (takesConversation : Rédiger la note,
-// Nouvelle demande) : le texte et les pièces jointes du champ partent, le champ se vide ; vide : on le demande.
-// Poser la forme et Écrire les invariants partent sans texte, le brouillon reste.
-const action = (a: object) => ({ id: 'x', step: null, label: 'X', hint: '', who: 'agent', models: [], model: null, kind: 'send', needs: 'none', usesText: false, primary: false, disabled: null, hidden: false, ...a });
-const actions = [
-  action({ id: 'note', step: 'note', label: 'Rédiger la note', needs: 'text', usesText: true, primary: true }),
-  action({ id: 'forme', step: 'forme', label: 'Poser la forme', usesText: true }),
-  action({ id: 'invariants', step: 'invariants', label: 'Écrire les invariants (rouges)', usesText: true }),
-  action({ id: 'new-request', label: 'Nouvelle demande', needs: 'text', usesText: true }),
-];
-const showStep = (step: string, branch = 'feat/x') => act(() => {
-  on.onVibe({ lang: 'fr', agentId: 'a1', steps: [{ id: step, status: 'current' }], actions, runs: [], processes: [], commits: [], agent: {}, time: 0, flow: 'create',
-    outputs: {}, files: [], questions: [], invariants: [], artifacts: [], modules: [], repo: { branch, base: 'master', changed: 0 } });
+it('enregistrer la note : suivie le temps de l\'écrire, puis l\'artefact de nouveau', async () => {
+  await show({ note: { path: 'docs/tickets/feat/x.md', text: '# T', before: null } });
+  await click(find('button', 'Modifier'));
+  const cm = EditorView.findFromDOM(page.querySelector<HTMLElement>('.cm-editor')!)!;
+  await act(async () => { cm.dispatch({ changes: { from: 3, insert: ' bis' } }); });
+  calls.length = 0;
+  await click(find('button', 'Enregistrer'));
+  expect(calls).toEqual([['vibeFollow', 'n'], ['vibeSave', 'n', '# T bis'], ['vibeFollow', null]]);
 });
-const type = (value: string) => act(() => {
-  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, value);
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-});
-const composerPieces = () => page.querySelectorAll('#composer .piece').length;
-const attachPiece = (path: string) => act(async () => { (on.onAttached as (v: unknown) => void)({ files: [path] }); });
-const run = vi.fn(async (..._a: unknown[]) => ({ ok: true }));
-own.vibeRun = run;
-const clearAll = async () => { while (page.querySelector<HTMLButtonElement>('#composer .piece .remove')) await act(async () => { page.querySelector<HTMLButtonElement>('#composer .piece .remove')!.click(); }); await type(''); run.mockClear(); };
 
-// L'écran de l'essentiel (note 0.16.0-ecran-essentiel) : le créateur n'a plus ces boutons dans ses étapes (on demande
-// la note à l'agent, dans la conversation) ; le champ et ses pièces restent à lui, rien ne part.
-it('créateur : ni Rédiger la note, ni Poser la forme, ni Écrire les invariants dans l\'étape ; le champ reste', async () => {
-  await clearAll();
-  await type('un brouillon');
-  await attachPiece('/p/a.md');
-  for (const [step, branch] of [['note', 'feat/x'], ['note', 'master'], ['forme', 'feat/x'], ['invariants', 'feat/x']]) {
-    await showStep(step, branch);
-    expect(page.querySelectorAll('.vc-step .vc-run')).toHaveLength(0);
-  }
-  expect(run).not.toHaveBeenCalled();
-  expect(input.value).toBe('un brouillon');
-  expect(composerPieces()).toBe(1);
+it('un message envoyé vide le champ ; refusé, il reste et son motif s\'affiche', async () => {
+  await type(field(), 'salut');
+  replies.send = { ok: false, error: 'alpha travaille encore' };
+  await click(page.querySelector('#send')!);
+  expect([field().value, find('#composer-status').textContent]).toEqual(['salut', 'alpha travaille encore']);
+  replies.send = { ok: true };
+  await click(page.querySelector('#send')!);
+  expect(field().value).toBe('');
+});
+
+it('répondre au formulaire de l\'agent : conv.answer, une seule fois', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 5000 });   // la garde : pas de réponse dans l'instant où la demande s'affiche
+  await show({}, { status: 'asking', permission: { key: 4, title: '', text: '', always: [], questions: [
+    { question: 'Laquelle ?', header: '', multiSelect: false, options: [{ label: 'A', description: '' }] }] } });
+  vi.useRealTimers();
+  await click(find('.vc-q-opt', 'A'));
+  await click(find('button', 'Envoyer les réponses'));
+  await click(find('button', 'Envoyer les réponses'));
+  expect(called('answer')).toEqual([['allow', 4, { 'Laquelle ?': 'A' }]]);
 });

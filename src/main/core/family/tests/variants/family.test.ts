@@ -6,38 +6,18 @@ const agent = (id: string, dir = `/${id}`, more: Partial<AgentConfig> = {}): Age
   ({ id, dir, name: id, model: 'sonnet', effort: 'medium', mode: 'default', sessionId: null, ...more });
 
 describe('agentParent', () => {
-  it('parent, sinon l’ancien temp ; mal formé : null', () => {
+  it('l’id de son parent ; sans parent, ou mal formé : null', () => {
     expect(agentParent(agent('a'))).toBeNull();
-    expect(agentParent(agent('b', '/b', { parent: { id: 'a' } }))).toEqual({ id: 'a', pr: null });
-    expect(agentParent(agent('b', '/b', { parent: { id: 'a', pr: 7 } }))).toEqual({ id: 'a', pr: 7 });
-    expect(agentParent(agent('b', '/b', { temp: { parent: 'a', pr: 7 } }))).toEqual({ id: 'a', pr: 7 });
-    expect(agentParent(agent('b', '/b', { parent: { id: 'a', pr: 0 } }))).toBeNull();
+    expect(agentParent(agent('b', '/b', { parent: { id: 'a' } }))).toBe('a');
     expect(agentParent(agent('b', '/b', { parent: { id: '' } }))).toBeNull();
     expect(agentParent(agent('b', '/b', { parent: 'cassé' as never }))).toBeNull();
-    expect(agentParent(agent('b', '/b', { temp: { parent: 'a', pr: 1.5 } }))).toBeNull();
   });
 });
 
 describe('childAgent', () => {
-  const parent = agent('a', '/p', { model: 'opus', effort: 'high', mode: 'plan', vibe: { flow: 'create', autonomy: 'vibe', pr: null } });
-  it('un enfant : les réglages du parent, son parent durable', () => {
-    expect(childAgent(parent, '/w/x', 'b', { name: 'x' })).toEqual({
+  it('un enfant : les réglages du parent, son parent enregistré', () => {
+    expect(childAgent(agent('a', '/p', { model: 'opus', effort: 'high', mode: 'plan' }), '/w/x', 'b', 'x')).toEqual({
       id: 'b', dir: '/w/x', name: 'x', model: 'opus', effort: 'high', mode: 'plan', sessionId: null, parent: { id: 'a' },
-    });
-  });
-  it('avec pr : le robot de la PR (F-110), « PR #n », en Relire, l’autonomie du parent', () => {
-    const robot = childAgent(parent, '/w/pr-12', 'b', { name: 'pr-12', pr: 12 });
-    expect(robot).toEqual({
-      id: 'b', dir: '/w/pr-12', name: 'PR #12', model: 'opus', effort: 'high', mode: 'plan', sessionId: null,
-      vibe: { flow: 'review', autonomy: 'vibe', pr: 12 }, parent: { id: 'a', pr: 12 }, view: 'vibecoder',
-    });
-    expect(agentParent(robot)).toEqual({ id: 'a', pr: 12 });
-    expect(childAgent(agent('a'), '/w', 'b', { name: 'w', pr: 3 }).vibe?.autonomy).toBe('guide');
-  });
-  it('avec create : la nouvelle demande, en VibeCoder, Créer', () => {
-    expect(childAgent(parent, '/w/feat', 'b', { name: 'feat', create: true })).toEqual({
-      id: 'b', dir: '/w/feat', name: 'feat', model: 'opus', effort: 'high', mode: 'plan', sessionId: null,
-      vibe: { flow: 'create', pr: null }, parent: { id: 'a' },
     });
   });
 });
@@ -46,7 +26,7 @@ describe('familles', () => {
   const a = agent('a');
   const b = agent('b', '/b', { parent: { id: 'a' } });
   const c = agent('c');
-  const d = agent('d', '/d', { temp: { parent: 'a', pr: 4 } });
+  const d = agent('d', '/d', { parent: { id: 'a' } });
   const orphan = agent('o', '/o', { parent: { id: 'parti' } });
   it('familyHead : son parent présent, sinon lui', () => {
     const list = [a, b, c, d, orphan];
@@ -102,7 +82,7 @@ describe('familyLinks', () => {
     const sub = agent('s', '/w/x/src');
     const other = agent('o', '/q');
     expect(familyLinks([a, b, sub, other], { a: main, b: wt('/w/x'), s: wt('/w/x'), o: { common: '/q/.git', top: '/q' } }))
-      .toEqual([{ id: 'b', parent: { id: 'a' } }]);
+      .toEqual([{ id: 'b', parent: 'a' }]);
     expect(familyLinks([a, { ...b, parent: { id: 'a' } }], { a: main, b: wt('/w/x') })).toEqual([]);
   });
   it('sans agent sur la copie principale : pas d’enfant', () => {
@@ -110,7 +90,7 @@ describe('familyLinks', () => {
     expect(familyLinks([subMain, agent('b', '/w/x')], { m: main, b: wt('/w/x') })).toEqual([]);
   });
   it('repo inconnu : inchangé ; parent absent ou au dépôt inconnu : gardé', () => {
-    const b = agent('b', '/w/x', { parent: { id: 'a', pr: 3 } });
+    const b = agent('b', '/w/x', { parent: { id: 'a' } });
     expect(familyLinks([a, agent('c', '/w/y')], { a: main, c: null })).toEqual([]);
     expect(familyLinks([b], { b: wt('/w/x') })).toEqual([]);
     expect(familyLinks([a, b], { a: null, b: wt('/w/x') })).toEqual([]);
@@ -118,16 +98,5 @@ describe('familyLinks', () => {
   it('plus enfant (parent présent, connu) : parent retiré', () => {
     const b = agent('b', '/w/x', { parent: { id: 'a' } });
     expect(familyLinks([a, b], { a: main, b: { common: '/q/.git', top: '/w/x' } })).toEqual([{ id: 'b', parent: null }]);
-  });
-  it('le robot d’une PR : lié à sa fiche, pas à git ; temp réécrit en parent', () => {
-    const b = agent('b', '/w/x', { parent: { id: 'a', pr: 3 } });
-    expect(familyLinks([a, b], { a: main, b: wt('/w/x') })).toEqual([]);
-    const d = agent('d', '/w/x', { temp: { parent: 'a', pr: 3 } });
-    expect(familyLinks([a, d], { a: main, b: wt('/w/x'), d: wt('/w/x') })).toEqual([{ id: 'd', parent: { id: 'a', pr: 3 } }]);
-    const moved = agent('b', '/w/x', { parent: { id: 'vieux', pr: 3 } });
-    expect(familyLinks([agent('vieux', '/v'), a, moved], { vieux: { common: '/v/.git', top: '/v' }, a: main, b: wt('/w/x') })).toEqual([]);
-    // son parent sur un sous-dossier de la copie principale : gardé aussi
-    const sub = agent('m', '/p/src');
-    expect(familyLinks([sub, agent('b', '/w/x', { parent: { id: 'm', pr: 3 } })], { m: main, b: wt('/w/x') })).toEqual([]);
   });
 });

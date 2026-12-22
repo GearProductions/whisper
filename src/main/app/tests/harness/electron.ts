@@ -13,7 +13,7 @@ export class FakeWin {
   visible = false;
   webContents = {
     send: (ch: string, payload?: unknown) => { this.sent.push([ch, payload]); },
-    on: () => {}, once: () => {}, setWindowOpenHandler: () => {}, setZoomFactor: () => {},
+    on: () => {}, once: () => {}, setWindowOpenHandler: () => {}, setZoomFactor: () => {}, setWebRTCIPHandlingPolicy: () => {},
   };
   on(ev: string, fn: Handler) { this.handlers.set(ev, [...(this.handlers.get(ev) || []), fn]); return this; }
   once(ev: string, fn: Handler) { return this.on(ev, fn); }

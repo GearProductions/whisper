@@ -1,6 +1,7 @@
-/** format — heures, dates, durées, nombres de jetons, en français.
+/** format — heures, dates, durées, nombres de jetons, en français ; un texte
+ *  sans casse ni accents, pour comparer.
  *  Ne connaît pas : le DOM, le pont, les conversations. Fonctions pures.
- *  Utilisé par : core/conversation, app/panel. */
+ *  Utilisé par : core/conversation, core/vibecoder, app/panel. */
 
 // « 14:32 », ou « 30 sept., 21:18 » un autre jour.
 export function clock(ms: number | null | undefined, today = new Date()) {
@@ -21,3 +22,6 @@ export function elapsed(ms: number) {
 
 // « 45 k »
 export const kTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.0', '')} k` : String(n));
+
+// Sans casse ni accents, l'apostrophe droite : « Métriques » se trouve avec « metr ».
+export const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[’`]/g, '\'');

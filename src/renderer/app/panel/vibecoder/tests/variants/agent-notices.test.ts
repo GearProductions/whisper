@@ -12,7 +12,7 @@ import { AgentNotices } from '../../agent-notices';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const agent = (id: string, more: Partial<AgentView> = {}): AgentView =>
-  ({ id, name: id, color: '#c00', repo: 'gear', title: 'main', branch: `fix/${id}`, step: null, activity: 'idle', detail: null, parent: null, ...more });
+  ({ id, name: id, color: '#c00', repo: 'gear', title: 'main', branch: `fix/${id}`, activity: 'idle', detail: null, parent: null, ...more });
 const agents = [agent('me'), agent('wt', { title: 'worktree', parent: 'me', activity: 'waiting', detail: 'Quelle branche ?' }), agent('b', { activity: 'working' })];
 
 const page = document.createElement('div');

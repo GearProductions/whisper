@@ -1,23 +1,12 @@
-/** recipe — la recette du fichier du projet du parent (core/runner : setup,
- *  worktree.create, worktree.remove, sinon git worktree add / remove), lancée
- *  par l'appli sans IA (technicals/process runOnce : une étape après l'autre,
- *  l'entrée fermée, 15 min au plus chacune, arrêt au premier échec, dont la
- *  dernière ligne utile est rendue), une à la fois par famille (le dossier du
- *  parent, controllers/processes homeOf), son journal dans
- *  <sorties de l'agent concerné>/recipe.log. La branche et la base passent par
- *  l'environnement (recipeEnv : VIBECODER_BRANCH, VIBECODER_BASE).
- *  - prepare : le setup au dossier de l'agent ;
- *  - createWorktree : refusé si une branche n'est pas un ref sûr ou si le
- *    dossier est déjà là ; réussi seulement si le dossier est ensuite la
- *    racine d'un worktree du dépôt (repoOf, childOf) ; après le git de repli, le setup
- *    y tourne alors (worktree.create prépare lui-même son worktree) ;
- *  - removeWorktree : parent présent ; `git status --porcelain` dans le
- *    worktree (technicals/git, en lecture) : une ligne, ou pas de réponse →
- *    refusé, quelle que soit la commande ; réussi si le dossier n'existe plus.
- *  Pas de dossier du parent (un enfant dont le parent est parti) : rien ne tourne.
- *  Ne connaît pas : la page, les fenêtres, la naissance et le départ des
- *  robots (controllers/worktrees).
- *  Utilisé par : controllers (processes, vibecoder, worktrees). */
+/** recipe — la recette du fichier du projet (core/runner : setup, créer et
+ *  retirer un worktree), lancée par l'appli sans modèle : une à la fois par
+ *  famille, son dernier résultat au relevé (recipeView), sa sortie dans
+ *  <sorties>/recipe.log ; la première étape qui échoue arrête tout.
+ *  createWorktree : le dossier n'existe pas encore, et ce qui est créé est bien
+ *  un worktree du dépôt (childOf, I-41). removeWorktree : jamais avec des
+ *  modifications, ni sans réponse de git status.
+ *  Ne connaît pas : la page, les agents à créer (controllers/worktrees).
+ *  Utilisé par : controllers (processes, ops, worktrees). */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { VibeRecipe } from 'shared/bridge';
@@ -28,7 +17,7 @@ import { createSteps, DEFAULT_SHELL, recipeEnv, removeSteps, setupSteps, worktre
 import { okRef } from 'helpers';
 import { gitRun } from 'technicals/git';
 import { runOnce } from 'technicals/process';
-import { loadConfig, vibeOutDir } from 'app/settings';
+import { agentOutPath, loadConfig } from 'app/settings';
 import { real } from './agents';
 import { homeOf, projectAt, readFile } from './processes';
 
@@ -41,7 +30,7 @@ const STATUS_MS = 30 * 1000;
 const families = new Map<string, VibeRecipe>();
 
 const projectOf = (home: string): Project => projectAt(home) ?? { commands: [], shell: DEFAULT_SHELL };
-const logOf = (agent: AgentConfig) => path.join(vibeOutDir(agent.id), 'recipe.log');
+const logOf = (agent: AgentConfig) => path.join(agentOutPath(agent.id), 'recipe.log');
 const gitRepo = (dir: string) => repoOf(gitRun(dir), fs.realpathSync.native);
 
 // La recette de la famille de `agent` : en cours, ou la dernière ; null sans

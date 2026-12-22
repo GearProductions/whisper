@@ -62,7 +62,7 @@ beforeEach(async () => {
   write(secret, SECRET);
   initRepo(repo);
   writeConfig(root, [
-    { id: 'a1', dir: repo, name: 'parent', model: 'opus', effort: 'high', mode: 'default', sessionId: null, view: 'vibecoder', vibe: { flow: 'create', autonomy: 'guide', pr: null } },
+    { id: 'a1', dir: repo, name: 'parent', model: 'opus', effort: 'high', mode: 'default', sessionId: null },
   ]);
   const { projectArtifactsPath } = await import('app/controllers');
   projects = { a1: projectArtifactsPath(repo) };

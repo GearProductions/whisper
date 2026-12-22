@@ -2,7 +2,7 @@
 // faire »). Venus de tests/invariants (0.15.0, assainissement).
 //   I-2 (réduit) : ce que la dictée met dans le champ est ce que whisper vient
 //         de rendre, tel quel.
-//   I-10 : pas de whisper sur du silence (F-4) : un enregistrement muet ou
+//   pas de whisper sur du silence : un enregistrement muet ou
 //         trop court n'est pas transcrit.
 import { describe, expect, it, vi } from 'vitest';
 import { createDictation, MIN_PEAK, type Recording } from 'core/dictation';
@@ -53,7 +53,7 @@ describe('le champ reçoit ce que whisper vient de rendre (I-2)', () => {
   });
 });
 
-describe('pas de whisper sur du silence (I-10)', () => {
+describe('pas de whisper sur du silence', () => {
   // Trop court : dictation.test (« silence : whisper n’est pas appelé »).
   it('un enregistrement sous le seuil d’énergie n’est pas transcrit et ne rend aucun texte au champ', async () => {
     const { d, transcribed, texts } = setup(quiet, 'texte inventé');

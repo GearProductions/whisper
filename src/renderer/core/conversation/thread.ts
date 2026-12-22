@@ -22,9 +22,9 @@ export function gauge(c: ContextUse | undefined) {
   };
 }
 
-// Descendre le fil après ce rendu : autre conversation, demande d'autorisation. Sinon, rester
-// en bas quand un message arrive, sans arracher la lecture d'un message plus ancien.
-export function followsEnd(before: Thread | null, next: Thread, { atEnd, working }: { atEnd: boolean; working: boolean }) {
-  if (!before || next.key !== before.key || next.permission) return true;
-  return atEnd && (working || next.messages.length !== before.messages.length);
+// Descendre le fil après ce rendu : autre conversation, demande qui vient d'arriver. Sinon, qui est en
+// bas y reste, sans arracher la lecture d'un message plus ancien ni d'une demande affichée.
+export function followsEnd(before: Thread | null, next: Thread, atEnd: boolean) {
+  if (!before || next.key !== before.key || (next.permission && next.permission.key !== before.permission?.key)) return true;
+  return atEnd && !next.permission;
 }

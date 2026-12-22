@@ -7,15 +7,14 @@ import { expect, it, vi } from 'vitest';
 import type { Phase } from 'core/dictation';
 import { Composer } from '../../components/composer';
 import { Mic } from '../../vibecoder';
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { T } from '../fixtures';
 
 function mount(phase: Phase, onMicDown = vi.fn(), onMicUp = vi.fn()) {
   const host = document.createElement('div');
   document.body.append(host);
   const noop = () => {};
   act(() => createRoot(host).render(createElement(Mic.Provider, { value: { phase, down: onMicDown, up: onMicUp } }, createElement(Composer, {
-    draft: { text: '', pieces: [] }, setText: noop, removePiece: noop, live: true, name: 'A', busy: false, sending: false,
+    t: T, artifacts: [], artifactsDir: '', draft: { text: '', pieces: [] }, setText: noop, removePiece: noop, live: true, name: 'A', agent: 'idle', sending: false,
     status: '', setStatus: noop, dir: '', commands: new Map(), probe: () => Promise.resolve({}), onSend: noop, onAttach: noop,
     onFiles: noop, input: createRef<HTMLTextAreaElement>(),
   }))));

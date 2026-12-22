@@ -2,7 +2,7 @@
 // Protégés : si un test échoue, corriger le code.
 //   Note 0.8.0, « Ce que ça ne doit pas faire » : laisser tourner après la
 //   sortie de l'appli ce qu'elle a lancé, ou arrêter un processus qu'elle n'a
-//   pas lancé. Arrêter = SIGTERM, SIGKILL après le délai (comme I-19). Et :
+//   pas lancé. Arrêter = SIGTERM, SIGKILL après le délai. Et :
 //   le fichier du projet n'est écrit que s'il n'existe pas, jamais remplacé.
 // Sur du réel : de vrais processus (bash, sleep, setsid), un dossier temporaire.
 import { spawn } from 'node:child_process';

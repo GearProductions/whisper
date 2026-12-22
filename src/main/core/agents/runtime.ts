@@ -17,7 +17,7 @@
  *  Processus fini sans tour ouvert : idle (error gardé).
  *  Le premier processus crée la session, les suivants la reprennent
  *  (`resume`). Ce qu'un processus vivant ne peut pas changer (dossier, effort,
- *  consigne, commande, plugins, dossiers en plus, suivi des fichiers : launchKey)
+ *  consigne, commande, plugins, dossiers en plus : launchKey)
  *  le fait relancer au message suivant.
  *
  *  Mode « manuel » : l'agent demande l'autorisation avant d'agir (canUseTool) ;
@@ -26,43 +26,43 @@
  *  FILE et se montrent l'une après l'autre. Une demande sans réponse bloque
  *  Claude Code indéfiniment : aucune ne doit se perdre (I-17).
  *
+ *  Trois sortes de demandes : une autorisation, des questions
+ *  (AskUserQuestion : les réponses du formulaire repartent dans updatedInput),
+ *  un plan à approuver (ExitPlanMode).
+ *
+ *  Le garde-fou (hooks.guard) est appelé avant chaque outil, quel que soit le
+ *  mode : il refuse, ou fait demander ; ce que l'utilisateur a accordé n'est
+ *  plus demandé tant que le processus vit (Proc.granted).
+ *
  *  Le mode et le modèle changés s'appliquent aussitôt au processus, tour en
  *  cours ou non (setMode, setModel). Interrompre = demander à Claude Code
  *  d'arrêter son tour ; fermer = fermer son entrée ; on ne tue qu'en dernier
- *  recours (I-19). Annuler une action qui court à part (rewind) : rewindFiles
- *  du SDK au premier message envoyé à son processus en cours (chaque message
- *  envoyé porte un uuid ; le premier de chaque processus est retenu, un
- *  nouveau processus repart de zéro). Jamais sur une autre entrée.
+ *  recours.
  *  Ses tâches de fond sont tenues à jour d'après chaque message du flux (tasks) ;
  *  elles meurent avec lui. Un message d'un sous-agent (parent_tool_use_id) n'ouvre
  *  jamais de tour : l'agent qui a fini le sien reste au repos, joignable.
  *  Les demandes d'autorisation en échec sont comptées d'après les tool_result en
  *  erreur dont le texte commence par « Tool permission request failed ».
- *  Un appel que l'appelant accorde d'avance (hooks.autoAllow, lu à chaque appel) ne se met pas en file.
- *  Une course (hooks.rights) : son processus part dans le mode qui ne demande
- *  jamais, et le garde (setPermissionMode ne lui donne jamais celui de l'agent) ;
- *  il ne pose aucune demande (canUseTool reste passé : le SDK ne l'appelle pas en
- *  dontAsk, mesuré). La réponse d'un tour garde l'heure de sa fin (Reply.at).
  *  Ne connaît pas : Electron, les fenêtres ; SDK, lancement et journal injectés.
  *  Utilisé par : app/controllers (agents, conversation), app/lifecycle. */
-import { randomUUID } from 'node:crypto';
+import type { Answers } from 'shared/bridge';
 import { createQueue, type AsyncQueue } from 'helpers/async-queue';
 import { AUDIO_RULES, EDIT_TOOLS, MODES } from './constants';
-import { launchKey, queryOptions, userMessage } from './options';
+import { guardHooks, launchKey, queryOptions, userMessage } from './options';
 import { describeRules, sessionRules, type SessionRule } from './permissions';
 import { shortTarget, splitReply } from './reply';
 import { applyTaskEvent, EMPTY_LOG, resultText, runningTasks, type TaskLog } from './tasks';
-import type { AgentConfig, JournalFn, Launch, OutgoingMessage, Sdk, SdkMessage, SdkQuery, TurnHooks } from './types';
+import type { AgentConfig, Guard, JournalFn, Launch, OutgoingMessage, Sdk, SdkMessage, SdkQuery, TurnHooks } from './types';
 
 export type AgentStatus = 'idle' | 'working' | 'asking' | 'error';
-// `at` : la fin du tour qui l'a donnée (ms), pour les sous-agents finis après (unreadAgents).
-export type Reply = { text: string; audio: string; error?: boolean; asked: string; at?: number };
+export type Reply = { text: string; audio: string; error?: boolean; asked: string };
 type Response = Record<string, unknown>;
-type Pending = { key: number; tool: string; input: unknown; rules: SessionRule[]; resolve: (r: Response) => void; at: number };
+type Pending = { key: number; toolUseId?: string; tool: string; input: unknown; rules: SessionRule[]; resolve: (r: Response) => void; at: number };
 // Le processus de l'agent : `input` son entrée, `key` sa launchKey, `ended` sa
-// fin, `first` l'uuid du premier message qu'il a reçu (cf. rewind), `states` :
-// il a envoyé au moins un message d'état (session_state_changed), le statut le suit.
-type Proc = { id: string; query: SdkQuery; input: AsyncQueue<SdkMessage>; abort: AbortController; key: string; ended: Promise<void>; first: string | null; states?: boolean };
+// fin, `states` : il a envoyé au moins un message d'état (session_state_changed), le
+// statut le suit. Le garde-fou : `asked` ce qu'il a fait demander (par appel d'outil),
+// `granted` ce que l'utilisateur a accordé.
+type Proc = { id: string; query: SdkQuery; input: AsyncQueue<SdkMessage>; abort: AbortController; key: string; ended: Promise<void>; states?: boolean; asked: Map<string, string>; granted: Set<string> };
 // Le tour en cours : `asked` le message envoyé ('' : tour commencé par l'agent).
 type Turn = { asked: string; since: number; resolve: () => void; permissionFailures: number; interrupted: boolean };
 type Runtime = {
@@ -129,9 +129,8 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
   // Une demande d'autorisation : en file. Claude Code peut l'annuler lui-même
   // (`signal` : outil abandonné, tour interrompu) — elle quitte alors la file.
   // Une par processus ; prévient par les hooks du dernier send.
-  const asker = (r: Runtime, id: string) => (tool: string, input: unknown, { suggestions, signal }: { suggestions?: unknown; signal?: AbortSignal } = {}) => new Promise<Response>((resolve) => {
-    if (r.hooks?.autoAllow?.(tool, input)) { resolve({ behavior: 'allow', updatedInput: input }); return; }   // accordé d'avance : ni file ni demande
-    const p: Pending = { key: nextKey++, tool, input, rules: sessionRules(suggestions), resolve, at: Date.now() };
+  const asker = (r: Runtime, id: string) => (tool: string, input: unknown, { suggestions, signal, toolUseID }: { suggestions?: unknown; signal?: AbortSignal; toolUseID?: string } = {}) => new Promise<Response>((resolve) => {
+    const p: Pending = { key: nextKey++, toolUseId: toolUseID, tool, input, rules: sessionRules(suggestions), resolve, at: Date.now() };
     const who = { id, name: r.name };
     r.pending.push(p);
     r.status = 'asking';
@@ -176,7 +175,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     // Une commande sans réponse écrite (/compact…) : on dit qu'elle est faite.
     if (reply === '' && /^\//.test(asked)) reply = `${asked.split(/\s/)[0]} : fait.`;
     if (reply !== null) {
-      r.last = { ...splitReply(reply), asked, at: Date.now() };
+      r.last = { ...splitReply(reply), asked };
       // Dit dans la réponse elle-même qu'une action n'a pas pu être autorisée.
       if (t.permissionFailures) {
         r.last.text += `\n\n⚠ ${t.permissionFailures} demande(s) d'autorisation n'ont pas pu aboutir : l'agent n'a pas pu faire ces actions (détails dans le journal des agents).`;
@@ -267,7 +266,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     const key = launchKey(agent, command, instructions, hooks);
     if (r.process && r.process.key !== key) await close(agent.id);
     if (r.process) {
-      await r.process.query.setPermissionMode(hooks.rights ? 'dontAsk' : agent.mode || 'default').catch(() => {});
+      await r.process.query.setPermissionMode(agent.mode || 'default').catch(() => {});
       await r.process.query.setModel(agent.model || undefined).catch(() => {});
     }
     if (r.turn) throw new Error('busy'); // un autre send est passé pendant l'attente
@@ -275,8 +274,19 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     if (!r.process) {
       const input = createQueue<SdkMessage>();
       const abort = new AbortController();
-      const query = sdk.query({ prompt: input, options: { ...queryOptions(agent, launch, instructions, hooks), abortController: abort, canUseTool: asker(r, agent.id) } });
-      r.process = { id: agent.id, query, input, abort, key, ended: Promise.resolve(), first: null };
+      const asked: Proc['asked'] = new Map();
+      const granted: Proc['granted'] = new Set();
+      // Le garde-fou du dernier send ; ce que l'utilisateur a déjà accordé passe.
+      const guard: Guard = async (tool, args) => {
+        const v = await r.hooks?.guard?.(tool, args);
+        return v && 'ask' in v && granted.has(v.key) ? null : v ?? null;
+      };
+      const query = sdk.query({ prompt: input, options: {
+        ...queryOptions(agent, launch, instructions, hooks), ...hooks.tools?.(sdk),
+        ...(hooks.guard ? { hooks: guardHooks(guard, (id, what) => { if (what) asked.set(id, what); }) } : {}),
+        abortController: abort, canUseTool: asker(r, agent.id),
+      } });
+      r.process = { id: agent.id, query, input, abort, key, ended: Promise.resolve(), asked, granted };
       r.process.ended = loop(r, agent.id, r.process); // ne lit rien avant le tour ouvert ci-dessous (pas d'await entre)
       journal(agent, 'processus lancé', `mode ${agent.mode || 'default'}${agent.sessionId ? `, reprise ${agent.sessionId.slice(0, 8)}` : ', nouvelle session'}`);
     }
@@ -284,22 +294,24 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     // reconnaît (cf. app/controllers/conversation).
     r.sent = message; // affiché tant que la transcription ne l'a pas (cf. core/conversation)
     const done = new Promise<void>((resolve) => begin(r, agent.id, message.text || '', resolve));
-    const uuid = randomUUID();
-    r.process.first ??= uuid;
-    r.process.input.push(userMessage(message, uuid));
+    r.process.input.push(userMessage(message));
     return done;
   }
 
   // Réponse à la demande en tête de file : 'allow', 'always' (ne plus demander,
   // dans cette session, ce que décrivent les règles) ou 'deny'. `key` : le
   // numéro de la demande que l'utilisateur a sous les yeux ; si ce n'est plus la
-  // tête de file (annulée entre-temps), rien n'est répondu (I-15).
-  function answer(id: string, decision: 'allow' | 'always' | 'deny', key?: number) {
+  // tête de file (annulée entre-temps), rien n'est répondu (I-15). `answers` :
+  // les réponses au formulaire d'AskUserQuestion, rendues à l'agent.
+  function answer(id: string, decision: 'allow' | 'always' | 'deny', key?: number, answers?: Answers) {
     const r = rt(id);
     const p = r.pending[0];
     if (!p || (key !== undefined && p.key !== key)) return false;
+    const asked = p.toolUseId ? r.process?.asked.get(p.toolUseId) : undefined;
+    if (asked && decision !== 'deny') r.process!.granted.add(asked);
+    const updatedInput = p.tool === 'AskUserQuestion' && answers ? { ...(p.input as object), answers } : p.input;
     settle(r, p, decision === 'deny' ? { behavior: 'deny', message: 'Refusé par l\'utilisateur.' }
-      : { behavior: 'allow', updatedInput: p.input, ...(decision === 'always' && p.rules.length ? { updatedPermissions: p.rules } : {}) });
+      : { behavior: 'allow', updatedInput, ...(decision === 'always' && p.rules.length ? { updatedPermissions: p.rules } : {}) });
     journal({ id, name: r.name }, 'autorisation répondue', `${decision} ${p.tool} ${shortTarget(p.input)} après ${Math.round((Date.now() - p.at) / 1000)} s`
       + `${r.pending.length ? ` (${r.pending.length} encore en attente)` : ''}`);
     changed(r);
@@ -317,13 +329,13 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
 
   // Mode changé : le processus le suit aussitôt, tour en cours ou non. Une
   // demande en attente que le nouveau mode n'aurait pas posée (modifier un
-  // fichier, passé en « accepter les modifications ») est accordée.
+  // fichier, passé en « accepter les modifications ») est accordée, sauf celle du garde-fou.
   function setMode(id: string, mode: string) {
     const r = runtime.get(id);
-    if (!r || !r.process || r.hooks?.rights || !MODES.some(([v]) => v === mode)) return;   // une course garde dontAsk
+    if (!r || !r.process || !MODES.some(([v]) => v === mode)) return;
     r.process.query.setPermissionMode(mode).catch(() => { /* processus fini entre-temps */ });
     if (mode !== 'acceptEdits') return;
-    for (const p of r.pending.filter((x) => EDIT_TOOLS.has(x.tool))) settle(r, p, { behavior: 'allow', updatedInput: p.input });
+    for (const p of r.pending.filter((x) => EDIT_TOOLS.has(x.tool) && !r.process!.asked.has(x.toolUseId ?? ''))) settle(r, p, { behavior: 'allow', updatedInput: p.input });
     changed(r);
   }
 
@@ -419,23 +431,6 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     }
   }
 
-  // Les fichiers que les outils d'édition de l'entrée ont écrits, ramenés à leur état
-  // d'avant le premier message envoyé à son processus en cours.
-  // Claude Code ne peut le faire que si l'entrée a été lancée avec checkpoint.
-  async function rewind(id: string): Promise<{ ok: boolean; files: number; error?: string }> {
-    const r = runtime.get(id);
-    const proc = r && r.process;
-    if (!r || !proc || !proc.first || !proc.query.rewindFiles) return { ok: false, files: 0, error: 'Aucun processus en cours à ramener.' };
-    try {
-      const res = await proc.query.rewindFiles(proc.first);
-      const files = (res.filesChanged || []).length;
-      journal({ id, name: r.name }, 'retour en arrière', res.canRewind ? `${files} fichier(s)` : `impossible : ${res.error || ''}`);
-      return res.canRewind ? { ok: true, files } : { ok: false, files: 0, error: res.error || 'Retour en arrière impossible.' };
-    } catch (err) {
-      return { ok: false, files: 0, error: (err instanceof Error && err.message) || 'Retour en arrière impossible.' };
-    }
-  }
-
   return {
     isAvailable: (command: unknown) => !!launcher(command),
     state,
@@ -459,8 +454,6 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     interrupt,
     stop,
     probe,
-    rewind,
   };
 }
 
-export type AgentRuntime = ReturnType<typeof createAgentRuntime>;

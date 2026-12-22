@@ -2,21 +2,15 @@
  *  retouche à la main, d'anciens formats), l'agent affiché (`agentSelected`,
  *  retrouvé au lancement), commandes de l'agent, de l'éditeur et du
  *  terminal, dossiers favoris et leur couleur, confiance (I-23),
- *  lecture à voix haute, VibeCoder (langue, réglages d'un agent, limite
- *  d'affichage d'un artefact en texte, vue des modules : IDE ou liste), la
- *  langue des agents (`agentLang`, le {{lang}} des actions : celle de l'écran,
- *  `vibeLang`, à défaut) et le modèle et l'effort choisis par action
- *  (`actionPicks`, jamais Fable : I-36), le réglage `outsideAgents` (agents
- *  extérieurs au socket, désactivé par défaut), la borne du dossier
- *  temporaire d'une course (`runTmpMax`, octets, 1 Go par défaut ; pas un
- *  entier positif : le défaut, withDefaults). L'apparence (note 0.16.0-interface-lecture) :
- *  vibeTheme(cfg): VibeTheme — 'light' écrit tel quel, toute autre valeur 'dark' (le défaut, comme avant) ;
- *  vibeZoom(cfg): number — le zoom de la fenêtre en pour cent, un palier de core/appearance (ZOOMS),
- *  toute autre valeur 100.
+ *  lecture à voix haute, la langue de l'écran et celle des agents (`agentLang`,
+ *  celle de l'écran à défaut), la limite d'affichage d'un artefact en texte,
+ *  l'apparence : vibeTheme ('light' écrit tel quel, toute autre valeur 'dark')
+ *  et vibeZoom (un palier de core/appearance, sinon 100).
+ *  Une clé d'une ancienne version reste dans le fichier, sans effet.
  *  Ne connaît pas : le fichier (technicals/config-file), Electron, git (le
  *  parent d'un agent, l'enfant qu'on crée : core/family).
  *  Utilisé par : app. */
-import type { VibeFlow, VibeLang, VibeTheme } from 'shared/bridge';
+import type { VibeLang, VibeTheme } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { ZOOMS } from 'core/appearance';
 
@@ -41,39 +35,33 @@ export type Config = {
   agentFolders: (Folder | string)[];
   agentSelected: string | null;
   muteOthers: boolean;    // couper le son des autres applications pendant la dictée
-  outsideAgents: boolean; // « Autoriser les agents extérieurs » : un agent qui n'est pas un robot de l'appli peut parler au socket (jeton dans live.json)
   speakVolume: unknown;
   speakLang: string;      // 'auto' : français ou anglais, détecté sur le texte entier
   speakVoices: Record<string, string>;
   deviceId: string;
   deviceLabel: string;
   vibeLang: VibeLang;     // VibeCoder : la langue de l'écran
-  agentLang?: VibeLang;   // ce qu'écrivent les agents ({{lang}} des actions) ; absente : vibeLang
+  agentLang?: VibeLang;   // ce qu'écrivent les agents ; absente : vibeLang
   vibeTheme?: VibeTheme;  // l'apparence de la fenêtre (Apparence) ; absente : 'dark'
   vibeZoom?: number;      // le zoom de la fenêtre, en pour cent (Taille du texte, Ctrl + / Ctrl − / Ctrl 0) ; absent : 100
-  actionModels: Record<string, string>;  // par id d'action : le modèle choisi, pour tous les agents
-  actionEfforts: Record<string, string>; // par id d'action : l'effort choisi
-  // VibeCoder : ce qui précède les commandes du projet et gh ('' : la box de
+  // VibeCoder : ce qui précède les commandes du projet et git ('' : la box de
   // agentCommand, `distrobox enter <box> --`, sinon rien ; core/runner).
   vibeCommandPrefix: string;
   vibeSize?: { width: number; height: number };  // la taille de la fenêtre, retenue
-  vibeModulesView?: 'ide' | 'list'; // la vue des Modules, retenue d'une ouverture à l'autre (défaut : liste)
   artifactTextMax: number; // octets : un artefact affiché en texte est coupé au-delà (« fichier tronqué »)
-  runTmpMax: number;       // octets : le dossier temporaire d'une course au-delà duquel l'appli l'arrête (config.json)
   [key: string]: unknown;
 };
 
 export const DEFAULTS: Config = {
   lang: 'fr', vocabulary: '', sound: true, discordMute: false,
   agentCommand: '', editorCommand: '', terminalCommand: '', agents: [], agentFolders: [], agentSelected: null,
-  muteOthers: false, outsideAgents: false,
+  muteOthers: false,
   speakVolume: 1,
   speakLang: 'auto',
   speakVoices: { fr: 'estelle', en: 'jane' },
   deviceId: '', deviceLabel: '',
-  vibeLang: 'fr', actionModels: {}, actionEfforts: {}, vibeCommandPrefix: '', vibeModulesView: 'list',
+  vibeLang: 'fr', vibeCommandPrefix: '',
   artifactTextMax: 10 * 1024 * 1024,
-  runTmpMax: 1024 ** 3,
 };
 
 // Langues de la dictée, dans l'ordre du menu.
@@ -84,9 +72,7 @@ export const DICTATION_LANGS: Record<string, string> = {
 // Une limite retouchée à la main qui n'est pas un entier positif prend le défaut.
 export function withDefaults(raw: Record<string, unknown>): Config {
   const cfg = { ...DEFAULTS, ...raw } as Config;
-  for (const key of ['artifactTextMax', 'runTmpMax'] as const) {
-    if (!Number.isInteger(cfg[key]) || cfg[key] <= 0) cfg[key] = DEFAULTS[key];
-  }
+  if (!Number.isInteger(cfg.artifactTextMax) || cfg.artifactTextMax <= 0) cfg.artifactTextMax = DEFAULTS.artifactTextMax;
   return cfg;
 }
 
@@ -151,37 +137,12 @@ export const needsTrust = (cfg: Config, dir: string) => !favoriteFolders(cfg).so
 // config.json se retouche à la main : une valeur inconnue prend le défaut.
 export const vibeLang = (cfg: Config): VibeLang => (cfg.vibeLang === 'en' ? 'en' : 'fr');
 
-// Ce qu'écrivent les agents ({{lang}} des actions) : absente ou inconnue, la langue de l'écran.
+// Ce qu'écrivent les agents : absente ou inconnue, la langue de l'écran.
 export const agentLang = (cfg: Config): VibeLang => (cfg.agentLang === 'en' || cfg.agentLang === 'fr' ? cfg.agentLang : vibeLang(cfg));
-
-// Le choix d'une action : une valeur qui n'est pas une chaîne, ou Fable (écrit à la main : I-36), n'est rien.
-export function actionPicks(cfg: Config, id: string): { model?: string; effort?: string } {
-  const pick = (map: unknown, noFable = false) => {
-    const v = map && typeof map === 'object' ? (map as Record<string, unknown>)[id] : undefined;
-    return typeof v === 'string' && v && !(noFable && /fable/i.test(v)) ? v : undefined;
-  };
-  const out: { model?: string; effort?: string } = {};
-  const model = pick(cfg.actionModels, true), effort = pick(cfg.actionEfforts);
-  if (model) out.model = model;
-  if (effort) out.effort = effort;
-  return out;
-}
 
 export const vibeTheme = (cfg: Config): VibeTheme => (cfg.vibeTheme === 'light' ? 'light' : 'dark');
 
 export const vibeZoom = (cfg: Config): number => (ZOOMS.includes(cfg.vibeZoom as number) ? cfg.vibeZoom as number : 100);
-
-export const vibeModulesView = (cfg: Config): 'ide' | 'list' => (cfg.vibeModulesView === 'ide' ? 'ide' : 'list');
-
-// Les réglages VibeCoder d'un agent : le rôle (créateur par défaut, ou relecteur), la PR suivie
-// (un entier positif, sinon aucune). Une `autonomy` d'avant la 0.12.0 : ignorée.
-export function agentVibe(agent: AgentConfig): { flow: VibeFlow; pr: number | null } {
-  const v: Partial<Record<string, unknown>> = agent.vibe && typeof agent.vibe === 'object' ? agent.vibe : {};
-  return {
-    flow: v.flow === 'review' ? 'review' : 'create',
-    pr: Number.isInteger(v.pr) && (v.pr as number) > 0 ? v.pr as number : null,
-  };
-}
 
 /* ---- Lecture à voix haute ------------------------------------------------- */
 

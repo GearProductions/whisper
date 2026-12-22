@@ -16,7 +16,7 @@ vi.mock('electron', () => ({
     handle: (name: string, fn: (req: Request) => Promise<Response>) => { handlers.set(name, fn); },
   },
 }));
-import { FRAME_CSP, registerScheme, serveFiles } from 'technicals/file-scheme';
+import { FRAME_CSP, registerSchemes, serveFiles, type Served } from 'technicals/file-scheme';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'whisper-file-scheme-v-'));
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -26,25 +26,27 @@ const link = path.join(tmp, 'lien.txt');
 if (process.platform !== 'win32') fs.symlinkSync(file, link);
 
 // Ce que resolve donne pour chaque chemin d'adresse.
-const table: Record<string, { file: string; type: string; sandbox: boolean }> = {
-  '/f': { file, type: 'text/plain', sandbox: false },
-  '/page': { file, type: 'text/html', sandbox: true },
-  '/lien': { file: link, type: 'text/plain', sandbox: false },
-  '/dossier': { file: tmp, type: 'text/plain', sandbox: false },
-  '/absent': { file: path.join(tmp, 'absent'), type: 'text/plain', sandbox: false },
+const table: Record<string, Served> = {
+  '/f': { file, type: 'text/plain' },
+  '/page': { file, type: 'text/html', csp: FRAME_CSP },
+  '/lien': { file: link, type: 'text/plain' },
+  '/dossier': { file: tmp, type: 'text/plain' },
+  '/absent': { file: path.join(tmp, 'absent'), type: 'text/plain' },
+  '/texte': { body: '<p>é</p>', type: 'text/html', csp: "default-src 'none'" },
 };
 serveFiles('essai', (url) => table[url.pathname] ?? null);
 const get = (p: string, init?: RequestInit) => handlers.get('essai')!(new Request(`essai://x${p}`, init));
 
-describe('registerScheme', () => {
+describe('registerSchemes', () => {
   it('standard, secure, stream ; rien d’autre', () => {
-    registerScheme('essai');
-    expect(privileged).toEqual([{ scheme: 'essai', privileges: { standard: true, secure: true, stream: true } }]);
+    registerSchemes(['essai', 'autre']);
+    const privileges = { standard: true, secure: true, stream: true };
+    expect(privileged).toEqual([{ scheme: 'essai', privileges }, { scheme: 'autre', privileges }]);
   });
 });
 
 describe('serveFiles', () => {
-  it('le fichier entier, son type, nosniff, pas de CSP hors bac à sable', async () => {
+  it('le fichier entier, son type, nosniff, pas de CSP si aucune n’est donnée', async () => {
     const res = await get('/f');
     expect(res.status).toBe(200);
     expect(await res.text()).toBe('0123456789');
@@ -53,8 +55,16 @@ describe('serveFiles', () => {
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('content-security-policy')).toBeNull();
   });
-  it('sandbox : FRAME_CSP', async () => {
+  it('la CSP donnée, telle quelle', async () => {
     expect((await get('/page')).headers.get('content-security-policy')).toBe(FRAME_CSP);
+  });
+  it('un texte : servi sans cache, avec son type et sa CSP', async () => {
+    const res = await get('/texte');
+    expect(await res.text()).toBe('<p>é</p>');
+    expect(res.headers.get('content-type')).toBe('text/html');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('content-security-policy')).toBe("default-src 'none'");
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
   });
   it('resolve donne null : 404, nosniff', async () => {
     const res = await get('/rien');

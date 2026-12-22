@@ -34,7 +34,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { closeAll, fakeClaude, fakeElectron, git, openPanel, profile, repo, repoResources, settle, write, writeConfig } from 'app/tests/harness';
+import { click, closeAll, fakeClaude, fakeElectron, git, openPanel, profile, repo, repoResources, settle, write, writeConfig } from 'app/tests/harness';
 
 const electron = fakeElectron();
 const claude = fakeClaude();   // aucun tour ici ; un message reçu ne fait rien
@@ -122,15 +122,13 @@ beforeEach(async () => {
   fs.mkdirSync(chosen, { recursive: true });
   electron.dialog.pick = { canceled: false, filePaths: [chosen] };
   writeConfig(userData, [
-    { id: 'a1', dir, name: 'essai', model: 'opus', effort: 'high', mode: 'default', sessionId: null, view: 'vibecoder',
-      vibe: { flow: 'create', autonomy: 'guide', pr: null } },
-    { id: 'a2', dir: path.join(userData, 'autre'), name: 'autre', model: 'opus', effort: 'high', mode: 'default', sessionId: null, view: 'vibecoder',
-      vibe: { flow: 'create', autonomy: 'guide', pr: null } },
+    { id: 'a1', dir, name: 'essai', model: 'opus', effort: 'high', mode: 'default', sessionId: null },
+    { id: 'a2', dir: path.join(userData, 'autre'), name: 'autre', model: 'opus', effort: 'high', mode: 'default', sessionId: null },
   ]);
 });
 afterEach(closeAll);
 
-// Le panneau ouvert sur l'agent a1, en VibeCoder, son premier relevé reçu.
+// Le panneau ouvert sur l'agent a1, son premier relevé reçu.
 const open = () => openPanel('a1');
 
 // La page suit un artefact (choisi dans la liste).
@@ -143,18 +141,15 @@ async function follow(id: unknown) {
 // Ouvrir dans l'éditeur, tel que la page l'envoie.
 async function openInEditor(id: unknown) {
   const { openVibeItem } = await import('app/controllers');
-  await openVibeItem(id);
+  await openVibeItem(id, undefined);
   await settle();
 }
 
-// Une action envoyée par la page : { direct: true } est le clic de son bouton.
-async function run(id: string, args: object) {
-  const { runVibeAction } = await import('app/controllers');
-  await runVibeAction(id, args);   // 0.15.0 : la commande passe par le socket et relit l'état avant d'écrire, attendre sa réponse
+// Le clic sur Copier dans le projet (conv:vibeRun).
+async function copy(artifactId: unknown) {
+  await click('copy-artifact', { artifacts: [artifactId] });
   await settle();
 }
-// Le clic sur Copier dans le projet.
-const copy = (artifactId: unknown) => run('copy-artifact', { direct: true, artifacts: [artifactId] });
 
 // Une requête au schéma, branché comme au démarrage ; la réponse du principal.
 async function request(url: string) {
@@ -516,18 +511,6 @@ describe('copier un artefact : seulement au clic, seulement dans le dossier choi
     await openInEditor(idOf('notes.md'));
     await refreshVibe({ now: true });
     await settle();
-
-    // aucune boîte de dialogue n'a demandé de dossier
-    expect(electron.dialog.picks).toEqual([]);
-    // le dossier choisi reste vide
-    expect(inChosen()).toEqual([]);
-  });
-
-  // Sans { direct: true } : l'action telle que l'agent la ferait, pas le clic de l'appli.
-  it('sans le clic de l’appli (pas direct) : rien n’est copié', async () => {
-    await open();
-
-    await run('copy-artifact', { artifacts: [idOf('notes.md')] });
 
     // aucune boîte de dialogue n'a demandé de dossier
     expect(electron.dialog.picks).toEqual([]);

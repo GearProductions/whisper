@@ -1,29 +1,21 @@
 /** git — lire un dépôt, sans jamais le modifier : `git` lancé sans shell
- *  (execFile, I-27), 5 s au plus (ou le délai donné), null s'il manque ou échoue (I-29) ; une
- *  liste fermée de sous-commandes en lecture (GIT_READ), plus `worktree list`
- *  seul (tout autre `worktree` : null sans lancer git) ; aucun ref ni chemin
- *  venu d'ailleurs ne peut devenir une option ; diff, show et log sans
- *  programme externe (--no-ext-diff, --no-textconv), sans verrou
- *  (--no-optional-locks : status ne réécrit pas l'index). Les faits d'une
- *  branche : son nom, sa base (origin/HEAD, sinon main ou master), HEAD, les
- *  fichiers changés, ses commits et leurs fichiers — sans un chemin que git
- *  cite ou qui contient un caractère de contrôle. Un fichier à un ref (show) ;
- *  un commit et son diff (commit) ; le commit où la branche part d'une base
- *  (forkPoint, par log --boundary : GIT_READ n'a rien gagné, I-39) ; le
- *  premier parent d'un commit (parent, par rev-parse <ref>^). Les
- *  branches locales (branches : for-each-ref refs/heads/, hors d'okRef
- *  écartées) ; l'état de Pull et de Rebase (sync : les commits de @{u}, puis
- *  ceux de origin/<base>, absents de HEAD, comptés par log). Les fichiers
- *  ignorés d'un dossier (ignored : status --ignored, GIT_READ inchangé).
+ *  (execFile, I-27), 5 s au plus (ou le délai donné), null s'il manque ou
+ *  échoue (I-29) ; une liste fermée de sous-commandes en lecture (GIT_READ),
+ *  plus `worktree list` seul ; aucun ref ni chemin venu d'ailleurs ne peut
+ *  devenir une option ; sans programme externe (--no-ext-diff, --no-textconv),
+ *  sans verrou (--no-optional-locks : status ne réécrit pas l'index). Les faits
+ *  d'une branche (facts) : son nom, sa base (origin/HEAD, sinon main ou
+ *  master), les fichiers changés — sans un chemin que git cite ou qui contient
+ *  un caractère de contrôle. exists : un fichier à un ref. Les branches locales
+ *  (branches). L'état de Tirer, Pousser et Rebaser (sync). Les fichiers ignorés
+ *  d'un dossier (ignored).
  *  Ne connaît pas : VibeCoder, Electron.
- *  Utilisé par : app/controllers/vibecoder (gitRun, gitReader, okRef ; ignored),
- *  app/controllers/worktrees (gitRun : rev-parse, worktree list),
- *  app/controllers/module-code (gitReader : show, forkPoint, parent). */
+ *  Utilisé par : app/controllers (survey, agents, worktrees, recipe). */
 import { execFile } from 'node:child_process';
 import { okRef } from 'helpers';
 
 // Les seules sous-commandes lancées : toutes en lecture.
-export const GIT_READ = ['rev-parse', 'status', 'diff', 'log', 'show', 'for-each-ref'] as const;
+export const GIT_READ = ['rev-parse', 'status', 'diff', 'log', 'for-each-ref'] as const;
 
 // Lance git (args[0] : la sous-commande) → sa sortie, ou null.
 export type Run = (args: string[]) => Promise<string | null>;
@@ -31,11 +23,9 @@ export type Run = (args: string[]) => Promise<string | null>;
 export type GitFacts = {
   branch: string;
   base: string;                // '' : ni origin/HEAD, ni main, ni master
-  head: string;
-  changed: string[];
-  dirty: string[];             // changés hors de tout commit (status) ; [] pour une PR chargée
+  changed: string[];           // par la branche, et hors de tout commit
+  dirty: string[];             // hors de tout commit (status)
   added: string[];             // parmi eux, les nouveaux : pas suivis (??) ou ajoutés (A)
-  commits: { hash: string; subject: string; files: string[] }[];   // de la base au ref, le plus ancien d'abord
 };
 
 // git -C <dir> --no-optional-locks <args> : sans shell, `timeout` ms, null en cas
@@ -54,9 +44,7 @@ export function gitRun(dir: string, timeout = 5000): Run {
   });
 }
 
-// Un ref : okRef (helpers, réexporté pour direct et app/controllers/vibecoder) ;
-// un chemin : ni « - » en tête, ni NUL.
-export { okRef };
+// Un ref : okRef ; un chemin : ni « - » en tête, ni NUL.
 const okPath = (path: string) => path !== '' && !path.startsWith('-') && !path.includes('\0');
 const NO_PROGRAM = ['--no-ext-diff', '--no-textconv'];
 // Un chemin que git rend cité (« "… ») ou qui contient un caractère de contrôle
@@ -76,94 +64,47 @@ function statusEntries(out: string): { xy: string; path: string }[] {
   return entries;
 }
 
-// Tout passe par `run`, args[0] dans GIT_READ. Un ref ou un chemin qui commence
-// par '-' ou contient un NUL, un ref qui contient '..' ou sort de
-// [A-Za-z0-9._/-] : refusé (null) sans lancer git ; --end-of-options là où git
-// le permet. facts(ref, base) : la branche (HEAD et la copie de travail par
-// défaut) ou une PR chargée, comparée à `base` (par défaut origin/HEAD, sinon
-// main ou master), ses chemins cités ou à caractère de contrôle écartés ;
-// show : le contenu d'un fichier à ce ref ; commit : un commit, ses fichiers
-// (--stat) et son diff ; forkPoint : le commit commun à HEAD et à `base` — la
-// première limite de base..HEAD, sinon HEAD s'il n'a rien en propre ; parent :
-// le premier parent d'un commit (null pour un commit racine) ;
-// branches : les branches locales, noms hors d'okRef écartés ; sync : behind,
-// les commits de @{u} absents de HEAD (null sans @{u}), baseAhead, ceux de
-// origin/<base> (null si absente) ; une base hors d'okRef : null sans lancer git ;
-// ignored : les fichiers de `dir` (relatif au dépôt) que git ignore, un par un
-// (status --porcelain -z --ignored --untracked-files=all -- <dir>, les « !! »),
-// chemins cités ou à caractère de contrôle écartés ; un dir hors d'okPath : null
-// sans lancer git ; git en échec : null.
-export function gitReader(run: Run): {
-  facts(ref?: string, base?: string): Promise<GitFacts | null>;
-  show(ref: string, path: string): Promise<string | null>;
-  commit(ref: string): Promise<string | null>;
-  forkPoint(base: string): Promise<string | null>;
-  parent(ref: string): Promise<string | null>;
-  branches(): Promise<string[] | null>;
-  sync(base: string): Promise<{ behind: number | null; baseAhead: number | null } | null>;
-  ignored(dir: string): Promise<string[] | null>;
-} {
-  const exists = async (ref: string) => (await run(['rev-parse', '--verify', '--quiet', '--end-of-options', ref])) !== null;
-  const defaultBase = async () => (await run(['rev-parse', '--abbrev-ref', 'origin/HEAD']))?.trim()
-    || ((await exists('main')) ? 'main' : (await exists('master')) ? 'master' : '');
+// Un ref ou un chemin refusé : null sans lancer git ; --end-of-options là où git le permet.
+export function gitReader(run: Run) {
+  const known = async (ref: string) => (await run(['rev-parse', '--verify', '--quiet', '--end-of-options', ref])) !== null;
+  const base = async () => (await run(['rev-parse', '--abbrev-ref', 'origin/HEAD']))?.trim()
+    || ((await known('main')) ? 'main' : (await known('master')) ? 'master' : '');
+  const count = async (range: string) => {
+    const out = await run(['log', '--format=%H', ...NO_PROGRAM, '--end-of-options', range, '--']);
+    return out === null ? null : out.split('\n').filter(Boolean).length;
+  };
   return {
-    async facts(ref, base) {
-      if ((ref !== undefined && !okRef(ref)) || (base !== undefined && !okRef(base))) return null;
-      const tip = ref ?? 'HEAD';
-      const head = (await run(['rev-parse', '--verify', '--end-of-options', tip]))?.trim();
-      if (!head) return null;
-      const branch = ref ?? ((await run(['rev-parse', '--abbrev-ref', 'HEAD']))?.trim() || 'HEAD');
-      const from = base ?? await defaultBase();
-      const [diff, log, status] = await Promise.all([
-        from ? run(['diff', '--name-only', '-z', '-M', ...NO_PROGRAM, '--end-of-options', `${from}...${tip}`, '--']) : null,
-        from ? run(['log', '--reverse', '--name-only', '-z', '-M', ...NO_PROGRAM, '--format=%x01%H%x09%s', '--end-of-options', `${from}..${tip}`, '--']) : null,
-        ref ? null : run(['status', '--porcelain', '-z', '--untracked-files=all']),
+    base,
+    async facts(): Promise<GitFacts | null> {
+      const branch = (await run(['rev-parse', '--abbrev-ref', 'HEAD']))?.trim();
+      if (!branch) return null;
+      const from = await base();
+      const [diff, status] = await Promise.all([
+        from ? run(['diff', '--name-only', '-z', '-M', ...NO_PROGRAM, '--end-of-options', `${from}...HEAD`, '--']) : null,
+        run(['status', '--porcelain', '-z', '--untracked-files=all']),
       ]);
-      const changed = new Set((diff ?? '').split('\0').filter(plainPath));
-      const dirty: string[] = [];
-      const added: string[] = [];
-      for (const { xy, path: p } of statusEntries(status ?? '')) {
-        changed.add(p);
-        dirty.push(p);
-        if (/^\?\?|A/.test(xy)) added.push(p);
-      }
-      // log -z : « \x01<hash>\t<sujet> » par commit, puis ses fichiers (le premier précédé d'un saut de ligne).
-      const commits: GitFacts['commits'] = [];
-      for (const token of (log ?? '').split('\0')) {
-        const t = token.replace(/^\n/, '');
-        const tab = t.indexOf('\t');
-        if (t.startsWith('\x01')) commits.push({ hash: t.slice(1, tab), subject: t.slice(tab + 1), files: [] });
-        else if (plainPath(t)) commits[commits.length - 1]?.files.push(t);
-      }
-      return { branch, base: from, head, changed: [...changed], dirty, added, commits };
+      const entries = statusEntries(status ?? '');
+      return {
+        branch, base: from,
+        changed: [...new Set([...(diff ?? '').split('\0').filter(plainPath), ...entries.map((e) => e.path)])],
+        dirty: entries.map((e) => e.path),
+        added: entries.filter((e) => /^\?\?|A/.test(e.xy)).map((e) => e.path),
+      };
     },
-    show: async (ref, path) => (okRef(ref) && okPath(path) ? run(['show', ...NO_PROGRAM, '--end-of-options', `${ref}:${path}`]) : null),
-    commit: async (ref) => (okRef(ref) ? run(['show', ...NO_PROGRAM, '--stat', '--patch', '-M', '--end-of-options', ref]) : null),
-    async forkPoint(base) {
-      if (!okRef(base)) return null;
-      const out = await run(['log', '--boundary', '--format=%m%H', ...NO_PROGRAM, '--end-of-options', `${base}..HEAD`, '--']);
-      if (out === null) return null;
-      const lines = out.split('\n').filter(Boolean);
-      if (!lines.length) return 'HEAD';
-      return lines.find((l) => l.startsWith('-'))?.slice(1) ?? null;
-    },
-    parent: async (ref) => (okRef(ref)
-      ? (await run(['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^`]))?.trim() || null
-      : null),
-    async branches() {
+    // `path` (relatif au dépôt) est dans l'arbre de `ref`.
+    exists: async (ref: string, path: string) => okRef(ref) && okPath(path) && known(`${ref}:${path}`),
+    async branches(): Promise<string[] | null> {
       const out = await run(['for-each-ref', '--format=%(refname:short)', 'refs/heads/']);
       return out === null ? null : out.split('\n').filter((name) => name && okRef(name));
     },
-    async sync(base) {
-      if (!okRef(base)) return null;
-      const count = async (range: string) => {
-        const out = await run(['log', '--format=%H', ...NO_PROGRAM, '--end-of-options', range, '--']);
-        return out === null ? null : out.split('\n').filter(Boolean).length;
-      };
-      const [behind, baseAhead] = await Promise.all([count('HEAD..@{u}'), count(`HEAD..origin/${base}`)]);
-      return { behind, baseAhead };
+    // behind, ahead : par rapport à la branche suivie (null : aucune) ; baseAhead : les commits de la base absents de HEAD.
+    async sync(from: string) {
+      const [behind, ahead, baseAhead] = await Promise.all([
+        count('HEAD..@{u}'), count('@{u}..HEAD'), okRef(from) ? count(`HEAD..${from}`) : null]);
+      return { behind, ahead, baseAhead };
     },
-    async ignored(dir) {
+    // Les fichiers de `dir` (relatif au dépôt) que git ignore, un par un.
+    async ignored(dir: string): Promise<string[] | null> {
       if (!okPath(dir)) return null;
       const out = await run(['status', '--porcelain', '-z', '--ignored', '--untracked-files=all', '--', dir]);
       return out === null ? null : statusEntries(out).filter((e) => e.xy === '!!').map((e) => e.path);

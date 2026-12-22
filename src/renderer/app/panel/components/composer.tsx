@@ -8,18 +8,19 @@
  *  et ses pièces appartiennent à panel-app (un par conversation) ; ici, l'édition.
  *  Ne connaît pas : le pont, le micro. Utilisé par : panel-app. */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { cycle, matchCommands, pickCommand, slashQuery, type Draft, type Piece } from 'core/conversation';
-import type { Command, ProbeResult, VibeArtifact } from 'technicals/bridge';
-import { t as strings } from 'core/vibecoder';
+import { cycle, isBusy, matchCommands, pickCommand, slashQuery, type Draft, type Piece } from 'core/conversation';
+import type { AgentStatus, Command, ProbeResult, VibeArtifact } from 'technicals/bridge';
+import type { Strings } from 'core/vibecoder';
 import { PromptField, useArtifactMention } from 'app/panel/vibecoder';
 
 type Props = {
+  t: Strings;
   draft: Draft;
   setText(text: string): void;
   removePiece(p: Piece): void;
   live: boolean;           // conversation en cours : sinon, pas de champ
   name: string;
-  busy: boolean;           // l'agent travaille : on écrit, on n'envoie pas
+  agent: AgentStatus;      // il travaille ou attend une réponse : on écrit, on n'envoie pas
   sending: boolean;
   status: string;
   setStatus(text: string): void;
@@ -30,21 +31,20 @@ type Props = {
   onAttach(): void;
   onFiles(files: File[]): void;
   input: RefObject<HTMLTextAreaElement | null>;
-  artifacts?: VibeArtifact[]; // pour le « @ » ; sans eux ou sans dossier, pas de liste
-  artifactsDir?: string;
+  artifacts: VibeArtifact[]; // pour le « @ » ; sans eux ou sans dossier, pas de liste
+  artifactsDir: string;
 };
 
 type Slash = { open: boolean; items: Command[]; index: number; hint: string };
 const CLOSED: Slash = { open: false, items: [], index: 0, hint: '' };
 
-const t = strings('fr');
-
 export function Composer(p: Props) {
   const [slash, setSlash] = useState<Slash>(CLOSED);
   const loading = useRef(false);
   const list = useRef<HTMLDivElement>(null);
+  const busy = isBusy(p.agent);
   const caret = useRef<number | null>(null); // curseur à poser après une commande choisie
-  const mention = useArtifactMention(p.artifacts ?? [], p.artifactsDir ?? '', p.input, p.setText);
+  const mention = useArtifactMention(p.artifacts, p.artifactsDir, p.input, p.setText);
 
   // Le curseur à poser après une commande choisie (la hauteur du champ : PromptField).
   useLayoutEffect(() => {
@@ -102,7 +102,6 @@ export function Composer(p: Props) {
     return true;
   }
 
-
   // La frappe : le texte au brouillon, puis les menus (le DOM a déjà la nouvelle valeur).
   const type = (text: string) => {
     p.setText(text);
@@ -113,10 +112,11 @@ export function Composer(p: Props) {
 
   return (
     <footer id="composer" hidden={!p.live}>
-      <PromptField t={t} ids field={p.input} text={p.draft.text} setText={type}
+      <PromptField t={p.t} ids field={p.input} text={p.draft.text} setText={type}
         pieces={p.draft.pieces} onRemove={p.removePiece} onAttach={p.onAttach} onFiles={p.onFiles}
-        onSend={p.onSend} sendDisabled={p.sending || p.busy} sendTitle="Envoyer (Entrée)"
-        placeholder={p.busy ? `${p.name} travaille : vous pourrez envoyer quand il aura fini.`
+        onSend={p.onSend} sendDisabled={p.sending || busy} sendTitle="Envoyer (Entrée)"
+        placeholder={p.agent === 'asking' ? `${p.name} attend votre réponse, au-dessus.`
+          : busy ? `${p.name} travaille : vous pourrez envoyer quand il aura fini.`
           : `Écrire à ${p.name}… (Entrée : envoyer, Maj+Entrée : à la ligne)`}
         onKeyDown={(e) => {
           if (slashKey(e) || mention.key(e)) return;

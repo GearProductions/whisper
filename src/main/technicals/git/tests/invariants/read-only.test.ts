@@ -4,12 +4,6 @@
 //   sous-commandes, sans qu'un argument venu d'ailleurs puisse devenir une
 //   option ; commit, push, rebase, checkout passent par l'agent, dans la
 //   conversation, avec ses autorisations.
-//   Note 0.12.0 docs/tickets/feat/0.12.0-gestion-des-branches.md, « Ce que ça
-//   ne doit pas faire » : « Calculer l'état de Pull et de Rebase (grisé,
-//   pastille) autrement qu'en lecture seule » ; « Lister les PR ou les
-//   branches autrement qu'en lecture seule (GIT_READ, I-39) » : branches() et
-//   sync() ne lancent que GIT_READ (for-each-ref compris) et laissent le dépôt
-//   tel quel.
 // Les appels relevés au passage (Run) ; et sur du réel : un dépôt temporaire
 // (git init, commits), le vrai git.
 import { execFileSync } from 'node:child_process';
@@ -38,50 +32,10 @@ describe('seulement des sous-commandes en lecture', () => {
 });
 
 describe('un argument venu d’ailleurs ne devient jamais une option', () => {
-  it('facts : un ref qui commence par « - » (--output=…) est refusé sans lancer git', async () => {
+  it('exists : un ref qui commence par « - » (--output=…) est refusé sans lancer git', async () => {
     const { calls, run } = recorder();
     // refusé
-    expect(await gitReader(run).facts('--output=/tmp/x')).toBeNull();
-    // sans que git soit lancé
-    expect(calls).toEqual([]);
-  });
-
-  it('show : un ref qui commence par « - » est refusé sans lancer git', async () => {
-    const { calls, run } = recorder();
-    // refusé
-    expect(await gitReader(run).show('--output=/tmp/x', 'a.txt')).toBeNull();
-    // sans que git soit lancé
-    expect(calls).toEqual([]);
-  });
-
-  it('show : un chemin qui commence par « - » est refusé sans lancer git', async () => {
-    const { calls, run } = recorder();
-    // refusé
-    expect(await gitReader(run).show('HEAD', '--output=/tmp/x')).toBeNull();
-    // sans que git soit lancé
-    expect(calls).toEqual([]);
-  });
-
-  it('un ref qui contient « .. » est refusé sans lancer git', async () => {
-    const { calls, run } = recorder();
-    // refusé
-    expect(await gitReader(run).show('refs/../../x', 'a.txt')).toBeNull();
-    // sans que git soit lancé
-    expect(calls).toEqual([]);
-  });
-
-  it('un ref qui contient un NUL est refusé sans lancer git', async () => {
-    const { calls, run } = recorder();
-    // refusé
-    expect(await gitReader(run).show('HEAD\0--output=/tmp/x', 'a.txt')).toBeNull();
-    // sans que git soit lancé
-    expect(calls).toEqual([]);
-  });
-
-  it('un chemin qui contient un NUL est refusé sans lancer git', async () => {
-    const { calls, run } = recorder();
-    // refusé
-    expect(await gitReader(run).show('HEAD', 'a.txt\0--output=/tmp/x')).toBeNull();
+    expect(await gitReader(run).exists('--output=/tmp/x', 'a.txt')).toBe(false);
     // sans que git soit lancé
     expect(calls).toEqual([]);
   });
@@ -98,7 +52,7 @@ describe('un argument venu d’ailleurs ne devient jamais une option', () => {
   it('un ref hors de [A-Za-z0-9._/-] (« HEAD; rm -rf ~ ») est refusé sans lancer git', async () => {
     const { calls, run } = recorder();
     // refusé
-    expect(await gitReader(run).facts('HEAD; rm -rf ~')).toBeNull();
+    expect(await gitReader(run).exists('HEAD; rm -rf ~', 'a.txt')).toBe(false);
     // sans que git soit lancé
     expect(calls).toEqual([]);
   });
@@ -146,38 +100,6 @@ describe('sur un vrai dépôt', () => {
   it('facts() : chaque appel est une sous-commande de GIT_READ', async () => {
     const { calls, run } = recordedGit();
     await gitReader(run).facts();
-    // git a bien été interrogé
-    expect(calls.length).toBeGreaterThan(0);
-    // et seulement en lecture
-    expect(outside(calls)).toEqual([]);
-  });
-
-  it('diff, show et log ne lancent jamais un programme externe (--no-ext-diff, --no-textconv)', async () => {
-    const { calls, run } = recordedGit();
-    await gitReader(run).facts();
-    await gitReader(run).facts('main');
-    await gitReader(run).show('main', 'a.txt');
-    const diffs = calls.filter((a) => ['diff', 'show', 'log'].includes(a[0]));
-    // ces sous-commandes ont bien servi
-    expect(diffs.length).toBeGreaterThan(0);
-    // aucune sans --no-ext-diff (un diff.external du dépôt ne se lance pas)
-    expect(diffs.filter((a) => !a.includes('--no-ext-diff'))).toEqual([]);
-    // aucune sans --no-textconv (un pilote textconv du dépôt ne se lance pas)
-    expect(diffs.filter((a) => !a.includes('--no-textconv'))).toEqual([]);
-  });
-
-  it('facts(ref) : chaque appel est une sous-commande de GIT_READ', async () => {
-    const { calls, run } = recordedGit();
-    await gitReader(run).facts('main');
-    // git a bien été interrogé
-    expect(calls.length).toBeGreaterThan(0);
-    // et seulement en lecture
-    expect(outside(calls)).toEqual([]);
-  });
-
-  it('show() : chaque appel est une sous-commande de GIT_READ', async () => {
-    const { calls, run } = recordedGit();
-    await gitReader(run).show('HEAD', 'b.txt');
     // git a bien été interrogé
     expect(calls.length).toBeGreaterThan(0);
     // et seulement en lecture
@@ -247,7 +169,8 @@ describe('sur un vrai dépôt', () => {
     const before = snapshot();
     const reader = gitReader(gitRun(dir));
     await reader.facts();
-    await reader.show('HEAD', 'b.txt');
+    await reader.exists('HEAD', 'b.txt');
+    await reader.ignored('.');
     // rien n'a bougé
     expect(snapshot()).toEqual(before);
   });

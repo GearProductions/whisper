@@ -1,5 +1,5 @@
 /** editor-base — le socle d'un éditeur CodeMirror du panneau : l'historique,
- *  les raccourcis par défaut, Ctrl+S → onSave (sauf locked), onChange à chaque
+ *  les raccourcis par défaut, Ctrl+S → onSave, onChange à chaque
  *  frappe — pas pour un document remplacé par le texte reçu (syncDoc). Lit
  *  les dernières props par `latest`, sans recréer l'éditeur.
  *  Ne connaît pas : React, le pont, le métier.
@@ -8,16 +8,13 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import type { Extension } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 
-type Latest = { text: string; locked?: string | null; onChange?(text: string): void; onSave?(): void };
+type Latest = { text: string; onChange?(text: string): void; onSave?(): void };
 
 export function editorBase(latest: { readonly current: Latest }): Extension {
   return [
     history(),
     keymap.of([
-      { key: 'Mod-s', preventDefault: true, run: () => {
-        if (!latest.current.locked) latest.current.onSave?.();
-        return true;
-      } },
+      { key: 'Mod-s', preventDefault: true, run: () => { latest.current.onSave?.(); return true; } },
       ...defaultKeymap, ...historyKeymap,
     ]),
     EditorView.updateListener.of((u) => {

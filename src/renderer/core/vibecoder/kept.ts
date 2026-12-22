@@ -1,11 +1,9 @@
-/** kept — ce que l'écran VibeCoder tient pour un agent (réponses aux
- *  questions, champ de chaque étape, modèles choisis, verdict de la revue,
- *  étape choisie, et ce que chaque étape retient : fichier, pliage, onglet,
- *  défilement, vue — via scoped), gardé quand on passe à un autre agent et qu'on revient :
- *  le panneau recrée l'écran à chaque changement d'agent. En mémoire
+/** kept — ce que l'écran retient d'un agent (onglets actifs, réponses en cours,
+ *  modifications non enregistrées, défilements, pliages), rendu quand on y
+ *  revient : l'écran est recréé à chaque changement d'agent. En mémoire
  *  seulement, comme les brouillons de la conversation.
- *  Ne connaît pas : le DOM, le pont. Utilisé par : app/panel (panel-app,
- *  vibe-coder). */
+ *  Ne connaît pas : le DOM, le pont.
+ *  Utilisé par : app/panel (panel-app, vibe-coder, kept-scope). */
 
 export type Kept = ReturnType<typeof createKept>;
 
@@ -22,8 +20,9 @@ export function createKept() {
   };
 }
 
-/** Ce qu'un agent garde pour une étape : la clé devient « <scope>:<key> »,
- *  donc ni un autre agent ni une autre étape ne la voient. */
+export type Scoped = ReturnType<typeof scoped>;
+
+/** Ce qu'un agent garde pour une partie de l'écran (un bloc) : la clé devient « <scope>:<key> ». */
 export function scoped(kept: Kept, agent: string, scope: string) {
   return {
     get<T>(key: string, initial: T): T { return kept.get(agent, `${scope}:${key}`, initial); },

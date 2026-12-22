@@ -10,12 +10,12 @@ const nodes = artifactTree(
 describe('pasteArgs', () => {
   it('copier vers un dossier : copy-artifacts, ids, dossier', () => {
     expect(pasteArgs({ mode: 'copy', keys: ['z.md', 'docs/b.md'] }, nodes, 'empty'))
-      .toEqual({ action: 'copy-artifacts', args: { direct: true, artifacts: ['a1', 'a0'], folder: 'd1' } });
+      .toEqual({ op: 'copy-artifacts', args: { artifacts: ['a1', 'a0'], folder: 'd1' } });
   });
 
   it('couper vers la racine : move-artifacts, sans dossier', () => {
     expect(pasteArgs({ mode: 'cut', keys: ['docs/b.md'] }, nodes, ''))
-      .toEqual({ action: 'move-artifacts', args: { direct: true, artifacts: ['a1'] } });
+      .toEqual({ op: 'move-artifacts', args: { artifacts: ['a1'] } });
   });
 
   it('un dossier pris : ses descendants ne partent pas à part', () => {
@@ -48,14 +48,14 @@ describe('pasteArgs', () => {
 describe('moveArgs', () => {
   it('le glisser-déposer : comme couper-coller', () => {
     expect(moveArgs(nodes, new Set(['z.md']), 'empty'))
-      .toEqual({ action: 'move-artifacts', args: { direct: true, artifacts: ['a0'], folder: 'd1' } });
+      .toEqual({ op: 'move-artifacts', args: { artifacts: ['a0'], folder: 'd1' } });
     expect(moveArgs(nodes, ['docs'], 'docs/sub')).toBeNull();
   });
 });
 
 describe('duplicateArgs', () => {
   it('duplicate-artifacts, sans dossier', () => {
-    expect(duplicateArgs(nodes, ['z.md', 'docs'])).toEqual({ action: 'duplicate-artifacts', args: { direct: true, artifacts: ['d0', 'a0'] } });
+    expect(duplicateArgs(nodes, ['z.md', 'docs'])).toEqual({ op: 'duplicate-artifacts', args: { artifacts: ['d0', 'a0'] } });
   });
   it('rien de présent : null', () => expect(duplicateArgs(nodes, ['gone'])).toBeNull());
 });

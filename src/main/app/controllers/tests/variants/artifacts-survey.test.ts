@@ -38,8 +38,7 @@ beforeEach(async () => {
   write(path.join(userData, 'vibecoder-out', 'a1', 'commit.md'), COMMIT);
   write(path.join(projectArtifactsPath(dir), 'notes.md'), NOTES);
   writeConfig(userData, [
-    { id: 'a1', dir, name: 'essai', model: 'opus', effort: 'high', mode: 'default', sessionId: null, view: 'vibecoder',
-      vibe: { flow: 'create', autonomy: 'guide', pr: null } },
+    { id: 'a1', dir, name: 'essai', model: 'opus', effort: 'high', mode: 'default', sessionId: null },
   ]);
 });
 afterEach(closeAll);

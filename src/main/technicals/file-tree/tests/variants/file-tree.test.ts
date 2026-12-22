@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import fsp from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { copyInto, hasFiles, moveContents, moveInto, renameItem, writeInto } from 'technicals/file-tree';
+import { copyInto, moveInto, renameItem } from 'technicals/file-tree';
 
 let tmp = '';
 let root = '';
@@ -95,55 +95,6 @@ describe('copyInto', () => {
     const report = await copyInto(path.join(tmp, 'absent'), root);
 
     expect(report.failed).toHaveLength(1);
-  });
-});
-
-describe('moveContents', () => {
-  it('une source absente : rien', async () => {
-    const report = await moveContents(path.join(tmp, 'absent'), root);
-
-    expect(report).toEqual({ copied: [], links: [], hidden: [], failed: [] });
-  });
-
-  it('les dossiers vidés sont retirés', async () => {
-    write(path.join(tmp, 'from', 'a', 'b', 'x.md'), 'X');
-
-    await moveContents(path.join(tmp, 'from'), root);
-
-    expect(read(path.join(root, 'a', 'b', 'x.md'))).toBe('X');
-    expect(fs.readdirSync(path.join(tmp, 'from'))).toEqual([]);
-  });
-
-  it('un dossier qui garde un caché n’est pas retiré', async () => {
-    write(path.join(tmp, 'from', 'a', '.cache', 'x'), 'X');
-    write(path.join(tmp, 'from', 'a', 'y.md'), 'Y');
-
-    await moveContents(path.join(tmp, 'from'), root);
-
-    expect(read(path.join(tmp, 'from', 'a', '.cache', 'x'))).toBe('X');
-    expect(fs.existsSync(path.join(tmp, 'from', 'a', 'y.md'))).toBe(false);
-  });
-
-  it('mêmes octets sous un nom pris : rien dans copied, la source part', async () => {
-    write(path.join(root, 'a.md'), 'A');
-    write(path.join(tmp, 'from', 'a.md'), 'A');
-
-    const report = await moveContents(path.join(tmp, 'from'), root);
-
-    expect(report.copied).toEqual([]);
-    expect(fs.readdirSync(root)).toEqual(['a.md']);
-    expect(fs.existsSync(path.join(tmp, 'from', 'a.md'))).toBe(false);
-  });
-
-  it('les mêmes octets sous le numéro 2 : reconnus aussi', async () => {
-    write(path.join(root, 'a.md'), 'AUTRE');
-    write(path.join(root, 'a-2.md'), 'A');
-    write(path.join(tmp, 'from', 'a.md'), 'A');
-
-    await moveContents(path.join(tmp, 'from'), root);
-
-    expect(fs.readdirSync(root).sort()).toEqual(['a-2.md', 'a.md']);
-    expect(fs.existsSync(path.join(tmp, 'from', 'a.md'))).toBe(false);
   });
 });
 
@@ -340,129 +291,6 @@ describe('renameItem, la casse seule', () => {
   });
 });
 
-describe('sameBytes (la comparaison d’un nom pris, au déplacement)', () => {
-  // Le second fichier ne s'ouvre pas : le premier, déjà ouvert, doit être refermé (sinon la poignée fuit jusqu'au ramasse-miettes).
-  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('le second fichier illisible : le premier est refermé, le déplacé prend le numéro libre', async () => {
-    write(path.join(tmp, 'from', 'a.md'), 'SAME');
-    write(path.join(root, 'a.md'), 'SAME');
-    fs.chmodSync(path.join(root, 'a.md'), 0o000);
-    const open = fsp.open;
-    const handles: Awaited<ReturnType<typeof fsp.open>>[] = [];
-    vi.spyOn(fsp, 'open').mockImplementation(async (...args: Parameters<typeof fsp.open>) => { const h = await open(...args); handles.push(h); return h; });
-
-    await moveContents(path.join(tmp, 'from'), root);
-    fs.chmodSync(path.join(root, 'a.md'), 0o644);
-
-    expect(handles).toHaveLength(1);
-    expect(handles[0].fd).toBe(-1);
-    expect(read(path.join(root, 'a-2.md'))).toBe('SAME');
-  });
-});
-
-describe('writeInto', () => {
-  it('un nom libre : écrit, dans copied', async () => {
-    const report = await writeInto(root, 'rapport.md', Buffer.from('X'));
-
-    expect(report.copied).toEqual([path.join(root, 'rapport.md')]);
-    expect(read(path.join(root, 'rapport.md'))).toBe('X');
-    expect(report.failed).toEqual([]);
-  });
-
-  it('un nom pris : le premier numéro libre, l’ancien intact', async () => {
-    write(path.join(root, 'rapport.md'), 'ANCIEN');
-    write(path.join(root, 'rapport-2.md'), 'ANCIEN2');
-
-    const report = await writeInto(root, 'rapport.md', Buffer.from('NEUF'));
-
-    expect(report.copied).toEqual([path.join(root, 'rapport-3.md')]);
-    expect(read(path.join(root, 'rapport-3.md'))).toBe('NEUF');
-    expect(read(path.join(root, 'rapport.md'))).toBe('ANCIEN');
-    expect(read(path.join(root, 'rapport-2.md'))).toBe('ANCIEN2');
-  });
-
-  it.skipIf(process.platform === 'win32')('une racine lien : failed, rien d’écrit', async () => {
-    write(path.join(tmp, 'cible', 'x'), 'X');
-    fs.symlinkSync(path.join(tmp, 'cible'), path.join(tmp, 'lien'));
-
-    const report = await writeInto(path.join(tmp, 'lien'), 'rapport.md', Buffer.from('NEUF'));
-
-    expect(report.failed).toHaveLength(1);
-    expect(report.copied).toEqual([]);
-    expect(fs.readdirSync(path.join(tmp, 'cible'))).toEqual(['x']);
-  });
-
-  it('le rapport reçu est complété (un seul pour plusieurs écritures)', async () => {
-    const first = await writeInto(root, 'a.md', Buffer.from('A'));
-    const second = await writeInto(root, 'b.md', Buffer.from('B'), first);
-
-    expect(second).toBe(first);
-    expect(first.copied).toEqual([path.join(root, 'a.md'), path.join(root, 'b.md')]);
-  });
-
-  it('un nom que les artefacts refusent (réservé de Windows, caractère interdit) : failed, rien d’écrit', async () => {
-    const report = await writeInto(root, 'CON.txt', Buffer.from('A'));
-    await writeInto(root, 'a:b.txt', Buffer.from('A'), report);
-
-    expect(report.failed).toHaveLength(2);
-    expect(report.copied).toEqual([]);
-    expect(fs.existsSync(root)).toBe(false);
-  });
-
-  it('un nom qui n’est pas un nom simple : failed, rien d’écrit', async () => {
-    const report = await writeInto(root, path.join('sous', 'a.md'), Buffer.from('A'));
-
-    expect(report.failed).toHaveLength(1);
-    expect(fs.existsSync(path.join(root, 'sous'))).toBe(false);
-  });
-});
-
-// Repris des invariants : rapport, complétude, ce qui n'est pas un lien.
-describe('moveContents : rien de perdu', () => {
-  beforeEach(dirs);
-
-  // Le 1 001ᵉ passe le plafond de la liste des artefacts (LIST_MAX) : le déplacement n'en a pas.
-  it('plus de 1 000 fichiers : tous arrivent', async () => {
-    const count = 1001;
-    for (let i = 0; i < count; i++) write(path.join(from, `f${i}.md`), `F${i}`);
-
-    await moveContents(from, root);
-
-    // autant de fichiers à l'arrivée qu'au départ
-    expect(Object.keys(snapshot(root))).toHaveLength(count);
-  });
-
-  // Un fichier caché est un artefact comme les autres : il n'est pas laissé derrière.
-  it('un fichier caché arrive comme les autres', async () => {
-    write(path.join(from, '.env'), 'CACHE');
-
-    await moveContents(from, root);
-
-    // il est sous la racine
-    expect(contents(root)).toContain('CACHE');
-  });
-});
-
-posix('moveContents : une copie qui échoue en route ne perd rien', () => {
-  beforeEach(dirs);
-
-  it('l’échec est dans le rapport, la promesse ne rejette pas, les fichiers suivants arrivent quand même', async () => {
-    write(path.join(from, 'a.md'), 'AVANT');
-    write(path.join(from, 'sous', 'x.md'), 'BLOQUE');
-    write(path.join(from, 'z.md'), 'APRES');
-    fs.mkdirSync(path.join(root, 'sous'), { recursive: true });
-    lock(path.join(root, 'sous'));
-
-    const report = await moveContents(from, root);
-
-    // au moins un échec rapporté
-    expect(report.failed.length).toBeGreaterThan(0);
-    // celui d'avant est arrivé
-    expect(contents(root)).toContain('AVANT');
-    // celui d'après aussi
-    expect(contents(root)).toContain('APRES');
-  });
-});
-
 posix('copyInto : une copie qui échoue en route ne perd rien', () => {
   beforeEach(dirs);
 
@@ -480,41 +308,5 @@ posix('copyInto : une copie qui échoue en route ne perd rien', () => {
     expect(contents(root)).toContain('AVANT');
     // celui d'après aussi
     expect(contents(root)).toContain('APRES');
-  });
-});
-
-describe('hasFiles : ne dit « plus rien » que s’il ne reste rien', () => {
-  beforeEach(dirs);
-
-  it.each([['un fichier dans un sous-dossier', ['a', 'b', 'x.md']], ['un fichier caché', ['.env']]])('%s : il en reste', async (_name, file) => {
-    write(path.join(from, ...file), 'X');
-
-    const has = await hasFiles(from);
-
-    // il est vu
-    expect(has).toBe(true);
-  });
-});
-
-posix('hasFiles : un lien n’est pas suivi', () => {
-  beforeEach(() => { dirs(); write(path.join(out, 'secret.md'), 'SECRET'); });
-
-  it('un dossier qui est un lien vers des fichiers : rien', async () => {
-    const linked = path.join(tmp, 'sorties', 'lien');
-    fs.symlinkSync(out, linked);
-
-    const has = await hasFiles(linked);
-
-    // sa cible ne compte pas
-    expect(has).toBe(false);
-  });
-
-  it('un dossier qui ne contient qu’un lien vers un dossier : rien', async () => {
-    fs.symlinkSync(out, path.join(from, 'lien'));
-
-    const has = await hasFiles(from);
-
-    // sa cible ne compte pas
-    expect(has).toBe(false);
   });
 });

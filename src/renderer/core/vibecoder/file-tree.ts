@@ -2,8 +2,7 @@
  *  chaque dossier suivi de son contenu), ceux qu'on voit selon les dossiers dépliés.
  *  Un nœud est tenu par son chemin ; les dossiers sont ceux que les chemins impliquent, plus `dirs`
  *  (les vides). Un chemin fini par / est une feuille (un lien, un dossier non exploré), son label garde le /.
- *  Ne connaît pas : les artefacts, les modules, le DOM. Utilisé par : core/vibecoder (artifact-tree,
- *  ide-files), app/panel/vibecoder (ide-view). */
+ *  Ne connaît pas : les artefacts, le DOM. Utilisé par : core/vibecoder (artifact-tree). */
 
 export type FileNode = {
   key: string;        // le chemin

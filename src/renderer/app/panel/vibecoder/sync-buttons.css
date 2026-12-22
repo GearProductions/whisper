@@ -4,7 +4,7 @@
 .vc-sync-btn { position: relative; }
 .vc-sync-btn:disabled { color: var(--vc-faint); opacity: 0.45; cursor: default; background: none; }
 .vc-sync-btn[data-ko] { color: var(--vc-ko-text); }
-/* La pastille de Rebase : origin/<base> a avancé. */
+/* La pastille : combien de commits à récupérer, ou dont la base a avancé. */
 .vc-sync-dot {
   position: absolute; top: -2px; right: -4px; min-width: 14px; padding: 0 3px; border-radius: 7px;
   background: var(--vc-accent); color: var(--vc-ink); font-size: 9.5px; line-height: 14px; font-variant-numeric: tabular-nums;

@@ -1,0 +1,61 @@
+/* La disposition (layout-view) : chaque bande d'onglets, chaque bloc et chaque poignée posés en absolu dans
+   .vc-body, d'après --x --y --w --h (en % de la fenêtre) ; la bande fait 40 px, le bloc prend le reste de son cadre.
+   Le groupe de la conversation (data-side) est sur --vc-side, les autres sur --vc-editor. Un bloc caché garde sa
+   taille (visibility) : son défilement et la page d'un panneau ne bougent pas. */
+.vc-body { grid-area: body; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.vc-strip { position: absolute; z-index: 1; left: var(--x); top: var(--y); width: var(--w); display: flex; align-items: stretch; padding-right: 6px; background: var(--vc-editor); }
+.vc-strip[data-side] { background: var(--vc-side); }
+.vc-strip > .vc-icon { align-self: center; }
+.vc-tabs { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* Un onglet (souligné de bleu quand il est choisi), et ⋯ sur l'actif. */
+.vc-tab-box { position: relative; flex: none; display: flex; align-items: center; }
+.vc-tab-box[data-more] { flex: 0 1 auto; min-width: 128px; }
+.vc-tab-box[data-on]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--vc-accent); }
+.vc-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--vc-soft);
+  font: 13px/1 var(--vc-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vc-tab:hover, .vc-tab[aria-selected="true"] { color: var(--vc-text); }
+.vc-tab[aria-selected="true"] { padding-right: 4px; }
+.vc-tab:focus-visible { outline-offset: -2px !important; }
+.vc-conv-name { min-width: 0; overflow: hidden; line-height: 1.4; text-overflow: ellipsis; color: var(--vc-muted); font-size: 12px; }
+.vc-tab-menu { flex: none; width: 20px; height: 20px; margin-right: 6px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--vc-faint); font: 13px/1 var(--vc-sans); cursor: pointer; }
+.vc-tab-menu:hover { background: var(--vc-hover); color: var(--vc-text); }
+.vc-strip > .vc-history { margin-left: auto; }
+
+.vc-pane {
+  position: absolute;
+  left: var(--x);
+  top: calc(var(--y) + 40px);
+  width: var(--w);
+  height: calc(var(--h) - 40px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+  background: var(--vc-editor);
+}
+.vc-pane[data-side] { background: var(--vc-side); }
+.vc-pane[data-hidden] { visibility: hidden; }
+.vc-body[data-dragging] { user-select: none; }
+.vc-body[data-dragging] iframe { pointer-events: none; }   /* le geste reste à la poignée */
+
+/* Une poignée : 8 px à saisir, décalés pour laisser la barre de défilement de gauche ; un trait fin, 2 px d'accent au survol. */
+.vc-resize { position: absolute; z-index: 5; left: var(--x); top: calc(var(--y) - 4px); width: var(--w); height: 8px; cursor: row-resize; touch-action: none; }
+.vc-resize[data-row] { left: calc(var(--x) - 2px); top: var(--y); width: 8px; height: var(--h); cursor: col-resize; }
+.vc-resize::before { content: ""; position: absolute; inset: 4px 0 auto; height: 1px; background: var(--vc-sep); }
+.vc-resize[data-row]::before { inset: 0 auto 0 2px; width: 1px; height: auto; }
+.vc-resize:is(:hover, :active, :focus-visible) { outline: none; }
+.vc-resize:is(:hover, :active, :focus-visible)::before { height: 2px; background: var(--vc-accent); }
+.vc-resize[data-row]:is(:hover, :active, :focus-visible)::before { width: 2px; height: auto; }

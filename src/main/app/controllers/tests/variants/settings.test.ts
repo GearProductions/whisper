@@ -6,7 +6,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { send } from 'technicals/socket';
 
 const fake = vi.hoisted(() => ({ userData: '', calls: [] as string[] }));
 const call = (name: string) => (...a: unknown[]) => { fake.calls.push([name, ...a.map((x) => typeof x === 'string' ? x : JSON.stringify(x))].join(' ')); };
@@ -19,9 +18,8 @@ vi.mock('electron', () => ({
 vi.mock('app/controllers/agents', () => ({ agents: { isAvailable: () => true } }));
 vi.mock('app/controllers/dictation', () => ({ forceRestoreSound: call('restoreSound') }));
 vi.mock('app/controllers/speech', () => ({ installPocket: call('installPocket') }));
-vi.mock('app/controllers/vibecoder', () => ({ refreshVibe: call('refreshVibe') }));
+vi.mock('app/controllers/survey', () => ({ refreshVibe: call('refreshVibe') }));
 vi.mock('app/windows', () => ({ applyAppearance: call('applyAppearance') }));
-vi.mock('app/controllers/runs', () => ({ skillMd: () => null }));
 vi.mock('technicals/whisper-cli', () => ({ locateWhisper: () => ({ cli: '/w/cli', model: '/w/ggml-base.bin' }) }));
 vi.mock('technicals/editor', () => ({ findEditor: () => ({ name: 'Zed' }) }));
 vi.mock('technicals/pocket-tts', async (orig) => ({ ...await orig<object>(), isInstalled: () => false, canInstall: () => true }));
@@ -46,26 +44,6 @@ async function op(arg: unknown, recording = false) {
 }
 
 describe('settingsOp', () => {
-  it('les agents extérieurs : activé par la page, live.json porte un jeton ; désactivé, plus de jeton et l\'ancien refusé', async () => {
-    const socket = await import('app/controllers/socket');
-    const ok = { ok: true as const, result: 'fait' };
-    await socket.openSocket(async () => ok);
-    const live = () => JSON.parse(fs.readFileSync(path.join(fake.userData, 'live.json'), 'utf8')) as { port: number; token?: string };
-    const ask = async (token: string) => (await send(live().port, { cmd: 'status', token, target: fake.userData }) as { ok: boolean }).ok;
-
-    expect(live().token).toBeUndefined();
-    const view = await op({ set: 'outsideAgents', value: true });
-    const outside = live().token!;
-    expect(outside).toBeTruthy();
-    expect(JSON.stringify(view)).not.toContain(outside);
-    expect(await ask(outside)).toBe(true);
-
-    await op({ set: 'outsideAgents', value: false });
-    expect(live().token).toBeUndefined();
-    expect(await ask(outside)).toBe(false);
-    socket.closeSocket();
-  });
-
   it('null : la page, avec les faits lus', async () => {
     const view = await op(null);
     expect(item(view, 'whisperModel')?.value).toBe('ggml-base.bin');
@@ -106,7 +84,6 @@ describe('settingsOp', () => {
     ['une valeur refusée', { set: 'agentLang', value: 'de' }],
     ['une clé que la page ne montre pas', { set: 'deviceId', value: 'x' }],
     ['un volume hors bornes', { set: 'speakVolume', value: 2 }],
-    ['un modèle Fable', { set: 'model:note', value: 'fable' }],
   ])('%s : rien d\'écrit', async (_name, arg) => {
     const before = fs.readFileSync(configFile(), 'utf8');
     await op(arg);
@@ -121,7 +98,6 @@ describe('settingsOp', () => {
     ['configFile', `${path.sep}config.json`],
     ['instructions', 'openPath '],
     ['journal', 'openPath '],
-    ['vibeDir', 'openPath '],
     ['releases', 'openExternal https://github.com/GearProductions/whisper/releases/tag/v1.2.3'],
     ['quit', 'quit'],
   ])('la commande %s appelle son effet', async (run, effect) => {

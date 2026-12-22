@@ -22,4 +22,10 @@ describe('texte d’une demande d’autorisation', () => {
     const input = { foo: 'bar', deep: { x: 1 } };
     expect(permissionText('mcp__srv__danger', input)).toContain(JSON.stringify(input, null, 2));
   });
+
+  // Une adresse ou un chemin parmi eux ne cache pas le reste.
+  it('outil inconnu qui a aussi une adresse : tous ses paramètres', () => {
+    const input = { url: 'https://exemple.fr', body: 'ce qui part' };
+    expect(permissionText('mcp__srv__post', input)).toContain('ce qui part');
+  });
 });

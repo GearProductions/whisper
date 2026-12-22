@@ -5,7 +5,7 @@
  *  environnement (VIBECODER_RUN=<jeton>, que ses descendants héritent, même
  *  sortis du groupe ou passés dans une box : distrobox transmet
  *  l'environnement). Arrêter : SIGTERM au groupe et à chaque processus de CE
- *  jeton, SIGKILL après le délai (5 s, comme I-19) ; rien d'autre n'est
+ *  jeton, SIGKILL après le délai (5 s) ; rien d'autre n'est
  *  touché. Une commande finie de lui-même : ce qu'elle laisse est arrêté
  *  aussi. Sa sortie (stdout, stderr) va dans son journal, mis en .old au
  *  lancement suivant et au-delà de 5 Mo. Sous Windows, taskkill /T /F.

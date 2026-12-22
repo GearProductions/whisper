@@ -1,7 +1,7 @@
 {
   "name": "whisper-dictation",
-  "version": "0.14.0",
-  "description": "VibeCoder dans une fenêtre : des agents Claude Code qui suivent le guide du dépôt, la dictée locale (whisper.cpp) dans chaque champ et la lecture à voix haute des réponses",
+  "version": "0.17.0",
+  "description": "VibeCoder : une fenêtre autour de Claude Code pour lire, répondre, tester et dicter ; la note du ticket, les artefacts et les panneaux à côté de la conversation",
   "main": "out/main/index.js",
   "scripts": {
     "start": "npm run build && electron .",
@@ -9,13 +9,10 @@
     "typecheck": "tsc -p tsconfig.renderer.json && tsc -p tsconfig.main.json",
     "test": "vitest run",
     "test:invariants": "vitest run /invariants/",
-    "test:front-diff": "npm run build && electron tests/front-diff/main.cjs",
     "build:whisper": "bash scripts/build-whisper.sh",
     "fetch:uv": "bash scripts/fetch-uv.sh",
     "dist:win": "npm run build && electron-builder --win portable --publish never",
-    "dist:linux": "npm run build && electron-builder --linux AppImage --publish never",
-    "test:main-diff": "node tests/main-diff/run.mjs",
-    "test:contract": "node tests/contract/run.mjs"
+    "dist:linux": "npm run build && electron-builder --linux AppImage --publish never"
   },
   "license": "MIT",
   "devDependencies": {
@@ -26,7 +23,6 @@
     "@codemirror/lang-python": "^6.2.1",
     "@codemirror/lang-rust": "^6.0.2",
     "@codemirror/language": "^6.13.1",
-    "@codemirror/merge": "^6.12.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
     "@lezer/highlight": "^1.2.5",
@@ -76,6 +72,7 @@
     }
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.285"
+    "@anthropic-ai/claude-agent-sdk": "0.3.355",
+    "zod": "^4.6.5"
   }
 }

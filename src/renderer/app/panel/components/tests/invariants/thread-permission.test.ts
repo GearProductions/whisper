@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Invariant du fil de la conversation (note 0.16.0-liste-a-faire,
 // docs/tickets/feat/0.16.0-liste-a-faire.md, « Ce que ça ne doit pas faire ») :
-// « Changer une demande d'autorisation, F-73. Elle montre toujours en entier ce
+// « Changer une demande d'autorisation. Elle montre toujours en entier ce
 // qui va s'exécuter, avec ses boutons. Seules les lignes du fil après coup
 // s'épurent. » — SPEC I-13, ici dans le fil : les actions de l'agent repliées
 // en « 12 actions » n'emportent pas la demande avec elles.
@@ -15,6 +15,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ThreadContent, type ThreadActions } from 'app/panel/components';
+import { t } from 'core/vibecoder';
 import type { Thread } from 'technicals/bridge';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -52,7 +53,7 @@ async function shown(data: Thread) {
   document.body.append(page);
   const root = createRoot(page);
   roots.push(root);
-  await act(async () => { root.render(createElement(ThreadContent, { data, act: actions })); });
+  await act(async () => { root.render(createElement(ThreadContent, { data, t: t('fr'), act: actions })); });
   return { page, answers };
 }
 

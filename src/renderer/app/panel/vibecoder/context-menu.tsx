@@ -1,14 +1,12 @@
-/** context-menu — un menu contextuel posé au point (x, y), gardé dans le panneau (recalé si
- *  le point est près d'un bord). Entrées { id, label, disabled? } ; le choix d'une entrée
- *  active appelle onPick(id) puis onClose(). Se ferme aussi avec Échap (écouté en capture :
- *  il n'atteint pas les autres Échap du panneau) ou un clic ailleurs ; flèches haut/bas,
- *  Début et Fin déplacent la sélection (les entrées grisées sautées), Entrée choisit. Les
- *  écouteurs ne vivent que menu ouvert (il est monté ou démonté par son parent).
- *  Ne connaît pas : les artefacts, le pont. Utilisé par : artifacts-view. */
+/** context-menu — un menu posé au point (x, y), gardé dans la fenêtre. Une entrée { id, label,
+ *  disabled?, apart? (un trait au-dessus) } choisie : onPick(id) puis onClose(). Se ferme aussi avec Échap
+ *  (en capture : il n'atteint pas les autres Échap de l'écran), un clic ailleurs, ou la fenêtre qui perd le
+ *  clavier (un clic dans la page d'un panneau) ; flèches, Début, Fin et Entrée y circulent.
+ *  Ne connaît pas : le pont. Utilisé par : artifacts-view, layout-view. */
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import './context-menu.css';
 
-export type ContextMenuEntry = { id: string; label: string; disabled?: boolean };
+export type ContextMenuEntry = { id: string; label: string; disabled?: boolean; apart?: boolean };
 type Props = { x: number; y: number; entries: ContextMenuEntry[]; onPick(id: string): void; onClose(): void };
 
 export function ContextMenu({ x, y, entries, onPick, onClose }: Props) {
@@ -26,7 +24,8 @@ export function ContextMenu({ x, y, entries, onPick, onClose }: Props) {
     const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('mousedown', onDown);
-    return () => { document.removeEventListener('keydown', onKey, true); document.removeEventListener('mousedown', onDown); };
+    window.addEventListener('blur', onClose);
+    return () => { window.removeEventListener('blur', onClose); document.removeEventListener('keydown', onKey, true); document.removeEventListener('mousedown', onDown); };
   }, [onClose]);
   const onKeyDown = (e: React.KeyboardEvent) => {
     const list = items();
@@ -40,7 +39,7 @@ export function ContextMenu({ x, y, entries, onPick, onClose }: Props) {
   return (
     <div ref={ref} className="vc-ctxmenu" role="menu" style={{ left: x, top: y }} onKeyDown={onKeyDown} onContextMenu={(e) => e.preventDefault()}>
       {entries.map((en) => (
-        <button key={en.id} type="button" role="menuitem" disabled={en.disabled} onClick={() => { onPick(en.id); onClose(); }}>{en.label}</button>
+        <button key={en.id} type="button" role="menuitem" disabled={en.disabled} data-apart={en.apart || undefined} onClick={() => { onPick(en.id); onClose(); }}>{en.label}</button>
       ))}
     </div>
   );

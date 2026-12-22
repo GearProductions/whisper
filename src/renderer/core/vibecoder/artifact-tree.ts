@@ -4,10 +4,9 @@
  *  d'artefacts), stable d'un relevé à l'autre ; les ids (a<i>, d<i>) ne sont lus qu'au moment d'agir.
  *  Montre ce qu'on lui donne (le relevé s'arrête à 1 000 fichiers), pas les dossiers cachés.
  *  nameProblem double plainName (le principal, qui décide) : mêmes règles, pour l'encart rouge.
- *  artifactResult : le dernier résultat des actions du panneau (dépôt compris), ce que le principal a
- *  refusé ou fait à moitié compris.
+ *  artifactResult : le dernier résultat des opérations sur les artefacts, refusées ou faites à moitié comprises.
  *  Ne connaît pas : le pont, le DOM. Utilisé par : core/vibecoder, app/panel/vibecoder. */
-import type { VibeAction, VibeArtifact, VibeArtifactDir } from 'technicals/bridge';
+import type { VibeArtifact, VibeArtifactDir, VibeOp, VibeOpId, VibeView } from 'technicals/bridge';
 import { fileTree, type FileNode } from './file-tree';
 
 export type TreeNode = FileNode & {
@@ -52,14 +51,14 @@ export const nameProblem = (name: string, siblings: string[], folder: boolean): 
   return siblings.includes(name) ? 'taken' : null;
 };
 
-// Les actions du panneau Artefacts, le dépôt compris (add-artifact).
-export const ARTIFACT_ACTIONS = ['add-artifact', 'copy-artifact', 'rename-artifact', 'new-artifact-file', 'new-artifact-folder',
+const ARTIFACT_OPS: VibeOpId[] = ['copy-artifact', 'rename-artifact', 'new-artifact-file', 'new-artifact-folder',
   'trash-artifacts', 'move-artifacts', 'copy-artifacts', 'duplicate-artifacts'];
-export type ArtifactResult = { running: boolean; last: { ok: boolean; line: string; detail: string; time: number } | null };
 
 // Leur résultat à l'écran : l'une tourne, et la plus récente des dernières lignes.
-export const artifactResult = (actions: Pick<VibeAction, 'id' | 'direct'>[]): ArtifactResult => {
-  const mine = actions.filter((a) => ARTIFACT_ACTIONS.includes(a.id) && a.direct);
-  const last = mine.map((a) => a.direct!.last).reduce<ArtifactResult['last']>((best, l) => (l && (!best || l.time > best.time) ? l : best), null);
-  return { running: mine.some((a) => a.direct!.running), last };
+export const artifactResult = (ops: VibeView['ops']): VibeOp => {
+  const mine = ARTIFACT_OPS.flatMap((id) => ops[id] ?? []);
+  return {
+    running: mine.some((o) => o.running),
+    last: mine.reduce<VibeOp['last']>((best, { last }) => (last && (!best || last.time > best.time) ? last : best), null),
+  };
 };

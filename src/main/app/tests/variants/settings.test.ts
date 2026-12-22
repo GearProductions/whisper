@@ -1,5 +1,5 @@
-// Variantes de app/settings : ensureVibeFiles (le script vibecoder exécutable ; le ménage des fichiers retirés ; le détail
-// des cas est dans tests/invariants/vibe-files-retired.test.ts), vibeCommands (la table livrée).
+// Variantes de app/settings : ensurePlugin recopie le plugin livré dans <userData>/vibecoder-plugin (un fichier périmé
+// disparaît ; un échec garde la copie d'avant).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,49 +13,41 @@ vi.mock('technicals/paths', async (original) => ({
 }));
 
 const write = (file: string, content: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); };
-const shipped = (rel: string) => path.join(fake.userData, 'livre', 'vibecoder', rel);
-const installed = (rel: string) => path.join(fake.userData, 'vibecoder', rel);
-const settings = async () => import('app/settings');
-const start = async () => (await import('app/settings')).ensureVibeFiles();
+const shipped = (rel: string) => path.join(fake.userData, 'livre', 'vibecoder', 'plugin', rel);
+const installed = (rel: string) => path.join(fake.userData, 'vibecoder-plugin', rel);
+const start = async () => (await import('app/settings')).ensurePlugin();
+const SKILL = 'skills/note/SKILL.md';
 
 beforeEach(() => { vi.resetModules(); fake.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'whisper-settings-')); });
-afterEach(() => { fs.rmSync(fake.userData, { recursive: true, force: true }); });
+afterEach(() => { vi.restoreAllMocks(); fs.rmSync(fake.userData, { recursive: true, force: true }); });
 
-describe('ensureVibeFiles : la commande', () => {
-  // Windows n'a pas de bit d'exécution : le lien de ~/.local/bin n'y existe pas.
-  it.skipIf(process.platform === 'win32')('plugin/bin/vibecoder.mjs est exécutable une fois posé', async () => {
-    write(shipped('plugin/bin/vibecoder.mjs'), '#!/usr/bin/env node\n');
-    fs.chmodSync(shipped('plugin/bin/vibecoder.mjs'), 0o644);
+describe('ensurePlugin', () => {
+  it('le plugin livré est recopié', async () => {
+    write(shipped(SKILL), 'LIVRE');
 
     await start();
 
-    expect(fs.statSync(installed('plugin/bin/vibecoder.mjs')).mode & 0o111).toBe(0o111);
-  });
-});
-
-describe('vibeCommands', () => {
-  const table = fs.readFileSync(path.resolve('resources/vibecoder/commands.json'), 'utf8');
-
-  it('rend la table livrée, parsée', async () => {
-    write(shipped('commands.json'), table);
-    const { parseCommands } = await import('core/commands');
-    expect((await settings()).vibeCommands()).toEqual(parseCommands(table));
+    expect(fs.readFileSync(installed(SKILL), 'utf8')).toBe('LIVRE');
   });
 
-  it("ignore une copie de l'utilisateur : c'est le contrat, pas un réglage", async () => {
-    write(shipped('commands.json'), table);
-    write(installed('commands.json'), '{ pas une table');
-    expect((await settings()).vibeCommands().commands.length).toBeGreaterThan(0);
+  it('un fichier périmé de la copie disparaît, un fichier retouché est remplacé', async () => {
+    write(shipped(SKILL), 'NEUF');
+    write(installed(SKILL), 'VIEUX');
+    write(installed('skills/retire/SKILL.md'), 'RETIRE');
+
+    await start();
+
+    expect(fs.readFileSync(installed(SKILL), 'utf8')).toBe('NEUF');
+    expect(fs.existsSync(installed('skills/retire'))).toBe(false);
   });
 
-  it('lève devant une table fautive', async () => {
-    write(shipped('commands.json'), '{ pas une table');
-    expect((await settings()).vibeCommands).toThrow(/illisible/);
-  });
-});
+  it('un échec garde la copie d’avant, sans lever', async () => {
+    write(installed(SKILL), 'AVANT');   // rien de livré : la copie échoue
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-describe('liveFile', () => {
-  it("live.json, dans le dossier de l'appli", async () => {
-    expect((await settings()).liveFile()).toBe(path.join(fake.userData, 'live.json'));
+    await start();
+
+    expect(fs.readFileSync(installed(SKILL), 'utf8')).toBe('AVANT');
+    expect(log).toHaveBeenCalledOnce();
   });
 });

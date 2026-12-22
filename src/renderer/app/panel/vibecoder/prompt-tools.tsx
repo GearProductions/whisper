@@ -1,13 +1,9 @@
-/** prompt-tools — la paire de boutons ronds au bas à droite d'un champ où l'on écrit à un agent (vue C) :
- *  le micro (rose) et Envoyer (bleu). Le micro dicte tant qu'il est maintenu (down à l'appui, up une
- *  seule fois au relâchement, à la sortie ou à l'annulation) ; il ne prend pas le clavier et le donne à
- *  son champ (`field`) : la dictée, qui va à la zone de texte qui a le clavier (panel-app), arrive dans
- *  ce champ. Sa phase (enregistre, transcrit) dans data-phase et le title, mais seulement pour le micro
- *  qu'on tient (retenu jusqu'au retour de la phase à idle) : les autres restent au repos. Le micro vient
- *  du contexte Mic (posé par panel-app) ; sans lui, Envoyer seul. Envoyer : onSend, grisé par sendDisabled ;
- *  sans onSend, pas d'Envoyer (le micro seul : le champ libre d'une question). `ids` : les id #mic et #send (le champ de la conversation).
- *  Ne connaît pas : le pont, le micro lui-même (rappels). Utilisé par : comment-box,
- *  questions-view ; components (composer). */
+/** prompt-tools — au bas à droite d'un champ : le micro et Envoyer. Le micro
+ *  dicte tant qu'il est tenu (down, puis up une seule fois) ; il donne le
+ *  clavier à son champ (`field`), où arrive la dictée, et montre sa phase s'il
+ *  est celui qu'on tient. Il vient du contexte Mic ; sans lui, Envoyer seul.
+ *  Sans onSend, le micro seul. `ids` : les id #mic et #send.
+ *  Ne connaît pas : le pont, le micro lui-même (rappels). Utilisé par : prompt-field. */
 import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Phase } from 'core/dictation';
 import type { Strings } from 'core/vibecoder';

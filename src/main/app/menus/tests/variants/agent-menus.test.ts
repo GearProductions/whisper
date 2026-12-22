@@ -1,7 +1,7 @@
 // Variants du clic droit d'un robot et du « + » (note 0.10.0) : le sous-menu
 // Worktrees d'un agent sans parent à la racine d'un dépôt (branche, sinon le
 // nom du dossier ; vide : une ligne grisée), absent pour un enfant ou hors
-// dépôt ; Ouvrir un agent ici → openHere ; « + » → newAgent puis syncFamilies ;
+// dépôt ; Ouvrir un agent ici → openChild ; « + » → newAgent puis syncFamilies ;
 // le trombone : le choix de fichiers s'ouvre aussitôt, conv:attached ne porte que files.
 // Sur la vraie config (fichiers sur disque) ; faux : Electron (le menu relève
 // son modèle) et les contrôleurs qui lancent git ou créent un agent.
@@ -27,7 +27,7 @@ vi.mock('electron', () => ({
 vi.mock('app/controllers', async (orig) => ({
   ...await orig<object>(),
   freeWorktrees: async (a: { dir: string }) => (a.dir === repo ? { free: fake.free } : null),   // hors dépôt : null
-  openHere: async (...a: unknown[]) => { fake.calls.push(['openHere', ...a]); },
+  openChild: async (...a: unknown[]) => { fake.calls.push(['openChild', ...a]); return null; },
   newAgent: (...a: unknown[]) => { fake.calls.push(['newAgent', ...a]); },
   syncFamilies: async () => { fake.calls.push(['syncFamilies']); },
 }));
@@ -65,7 +65,7 @@ async function open(id: string) {
 }
 
 describe('clic droit : Worktrees', () => {
-  it('les worktrees sans agent : la branche, sinon le dossier ; Ouvrir un agent ici → openHere', async () => {
+  it('les worktrees sans agent : la branche, sinon le dossier ; Ouvrir un agent ici → openChild', async () => {
     const wt = path.join(fake.userData, 'wt', 'detache');
     fake.free = [{ dir: path.join(fake.userData, 'wt', 'essai'), branch: 'feat/essai' }, { dir: wt, branch: null }];
     await open('a1');
@@ -76,7 +76,7 @@ describe('clic droit : Worktrees', () => {
     ]);
     subs[1].submenu![0].click!();
     expect(subs[1].submenu![0].label).toBe('Ouvrir un agent ici');
-    expect(fake.calls).toEqual([['openHere', expect.objectContaining({ id: 'a1' }), wt]]);
+    expect(fake.calls).toEqual([['openChild', expect.objectContaining({ id: 'a1' }), wt]]);
   });
 
   it('aucun worktree libre : une ligne grisée', async () => {

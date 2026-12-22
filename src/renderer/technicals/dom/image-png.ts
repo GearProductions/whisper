@@ -1,5 +1,5 @@
 /** image-png — une image collée ou déposée, redessinée par le navigateur avant l'envoi, à la taille que lit
- *  Claude (note 0.16.0-fil-et-captures) : 2576 px sur le grand côté, 3,75 Mpx (fitScale), 3,75 Mio au plus.
+ *  Claude : 2576 px sur le grand côté, 3,75 Mpx (fitScale), 3,75 Mio au plus.
  *  Une image qui dépasse est réduite par un canvas : en PNG, en JPEG si le PNG pèse plus de 3,75 Mio. Un PNG est
  *  toujours redessiné (le décodeur du principal, nativeImage, refuse certaines captures). Un GIF, un JPEG ou un WebP
  *  qui tient (côté, surface, poids) part tel quel. Une image que le navigateur ne lit pas : l'originale (le principal

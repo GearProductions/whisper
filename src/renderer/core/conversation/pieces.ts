@@ -1,8 +1,8 @@
 /** pieces — les pièces jointes du champ de saisie : images (envoyées à
  *  Claude), fichiers (par leur chemin), texte sélectionné ; leur libellé, et
  *  le brouillon envoyé au principal.
- *  Ne connaît pas : le DOM, le pont. Utilisé par : app/panel (panel-app, composer, thread) ; vibecoder (piecesArg : les pièces d'une action). */
-import type { Attached, OutgoingDraft, VibeArgs } from 'technicals/bridge';
+ *  Ne connaît pas : le DOM, le pont. Utilisé par : app/panel (panel-app, composer, thread, prompt-field). */
+import type { Attached, OutgoingDraft } from 'technicals/bridge';
 
 export type Piece =
   | { kind: 'image'; name: string; type: string; data: ArrayBuffer; url: string }
@@ -47,13 +47,6 @@ export function toDraft(text: string, pieces: Piece[]): OutgoingDraft {
     files: pieces.flatMap((p) => (p.kind === 'file' ? [p.path] : [])),
     selection: pieces.find((p): p is Extract<Piece, { kind: 'selection' }> => p.kind === 'selection')?.text || '',
   };
-}
-
-// Les pièces d'une action (VibeArgs.pieces) : le brouillon sans le texte ; aucune pièce : undefined.
-export function piecesArg(pieces: Piece[]): VibeArgs['pieces'] | undefined {
-  if (!pieces.length) return undefined;
-  const { text, ...rest } = toDraft('', pieces);
-  return rest;
 }
 
 export function revoke(pieces: Piece[]) {

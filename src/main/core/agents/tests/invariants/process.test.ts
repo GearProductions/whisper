@@ -1,8 +1,7 @@
 // Invariants du processus Claude Code d'un agent. Protégés : si un test
 // échoue, corriger le code.
 //   I-33 : à la fermeture de l'appli, aucun processus ne survit : fermés par
-//          la fin de leur entrée d'abord, tués seulement après le délai
-//          (I-19).
+//          la fin de leur entrée d'abord, tués seulement après le délai.
 //   I-22 : un message part toujours au processus DE CET agent.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAgentRuntime, type AgentConfig } from 'core/agents';

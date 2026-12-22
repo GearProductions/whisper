@@ -1,7 +1,6 @@
-/** tasks-pane — le volet « Tâches », à droite du fil : les tâches de fond de
- *  l'agent, les plus récentes en haut (état, type, temps, description et
- *  commande avec leurs liens, avancement, résumé, sortie). Il ne fait rien :
- *  il montre.
+/** tasks-pane — le bloc Tâches : les tâches de fond de l'agent, les plus récentes
+ *  en haut (état, type, temps, description et commande avec leurs liens,
+ *  avancement, résumé, sortie). Il ne fait rien : il montre.
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : panel-app. */
 import { Linkified } from 'core/ui';
 import { elapsed } from 'helpers';
@@ -13,7 +12,7 @@ type Props = { tasks: TaskView[]; onOpenLink(url: string): void; onShowFile(path
 
 export function TasksPane({ tasks, onOpenLink, onShowFile }: Props) {
   return (
-    <aside id="tasks" className="scroll">
+    <div id="tasks" className="scroll">
       {tasks.length ? tasks.map((t) => (
         <section key={t.id} className="task" data-status={t.status}>
           <div className="task-head">
@@ -34,6 +33,6 @@ export function TasksPane({ tasks, onOpenLink, onShowFile }: Props) {
           {t.outputFile ? <button type="button" onClick={() => onShowFile(t.outputFile!)}>Montrer le fichier</button> : null}
         </section>
       )) : <div className="hint">Aucune tâche de fond pour l'instant.</div>}
-    </aside>
+    </div>
   );
 }

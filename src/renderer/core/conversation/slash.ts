@@ -1,6 +1,6 @@
 /** slash — les commandes « / » du champ : ce qui est tapé, les commandes qui
  *  correspondent (d'abord celles qui commencent par la saisie, sans les variantes
- *  `<skill>--<modèle>--<effort>`, F-70), le choix.
+ *  `<skill>--<modèle>--<effort>`), le choix.
  *  Ne connaît pas : le DOM, le pont. Utilisé par : app/panel (composer). */
 import type { Command } from 'technicals/bridge';
 import { matchByName } from './mention';

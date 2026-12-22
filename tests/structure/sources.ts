@@ -1,11 +1,11 @@
-// Aide des règles de structure : les fichiers .ts / .tsx / .mjs d'un dossier, hors
+// Aide des règles de structure : les fichiers `.ts` et `.tsx` d'un dossier, hors
 // des dossiers `tests`, avec leur texte. Ne connaît rien du comportement de
-// l'appli. Utilisée par no-shell, bridges, no-html, direct et theme.
+// l'appli. Utilisée par no-shell, bridges, no-html et theme.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 // `ext` : les fichiers lus (par défaut le code ; la règle des couleurs ajoute .css et .html).
-export function sources(dir: string, ext = /\.(tsx?|mjs)$/): [string, string][] {
+export function sources(dir: string, ext = /\.tsx?$/): [string, string][] {
   return readdirSync(dir).flatMap((n) => {
     const p = join(dir, n);
     if (statSync(p).isDirectory()) return n === 'tests' ? [] : sources(p, ext);

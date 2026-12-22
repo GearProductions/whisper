@@ -1,6 +1,6 @@
 /** file-name — le nom d'un fichier ou dossier d'artefact, tel que le principal l'accepte :
  *  1 à 255 octets UTF-8, ni `.` ni `..`, sans `/`, `\` ni NUL ; un dossier ne commence pas
- *  par `.` (caché, il disparaîtrait du relevé, F-95). Noms portables, un artefact peut être copié
+ *  par `.` (caché, il disparaîtrait du relevé). Noms portables, un artefact peut être copié
  *  dans le dépôt : ni `: * ? " < > |` ni caractère de contrôle, pas d'espace ou de point final, pas
  *  de nom réservé de Windows (CON, PRN, AUX, NUL, COM1-9, LPT1-9, avec ou sans extension, casse
  *  quelconque). Rend le nom, ou null.

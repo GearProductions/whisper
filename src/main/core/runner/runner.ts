@@ -1,24 +1,15 @@
 /** runner — les commandes qui lancent le projet d'un agent (onglet Processus
  *  de VibeCoder), lues dans son fichier du projet (`{ commands: [{ name, run,
  *  cwd? }], shell?, prefix?, setup?, worktree?: { create?, remove?, dir? } }`,
- *  écrit par l'utilisateur ou adopté d'une
- *  proposition ; fichier existant : la proposition n'y ajoute que ses commandes
- *  de nom nouveau, et `setup`, `worktree` si le fichier n'a pas encore la clé,
- *  jamais par-dessus : mergeProject, I-42 ; `prWorktree`, `featureWorktree`,
- *  retirés en 0.12.0 (F-111) : ignorés s'il les a encore). Une commande se désigne par son rang dans ce fichier, jamais
- *  par un texte : son argv est le préfixe (commandPrefix : celui du fichier,
- *  sinon le réglage vibeCommandPrefix, sinon la box de l'agent si sa commande
- *  passe par `distrobox enter <box> --` ; le même pour gh), puis le shell du
- *  fichier (`bash -ic` par défaut : alias et fonctions de l'utilisateur ;
- *  seule exception à I-27, limitée à ces commandes et à la recette). La fin d'un journal,
- *  sans couleurs. Le préfixe vu de l'agent (agentSidePrefix) : le même, sans
- *  la box où il tourne déjà.
- *  todoSource(text): 'file' | 'github' (note 0.16.0-a-faire-issues-github) — où le projet tient sa liste À faire : la
- *  clé `todo` du fichier du projet, lue seule (sans exiger `commands`) ; `"todo": "github"` : les issues du dépôt ;
- *  absente, une autre valeur, un fichier absent ou illisible : 'file' (a-faire.md, comme avant).
+ *  écrit par l'utilisateur ou par l'agent à sa demande). Une commande se
+ *  désigne par son rang ou son nom dans ce fichier, jamais par un texte : son
+ *  argv est le préfixe (commandPrefix : celui du fichier, sinon le réglage
+ *  vibeCommandPrefix, sinon la box de l'agent si sa commande passe par
+ *  `distrobox enter <box> --`), puis le shell du fichier (`bash -ic` par
+ *  défaut : alias et fonctions de l'utilisateur ; seule exception à I-27,
+ *  limitée à ces commandes et à la recette). La fin d'un journal, sans couleurs.
  *  Ne connaît pas : le disque, les processus, Electron.
- *  Utilisé par : app/controllers (processes, recipe, todo : todoSource), core/runner/recipe (et vibecoder : le préfixe
- *  de gh, celui vu de l'agent). */
+ *  Utilisé par : app/controllers (processes, recipe, ops), core/runner/recipe. */
 import { splitCommand } from 'helpers';
 
 export type ProjectCommand = { name: string; run: string; cwd?: string };
@@ -63,42 +54,6 @@ export function parseProject(text: string | null | undefined): Project | null {
   };
 }
 
-// Une proposition (<out>/lancement.json) → le texte du fichier du projet, ou
-// null si elle n'a ni commande, ni setup, ni worktree valides. Jamais son
-// `prefix` : il précède aussi les appels à gh, faits sans clic ; seul
-// l'utilisateur l'écrit.
-export function projectText(text: string | null | undefined): string | null {
-  const p = parseProject(text);
-  if (!p || (!p.commands.length && !p.setup && !p.worktree)) return null;
-  const shell = p.shell === DEFAULT_SHELL ? {} : { shell: p.shell };
-  return `${JSON.stringify({ commands: p.commands, ...shell, setup: p.setup, worktree: p.worktree }, null, 2)}\n`;
-}
-
-// Le fichier existant (current) et une proposition → le texte du fichier :
-// son objet JSON tel quel (champs inconnus, commandes invalides compris), plus,
-// à la fin de commands, les commandes valides de la proposition dont le nom n'y
-// est pas, et son `setup`, son `worktree` valides si le fichier n'a pas la clé
-// (même mal formée : jamais par-dessus, I-42) ; null s'il n'y a rien de nouveau
-// ou si le fichier est illisible (il appartient à l'utilisateur : jamais
-// réécrit). Jamais le `prefix`, ni le `shell` de la proposition.
-export function mergeProject(current: string, proposal: string): string | null {
-  if (!parseProject(current)) return null;
-  const raw = JSON.parse(current) as Record<string, unknown> & { commands: unknown[] };
-  const p = parseProject(proposal);
-  const taken = new Set(raw.commands.map((c) => (c && typeof c === 'object' ? (c as { name?: unknown }).name : undefined)));
-  const added = (p?.commands ?? []).filter((c) => !taken.has(c.name));
-  const keys = (['setup', 'worktree'] as const).filter((k) => p?.[k] && !(k in raw));
-  if (!added.length && !keys.length) return null;
-  raw.commands.push(...added);
-  for (const k of keys) raw[k] = p![k];
-  return `${JSON.stringify(raw, null, 2)}\n`;
-}
-
-// Le fichier du projet → où il tient sa liste À faire : 'github' pour `"todo": "github"`, sinon 'file'.
-export function todoSource(text: string | null | undefined): 'file' | 'github' {
-  try { return (JSON.parse(text ?? '') as { todo?: unknown } | null)?.todo === 'github' ? 'github' : 'file'; } catch { return 'file'; }
-}
-
 // `distrobox enter <box> … --` en tête de la commande de l'agent : ce préfixe ; sinon [].
 export function boxPrefix(agentCommand: unknown): string[] {
   const argv = splitCommand(agentCommand);
@@ -106,21 +61,13 @@ export function boxPrefix(agentCommand: unknown): string[] {
   return /(^|[\\/])distrobox$/.test(argv[0] ?? '') && argv[1] === 'enter' && end > 1 ? argv.slice(0, end + 1) : [];
 }
 
-// Ce qui précède une commande lancée pour le projet (ses commandes, gh) : le
+// Ce qui précède une commande lancée pour le projet (ses commandes, git) : le
 // `prefix` du fichier du projet s'il en a un ('' : aucun) ; sinon le réglage
 // vibeCommandPrefix s'il n'est pas vide ; sinon la box de l'agent (boxPrefix).
 export function commandPrefix(project: Project | null, setting: unknown, agentCommand: unknown): string[] {
   if (project?.prefix !== undefined) return splitCommand(project.prefix);
   const own = splitCommand(setting);
   return own.length ? own : boxPrefix(agentCommand);
-}
-
-// Le préfixe vu de l'agent (le message d'une action) : commandPrefix sans la
-// box où l'agent tourne déjà (boxPrefix de sa commande), s'il commence par elle.
-export function agentSidePrefix(project: Project | null, setting: unknown, agentCommand: unknown): string[] {
-  const prefix = commandPrefix(project, setting, agentCommand);
-  const box = boxPrefix(agentCommand);
-  return box.length && box.every((w, i) => prefix[i] === w) ? prefix.slice(box.length) : prefix;
 }
 
 // La commande au rang `index` du fichier (un entier, rien d'autre) : son nom,
@@ -138,6 +85,3 @@ export function logTail(text: string, lines: number): string {
   if (clean.at(-1) === '') clean.pop();
   return clean.slice(-lines).join('\n');
 }
-
-// Le nom du fichier du projet d'un dossier : son chemin, en lettres sûres.
-export const projectSlug = (dir: string) => dir.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'projet';

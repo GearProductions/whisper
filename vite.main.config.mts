@@ -23,7 +23,7 @@ export default defineConfig({
         index: src('main/index.ts'),
         'preload-panel': src('preload/panel.ts'),
       },
-      external: ['electron', '@anthropic-ai/claude-agent-sdk', ...builtinModules, ...builtinModules.map((m) => `node:${m}`)],
+      external: ['electron', '@anthropic-ai/claude-agent-sdk', 'zod', ...builtinModules, ...builtinModules.map((m) => `node:${m}`)],
       output: { format: 'cjs', entryFileNames: '[name].js' },
     },
   },

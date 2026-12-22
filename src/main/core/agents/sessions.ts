@@ -120,4 +120,3 @@ export function createSessions({ loadSdk, realpath }: { loadSdk(): Promise<Sdk>;
   };
 }
 
-export type Sessions = ReturnType<typeof createSessions>;

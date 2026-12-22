@@ -1,5 +1,5 @@
 /** conversation — ce que montre le panneau : la conversation de l'agent
- *  affiché (son fil, sa demande d'autorisation, sa jauge) ; et ce qu'il
+ *  affiché (son fil, sa demande — autorisation, questions, plan —, sa jauge) ; et ce qu'il
  *  demande (envoyer, joindre, répondre, sonder, l'historique, reprendre,
  *  ouvrir un lien, montrer un fichier). Une ancienne conversation se lit, ne
  *  reçoit rien, et seules celles du dossier s'ouvrent (I-22). L'historique
@@ -8,25 +8,23 @@
  *  autorisations et les tâches restant ceux de la session en cours (liveViewAgent).
  *  Les tâches de fond de la conversation en cours, avec la fin de leur sortie,
  *  suivies au rythme du fil tant qu'une tourne et que le panneau est visible.
- *  Chaque conversation envoyée relance le relevé de VibeCoder (controllers/vibecoder).
+ *  Chaque conversation envoyée relance le relevé de VibeCoder (controllers/survey).
  *  L'agent affiché retiré : le premier qui reste prend sa place, sinon c'est l'accueil.
- *  Un message de VibeCoder (avis de fin, réveil du moteur) part au fil avec ses lignes
- *  (Message.notices, par readNotices de core/vibecoder) ; un autre message, sans.
  *  Ne connaît pas : la fenêtre elle-même (windows/panel-window).
- *  Utilisé par : app/ipc, controllers/agents (prepareMessage : controllers/vibecoder). */
+ *  Utilisé par : app/ipc, controllers/agents. */
 import fs from 'node:fs';
 import { shell } from 'electron';
+import type { Answers } from 'shared/bridge';
 import { permissionView, prepareDraft, relativeTo, splitComposed, taskViews, toolSummary, withSent } from 'core/conversation';
 import { agentColor, agentList } from 'core/config';
 import { showableFile, webUrl } from 'core/guards';
-import { readNotices } from 'core/vibecoder';
 import { tail } from 'helpers';
 import { prepareImage, thumbnail } from 'technicals/images';
 import { loadConfig, updateAgent } from 'app/settings';
 import { state } from 'app/state';
 import { conversationShown, deliverPending, openConversation } from 'app/windows';
-import { agents, CLAUDE_MISSING, isBusy, launchOptions, liveViewAgent, pushAgents, sendToAgent, sessions, viewAgent } from './agents';
-import { refreshVibe } from './vibecoder';
+import { agents, CLAUDE_MISSING, isBusy, launchOptions, leavePlan, liveViewAgent, pushAgents, sendToAgent, sessions, viewAgent } from './agents';
+import { refreshVibe } from './survey';
 
 const CONV_PROGRESS_MS = 800;
 let progressTimer: ReturnType<typeof setTimeout> | null = null;
@@ -87,14 +85,12 @@ export async function refreshConversation() {
     context: { used: Number.isFinite(contextUsed) ? contextUsed : null, max: st.contextWindow || agent.contextWindow || 200000 },
     key: view.sessionId ? `${agent.id}:${view.sessionId}` : agent.id, live: !view.sessionId,
     name: agent.name, color: agentColor(agent, cfg), dir: agent.dir, title, status: st.status, since: st.since,
-    // La demande d'autorisation de l'agent, à valider dans le fil.
+    // La demande de l'agent, à régler dans le fil.
     permission: pending ? permissionView(agent.name, pending) : null,
     tasks,
     messages: shown.map((m) => {
       const { text, selection: context, files } = m.role === 'user' ? splitComposed(m.text) : { text: m.text, selection: '', files: [] };
-      const notices = m.role === 'user' ? readNotices(m.text) : null;
       return {
-        ...(notices && { notices }),
         role: m.role, kind: 'kind' in m ? m.kind : null, text, context, files, time: m.time || null, audio: 'audio' in m && !!m.audio,
         images: ('images' in m ? m.images : []).map(thumbnail).filter(Boolean),
         tools: ('tools' in m ? m.tools : []).map((t) => toolSummary(agent.dir, t.tool, t.input)),
@@ -104,7 +100,7 @@ export async function refreshConversation() {
   // Une tâche tourne, panneau visible : sa sortie et son temps suivent, au rythme du fil.
   if (tasks?.some((t) => t.status === 'running') && conversationShown()) conversationProgress();
   deliverPending();
-  refreshVibe(); // l'agent en VibeCoder : son relevé suit (null sinon)
+  void refreshVibe();
 }
 
 // Pendant un tour, le fil suit l'agent (texte, outils) : au plus un
@@ -116,15 +112,14 @@ export function conversationProgress() {
 
 /* ---- Ce que demande le panneau ------------------------------------------- */
 
-// La page est prête : sa conversation (et, un agent en VibeCoder, son premier
-// relevé : un clic n'arrive jamais avant lui), puis ce qui l'attendait (le
-// focus du champ). Ce qui attend n'est remis qu'avec une conversation envoyée
+// La page est prête : sa conversation et son premier relevé (un clic n'arrive
+// jamais avant lui), puis ce qui l'attendait (le focus du champ). Ce qui attend n'est remis qu'avec une conversation envoyée
 // (refreshConversation) : devancé par un rafraîchissement plus récent, celui-ci
 // n'envoie rien, et le focus arriverait avant le fil.
 export async function panelReady() {
   state.convReady = true;
   await refreshConversation();
-  await refreshVibe({ now: true });   // l'agent en VibeCoder : prêt quand son premier relevé est là
+  await refreshVibe({ now: true });
   if (state.convNotice) state.panel!.webContents.send('conv:notice', state.convNotice);
 }
 
@@ -140,29 +135,26 @@ export function showFile(file: unknown) {
   if (showableFile(file, fs.existsSync)) shell.showItemInFolder(file);
 }
 
-// Un brouillon (texte et pièces jointes) lu sur le disque et borné : { message } ou { error } ; aussi pour les
-// pièces d'une action de VibeCoder.
-export function prepareMessage(draft: unknown) {
-  const ready = prepareDraft(draft, { prepareImage, files: { size: (p) => fs.statSync(p).size, read: (p) => fs.readFileSync(p) } });
-  return 'message' in ready ? { message: ready.message } : { error: ready.error };
-}
-
 // Champ de saisie : un message à l'agent affiché (sa session en cours), avec
-// les pièces jointes du champ (glissées, collées, ou choisies par le trombone).
+// les pièces jointes du champ (glissées, collées, ou choisies par le trombone),
+// lues sur le disque et bornées.
 export function sendDraft(draft: unknown) {
   const cfg = loadConfig();
   const agent = liveViewAgent(cfg);
   if (!agent) return { ok: false, error: 'Ancienne conversation : reprenez-la pour lui écrire.' };
-  const ready = prepareMessage(draft);
+  const ready = prepareDraft(draft, { prepareImage, files: { size: (p) => fs.statSync(p).size, read: (p) => fs.readFileSync(p) } });
   return 'error' in ready ? { ok: false, error: ready.error } : sendToAgent(agent, ready.message, cfg);
 }
 
 // Réponse à une demande affichée dans le fil : seulement pour l'agent affiché,
-// et seulement à la demande que l'utilisateur a sous les yeux (`key`, I-15).
-export function answerPermission(decision: unknown, key: unknown) {
+// et seulement à la demande que l'utilisateur a sous les yeux (`key`, I-15) ;
+// `answers` : celles du formulaire. Un plan approuvé fait quitter le mode plan.
+export function answerPermission(decision: unknown, key: unknown, answers: unknown) {
   const agent = liveViewAgent();
   if (!agent || (decision !== 'allow' && decision !== 'always' && decision !== 'deny') || !Number.isInteger(key)) return;
-  agents.answer(agent.id, decision, key as number);
+  const plan = agents.pendingPermission(agent.id)?.tool === 'ExitPlanMode';
+  const given = answers && typeof answers === 'object' && Object.values(answers).every((v) => typeof v === 'string') ? answers as Answers : undefined;
+  if (agents.answer(agent.id, decision, key as number, given) && plan && decision !== 'deny') leavePlan(agent.id);
   pushAgents();
 }
 

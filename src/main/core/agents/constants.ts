@@ -1,12 +1,10 @@
-/** constants — la consigne <audio> par défaut, la règle d'écriture courte, et les choix proposés pour un
- *  agent (modèle, effort, mode).
- *  writingRule(): string (note 0.16.0-liste-a-faire) — une ligne de consigne : l'essentiel d'abord, en une phrase ;
- *  une idée par phrase, 20 mots au plus ; ni parenthèses ni points-virgules qui enchaînent les idées ; des blocs de
- *  trois lignes au plus ; elle dit sa portée (ce qui est écrit à l'utilisateur : le code, les commits et les fichiers
- *  lus par l'appli gardent leur format). Ajoutée par l'appli après la consigne de l'utilisateur, jamais écrite dans son fichier.
+/** constants — la consigne <audio> par défaut, la règle d'écriture courte, et
+ *  les choix proposés pour un agent (modèle, effort, mode).
+ *  writingRule : une ligne ajoutée par l'appli après la consigne de
+ *  l'utilisateur, jamais écrite dans son fichier.
  *  Ne connaît pas : le fichier de la consigne, VibeCoder.
- *  Utilisé par : core/agents, app/menus, app/settings (AUDIO_RULES), app/controllers/vibecoder (les choix),
- *  app/controllers/agents (writingRule). */
+ *  Utilisé par : core/agents, app/menus, app/settings (AUDIO_RULES),
+ *  app/controllers (agents : writingRule, survey : les choix). */
 
 export const AUDIO_RULES = [
   'Tu réponds à travers Whisper, une application vocale : l\'utilisateur DICTE ses messages (tolère les fautes de',

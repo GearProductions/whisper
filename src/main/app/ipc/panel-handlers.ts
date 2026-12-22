@@ -4,14 +4,15 @@
  *  son rang, et du choix de l'agent (un agent par son id, vérifié dans la
  *  config), son menu, Nouvel agent…, et la page des réglages (`settings` : la
  *  lire, écrire un réglage, lancer une commande ; toujours la page relue).
- *  Aucun ne reçoit un texte à coller, copier ou lire (I-2, I-3).
+ *  Aucun ne reçoit un texte à coller, copier ou lire (I-2, I-3) ; un panneau
+ *  n'écrit que son propre état.
  *  L'expéditeur de chaque message est vérifié en amont, par listenFrom (I-20).
  *  Ne connaît pas : l'écoute elle-même (technicals/ipc). Utilisé par : app/ipc. */
 import { PANEL_CHANNELS, type HandlerTable } from 'shared/bridge';
 import {
-  answerPermission, currentSession, draftVibe, dropOnArtifacts, followCode, history, markVibe, openLink, openSession, openVibeItem,
-  panelReady, probeAgent, refreshVibe, resumeSession, runVibeAction, saveCode, sendDraft, setVibe, showFile,
-  cancelSpeak, pushAgents, setRecording, settingsOp, showAgent, speakReply, transcribe, vibeProcess, vibeRunOp,
+  answerPermission, cancelSpeak, currentSession, dropOnArtifacts, followCode, history, openLink, openSession, openVibeItem, panelError,
+  panelReady, probeAgent, pushAgents, readPanel, refreshVibe, resumeSession, runVibe, saveCode, savePanel, sendDraft, setRecording,
+  settingsOp, setVibe, showAgent, showFile, speakReply, transcribe, vibeProcess,
 } from 'app/controllers';
 import { openAddAgentMenu, openAgentMenu, openAttachMenu } from 'app/menus';
 import { loadConfig, saveConfig } from 'app/settings';
@@ -27,13 +28,11 @@ export const panelHandlers: HandlerTable<typeof PANEL_CHANNELS> = {
     'conv:openLink': openLink,
     'conv:showFile': showFile,
     'conv:vibeSet': setVibe,
-    'conv:vibeMark': markVibe,
-    'conv:vibeDraft': draftVibe,
     'conv:vibeOpen': openVibeItem,
-    'conv:vibeRefresh': () => { refreshVibe({ now: true, fresh: true }); },
+    'conv:vibeRefresh': () => { void refreshVibe({ now: true }); },
     'conv:vibeProcess': (op, index) => { vibeProcess(op, index); },
-    'conv:vibeRunOp': vibeRunOp,
     'conv:vibeFollow': followCode,
+    'panel:error': panelError,
     'dictation:recording': setRecording,
     // Le micro, retrouvé par son nom quand son identifiant a changé.
     'config:setDevice': (deviceId, deviceLabel) => { saveConfig({ deviceId: String(deviceId || ''), deviceLabel: String(deviceLabel || '') }); },
@@ -46,9 +45,11 @@ export const panelHandlers: HandlerTable<typeof PANEL_CHANNELS> = {
     'conv:history': history,
     'conv:probe': probeAgent,
     'conv:send': sendDraft,
-    'conv:vibeRun': runVibeAction,
+    'conv:vibeRun': runVibe,
     'conv:vibeSave': saveCode,
     'conv:vibeDrop': dropOnArtifacts,
+    'panel:read': readPanel,
+    'panel:save': savePanel,
     'config:get': () => {
       const { lang, vocabulary, sound, deviceId, deviceLabel } = loadConfig();
       return { lang, vocabulary, sound, deviceId, deviceLabel };

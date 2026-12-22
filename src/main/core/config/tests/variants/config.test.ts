@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  actionPicks, agentColor, agentLang, agentList, agentVibe, favoriteFolders, folderColors, randomColor,
-  speakVolume, vibeLang, vibeModulesView, vibeTheme, vibeZoom, withDefaults,
+  agentColor, agentLang, agentList, favoriteFolders, folderColors, randomColor,
+  speakVolume, vibeLang, vibeTheme, vibeZoom, withDefaults,
 } from 'core/config';
 import { ZOOMS } from 'core/appearance';
 
@@ -65,20 +65,6 @@ describe('VibeCoder', () => {
     expect(vibeLang(withDefaults({ vibeLang: 'en', agentLang: 'fr' }))).toBe('en');
     expect(agentLang(withDefaults({ vibeLang: 'en', agentLang: 'de' }))).toBe('en');
   });
-  it('choix d’une action : rien par défaut, une chaîne gardée, ni Fable ni autre chose', () => {
-    expect(actionPicks(withDefaults({}), 'forme')).toEqual({});
-    const cfg = withDefaults({ actionModels: { forme: 'sonnet', a: 'Fable', b: 3, c: '' }, actionEfforts: { forme: 'high', a: 'low', b: null } });
-    expect(actionPicks(cfg, 'forme')).toEqual({ model: 'sonnet', effort: 'high' });
-    expect(actionPicks(cfg, 'a')).toEqual({ effort: 'low' });
-    expect(actionPicks(cfg, 'b')).toEqual({});
-    expect(actionPicks(cfg, 'c')).toEqual({});
-    expect(actionPicks(withDefaults({ actionModels: 'cassé', actionEfforts: null }), 'forme')).toEqual({});
-  });
-  it('vue des modules : liste par défaut, ide si demandé, une valeur inconnue prend le défaut', () => {
-    expect(vibeModulesView(withDefaults({}))).toBe('list');
-    expect(vibeModulesView(withDefaults({ vibeModulesView: 'ide' }))).toBe('ide');
-    expect(vibeModulesView(withDefaults({ vibeModulesView: 'grid' }))).toBe('list');
-  });
   it('apparence : sans réglage, sombre et 100 (rien ne change)', () => {
     expect(vibeTheme(withDefaults({}))).toBe('dark');
     expect(vibeZoom(withDefaults({}))).toBe(100);
@@ -95,14 +81,6 @@ describe('VibeCoder', () => {
     for (const v of ['system', 'clair', 'Light', 'LIGHT', '', 0, null, true, {}]) expect(vibeTheme(withDefaults({ vibeTheme: v }))).toBe('dark');
     for (const v of [105, '120', 0, -100, 160, 79, NaN, Infinity, null, true, [], {}]) expect(vibeZoom(withDefaults({ vibeZoom: v }))).toBe(100);
   });
-  it('réglages d’un agent : défauts (Créer, aucune PR), retouches à la main tolérées, autonomy d’avant ignorée', () => {
-    const none = { flow: 'create', pr: null };
-    expect(agentVibe(agent('a', '/p'))).toEqual(none);
-    expect(agentVibe({ ...agent('a', '/p'), vibe: { flow: 'review', autonomy: 'vibe', pr: 12 } })).toEqual({ flow: 'review', pr: 12 });
-    expect(agentVibe({ ...agent('a', '/p'), vibe: { flow: 'x', autonomy: 1, pr: 1.5 } as never })).toEqual(none);
-    expect(agentVibe({ ...agent('a', '/p'), vibe: { flow: 'review', autonomy: 'guide', pr: -3 } })).toEqual({ ...none, flow: 'review' });
-    expect(agentVibe({ ...agent('a', '/p'), vibe: 'cassé' as never })).toEqual(none);
-  });
 });
 
 describe('artefacts', () => {
@@ -115,13 +93,6 @@ describe('artefacts', () => {
 });
 
 describe('dossier temporaire d’une course', () => {
-  it('borne : 1 Go par défaut, un entier positif gardé', () => {
-    expect(withDefaults({}).runTmpMax).toBe(1024 ** 3);
-    expect(withDefaults({ runTmpMax: 2048 }).runTmpMax).toBe(2048);
-  });
-  it('0, -1, 1.5, "1G" et autres valeurs qui ne sont pas un entier positif : 1 Go', () => {
-    for (const v of [0, -1, 1.5, '1G', '2048', null, NaN, Infinity, true, {}]) expect(withDefaults({ runTmpMax: v }).runTmpMax).toBe(1024 ** 3);
-  });
   it('la borne des artefacts n’est pas touchée', () => {
     expect(withDefaults({ runTmpMax: 0 }).artifactTextMax).toBe(10 * 1024 * 1024);
   });

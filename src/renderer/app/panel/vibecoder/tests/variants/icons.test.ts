@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // icons (icons.tsx) : Icon et iconElement, le même dessin (16×16, aria-hidden, currentColor) ;
-// IconButton : vc-tool, libellé en title et aria-label, pressed → aria-pressed, grisé sans clic.
+// IconButton : vc-tool, libellé en title et aria-label.
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
@@ -11,8 +11,8 @@ import { Icon, IconButton, iconElement, type IconName } from '../../icons';
 const page = document.createElement('div');
 document.body.append(page);
 const root = createRoot(page);
-const NAMES: IconName[] = ['close', 'open', 'external', 'diff', 'comment', 'ask', 'ok', 'ko', 'warn', 'stop', 'play', 'refresh',
-  'edit', 'pull', 'push', 'rebase', 'attach', 'send', 'branch', 'search', 'chevron', 'history', 'mic', 'gear'];
+const NAMES: IconName[] = ['open', 'folder', 'comment', 'ok', 'ko', 'stop', 'play', 'refresh', 'pull', 'push', 'rebase', 'attach', 'send',
+  'branch', 'search', 'chevron', 'history', 'mic', 'gear'];
 const paths = (svg: Element) => [...svg.querySelectorAll('path')].map((p) => p.getAttribute('d'));
 
 it('Icon et iconElement : le même dessin, 16×16, aria-hidden, currentColor', async () => {
@@ -32,23 +32,14 @@ it('Icon et iconElement : le même dessin, 16×16, aria-hidden, currentColor', a
   }
 });
 
-it('IconButton : vc-tool, libellé en title et aria-label, pressed, grisé', async () => {
+it('IconButton : vc-tool, libellé en title et aria-label', async () => {
   let clicks = 0;
-  const draw = (more: object = {}) => act(() => root.render(createElement(IconButton,
-    { icon: 'comment', label: 'Commenter', onClick: () => { clicks++; }, ...more })));
-  await draw();
+  await act(() => root.render(createElement(IconButton, { icon: 'comment', label: 'Commenter', onClick: () => { clicks++; } })));
   const button = () => page.querySelector('button')!;
   expect(button().className).toBe('vc-tool');
   expect(button().title).toBe('Commenter');
   expect(button().getAttribute('aria-label')).toBe('Commenter');
-  expect(button().hasAttribute('aria-pressed')).toBe(false);
   expect(button().type).toBe('button');
-  button().click();
-  expect(clicks).toBe(1);
-  await draw({ pressed: true, className: 'vc-x' });
-  expect(button().getAttribute('aria-pressed')).toBe('true');
-  expect(button().className).toBe('vc-tool vc-x');
-  await draw({ disabled: true });
   button().click();
   expect(clicks).toBe(1);
 });
