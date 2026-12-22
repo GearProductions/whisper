@@ -132,7 +132,8 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
   // Une demande d'autorisation : en file. Claude Code peut l'annuler lui-même
   // (`signal` : outil abandonné, tour interrompu) — elle quitte alors la file.
   // Une par processus ; prévient par les hooks du dernier send.
-  const asker = (r: Runtime, id: string) => (tool: string, input: unknown, { suggestions, signal, toolUseID, decisionReason: reason }: { suggestions?: unknown; signal?: AbortSignal; toolUseID?: string; decisionReason?: string } = {}) => new Promise<Response>((resolve) => {
+  const asker = (r: Runtime, id: string) => (tool: string, input: unknown, { suggestions, signal, toolUseID, decisionReason }: { suggestions?: unknown; signal?: AbortSignal; toolUseID?: string; decisionReason?: string } = {}) => new Promise<Response>((resolve) => {
+    const reason = decisionReason === 'This command requires approval' ? undefined : decisionReason;   // ne dit que ce que la demande dit déjà
     const p: Pending = { key: nextKey++, toolUseId: toolUseID, tool, input, reason, rules: sessionRules(suggestions), resolve, at: Date.now() };
     const who = { id, name: r.name };
     r.pending.push(p);

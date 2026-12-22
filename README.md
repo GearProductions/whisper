@@ -213,8 +213,8 @@ Demandez une vue : « fais-moi un panneau qui montre l'avancement des tests ». 
 écrit une page dans `panels/`, elle s'affiche à côté du reste et se met à jour
 seule. Un panneau n'a pas de réseau et n'écrit que son propre état.
 
-- **À faire** montre `a-faire.md`, la liste du projet. Un clic sur un élément prépare
-  la demande dans le champ.
+- **À faire** montre `a-faire.md`, la liste du projet. Dépliez un élément :
+  *Commencer ici* ou *Dans un worktree* prépare la demande dans le champ.
 - **Métriques** montre ce que Claude Code coûte sur la machine : par projet, branche,
   skill, action, et ce qui pèse le plus. Aux prix de l'API.
 

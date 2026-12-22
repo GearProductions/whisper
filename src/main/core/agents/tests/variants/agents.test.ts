@@ -142,6 +142,18 @@ describe('tours', () => {
     await turn;
   });
 
+  it('une raison qui ne dit rien (« This command requires approval ») n’est pas montrée', async () => {
+    const { rt, hooks } = runtime(async function* t(o: Record<string, never>) {
+      const can = o.canUseTool as unknown as (t: string, i: unknown, c: unknown) => Promise<unknown>;
+      await can('Bash', { command: 'npm test' }, { decisionReason: 'This command requires approval' });
+      yield { type: 'result', subtype: 'success', is_error: false, result: 'ok' };
+    });
+    const turn = rt.send(agent, { text: 'x' }, hooks);
+    await vi.waitFor(() => expect(rt.pendingPermission('a1')).toMatchObject({ tool: 'Bash', reason: undefined }));
+    rt.answer('a1', 'deny');
+    await turn;
+  });
+
   it('passer en « Accepter les modifications » accorde les modifications en attente, pas le reste', async () => {
     const answers: Record<string, unknown>[] = [];
     const { rt, hooks, q } = runtime(async function* t(o: Record<string, never>) {
