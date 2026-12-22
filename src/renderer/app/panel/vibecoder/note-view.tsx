@@ -10,6 +10,7 @@
  *  Ne connaît pas : le pont (rappels passés), le disque. Utilisé par : vibe-coder. */
 import { useMemo } from 'react';
 import { changedLines, lineDiff, noteMarks, noteSections, parseMarkdown, placeRemoved, removedGroups, type Mark, type Strings } from 'core/vibecoder';
+import { ui } from 'shared/guide';
 import type { VibeLang, VibeNote, VibeView } from 'technicals/bridge';
 import type { VibeActs } from './acts';
 import { DraftFoot, useFileDraft, type Drafts } from './file-draft';
@@ -67,7 +68,7 @@ export function NoteView({ view, t, act }: Props) {
   return (
     <div className="vc-invite">
       <div><b>{s.none}</b>{s.noneText}</div>
-      <button type="button" className="vc-run" data-tone="accent" title={t.skills.note[1]} onClick={() => act.skill('note')}>{s.write}</button>
+      <button type="button" className="vc-run" {...ui('note.write')} data-tone="accent" title={t.skills.note[1]} onClick={() => act.skill('note')}>{s.write}</button>
     </div>
   );
 }
@@ -101,7 +102,7 @@ function Note({ note, s, t, act }: { note: VibeNote; s: typeof fr; t: Strings; a
       <div className="vc-card-head">
         <span className="vc-note-path vc-mono" title={path}><span>{path.slice(0, name)}</span><b>{path.slice(name)}</b></span>
         <IconButton icon="open" label={t.openTitle} onClick={() => act.open('n')} />
-        <button type="button" className="vc-mini vc-note-edit" aria-pressed={editing} title={editing ? undefined : s.editTitle}
+        <button type="button" className="vc-mini vc-note-edit" {...ui('note.edit')} aria-pressed={editing} title={editing ? undefined : s.editTitle}
           onClick={() => setEditing(!editing)}>{editing ? t.close : s.edit}</button>
       </div>
       {added || removed ? (
@@ -112,7 +113,7 @@ function Note({ note, s, t, act }: { note: VibeNote; s: typeof fr; t: Strings; a
             {added ? <span className="vc-note-n" data-kind="added" title={s.added}>{`+${added}`}</span> : null}
             {removed ? <span className="vc-note-n" data-kind="removed" title={s.removed}>{`−${removed}`}</span> : null}
           </span>
-          <button type="button" className="vc-mini" title={s.seenTitle} onClick={() => act.set({ seen: true })}><Icon name="ok" />{s.seen}</button>
+          <button type="button" className="vc-mini" {...ui('note.seen')} title={s.seenTitle} onClick={() => act.set({ seen: true })}><Icon name="ok" />{s.seen}</button>
         </div>
       ) : null}
       <div className="vc-card-body">

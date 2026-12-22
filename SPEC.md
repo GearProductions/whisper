@@ -126,9 +126,15 @@ Vérifié avant chaque outil, quel que soit le mode, même automatique
 ### Les outils que l'appli donne à l'agent
 
 `screen` (ce que montre la fenêtre, avec les erreurs des panneaux et de la
-disposition), `capture` (son image), `log` : sans autorisation. `process`
+disposition), `capture` (son image), `log`, `guide` : sans autorisation. `process`
 (lancer, arrêter, relancer une commande du projet) et `worktree` (ouvrir un autre
 ticket à côté) : selon le mode de l'agent.
+
+**Montrer du doigt** (`guide`). « Où est… ? », « montre-moi comment… » : l'agent
+désigne les contrôles de la fenêtre, une étape à la fois. Un anneau entoure le
+contrôle, une bulle l'explique, ce qui le cache s'ouvre ; l'agent ne clique jamais.
+*Suivant* ou un clic sur le contrôle avance, Échap ferme. Les contrôles qu'il peut
+montrer sont une liste fermée (`shared/guide`), jamais du texte de l'écran.
 
 ## 6. L'écran
 

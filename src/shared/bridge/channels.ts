@@ -16,7 +16,7 @@ export const PANEL_CHANNELS = {
   invoke: ['conv:history', 'conv:probe', 'conv:send', 'conv:vibeRun', 'conv:vibeSave',
     'conv:vibeDrop', 'panel:read', 'panel:save', 'config:get', 'dictation:transcribe', 'conv:speak', 'settings'],
   events: ['conv:thread', 'conv:notice', 'conv:attached', 'conv:focusInput', 'conv:vibe', 'conv:vibeCode',
-    'tts:chunk', 'tts:end', 'agents:state'],
+    'tts:chunk', 'tts:end', 'agents:state', 'conv:guide'],
 } as const;
 
 export type Channels = { send: readonly string[]; invoke: readonly string[]; events: readonly string[] };

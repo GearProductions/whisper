@@ -7,6 +7,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Phase } from 'core/dictation';
 import type { Strings } from 'core/vibecoder';
+import { ui } from 'shared/guide';
 import { Icon } from './icons';
 import './prompt-tools.css';
 
@@ -32,13 +33,13 @@ export function PromptTools({ t, field, ids, onSend, sendDisabled, sendTitle = t
   return (
     <span className="vc-prompt-tools">
       {mic ? (
-        <button id={ids ? 'mic' : undefined} type="button" className="vc-mic" aria-label={t.micHold} title={micTitle} data-phase={phase}
+        <button id={ids ? 'mic' : undefined} {...(ids ? ui('conversation.mic') : {})} type="button" className="vc-mic" aria-label={t.micHold} title={micTitle} data-phase={phase}
           onMouseDown={(e) => e.preventDefault()} onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up}>
           <Icon name="mic" />
         </button>
       ) : null}
       {onSend ? (
-        <button id={ids ? 'send' : undefined} type="button" className="vc-send" title={sendTitle} aria-label={t.sendField}
+        <button id={ids ? 'send' : undefined} {...(ids ? ui('conversation.send') : {})} type="button" className="vc-send" title={sendTitle} aria-label={t.sendField}
           disabled={sendDisabled} onClick={onSend}><Icon name="send" /></button>
       ) : null}
     </span>

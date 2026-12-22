@@ -15,6 +15,7 @@ import { activeOf, frames, nthBlock } from 'core/layout';
 import { openTarget } from 'core/panels';
 import { digitOf } from 'core/switcher';
 import { scoped, t as strings, type Kept, type Scoped, type Strings } from 'core/vibecoder';
+import { ui } from 'shared/guide';
 import type { BlockId } from 'shared/layout';
 import type { Thread, VibeCode, VibeView } from 'technicals/bridge';
 import type { VibeActs } from './acts';
@@ -147,7 +148,7 @@ function Screen(p: Props) {
       ) : null}
       <LayoutView tree={layout.tree} closed={layout.closed} recent={layout.recent} without={without} t={t} tab={tab}
         tools={(b) => (b === 'conversation' ? (
-          <button type="button" className="vc-icon vc-history" title={t.history} aria-label={t.history} aria-pressed={p.historyOpen} onClick={p.onHistory}>
+          <button type="button" className="vc-icon vc-history" {...ui('conversation.history')} title={t.history} aria-label={t.history} aria-pressed={p.historyOpen} onClick={p.onHistory}>
             <Icon name="history" />
           </button>
         ) : null)}
@@ -171,7 +172,7 @@ function Top({ view, act, t, branches, onBranches, convOpen, onConvOpen, onSearc
     <div className="vc-top">
       <div className="vc-ident">
         {repo ? (
-          <button type="button" className="vc-top-btn vc-branch" aria-pressed={branches} onClick={onBranches}
+          <button type="button" className="vc-top-btn vc-branch" {...ui('branch')} aria-pressed={branches} onClick={onBranches}
             title={[t.branch(repo.branch, repo.base), sync?.behind ? t.toPull(sync.behind) : null, sync?.ahead ? t.toPush(sync.ahead) : null,
               moved ? t.baseAhead(moved, originBase(view)) : null, t.branchesOpen].filter(Boolean).join('\n')}>
             <Icon name="branch" /><span className="vc-mono">{repo.branch}</span>
@@ -182,7 +183,7 @@ function Top({ view, act, t, branches, onBranches, convOpen, onConvOpen, onSearc
       </div>
       <span className="vc-appname">VibeCoder</span>
       <div className="vc-tools">
-        <button type="button" className="vc-search" title={`${t.search} (${t.searchKeys})`} onClick={onSearch}>
+        <button type="button" className="vc-search" {...ui('search')} title={`${t.search} (${t.searchKeys})`} onClick={onSearch}>
           <Icon name="search" /><span>{t.search}</span><kbd>{t.searchKeys}</kbd>
         </button>
         {view.dev === 'reload' ? (
@@ -192,10 +193,10 @@ function Top({ view, act, t, branches, onBranches, convOpen, onConvOpen, onSearc
             <span className="vc-dev-dot" aria-hidden="true" />{t.restartApp}
           </button>
         ) : null}
-        <button type="button" className="vc-icon vc-side-toggle" title={conv} aria-label={conv} aria-pressed={convOpen} onClick={() => onConvOpen(!convOpen)}>
+        <button type="button" className="vc-icon vc-side-toggle" {...ui('side')} title={conv} aria-label={conv} aria-pressed={convOpen} onClick={() => onConvOpen(!convOpen)}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M10 2.5v11" /></svg>
         </button>
-        <button type="button" className="vc-icon" title={t.settingsTitle} aria-label={t.settingsTitle} onClick={onSettings}><Icon name="gear" /></button>
+        <button type="button" className="vc-icon" {...ui('settings')} title={t.settingsTitle} aria-label={t.settingsTitle} onClick={onSettings}><Icon name="gear" /></button>
       </div>
     </div>
   );

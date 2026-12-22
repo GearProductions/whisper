@@ -66,6 +66,7 @@ const conv: ConvApi = {
   showAgent: (id) => ipcRenderer.send('agent:show', id),       // un agent par son id : jamais un chemin
   agentMenu: (id) => ipcRenderer.send('agent:menu', id),       // le menu de cet agent, par son id
   addAgent: () => ipcRenderer.send('agent:add'),               // Nouvel agent… : le menu du principal
+  onGuide: (fn) => { ipcRenderer.on('conv:guide', (_e, steps) => fn(steps)); }, // l'agent montre l'interface : des ids connus et un texte
   settings: (op) => ipcRenderer.invoke('settings', op),        // la page des réglages : lire (null), écrire, lancer → la page relue
 };
 

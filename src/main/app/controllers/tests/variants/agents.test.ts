@@ -221,15 +221,31 @@ describe('ce que reçoit Claude Code (launchOptions)', () => {
     expect((await options()).opts.plugins).toEqual([without.plugin]);
   });
 
-  it('les outils de l’appli : lire est accordé d’office, lancer un processus ou créer un worktree non', async () => {
-    const { opts } = await options();
-    const sdk = {
-      tool: (name: string) => ({ name }),
-      createSdkMcpServer: (server: { tools: { name: string }[] }) => server,
-    };
-    const tools = opts.tools(sdk as never) as { mcpServers: { vibecoder: { tools: { name: string }[] } }; allowedTools: string[] };
-    expect(tools.mcpServers.vibecoder.tools.map((t) => t.name)).toEqual(['screen', 'capture', 'log', 'process', 'worktree']);
-    expect(tools.allowedTools).toEqual(['screen', 'capture', 'log'].map((t) => `mcp__vibecoder__${t}`));
+  type Tool = { name: string; run(args: object): Promise<{ isError?: boolean; content: { text: string }[] }> };
+  const sdk = {
+    tool: (name: string, _what: string, _args: object, run: Tool['run']): Tool => ({ name, run }),
+    createSdkMcpServer: (server: { tools: Tool[] }) => server,
+  };
+  const appTools = async () => (await options()).opts.tools(sdk as never) as { mcpServers: { vibecoder: { tools: Tool[] } }; allowedTools: string[] };
+
+  it('les outils de l’appli : lire et montrer sont accordés d’office, lancer un processus ou créer un worktree non', async () => {
+    const tools = await appTools();
+    expect(tools.mcpServers.vibecoder.tools.map((t) => t.name)).toEqual(['screen', 'capture', 'guide', 'log', 'process', 'worktree']);
+    expect(tools.allowedTools).toEqual(['screen', 'capture', 'guide', 'log'].map((t) => `mcp__vibecoder__${t}`));
+  });
+
+  it('guide : les étapes à la page quand l’utilisateur a cet agent sous les yeux ; un contrôle inconnu, un autre agent : la raison', async () => {
+    const { win, state } = await panel('a2');
+    const guide = (await appTools()).mcpServers.vibecoder.tools.find((t) => t.name === 'guide')!;
+    const sent = () => win.sent.filter(([ch]) => ch === 'conv:guide').map(([, steps]) => steps);
+    const steps = [{ target: 'branches.pull', text: 'Récupère ici.' }];
+    expect((await guide.run({ steps })).isError).toBeUndefined();
+    expect(sent()).toEqual([steps]);
+    const wrong = await guide.run({ steps: [{ target: 'bouton', text: 'x' }] });
+    expect(wrong).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('branches.pull') }] });
+    state.convView = { agentId: 'a1', sessionId: null };
+    expect(await guide.run({ steps })).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('another agent') }] });
+    expect(sent()).toHaveLength(1);
   });
 });
 

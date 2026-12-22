@@ -7,6 +7,7 @@
  *  s'affiche). Utilisé par : panel-app (par vibecoder/index.ts). */
 import { useState } from 'react';
 import type { Strings } from 'core/vibecoder';
+import { ui } from 'shared/guide';
 import type { MicDevice, SettingItem, SettingKey, SettingsCommand, SettingsView as View } from 'technicals/bridge';
 import './settings-view.css';
 
@@ -25,7 +26,7 @@ export function SettingsView({ view, mics, t, onSet, onRun, onMic, onClose }: Pr
         <nav className="vc-set-nav" aria-label={t.settingsCategories}>
           <h2>{t.settingsTitle}</h2>
           {view.categories.map((c, i) => (
-            <button key={c.id} type="button" autoFocus={i === 0} data-on={c.id === category?.id || undefined} onClick={() => setChosen(c.id)}>
+            <button key={c.id} type="button" {...ui(`settings.${c.id}`)} autoFocus={i === 0} data-on={c.id === category?.id || undefined} onClick={() => setChosen(c.id)}>
               {t.settingsCategory[c.id]}
             </button>
           ))}

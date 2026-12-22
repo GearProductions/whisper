@@ -181,3 +181,19 @@ it('⚙ Réglages : la page s\'ouvre (relue, micros énumérés) ; un réglage o
   await act(async () => { page.querySelector<HTMLButtonElement>('.vc-set-close')!.click(); });
   expect(page.querySelector('.vc-set')).toBeNull();
 });
+
+it('l\'agent montre l\'interface : le bloc du contrôle s\'ouvre, puis les réglages ; changer d\'agent ferme le guide', async () => {
+  const tab = () => page.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+  await push('a1', [A, B]);
+  await vibeUp();
+  shown = { categories: [{ id: 'speech', items: [] }] };
+  await act(async () => { on.onGuide([{ target: 'branches.pull', text: 'Ici.' }, { target: 'settings.speech', text: 'Et là.' }]); });
+  expect(tab()).toBe('Branches');
+  expect(page.querySelector('.vc-guide-bubble')?.textContent).toContain('Ici.');
+  await act(async () => { page.querySelector<HTMLElement>('.vc-guide-bubble [data-tone="accent"]')!.click(); });
+  expect(page.querySelector('.vc-set')).not.toBeNull();
+  await push('a2', [A, B]);
+  expect(page.querySelector('.vc-guide')).toBeNull();
+  await act(async () => { page.querySelector<HTMLElement>('.vc-set-close')!.click(); });
+  await push('a1', [A, B]);
+});

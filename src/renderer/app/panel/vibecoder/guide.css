@@ -1,0 +1,10 @@
+/* L'agent montre l'interface (guide) : l'anneau sur le contrôle, le reste assombri par son ombre, et la bulle.
+   Au-dessus de tout, réglages compris ; l'anneau laisse passer les clics. */
+.vc-guide-ring { position: fixed; z-index: 90; border-radius: 10px; box-shadow: 0 0 0 2px var(--vc-accent), 0 0 0 200vmax color-mix(in srgb, var(--vc-backdrop) 65%, transparent); pointer-events: none; transition: left 0.18s, top 0.18s, width 0.18s, height 0.18s; }
+.vc-guide-ring[data-away] { inset: 50% auto auto 50%; box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--vc-backdrop) 65%, transparent); }
+.vc-guide-bubble { position: fixed; z-index: 91; width: 320px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 14px 16px 12px; border: 1px solid var(--vc-active-edge); border-radius: 12px; background: var(--vc-card); color: var(--vc-text); font: 14px/1.55 var(--vc-sans); transition: left 0.18s, top 0.18s; }
+.vc-guide-bubble p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vc-guide-bubble .vc-guide-away { margin-top: 6px; color: var(--vc-muted); font-size: 12.5px; }
+.vc-guide-bubble > div { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.vc-guide-bubble > div > span { flex: 1; color: var(--vc-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { :is(.vc-guide-ring, .vc-guide-bubble) { transition: none; } }

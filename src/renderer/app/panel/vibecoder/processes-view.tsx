@@ -8,6 +8,7 @@
  *  Ne connaît pas : le pont (rappel passé). Utilisé par : vibe-coder. */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { duration, type Strings } from 'core/vibecoder';
+import { ui } from 'shared/guide';
 import type { VibeLang, VibeProcess, VibeProcessOp, VibeView } from 'technicals/bridge';
 import { Icon, type IconName } from './icons';
 import type { VibeActs } from './acts';
@@ -53,12 +54,12 @@ export function ProcessesView({ view, t, act }: Props) {
       <div className="vc-procs-foot">
         {view.setup ? (
           <span className="vc-direct">
-            <button type="button" className="vc-run" data-tone="plain" title={s.setupTitle} disabled={!!recipe?.running}
+            <button type="button" className="vc-run" {...ui('processes.setup')} data-tone="plain" title={s.setupTitle} disabled={!!recipe?.running}
               onClick={() => act.process('setup')}><span className="vc-run-label">{s.setup}</span></button>
             <OpResult op={recipe?.op === 'setup' ? recipe : null} />
           </span>
         ) : null}
-        <button type="button" className="vc-mini" title={s.editTitle} onClick={() => act.process('edit')}>{s.edit}</button>
+        <button type="button" className="vc-mini" {...ui('processes.edit')} title={s.editTitle} onClick={() => act.process('edit')}>{s.edit}</button>
       </div>
     </div>
   );

@@ -12,6 +12,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { activeOf, frames, sizesAt, type Box, type Divider } from 'core/layout';
 import type { Strings } from 'core/vibecoder';
+import { ui } from 'shared/guide';
 import { blocksOf, type BlockId, type LayoutNode, type Side } from 'shared/layout';
 import { ContextMenu, type ContextMenuEntry } from './context-menu';
 import './layout-view.css';
@@ -75,16 +76,16 @@ export function LayoutView(p: Props) {
                 return (
                   <span key={b} className="vc-tab-box" data-on={on || undefined} data-more={on && more ? true : undefined}
                     onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, block: b }); }}>
-                    <button type="button" role="tab" className="vc-tab" aria-selected={on} title={title} onClick={() => p.onPick(b)}>
+                    <button type="button" role="tab" className="vc-tab" {...ui(b)} aria-selected={on} title={title} onClick={() => p.onPick(b)}>
                       {label}{on && more ? <span className="vc-conv-name">{more}</span> : null}
                     </button>
-                    {on ? <button type="button" className="vc-tab-menu" title={t.tabMenu} aria-label={t.tabMenu}
+                    {on ? <button type="button" className="vc-tab-menu" {...ui('tab.menu')} title={t.tabMenu} aria-label={t.tabMenu}
                       onClick={(e) => setMenu({ ...under(e), block: b })}>⋯</button> : null}
                   </span>
                 );
               })}
             </div>
-            <button type="button" className="vc-icon" title={t.tabAdd} aria-label={t.tabAdd}
+            <button type="button" className="vc-icon" {...ui('tab.add')} title={t.tabAdd} aria-label={t.tabAdd}
               onClick={(e) => setMenu({ ...under(e), block: null })}>+</button>
             {p.tools(active)}
           </div>
