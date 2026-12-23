@@ -69,8 +69,12 @@ document.documentElement.lang = vibe.lang;
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
-// Un texte où `ceci` est du code.
-const coded = (text) => text.split('`').map((part, i, all) => (i % 2 && i < all.length - 1 ? el('code', '', part) : i % 2 ? `\`${part}` : part));
+// Un texte où `ceci` est du code et **ceci** en gras.
+const coded = (text) => text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((part, i) => {
+  if (i % 2 === 0) return part;
+  if (part[0] === '`') return el('code', '', part.slice(1, -1));
+  const b = el('b'); b.append(...coded(part.slice(2, -2))); return b;
+});
 const count = (n, [one, many]) => `${n.toLocaleString(T.locale)} ${n > 1 ? many : one}`;
 const when = (at, day = true) => new Date(at).toLocaleString(T.locale, { ...(day ? { day: 'numeric', month: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
 const time = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60 ? `${s % 60} s` : ''}`.trim());
