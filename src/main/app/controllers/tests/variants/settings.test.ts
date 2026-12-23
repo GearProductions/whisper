@@ -15,7 +15,7 @@ vi.mock('electron', () => ({
   shell: { openPath: call('openPath'), openExternal: call('openExternal') },
   BrowserWindow: class {}, Menu: {}, dialog: {}, clipboard: {}, nativeImage: {}, screen: {},
 }));
-vi.mock('app/controllers/agents', () => ({ agents: { isAvailable: () => true } }));
+vi.mock('app/controllers/agents', () => ({ agents: { isAvailable: () => true }, pushAgents: call('pushAgents') }));
 vi.mock('app/controllers/dictation', () => ({ forceRestoreSound: call('restoreSound') }));
 vi.mock('app/controllers/speech', () => ({ installPocket: call('installPocket') }));
 vi.mock('app/controllers/survey', () => ({ refreshVibe: call('refreshVibe') }));
@@ -51,6 +51,12 @@ describe('settingsOp', () => {
     expect(item(view, 'editor')?.value).toBe('Zed');
     expect(item(view, 'installTts')).toBeDefined();
     expect(fake.calls).toEqual([]);
+  });
+
+  it('la langue de l’écran : la liste des agents renvoyée à la page, dans cette langue', async () => {
+    const view = await op({ set: 'vibeLang', value: 'en' });
+    expect(item(view, 'vibeLang')?.value).toBe('en');
+    expect(fake.calls).toContain('pushAgents');
   });
 
   it('un réglage accepté : écrit, page relue, relevé de VibeCoder refait', async () => {

@@ -20,6 +20,7 @@ In the page, `window.vibe`:
 - `vibe.save(object)`: into the panel's `state.json`, the only thing it can write. Read it back with `vibe.read('state.json')`; you read it too.
 - `vibe.propose(text)`: puts text in the user's message field. They send it. This is how a button talks to you: it works only after a click or a key in the panel, never on its own.
 - `vibe.open(name)`: shows an artifact, a block or another panel.
+- `vibe.lang`: `fr` or `en`, the language of the window.
 
 A panel that stops answering for some 12 seconds (an endless loop) is stopped, and `screen` says so.
 

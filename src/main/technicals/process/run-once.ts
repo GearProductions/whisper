@@ -12,6 +12,7 @@
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { say } from 'helpers';
 import { readTail } from './process';
 
 export type RunOnce = { argv: string[]; cwd: string; env?: Record<string, string>; log: string; timeoutMs: number };
@@ -39,7 +40,7 @@ export function runOnce({ argv, cwd, env, log, timeoutMs }: RunOnce): Promise<Ru
       done = true;
       clearTimeout(timer);
       if (error || timedOut) {
-        const line = error ?? `délai dépassé (${Math.round(timeoutMs / 1000)} s)`;
+        const secs = Math.round(timeoutMs / 1000), line = error ?? say({ fr: `délai dépassé (${secs} s)`, en: `timed out (${secs} s)` });
         try { fs.appendFileSync(log, `\n${line}\n`); } catch { /* journal impossible */ }
         if (error) { resolve({ exit, tail: line }); return; }
       }

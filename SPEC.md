@@ -225,7 +225,7 @@ fichier.
 ## 7. Les panneaux
 
 Un panneau est `panels/<nom>/index.html` dans le dossier des artefacts du projet,
-avec `panel.json` (`{ "title", "reads" }`). L'agent l'écrit (skill `panneau`), la
+avec `panel.json` (`{ "title", "titles": { "en" }, "reads" }`). L'agent l'écrit (skill `panneau`), la
 fenêtre le montre aussitôt et le recharge à chaque changement.
 
 Il reçoit `window.vibe` :
@@ -236,6 +236,7 @@ Il reçoit `window.vibe` :
 | `save(état)` | son `state.json`, lisible par l'agent |
 | `propose(texte)` | après un clic dans le panneau : un texte dans le champ, que l'utilisateur relit et envoie |
 | `open(nom)` | un artefact, un bloc ou un autre panneau |
+| `lang` | `fr` ou `en`, la langue de l'écran |
 
 Le thème de l'appli arrive dans `data-theme` et les variables `--vc-*`. Une erreur
 de son code s'affiche au-dessus de lui et se lit par l'outil `screen`. Un panneau qui
@@ -276,7 +277,7 @@ lecture refuserait n'est pas écrite ; une clé inconnue reste, sans effet.
 | `sound`, `muteOthers`, `discordMute` | `true`, `false`, `false` | bips, coupures |
 | `deviceId`, `deviceLabel` | `''` | le micro |
 | `speakLang`, `speakVoices`, `speakVolume` | `auto`, estelle et jane, `1` | la voix |
-| `vibeLang`, `agentLang` | `fr`, celle de l'écran | la langue de l'écran, celle des agents |
+| `vibeLang`, `agentLang` | `fr`, celle de l'écran | la langue de l'écran ; celle de ce qu'écrivent les agents, dès le prochain message |
 | `vibeTheme`, `vibeZoom` | `dark`, `100` | l'apparence |
 | `artifactTextMax` | 10 Mo | au-delà, un texte affiché est coupé |
 | `agentCommand` | `''` → `claude` | ex. `distrobox enter dev -- claude` |
@@ -377,7 +378,8 @@ du SDK (230 Mo) n'est pas livré : Claude Code est celui de la machine.
 - Un processus Claude Code par agent utilisé : quelques centaines de Mo chacun.
 - Les tâches de fond d'un lancement précédent ne sont pas montrées.
 - Le dossier d'un agent est supposé à la racine de son dépôt.
-- La conversation et les menus de l'appli sont en français, même en anglais.
+- Le journal des agents (`agents.log`) est en français. Les mots repères de `a-faire.md` et des fichiers
+  d'invariants, et les trois rubriques de la note, aussi : l'écran les traduit, sauf dans la note.
 - Une commande du projet qui attend une réponse au clavier échoue : `yes | …`.
 - L'appli tuée net laisse tourner les processus qu'elle a lancés.
 - Les coûts viennent des transcriptions de Claude Code, aux prix de l'API : un
