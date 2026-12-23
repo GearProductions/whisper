@@ -4,15 +4,16 @@
  *  réponse libre (et son micro), et l'aperçu de la réponse survolée, sinon de la
  *  choisie, à côté quand la place le permet. *Envoyer les réponses* attend que
  *  chacune en ait une ; *Ignorer* refuse la demande. Ce qui est choisi est gardé
- *  par agent (useKept), pour cette demande.
+ *  par agent (useKept), pour cette demande. Une question qui cite la note mot pour
+ *  mot a un bouton qui montre le passage (Passages).
  *  Aussi : le plan de l'agent (PlanCard), rendu, à approuver ou à refuser.
  *  Ne connaît pas : le pont (onAnswer dit si la réponse est partie).
  *  Utilisé par : thread. */
-import { useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { answerOf, answersOf, optionLabel, pickOf, toggle, write, type Pick, type Picks } from 'core/conversation';
-import type { Strings } from 'core/vibecoder';
+import { quotedIn, type Strings } from 'core/vibecoder';
 import type { Answers, Decision, Permission, Question } from 'technicals/bridge';
-import { InlineMd, MarkdownView, PromptField, useKept } from 'app/panel/vibecoder';
+import { InlineMd, MarkdownView, Passages, PromptField, useKept } from 'app/panel/vibecoder';
 import './questions-card.css';
 
 type Common = { t: Strings; onOpenLink(url: string): void; onAnswer(d: Decision, answers?: Answers): boolean };
@@ -47,6 +48,8 @@ type QuestionProps = { n: number; q: Question; pick: Pick; t: Strings; onOpenLin
 
 function QuestionView({ n, q, pick, t, onOpenLink, onPick }: QuestionProps) {
   const [over, setOver] = useState<string | null>(null);   // la réponse survolée, ou au clavier
+  const { note, shown, show } = useContext(Passages);
+  const cited = useMemo(() => note && quotedIn(note, q.question), [note, q.question]);
   const md = (text: string) => <InlineMd text={text} t={t} onOpenLink={onOpenLink} />;
   const previewOf = (label: string | null | undefined) => q.options.find((o) => o.label === label)?.preview;
   const preview = previewOf(over) ?? previewOf(pick.labels.at(-1)) ?? q.options.find((o) => o.preview)?.preview;
@@ -58,6 +61,10 @@ function QuestionView({ n, q, pick, t, onOpenLink, onPick }: QuestionProps) {
         {q.header ? <span className="vc-q-tag">{q.header}</span> : null}
         <span className="vc-q-check" aria-hidden="true">✓</span>
       </div>
+      {cited ? (
+        <button type="button" className="vc-mini vc-q-note" title={t.questions.inNoteTitle} aria-pressed={shown?.quote === cited}
+          onClick={() => show(cited)}>{t.questions.inNote}</button>
+      ) : null}
       <div className="vc-q-body" data-preview={preview ? true : undefined}>
         <div className="vc-q-options" role={q.multiSelect ? 'group' : 'radiogroup'} aria-label={q.question} onMouseLeave={() => setOver(null)}>
           {q.options.map((o) => {

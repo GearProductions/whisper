@@ -21,6 +21,9 @@
 .vc-q[data-answered] .vc-q-check { opacity: 1; transform: none; }
 .vc-questions code { padding: 0 4px; border-radius: 4px; background: var(--vc-inline-code-bg); color: var(--vc-inline-code); font: 12px/1.5 var(--vc-mono); }
 
+.vc-q-note { align-self: flex-start; margin-left: 30px; }
+.vc-q-note[aria-pressed="true"] { border-color: var(--vc-accent); background: var(--vc-active-bg); color: var(--vc-active); }
+
 .vc-q-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 6px; align-content: start; }
 .vc-q-opt {
   display: flex;

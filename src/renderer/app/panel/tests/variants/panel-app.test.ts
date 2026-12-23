@@ -225,6 +225,37 @@ it('répondre au formulaire de l\'agent : conv.answer, une seule fois', async ()
   expect(called('answer')).toEqual([['allow', 4, { 'Laquelle ?': 'A' }]]);
 });
 
+it('une question qui cite la note : un bouton y montre le passage, sans perdre les réponses ; le numéro sur la note y ramène', async () => {
+  const note = { path: 'docs/tickets/n.md', text: '# Titre\n\nUn clic écrit le fichier.\n', before: null };
+  const ask = (key: number, question: string) => ({ status: 'asking', permission: { key, title: '', text: '', always: [], questions: [
+    { question: 'Laquelle ?', header: '', multiSelect: false, options: [{ label: 'A', description: '' }] },
+    { question, header: '', multiSelect: false, options: [{ label: 'B', description: '' }] }] } });
+  await show({ note }, ask(6, '« Un clic écrit le fichier » : et le dossier ?'));
+  expect(page.querySelectorAll('.vc-q-note')).toHaveLength(1);
+  await click(find('.vc-q-opt', 'A'));
+  await click(find('.vc-q-note'));
+  expect(find('.vc-note [data-here]').textContent).toContain('Un clic écrit le fichier.');
+  expect(find('.vc-q-opt', 'A').getAttribute('aria-checked')).toBe('true');
+  expect(find('.vc-pin').textContent).toBe('2');
+  await click(find('.vc-q-note'));                               // redemandé : il y reste
+  expect(page.querySelectorAll('[data-here]')).toHaveLength(1);
+  await click(find('[data-ui="conversation.history"]'));
+  expect(page.querySelector('.vc-q')).toBeNull();
+  await click(find('.vc-pin'));                                   // le numéro ramène au formulaire, même depuis l'historique
+  expect(page.querySelectorAll('.vc-q')).toHaveLength(2);
+  await show({ note }, ask(7, 'Autre chose ?'));
+  expect(page.querySelector('[data-here], .vc-q-note, .vc-pin')).toBeNull();
+});
+
+it('l\'agent fait visiter la note : l\'anneau sur le passage cité, puis plus rien une fois fermé', async () => {
+  await show({ note: { path: 'docs/tickets/n.md', text: '# Titre\n\nUn clic écrit le fichier.\n', before: null } });
+  await act(async () => { on.onGuide([{ target: 'note', text: 'Voici le cœur.', quote: 'Un clic écrit le fichier' }]); });
+  expect(find('[data-here]').textContent).toContain('Un clic écrit');
+  expect(find('.vc-guide').textContent).toContain('Voici le cœur.');
+  await press(document.body, 'Escape');
+  expect(page.querySelector('[data-here], .vc-guide')).toBeNull();
+});
+
 it('une grosse conversation refroidie : la compacter, ou repartir de la note sans rien envoyer d\'elle', async () => {
   const cold = { context: { used: 250_000, max: 1_000_000 }, messages: [{ role: 'user' as const, text: 'x', time: Date.now() - 3 * 3_600_000 }] };
   await show({}, cold);

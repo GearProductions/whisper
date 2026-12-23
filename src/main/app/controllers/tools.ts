@@ -3,7 +3,7 @@
  *  montre de son projet, avec les erreurs des panneaux et de la disposition),
  *  capture (l'image de la fenêtre), log et process (les commandes du projet),
  *  worktree (un ticket de plus, à côté), guide (montrer un contrôle de la fenêtre
- *  à l'utilisateur). Lire et montrer sont accordés d'office ; lancer un
+ *  à l'utilisateur, ou un passage de la note). Lire et montrer sont accordés d'office ; lancer un
  *  processus ou créer un worktree passe par le mode de l'agent.
  *  Ne connaît pas : la page.
  *  Utilisé par : controllers/agents. */
@@ -11,7 +11,7 @@ import { z } from 'zod';
 import type { AgentConfig, Sdk, SdkMessage, ToolResult } from 'core/agents';
 import { agentList, type Config } from 'core/config';
 import { okRef } from 'helpers';
-import { CONTROLS, parseSteps, STEP_TEXT_MAX, STEPS_MAX } from 'shared/guide';
+import { CONTROLS, flat, parseSteps, STEP_TEXT_MAX, STEPS_MAX } from 'shared/guide';
 import { BLOCKS } from 'shared/layout';
 import { loadConfig } from 'app/settings';
 import { state } from 'app/state';
@@ -45,11 +45,19 @@ async function screen(agent: AgentConfig, cfg: Config): Promise<ToolResult> {
 const unseen = (agent: AgentConfig) => (!conversationShown() || state.panel!.isMinimized() ? 'The window is hidden or minimized.'
   : state.convView?.agentId !== agent.id ? 'The window shows another agent: ask the user to come back to this one.' : null);
 
-function guide(agent: AgentConfig, raw: unknown): ToolResult {
+async function guide(agent: AgentConfig, raw: unknown, cfg: Config): Promise<ToolResult> {
   const why = unseen(agent);
   if (why) return failed(why);
   const read = parseSteps(raw);
   if (!read.ok) return failed(read.error);
+  if (read.steps.some((s) => s.quote)) {
+    const note = flat((await survey(agent, cfg)).note?.text ?? '');
+    const lost = read.steps.findIndex((s) => s.quote && !note.includes(flat(s.quote)));
+    if (lost >= 0) return failed(`steps[${lost}]: ${note ? 'this passage is not in the note: copy it word for word' : 'this branch has no note'}`);
+    await refreshVibe({ now: true });   // la page a la note qu'on vient de vérifier
+    const gone = unseen(agent);
+    if (gone) return failed(gone);
+  }
   state.panel!.webContents.send('conv:guide', read.steps);
   return text('On screen: the user goes through it at their own pace.');
 }
@@ -80,12 +88,13 @@ export function agentTools(sdk: Sdk, id: string): SdkMessage {
   const tools = [
     sdk.tool('screen', 'What VibeCoder shows of this project: branch, note, layout and its file, panels with their errors, processes and their file.', {}, run(screen)),
     sdk.tool('capture', 'A picture of the VibeCoder window, to check a panel or a layout you wrote.', {}, run(capture)),
-    sdk.tool('guide', 'Show the user where something is in the VibeCoder window, or how to do it: a ring on each control in turn and a short text. It opens what hides the control and does nothing else: the user clicks. Order the steps as they would do it.',
+    sdk.tool('guide', 'Show the user where something is in the VibeCoder window, or how to do it: a ring on each control in turn and a short text. It opens what hides the control and does nothing else: the user clicks. Order the steps as they would do it. With the target "note" and a quote, the ring goes on that passage of the ticket note: to walk the user through it, or show what you are talking about.',
       { steps: z.array(z.object({
         target: z.string().describe(`a block (${BLOCKS.join(', ')}, panel:<name>) or a control:\n${Object.entries(CONTROLS).map(([id, what]) => `${id}: ${what}`).join('\n')}`),
         text: z.string().describe(`one or two sentences, in the user's language, plain text; the ring shows the control: do not quote its label; ${STEP_TEXT_MAX} characters at most`),
+        quote: z.string().optional().describe('with the target "note" only: the passage to show, copied word for word from the note (a title, a sentence, a list item)'),
       })).describe(`1 to ${STEPS_MAX} steps`) },
-      run((agent, _cfg, { steps }) => guide(agent, steps))),
+      run((agent, cfg, { steps }) => guide(agent, steps, cfg))),
     sdk.tool('log', 'The end of the output of one of the project\'s processes.', { name: z.string() }, run((agent, cfg, { name }) => log(agent, cfg, name))),
     sdk.tool('process', 'Start, stop or restart one of the project\'s processes.', { name: z.string(), op: z.enum(['start', 'stop', 'restart']) },
       run(async (agent, cfg, { name, op }) => {

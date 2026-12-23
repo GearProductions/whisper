@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // NoteView : la note rendue, ses rubriques (repliées, lues), ce qui a changé et « Vu », les pastilles, citer, l'éditeur
-// et la modification gardée ; sans note, ce qui en donne une.
+// et la modification gardée ; le passage montré, les numéros des questions ; sans note, ce qui en donne une.
 import { createElement } from 'react';
 import { expect, it, vi } from 'vitest';
 import { createKept, scoped } from 'core/vibecoder';
@@ -9,6 +9,7 @@ import { click, mount, T, vibeView } from '../../../tests/fixtures';
 import type { VibeActs } from '../../acts';
 import { KeptScope } from '../../kept-scope';
 import { NoteView } from '../../note-view';
+import { Passages, type PassagesApi } from '../../passages';
 
 const TEXT = '# Titre\n\nIntro.\n\n## Une\n\nCorps un.\n\n## Deux\n\nCorps deux.\n';
 
@@ -82,4 +83,32 @@ it('pas de note : le bouton écrit la commande dans le champ, rien d\'autre', as
   expect(page.querySelector('.vc-note')).toBeNull();
   await click(find('button', 'Écrire la note'));
   expect(calls.skill.mock.calls).toEqual([['note']]);
+});
+
+it('le passage montré : encadré, sa rubrique ouverte, l\'éditeur quitté ; une question qui le cite y met son numéro', async () => {
+  const scope = scoped(createKept(), 'a1', 'note');
+  const toQuestion = vi.fn();
+  const text = '# Titre\n\n## Une\n\nCorps un.\n\n## Deux\n\n- le premier point\n- le second point\n';
+  const node = (api: Partial<PassagesApi>, md = text) => createElement(Passages.Provider, { value: { note: md, shown: null, questions: [], show() {}, toQuestion, ...api } },
+    createElement(KeptScope.Provider, { value: scope }, createElement(NoteView, { t: T, act: {} as VibeActs,
+      view: vibeView({ note: { path: 'docs/tickets/n.md', text: md, before: null } }) })));
+  const { page, find, render } = await mount(node({}));
+  const fold = find('h2', 'Deux').querySelector('.vc-fold')!;
+  if (fold.getAttribute('aria-expanded') === 'true') await click(fold);
+  await click(find('button', 'Modifier'));
+  expect(page.querySelector('.vc-md')).toBeNull();
+  const again = { quote: 'Le second point' };
+  await render(node({ shown: again }));
+  expect([...page.querySelectorAll('[data-here]')].map((x) => x.firstChild?.textContent)).toEqual(['le second point']);
+  await click(find('button', 'Modifier'));                       // l'éditeur rouvert reste ouvert : la note change, le bloc revient
+  await render(node({ shown: again }, text.replace('- le premier', '- un de plus\n- le premier')));
+  expect(page.querySelector('.vc-md')).toBeNull();
+  await render(node({ shown: { ...again } }));                   // redemandé : on y revient
+  expect(page.querySelectorAll('[data-here]')).toHaveLength(1);
+  await render(node({ shown: { quote: 'un passage disparu' } }));
+  expect(page.querySelector('[data-here]')).toBeNull();
+  await render(node({ questions: ['Quand ?', '« le second point » : pourquoi ?'] }));
+  expect(page.querySelector('.vc-pin')!.parentElement!.textContent).toContain('le second point');
+  await click(find('.vc-pin', '2'));
+  expect(toQuestion).toHaveBeenCalledWith(2);
 });

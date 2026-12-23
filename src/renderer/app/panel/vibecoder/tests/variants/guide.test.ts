@@ -31,10 +31,10 @@ const pass = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
 it('l\'anneau sur le contrôle, la bulle, Suivant puis Compris', async () => {
   control('branch', 100); control('branches.pull', 300);
   const { on, find, ring, text } = await shown([{ target: 'branch', text: 'Un.' }, { target: 'branches.pull', text: 'Deux.' }]);
-  expect(on.onReveal.mock.calls).toEqual([['branch']]);
+  expect(on.onReveal.mock.calls).toEqual([[{ target: 'branch', text: 'Un.' }]]);
   expect([ring().style.left, ring().style.width, text(), find('.vc-guide-bubble span').textContent]).toEqual(['95px', '50px', 'Un.', '1 / 2']);
   await click(find('button', T.guideNext));
-  expect(on.onReveal).toHaveBeenLastCalledWith('branches.pull');
+  expect(on.onReveal).toHaveBeenLastCalledWith({ target: 'branches.pull', text: 'Deux.' });
   expect([ring().style.left, text()]).toEqual(['295px', 'Deux.']);
   await click(find('button', T.guideDone));
   expect(on.onClose).toHaveBeenCalledOnce();

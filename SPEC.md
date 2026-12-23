@@ -114,7 +114,9 @@ une dictée la coupe.
   session), *Refuser*.
 - **Questions** (AskUserQuestion) : un **formulaire**, toutes ses questions
   ensemble, chaque choix avec son explication et son aperçu, une réponse libre
-  toujours possible, dictée comprise.
+  toujours possible, dictée comprise. Une question qui cite la note entre
+  guillemets : *Voir dans la note* encadre le passage, sans perdre les réponses,
+  et la note porte à cet endroit le numéro de la question, qui y ramène.
 - **Plan** (ExitPlanMode) : le plan mis en forme ; approuvé, l'agent reprend son
   mode d'avant.
 
@@ -139,7 +141,11 @@ ticket à côté) : selon le mode de l'agent.
 désigne les contrôles de la fenêtre, une étape à la fois. Un anneau entoure le
 contrôle, une bulle l'explique, ce qui le cache s'ouvre ; l'agent ne clique jamais.
 *Suivant* ou un clic sur le contrôle avance, Échap ferme. Les contrôles qu'il peut
-montrer sont une liste fermée (`shared/guide`), jamais du texte de l'écran.
+montrer sont une liste fermée (`shared/guide`).
+
+Il montre aussi un **passage de la note**, cité mot pour mot : sa rubrique s'ouvre,
+l'anneau l'entoure. Un passage absent de la note est refusé ; s'il change pendant la
+visite, la bulle le dit.
 
 ## 6. L'écran
 

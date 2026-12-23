@@ -175,6 +175,10 @@ rouvre (**+**). La disposition est propre au projet. Vous pouvez aussi la demand
 Perdu ? Demandez « montre-moi où… » ou « fais-moi visiter » : l'agent entoure les
 boutons un par un, avec une explication. Rien ne se clique à votre place.
 
+« Fais-moi visiter la note » marche pareil : l'agent entoure les passages qui comptent
+et les explique. Quand il pose une question sur la note, *Voir dans la note* montre de
+quoi il parle.
+
 ### Un ticket
 
 Les boutons au-dessus du champ écrivent la commande d'une étape. Vous relisez, vous

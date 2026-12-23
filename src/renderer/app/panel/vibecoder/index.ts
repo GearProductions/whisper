@@ -9,6 +9,7 @@ export { useKept } from './kept-scope';
 export { InlineMd, MarkdownView } from './markdown-view';
 export { NoAgent } from './no-agent';
 export { Palette } from './palette';
+export { Passages, type Shown } from './passages';
 export { PromptField, Zoom } from './prompt-field';
 export { Mic } from './prompt-tools';
 export { SettingsView as SettingsPage } from './settings-view';
