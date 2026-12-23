@@ -120,7 +120,8 @@ function write(agent: AgentConfig, rel: string, text: string) {
   const file = path.join(root, PANELS_DIR, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (!noLinkPath(root, path.posix.dirname(`${PANELS_DIR}/${rel}`), lstat)) throw new Error('the panel folder is a link');
-  fs.writeFileSync(`${file}.tmp`, text);
+  fs.rmSync(`${file}.tmp`, { force: true });   // un lien posé là, compris
+  fs.writeFileSync(`${file}.tmp`, text, { flag: 'wx' });
   fs.renameSync(`${file}.tmp`, file);
 }
 

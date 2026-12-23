@@ -324,7 +324,8 @@ Ce que l'appli ne doit jamais faire. Chacun est tenu par un test de
 - **I-9** Le micro n'est autorisé qu'à notre page, en audio seul.
 - **I-62** Le relevé des coûts ne garde aucun message.
 - **I-65** Le journal d'une branche ne garde aucun secret reconnaissable (jeton, mot de
-  passe, clé), et ne perd pas les événements d'une transcription effacée.
+  passe, clé), et ne perd pas les événements d'une transcription effacée : illisible, il
+  n'est jamais remplacé.
 
 **Son**
 

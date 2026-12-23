@@ -80,7 +80,13 @@ const KINDS = {
   failures: (e) => !!e.failed, agents: (e) => e.kind === 'agent' || !!e.who,
 };
 const PAGE = 40;
-const view = { kind: 'all', find: '', max: PAGE, open: new Map() };
+// clicked : ce que l'utilisateur a ouvert ou fermé, sous le filtre du moment ; le journal grandit sans y toucher.
+const view = { kind: 'all', find: '', max: PAGE, clicked: new Map() };
+const folding = (box, top, key, byDefault) => {
+  box.open = view.clicked.get(key) ?? byDefault;
+  top.addEventListener('click', () => view.clicked.set(key, !box.open));
+};
+const filter = (change) => { Object.assign(view, change, { max: PAGE, clicked: new Map() }); draw(); };
 let events = [];
 
 // Les lectures d'affilée, et les modifications d'affilée d'un même fichier, en une ligne.
@@ -96,13 +102,13 @@ function gathered(list) {
   return out;
 }
 
-const more = (title, ...inside) => { const d = el('details', 'more'), s = el('summary', '', title); d.append(s, ...inside); return d; };
+const more = (e, title, ...inside) => { const d = el('details', 'more'), s = el('summary', '', title); d.append(s, ...inside); folding(d, s, `${e.src} ${e.at} ${e.text}`, false); return d; };
 function step(e) {
   const li = el('li', e.kind), what = el('div');
   if (e.who) what.append(el('span', 'who', e.who.replace(/^vibecoder:/, '')));
-  if (e.kind === 'read') what.append(e.files.length > 1 ? more(count(e.files.length, T.locale === 'fr-FR' ? ['fichier', 'fichiers'] : ['file', 'files']), el('pre', '', e.files.join('\n'))) : e.files[0]);
+  if (e.kind === 'read') what.append(e.files.length > 1 ? more(e, count(e.files.length, T.locale === 'fr-FR' ? ['fichier', 'fichiers'] : ['file', 'files']), el('pre', '', e.files.join('\n'))) : e.files[0]);
   else if (e.kind === 'run') {
-    what.append(e.detail && e.detail !== e.text ? more(e.text, el('pre', '', e.detail)) : e.text);
+    what.append(e.detail && e.detail !== e.text ? more(e, e.text, el('pre', '', e.detail)) : e.text);
     if (e.files?.length) what.append(el('div', 'more', `→ ${e.files.join(', ')}`));
   } else if (e.kind === 'question') what.append(...coded(e.text), el('div', 'more', `→ ${e.refused ? T.noAnswer : e.detail ?? T.noAnswer}`));
   else if (e.kind === 'agent') what.append(e.text, el('div', 'more', e.detail || ''));
@@ -126,9 +132,8 @@ function card(group, all) {
   box.append(top);
   const steps = all.filter((e) => e.kind !== 'ask');
   const fill = () => { if (box.open && box.childElementCount === 1 && steps.length) { const ol = el('ol'); ol.append(...gathered(steps).map(step)); box.append(ol); } };
-  const filtered = view.kind !== 'all' || !!view.find;
-  box.open = filtered || (view.open.get(first.at) ?? first.newest);
-  box.addEventListener('toggle', () => { if (!filtered) view.open.set(first.at, box.open); fill(); });
+  folding(box, top, first.at, view.kind !== 'all' || !!view.find || !!first.newest);
+  box.addEventListener('toggle', fill);
   fill();
   return box;
 }
@@ -148,7 +153,7 @@ function draw() {
     const n = id === 'all' ? 0 : events.filter(KINDS[id]).length;
     const b = el('button', '', n ? `${T[id]} ${n.toLocaleString(T.locale)}` : T[id]);
     b.setAttribute('aria-pressed', String(view.kind === id)); b.disabled = id !== 'all' && !n;
-    b.onclick = () => { view.kind = id; view.max = PAGE; draw(); }; return b;
+    b.onclick = () => filter({ kind: id }); return b;
   }));
   $('list').replaceChildren(...found.slice(0, view.max).map(([g, inside]) => card(g, inside)));
   if (!found.length) $('list').append(el('p', 'empty', events.length ? T.none : T.empty));
@@ -156,7 +161,7 @@ function draw() {
 }
 
 $('find').placeholder = T.find; $('find').setAttribute('aria-label', T.find);
-$('find').oninput = () => { view.find = $('find').value; view.max = PAGE; draw(); };
+$('find').oninput = () => filter({ find: $('find').value });
 $('audit').textContent = T.audit; $('audit').title = T.auditTitle;
 $('audit').onclick = () => vibe.propose('/vibecoder:audit');
 vibe.watch('app:journal', (text) => {

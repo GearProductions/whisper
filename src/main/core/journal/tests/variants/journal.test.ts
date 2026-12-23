@@ -1,6 +1,6 @@
 // Le journal d'une transcription (ce que devient chaque ligne), sa taille bornée, et son résumé pour l'agent.
 import { describe, expect, it } from 'vitest';
-import { digest, journalReader, readEvents, withEvents, type JournalEvent } from 'core/journal';
+import { digest, journalReader, readEvents, redact, withEvents, type JournalEvent } from 'core/journal';
 
 const at = (s: number) => new Date(Date.UTC(2026, 11, 22, 12, 0, s)).toISOString();
 const base = { cwd: '/p', gitBranch: 'feat/x' };
@@ -47,6 +47,7 @@ describe('journalReader', () => {
       { ...base, type: 'system', subtype: 'compact_boundary', timestamp: at(5) },
       { ...base, type: 'attachment', timestamp: at(6), attachment: { type: 'queued_command', commandMode: 'prompt', prompt: [{ type: 'text', text: 'et la doc' }] } },
       { ...base, type: 'attachment', timestamp: at(7), attachment: { type: 'queued_command', commandMode: 'task-notification', prompt: 'x' } },
+      { ...base, type: 'attachment', timestamp: at(8), attachment: { type: 'queued_command', commandMode: 'prompt', prompt: 'mon rapport', origin: { kind: 'peer' } } },
     ])['feat/x']).toEqual([{ kind: 'stop', text: '' }, { kind: 'compact', text: '' }, { kind: 'ask', text: 'et la doc' }]);
     expect(read([user(0, 'la consigne de son parent'), uses(1, { type: 'text', text: 'Rien à dire.' })], 'relecteur')).toEqual({ 'feat/x': [{ kind: 'say', text: 'Rien à dire.' }] });
   });
@@ -57,15 +58,30 @@ describe('journalReader', () => {
       .toEqual([{ kind: 'run', text: 'rm x', detail: 'rm x', refused: true }, { kind: 'question', text: 'Où ?', refused: true }]);
   });
 
+  it('un appel mal formé ne casse pas la lecture', () => {
+    expect(read([uses(0, tool('q', 'AskUserQuestion', { questions: 'Où ?' }), tool('b', 'Bash', { command: 'ls' }))])['feat/x'].map((e) => e.kind)).toEqual(['question', 'run']);
+  });
+
   it('chaque branche a ses événements', () => {
     expect(Object.entries(read([user(0, 'un'), { ...user(1, 'deux'), gitBranch: 'feat/y' }])).map(([b, e]) => [b, e[0].text])).toEqual([['feat/x', 'un'], ['feat/y', 'deux']]);
   });
 });
 
+it.each([
+  'npm test : 12 tokens, max_tokens=1000, input_tokens: 3400', 'cd "$PWD" && export GITHUB_TOKEN=$TOKEN', 'curl -H "Authorization: Bearer $TOKEN" https://h/x', 'git clone git@github.com:moi/x.git',
+  'ssh://git@h/x', 'https://exemple.fr/a@b', 'le mot de passe est trop court', 'une passe de tests: 12', 'secretary: Anne', 'ls -u moi', 'une basic understanding', 'PASSWORD="$(cat clé)"',
+])('ce qui n\'est pas un secret se lit : %s', (text) => { expect(redact(text)).toBe(text); });
+
+it('un long texte d\'un seul tenant se lit vite', () => {
+  const started = performance.now();
+  for (const c of ['a', '-', 'A9_', 'token', 'secret_key', '"', '\\"', 'pass_']) redact(c.repeat(200_000 / c.length));
+  expect(performance.now() - started).toBeLessThan(2000);
+});
+
 it('trop long : les lectures partent d\'abord, puis les plus anciens', () => {
   const event = (kind: JournalEvent['kind'], s: number): JournalEvent => ({ at: at(s), src: 's', who: '', kind, text: `${s}`.padEnd(100, '.') });
   const all = [event('ask', 0), event('read', 1), event('edit', 2), event('ask', 3)];
-  const kinds = (max: number) => readEvents(withEvents(null, 's', all, max)).map((e) => e.kind);
+  const kinds = (max: number) => readEvents(withEvents(null, all, max)).map((e) => e.kind);
   expect(kinds(1000)).toEqual(['ask', 'read', 'edit', 'ask']);
   expect(kinds(600)).toEqual(['ask', 'edit', 'ask']);
   expect(kinds(400)).toEqual(['edit', 'ask']);

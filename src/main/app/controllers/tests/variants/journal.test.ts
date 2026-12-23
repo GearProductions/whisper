@@ -86,6 +86,61 @@ it('un relevé d\'avant le journal : relu une fois pour lui, sans perdre un coû
   expect(files()['p/s1.jsonl'].rows[0].models.opus).toBe(7);
 });
 
+const costs = async () => {
+  const { metricsText } = await import('app/controllers/metrics');
+  return JSON.parse(await metricsText()).files.map((f: { rows: { calls: number }[] }) => f.rows.reduce((n, r) => n + r.calls, 0));
+};
+const folder = async () => path.join((await import('app/controllers/artifacts')).projectArtifactsPath(dir), 'journal');
+
+it('un journal qui ne peut pas s\'écrire ne coûte rien au relevé, et se retente quand la conversation continue', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const file = transcript('p/s1.jsonl');
+  write(file, ask(0, 'un') + call(1, 'a'));
+  const at = await folder();
+  fs.mkdirSync(path.dirname(at), { recursive: true });
+  fs.writeFileSync(at, 'un fichier, là où va le dossier');
+  await scan();
+  expect(await costs()).toEqual([1]);
+  fs.rmSync(at);
+  fs.appendFileSync(file, call(2, 'b'));
+  await scan();
+  expect(await texts()).toEqual(['un', 'dit a', 'dit b']);
+});
+
+it('une transcription dont le début a été réécrit se relit en entier, même plus longue', async () => {
+  const file = transcript('p/s1.jsonl');
+  write(file, ask(0, 'un') + call(1, 'retiré'));
+  await scan();
+  write(file, ask(0, 'un') + call(2, 'b') + call(3, 'c') + call(4, 'd'));
+  await scan();
+  expect(await costs()).toEqual([3]);
+  expect(await texts()).toEqual(['un', 'dit retiré', 'dit b', 'dit c', 'dit d']);
+});
+
+it('une copie de la même conversation, et deux branches au même nom de fichier, ne s\'effacent pas', async () => {
+  write(transcript('p/s1.jsonl'), ask(0, 'un') + ask(1, 'deux') + ask(2, 'trois', { gitBranch: 'feat-x' }));
+  await scan();
+  write(transcript('q/s1.jsonl'), ask(0, 'un') + ask(3, 'quatre'));
+  await scan();
+  expect(await texts()).toEqual(['un', 'deux', 'trois', 'quatre']);
+});
+
+it('un projet ajouté à l\'appli retrouve ses conversations d\'avant', async () => {
+  const other = path.join(root, 'autre');
+  repo(other, { branch: 'fix/z' });
+  write(transcript('q/s2.jsonl'), ask(0, 'avant', { cwd: other, gitBranch: 'fix/z' }));
+  await scan();
+  const opened = vi.spyOn(fs, 'createReadStream');
+  await scan();
+  expect(opened).not.toHaveBeenCalled();
+  opened.mockRestore();
+  const agent = (id: string, at: string) => ({ id, name: id, dir: at, model: '', effort: '', mode: 'default', sessionId: null });
+  writeConfig(root, [agent('a1', dir), agent('a2', other)], { agentSelected: 'a1' });
+  await scan();
+  const { projectArtifactsPath } = await import('app/controllers/artifacts');
+  expect(fs.readFileSync(path.join(projectArtifactsPath(other), 'journal', 'fix-z.jsonl'), 'utf8')).toContain('avant');
+});
+
 it('le panneau lit celui de la branche affichée, l\'agent son résumé ; il n\'est pas un artefact', async () => {
   await openPanel('a1');
   const { readPanel } = await import('app/controllers');

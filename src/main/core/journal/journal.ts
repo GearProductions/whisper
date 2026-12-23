@@ -5,7 +5,7 @@
  *  les secrets reconnaissables masqués (redact, I-65) : le journal vit plus
  *  longtemps que les transcriptions, que Claude Code efface au bout d'un mois.
  *  journalReader : une transcription, ligne à ligne ; withEvents : ses
- *  événements remplacent les siens d'avant dans le journal d'une branche.
+ *  événements ajoutés au journal d'une branche, à la place des mêmes.
  *  Pur. Ne connaît pas : le disque, l'appli, le journal des agents (agents.log).
  *  Utilisé par : app/controllers/journal, digest. */
 import { oneLine } from 'helpers';
@@ -33,14 +33,22 @@ const REFUSED = /^(?:Refusé par l'utilisateur|Interrompu par l'utilisateur|Tour
 // Changer de branche, récupérer, remiser : les fichiers qui bougent ne sont pas l'œuvre de l'agent.
 const GIT_MOVES = /\bgit\b[^;&|\n]*\b(?:checkout|switch|pull|merge|rebase|reset|restore|stash|cherry-pick|clone)\b/;
 
+// Ce qui annonce un secret, et le secret : entre guillemets, jusqu'au guillemet fermant ; une variable ($X) n'en est pas un.
+// Chaque répétition est bornée : un long texte d'un seul tenant (base64) se lit en temps linéaire.
+const NAME = String.raw`(?:(?:token|password|passwd|passphrase|mot de passe|mdp|secret|(?:api|(?:secret[_-]?)?access|private|encryption|signing)[_-]?key)|(?<=[_-])(?:pass|pwd))(?:[_-][\w-]{0,40}|[_-]?key)?`;
+const VALUE = String.raw`(?!["'\\]{0,2}[$•])(?:\\"(?:(?!\\").)*|"[^"]*|'[^']*|[^\s"'\\]+)`;
 const SECRETS: [RegExp, string][] = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '•••'],
-  [/\b(?:gh[pousr]_|github_pat_|glpat-|npm_|sk-|xox[abpr]-|AKIA|AIza)[A-Za-z0-9_-]{8,}/g, '•••'],
+  [/\b(?:gh[pousr]_|github_pat_|glpat-|npm_|hf_|lin_api_|figd_|dop_v1_|whsec_|[prs]k_(?:live|test)_|sk-|xox[a-z]-|SG\.|ya29\.|ATATT|AKIA|ASIA|AIza)[\w.-]{8,}/g, '•••'],
   [/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]+/g, '•••'],
-  [/\b((?:bearer|basic)\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1•••'],
-  [/([\w-]*(?:token|password|passwd|secret|api[_-]?key)["']?(?:\s*[:=]\s*|\s+)["']?)(?=[^\s"'&]*\d)(?!["'$]|•)[^\s"'&]{6,}/gi, '$1•••'],
-  [/([\w-]*(?:token|password|passwd|secret|api[_-]?key)["']?\s*[:=]\s*["']?)(?!\s|["'$]|•)[^\s"'&]+/gi, '$1•••'],
-  [/(:\/\/[^\s:/@]+:)[^\s@/]+@/g, '$1•••@'],
+  [/\b(authorization\\?["']?\s*[:=]\s*\\?["']?(?:(?:bearer|basic|token)\s+)?)(?!\$|•|(?:bearer|basic|token)\s)[^\s"'\\]+/gi, '$1•••'],
+  [/\b(bearer\s+)(?=[^\s"']*\d)[\w.~+/=-]{8,}/gi, '$1•••'],
+  [new RegExp(String.raw`(${NAME}(?:\\?["'])?\s*[:=]\s*)${VALUE}`, 'gi'), '$1•••'],
+  [new RegExp(String.raw`(--?[\w-]{0,40}?${NAME}\s+)(?!-)${VALUE}`, 'gi'), '$1•••'],
+  [new RegExp(String.raw`(${NAME}["']?\s+)(?=\S{0,200}\d)(?=\S{6})${VALUE}`, 'gi'), '$1•••'],
+  [/(\s(?:-u|--user)\s+["']?[^\s:"']+:)(?!\$|•)[^\s"']+/g, '$1•••'],
+  [/(:\/\/[^\s:/@]*:)(?!\$|•)[^\s/]+@/g, '$1•••@'],
+  [/(:\/\/)[^\s:/@•]{16,}@/g, '$1•••@'],
 ];
 export const redact = (text: string) => SECRETS.reduce((s, [re, to]) => s.replace(re, to), text);
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
@@ -48,6 +56,9 @@ const said = (text: unknown, max = TEXT_MAX) => cut(oneLine(redact(String(text ?
 
 const textOf = (content: unknown): string => (typeof content === 'string' ? content
   : Array.isArray(content) ? content.filter((b) => b?.type === 'text').map((b) => b.text).join('\n') : '');
+
+// Écrit par l'utilisateur, pas par un sous-agent ni une tâche de fond qui rend son rapport.
+const ofUser = (origin: Json | undefined) => !origin || origin.kind === 'human';
 
 // Ce que l'utilisateur a écrit : sans ce que Claude Code y ajoute ; une commande, telle que tapée ; '' : rien de lui.
 function asked(text: string): string {
@@ -76,7 +87,7 @@ export function journalReader(src: string, who: string, short: (file: string) =>
     if (name === 'Bash') return add(at, 'run', said(i.description || i.command), { detail: said(i.command, DETAIL_MAX) });
     if (name === 'Skill') return add(at, 'skill', said(`/${i.skill ?? ''} ${i.args ?? ''}`));
     if (name === 'Agent' || name === 'Task') return add(at, 'agent', said(i.description), { detail: String(i.subagent_type ?? '') });
-    if (name === 'AskUserQuestion') return add(at, 'question', said((i.questions ?? []).map((q: Json) => q?.question).join(' · '), DETAIL_MAX));
+    if (name === 'AskUserQuestion') return add(at, 'question', said((Array.isArray(i.questions) ? i.questions : []).map((q: Json) => q?.question).join(' · '), DETAIL_MAX));
     const file = i.file_path ?? i.notebook_path;
     if (typeof file === 'string') return add(at, name === 'Read' ? 'read' : 'edit', short(file), { files: [short(file)] });
     const what = i.description ?? i.query ?? i.pattern ?? i.url ?? i.prompt ?? i.name ?? '';
@@ -109,7 +120,8 @@ export function journalReader(src: string, who: string, short: (file: string) =>
     if (!Number.isFinite(at)) return;
     if (typeof d.gitBranch === 'string' && d.gitBranch) branch = d.gitBranch;
     if (d.type === 'attachment') {   // un message envoyé pendant un tour
-      if (d.attachment?.type === 'queued_command' && d.attachment.commandMode === 'prompt' && !who) add(d.timestamp, 'ask', said(textOf(d.attachment.prompt)));
+      const { type, commandMode, origin, prompt } = d.attachment ?? {};
+      if (type === 'queued_command' && commandMode === 'prompt' && !who && ofUser(origin)) add(d.timestamp, 'ask', said(textOf(prompt)));
       return;
     }
     if (d.type === 'system') { if (d.subtype === 'compact_boundary') add(d.timestamp, 'compact', ''); return; }
@@ -126,7 +138,7 @@ export function journalReader(src: string, who: string, short: (file: string) =>
     }
     const results = Array.isArray(content) ? content.filter((b: Json) => b?.type === 'tool_result') : [];
     for (const b of results) result(at, b, d.toolUseResult);
-    if (results.length || d.isMeta || d.isCompactSummary || who || (d.origin && d.origin.kind !== 'human')) return;
+    if (results.length || d.isMeta || d.isCompactSummary || who || !ofUser(d.origin)) return;
     const words = asked(textOf(content));
     if (/^\[Request interrupted by user/.test(words)) add(d.timestamp, 'stop', '');
     else if (words) add(d.timestamp, 'ask', said(words));
@@ -139,11 +151,13 @@ export const readEvents = (text: string | null): JournalEvent[] => (text ?? '').
   try { return l ? [JSON.parse(l) as JournalEvent] : []; } catch { return []; }
 });
 
-// Le journal d'une branche avec les événements d'une transcription relue : ils remplacent les siens, dans l'ordre des
-// heures ; ceux d'une transcription effacée restent (I-65). Au-delà de `max` caractères : sans les lectures, puis sans
-// les plus anciens.
-export function withEvents(kept: string | null, src: string, events: JournalEvent[], max: number): string {
-  const all = [...readEvents(kept).filter((e) => e.src !== src), ...events].sort((a, b) => a.at.localeCompare(b.at));
+// Le journal d'une branche avec les événements d'une transcription, dans l'ordre des heures : chacun prend la place du
+// même, relu ; tous les autres restent, ceux d'une transcription effacée (I-65) comme ceux d'une copie de la même
+// conversation. Au-delà de `max` caractères : sans les lectures, puis sans les plus anciens.
+const keyOf = (e: JournalEvent) => `${e.src} ${e.at} ${e.kind} ${e.who}`;
+export function withEvents(kept: string | null, events: JournalEvent[], max: number): string {
+  const again = new Set(events.map(keyOf));
+  const all = [...readEvents(kept).filter((e) => !again.has(keyOf(e))), ...events].sort((a, b) => a.at.localeCompare(b.at));
   const linesOf = (list: JournalEvent[]) => list.map((e) => `${JSON.stringify(e)}\n`);
   const sizeOf = (list: string[]) => list.reduce((n, l) => n + l.length, 0);
   let lines = linesOf(all);

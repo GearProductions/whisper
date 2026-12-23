@@ -6,7 +6,7 @@
  *  message (core/metrics). Claude Code efface les vieilles transcriptions au
  *  bout d'un mois environ : ce fichier les garde, un fichier illisible est donc
  *  mis de côté, jamais écrasé. La même lecture tient le journal des branches
- *  (controllers/journal).
+ *  (controllers/journal), dont un échec ne coûte rien au relevé.
  *  Ne connaît pas : ce qu'en montre le panneau. Utilisé par : controllers
  *  (panels : la source app:metrics ; tools), app/lifecycle. */
 import fs from 'node:fs';
@@ -21,9 +21,10 @@ const VERSION = 1;
 const FRESH_MS = 20_000;
 const LIVE_MS = 3_600_000;   // une transcription écrite depuis moins longtemps : sa lecture reste ouverte
 const CHUNK = 1024 * 1024;
-// journal : sa lecture a aussi servi au journal (un relevé d'avant lui : à relire une fois).
-type Store = { version: number; made: number; files: Record<string, FileMetrics & { size: number; time: number; session: string; agent: string | null; journal?: true }> };
-type Reading = { at: number; metrics: ReturnType<typeof metricsReader>; log: ReturnType<typeof journalOf> };
+// journal : true, sa lecture a servi au journal ; sinon la racine de son projet, inconnu de l'appli à ce moment-là : à
+// relire pour lui le jour où il y entre ; absent (un relevé d'avant le journal, un échec) : à relire.
+type Store = { version: number; made: number; files: Record<string, FileMetrics & { size: number; time: number; session: string; agent: string | null; journal?: true | string }> };
+type Reading = { at: number; end: string; written: number; metrics: ReturnType<typeof metricsReader>; log: ReturnType<typeof journalOf> };
 
 const root = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects');
 const storeFile = () => path.join(app.getPath('userData'), 'metrics', 'metrics.json');
@@ -31,6 +32,7 @@ const storeFile = () => path.join(app.getPath('userData'), 'metrics', 'metrics.j
 let store: Store | null = null;
 let scanning: Promise<void> | null = null;
 const readings = new Map<string, Reading>();   // les conversations en cours, et où on en est
+const failed = new Map<string, number>();      // un journal qui n'a pas pu s'écrire, et la version de sa transcription : pas de nouvel essai sans elle
 
 function load(): Store {
   const empty = { version: VERSION, made: 0, files: {} };
@@ -74,6 +76,16 @@ async function eachLine(file: string, from: number, line: (text: string) => bool
   return at;
 }
 
+// Les derniers octets avant `at` : les mêmes au relevé suivant, le début du fichier n'a pas été réécrit.
+async function bytesBefore(file: string, at: number): Promise<string> {
+  const from = Math.max(0, at - 200);
+  const f = await fs.promises.open(file);
+  try {
+    const { buffer, bytesRead } = await f.read(Buffer.alloc(at - from), 0, at - from, from);
+    return buffer.toString('latin1', 0, bytesRead);
+  } finally { await f.close(); }
+}
+
 // Une à une, au fil du disque : la fenêtre reste vive pendant le premier relevé.
 async function scan() {
   store ??= load();
@@ -89,22 +101,34 @@ async function scan() {
       const { size, mtimeMs } = await fs.promises.stat(file);
       const kept = store.files[key];
       const same = kept?.size === size && kept.time === mtimeMs;
-      if (same && kept.journal) continue;
+      const done = kept?.journal === true || (typeof kept?.journal === 'string' && !projects.has(kept.journal));
+      if (same && (done || failed.get(key) === mtimeMs)) continue;
       const { session, agent } = whose(file);
       const before = readings.get(key);
-      const r = before && before.at <= size ? before
-        : { at: 0, metrics: metricsReader(agent), log: journalOf(projects, agent ? e.name.slice(0, -'.jsonl'.length) : session, agent ?? '') };
+      const joined = before?.log.ours === false && projects.has(before.log.root!);   // son projet vient d'entrer dans l'appli
+      const r: Reading = before && !joined && before.at <= size && before.end === await bytesBefore(file, before.at) ? before
+        : { at: 0, end: '', written: 0, metrics: metricsReader(agent), log: journalOf(projects, agent ? e.name.slice(0, -'.jsonl'.length) : session, agent ?? '') };
+      // Le journal : une ligne qui le déroute est sautée, un fichier qui ne s'écrit pas se retente à la prochaine version.
+      const attempt = (job: () => void) => {
+        try { job(); return true; } catch (err) { console.error(`journal de ${key} : ${err instanceof Error ? err.message : err}`); return false; }
+      };
       r.at = await eachLine(file, r.at, (text) => {
-        r.log.line(text);
+        attempt(() => r.log.line(text));
         if (same && r.log.ours === false) return false;   // déjà compté, et pas un projet de l'appli
         r.metrics.line(text);
       });
-      r.log.save();
-      store.files[key] = same ? { ...kept, journal: true } : { size, time: mtimeMs, session, agent, journal: true, ...r.metrics.done() };
-      if (Date.now() - mtimeMs < LIVE_MS) readings.set(key, r); else readings.delete(key);
+      r.end = await bytesBefore(file, r.at);
+      r.written = mtimeMs;
+      const saved = attempt(() => r.log.save());
+      if (!saved) failed.set(key, mtimeMs);
+      const journal = !saved ? undefined : r.log.ours === false ? r.log.root : true;
+      store.files[key] = same ? { ...kept, journal } : { size, time: mtimeMs, session, agent, journal, ...r.metrics.done() };
+      const partial = same && r.log.ours === false;
+      if (!partial && Date.now() - mtimeMs < LIVE_MS) readings.set(key, r); else readings.delete(key);
       changed = true;
     } catch { readings.delete(key); /* partie entre-temps : l'enregistrement d'avant reste */ }
   }
+  for (const [key, r] of readings) if (Date.now() - r.written > LIVE_MS) readings.delete(key);   // une conversation finie
   store.made = Date.now();
   if (changed) save(store);
 }
