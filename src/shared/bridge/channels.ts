@@ -13,7 +13,7 @@ export const PANEL_CHANNELS = {
     'conv:vibeSet', 'conv:vibeOpen', 'conv:vibeProcess', 'conv:vibeFollow',
     'panel:error', 'dictation:recording', 'config:setDevice', 'tts:cancel',
     'agent:show', 'agent:menu', 'agent:add'],
-  invoke: ['conv:history', 'conv:probe', 'conv:send', 'conv:vibeRun', 'conv:vibeSave',
+  invoke: ['conv:history', 'conv:probe', 'conv:send', 'conv:withdraw', 'conv:aside', 'conv:vibeRun', 'conv:vibeSave',
     'conv:vibeDrop', 'panel:read', 'panel:save', 'config:get', 'dictation:transcribe', 'conv:speak', 'settings'],
   events: ['conv:thread', 'conv:notice', 'conv:attached', 'conv:focusInput', 'conv:vibe', 'conv:vibeCode',
     'tts:chunk', 'tts:end', 'agents:state', 'conv:guide'],

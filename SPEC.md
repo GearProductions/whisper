@@ -85,8 +85,13 @@ une dictée la coupe.
   consigne, une règle courte sur l'appli (`core/vibecoder/rule`), le dossier des
   artefacts et les outils de l'appli. Ses réglages (utilisateur, projet, local)
   restent les siens.
-- **Un tour.** Un message envoyé pendant un tour est refusé et gardé dans le
-  champ. *Arrêter* interrompt ; après 5 s sans réponse, le processus est tué.
+- **Un tour.** *Arrêter* l'interrompt ; après 5 s sans réponse, le processus est tué.
+- **Écrire pendant un tour.** L'agent lit le message à sa prochaine étape, sinon il
+  en fait son tour suivant, même arrêté. Tant qu'il ne l'a pas lu, le fil le dit et
+  *Retirer* le remet dans le champ.
+- **Question à part.** `/btw`, ou Ctrl+Entrée : l'agent répond sans s'interrompre,
+  d'après la conversation et sans outil. La réponse se lit au bas du fil, jusqu'à ce
+  qu'on la ferme ; la conversation n'en garde rien.
 - **Tâches de fond.** Le processus d'un agent survit à la fin de son tour, et ce
   qu'il a lancé aussi. Le bloc *Tâches* les montre, avec la fin de leur sortie.
 - **Attente.** Un agent attend pour une question, une autorisation, une réponse non
@@ -316,6 +321,8 @@ Ce que l'appli ne doit jamais faire. Chacun est tenu par un test de
 - **I-15** Une réponse ne vaut que pour la demande affichée.
 - **I-16** Un clic dans les 600 ms qui suivent une nouvelle demande est ignoré.
 - **I-17** Aucune demande ne se perd : en file, l'une après l'autre.
+- **I-64** Un message envoyé pendant un tour n'est jamais perdu sans le dire tant que
+  l'appli tourne : lu, ou encore affiché.
 - **I-22** Seules les conversations du dossier de l'agent s'ouvrent ou se
   reprennent.
 - **I-23** Un nouveau dossier passe par la question de confiance.

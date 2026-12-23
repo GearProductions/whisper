@@ -14,6 +14,8 @@ export function createDrafts() {
       if (from) saved.set(from, current);
       return saved.get(to) || EMPTY;
     },
+    // Le brouillon d'une conversation qu'on a quittée.
+    change(key: string, next: (d: Draft) => Draft) { saved.set(key, next(saved.get(key) || EMPTY)); },
     // Envoyé : le brouillon de cette conversation n'existe plus.
     drop(key: string | null) {
       if (key) saved.delete(key);

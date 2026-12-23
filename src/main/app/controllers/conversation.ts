@@ -14,8 +14,8 @@
  *  Utilisé par : app/ipc, controllers/agents. */
 import fs from 'node:fs';
 import { shell } from 'electron';
-import type { Answers } from 'shared/bridge';
-import { permissionView, prepareDraft, relativeTo, splitComposed, taskViews, toolSummary, withFailure, withSent } from 'core/conversation';
+import type { Answers, AsideResult } from 'shared/bridge';
+import { permissionView, prepareDraft, relativeTo, splitComposed, taskViews, toolSummary, withFailure, withQueued, withSent } from 'core/conversation';
 import { sentences } from 'core/agents';
 import { agentColor, agentList } from 'core/config';
 import { showableFile, webUrl } from 'core/guards';
@@ -24,7 +24,7 @@ import { prepareImage, thumbnail } from 'technicals/images';
 import { loadConfig, updateAgent } from 'app/settings';
 import { state } from 'app/state';
 import { conversationShown, deliverPending, openConversation } from 'app/windows';
-import { agents, CLAUDE_MISSING, isBusy, launchOptions, leavePlan, liveViewAgent, pushAgents, sendToAgent, sessions, viewAgent } from './agents';
+import { agents, askAgentAside, CLAUDE_MISSING, isBusy, launchOptions, leavePlan, liveViewAgent, pushAgents, sendToAgent, sessions, viewAgent } from './agents';
 import { refreshVibe } from './survey';
 
 const CONV_PROGRESS_MS = 800;    // pendant un tour
@@ -77,7 +77,7 @@ export async function refreshConversation() {
   // Votre message, aussitôt envoyé : la transcription ne l'écrit qu'une fois
   // Claude Code lancé.
   const shown = view.sessionId ? thread
-    : withFailure(withSent(thread, agents.sent(agent.id), agents.state(agent.id).since), st.status === 'error' ? reply : null);
+    : withQueued(withFailure(withSent(thread, agents.sent(agent.id), agents.state(agent.id).since), st.status === 'error' ? reply : null), agents.queued(agent.id));
   state.convThread = shown;
   // Le contexte : occupé (dernière réponse, sinon dernière sonde) sur la taille
   // de la fenêtre (connue après un tour ou une sonde, retenue par agent).
@@ -88,7 +88,7 @@ export async function refreshConversation() {
   const tasks = view.sessionId ? undefined : taskViews(agents.tasks(agent.id), agent.dir, readTail);
   state.panel.webContents.send('conv:thread', {
     context: { used: Number.isFinite(contextUsed) ? contextUsed : null, max: st.contextWindow || agent.contextWindow || 200000 },
-    key: view.sessionId ? `${agent.id}:${view.sessionId}` : agent.id, live: !view.sessionId,
+    key: view.sessionId ? `${agent.id}:${view.sessionId}` : agent.id, session: sid, live: !view.sessionId,
     name: agent.name, color: agentColor(agent, cfg), dir: agent.dir, title, status: st.status, since: st.since,
     // La demande de l'agent, à régler dans le fil.
     permission: pending ? permissionView(agent.name, pending) : null,
@@ -99,6 +99,7 @@ export async function refreshConversation() {
         role: m.role, kind: 'kind' in m ? m.kind : null, text, context, files, time: m.time || null, audio: 'audio' in m && m.audio ? sentences(m.audio) : [],
         images: ('images' in m ? m.images : []).map(thumbnail).filter(Boolean),
         tools: ('tools' in m ? m.tools : []).map((t) => toolSummary(agent.dir, t.tool, t.input)),
+        ...('waiting' in m && m.uuid ? { waiting: m.waiting, id: m.uuid } : {}),
       };
     }),
   });
@@ -151,6 +152,21 @@ export function sendDraft(draft: unknown) {
   if (!agent) return { ok: false, error: 'Ancienne conversation : reprenez-la pour lui écrire.' };
   const ready = prepareDraft(draft, { prepareImage, files: { size: (p) => fs.statSync(p).size, read: (p) => fs.readFileSync(p) } });
   return 'error' in ready ? { ok: false, error: ready.error } : sendToAgent(agent, ready.message, cfg);
+}
+
+// Retirer un message que l'agent affiché n'a pas encore lu, par son identifiant.
+export async function withdrawDraft(id: unknown) {
+  const agent = liveViewAgent();
+  const gone = !!agent && typeof id === 'string' && await agents.withdraw(agent.id, id);
+  return gone ? { ok: true } : { ok: false, error: 'Trop tard : l\'agent l\'a déjà lu.' };
+}
+
+// Une question à part à l'agent affiché : sa réponse revient à la page, la conversation n'en garde rien.
+export async function askAside(question: unknown): Promise<AsideResult> {
+  const cfg = loadConfig();
+  const agent = liveViewAgent(cfg);
+  if (!agent || typeof question !== 'string' || !question.trim()) return { ok: false, error: 'Aucune question à poser.' };
+  return askAgentAside(agent, question.trim(), cfg);
 }
 
 // Réponse à une demande affichée dans le fil : seulement pour l'agent affiché,

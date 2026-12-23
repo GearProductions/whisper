@@ -3,7 +3,8 @@
  *  et, après un « @ », les artefacts du projet (useArtifactMention : jamais
  *  ouverts avec les commandes). Le cadre (Joindre, pièces, zone, micro et Envoyer) est
  *  PromptField ; ici, ses menus « / » et « @ » (ses children), ses touches, et le
- *  message sous le cadre. #mic est celui du contexte Mic (posé par panel-app) : il
+ *  message sous le cadre. L'agent au travail, on lui écrit quand même : sous le
+ *  cadre, quand il lira le message, et la question à part (Ctrl+Entrée, ou /btw). #mic est celui du contexte Mic (posé par panel-app) : il
  *  n'envoie rien, le texte rendu par whisper est l'affaire de panel-app. Le brouillon
  *  et ses pièces appartiennent à panel-app (un par conversation) ; ici, l'édition.
  *  Ne connaît pas : le pont, le micro. Utilisé par : panel-app. */
@@ -20,7 +21,7 @@ type Props = {
   removePiece(p: Piece): void;
   live: boolean;           // conversation en cours : sinon, pas de champ
   name: string;
-  agent: AgentStatus;      // il travaille ou attend une réponse : on écrit, on n'envoie pas
+  agent: AgentStatus;      // il travaille ou attend une réponse : il lira le message à sa prochaine étape
   sending: boolean;
   status: string;
   setStatus(text: string): void;
@@ -28,6 +29,7 @@ type Props = {
   commands: Map<string, Command[]>;
   probe(): Promise<ProbeResult>;
   onSend(): void;
+  onAside(): void;         // le texte du champ, en question à part
   onAttach(): void;
   onFiles(files: File[]): void;
   input: RefObject<HTMLTextAreaElement | null>;
@@ -73,7 +75,7 @@ export function Composer(p: Props) {
       update(index);
       return;
     }
-    const items = matchCommands(known, q);
+    const items = matchCommands([{ name: 'btw', description: p.t.asideCommand, argumentHint: p.t.asideHint }, ...known.filter((c) => c.name !== 'btw')], q);
     if (!items.length) { hint('Aucune commande ne correspond.'); return; }
     setSlash({ open: true, items, index: Math.min(index, items.length - 1), hint: '' });
   }
@@ -114,13 +116,13 @@ export function Composer(p: Props) {
     <footer id="composer" hidden={!p.live}>
       <PromptField t={p.t} ids field={p.input} text={p.draft.text} setText={type}
         pieces={p.draft.pieces} onRemove={p.removePiece} onAttach={p.onAttach} onFiles={p.onFiles}
-        onSend={p.onSend} sendDisabled={p.sending || busy} sendTitle="Envoyer (Entrée)"
+        onSend={p.onSend} sendDisabled={p.sending} sendTitle="Envoyer (Entrée)"
         placeholder={p.agent === 'asking' ? `${p.name} attend votre réponse, au-dessus.`
-          : busy ? `${p.name} travaille : vous pourrez envoyer quand il aura fini.`
+          : busy ? p.t.whileWorking(p.name)
           : `Écrire à ${p.name}… (Entrée : envoyer, Maj+Entrée : à la ligne)`}
         onKeyDown={(e) => {
           if (slashKey(e) || mention.key(e)) return;
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); p.onSend(); }
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.ctrlKey ? p.onAside() : p.onSend(); }
         }}
         onBlur={() => setTimeout(() => { close(); mention.close(); }, 150)}>
         {mention.list}
@@ -134,6 +136,12 @@ export function Composer(p: Props) {
           ))}
         </div>
       </PromptField>
+      {busy && p.draft.text.trim() ? (
+        <div className="while-working">
+          <span>{p.t.whileWorkingShort}</span>
+          <button type="button" className="vc-mini" title={p.t.asideTitle} onClick={p.onAside}>{p.t.aside}</button>
+        </div>
+      ) : null}
       <div id="composer-status">{p.status}</div>
     </footer>
   );

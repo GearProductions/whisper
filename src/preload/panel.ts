@@ -34,6 +34,8 @@ const conv: ConvApi = {
   // onAttached. La dictée : la page envoie le son (transcribe) et reçoit ce
   // que whisper rend, qu'elle insère elle-même.
   send: (draft) => ipcRenderer.invoke('conv:send', draft),
+  withdraw: (id) => ipcRenderer.invoke('conv:withdraw', id),       // un message pas encore lu, par son identifiant
+  aside: (question) => ipcRenderer.invoke('conv:aside', question), // une question à part à l'agent affiché → sa réponse
   attach: () => ipcRenderer.send('conv:attach'),
   onAttached: (fn) => { ipcRenderer.on('conv:attached', (_e, what) => fn(what)); },
   onFocusInput: (fn) => { ipcRenderer.on('conv:focusInput', () => fn()); },

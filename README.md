@@ -157,6 +157,14 @@ avec vos réglages (rien d'embarqué, pas de clé API). S'il vit dans une distro
   notification et un bip le disent aussi.
 - **Ctrl+B** réduit les espaces aux robots.
 
+Un agent travaille ? Parlez-lui quand même.
+
+- **Entrée** : il lira votre message à sa prochaine étape. *Retirer* le reprend tant
+  qu'il ne l'a pas lu.
+- **Ctrl+Entrée**, ou `/btw …` : une question à part. Il répond tout de suite sans
+  s'interrompre, et la conversation n'en garde rien.
+- **Arrêter**, en bas : il s'arrête, puis lit ce qui l'attendait.
+
 ### L'écran
 
 L'écran est fait de **blocs** : conversation, note, artefacts, branches, tâches,

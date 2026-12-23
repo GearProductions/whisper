@@ -15,7 +15,7 @@ function mount(phase: Phase, onMicDown = vi.fn(), onMicUp = vi.fn()) {
   const noop = () => {};
   act(() => createRoot(host).render(createElement(Mic.Provider, { value: { phase, down: onMicDown, up: onMicUp } }, createElement(Composer, {
     t: T, artifacts: [], artifactsDir: '', draft: { text: '', pieces: [] }, setText: noop, removePiece: noop, live: true, name: 'A', agent: 'idle', sending: false,
-    status: '', setStatus: noop, dir: '', commands: new Map(), probe: () => Promise.resolve({}), onSend: noop, onAttach: noop,
+    status: '', setStatus: noop, dir: '', commands: new Map(), probe: () => Promise.resolve({}), onSend: noop, onAside() {}, onAttach: noop,
     onFiles: noop, input: createRef<HTMLTextAreaElement>(),
   }))));
   return { mic: host.querySelector('#mic')!, onMicDown, onMicUp };

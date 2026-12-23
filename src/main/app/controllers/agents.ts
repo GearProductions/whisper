@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, dialog, Notification } from 'electron';
-import type { AgentEvent, AgentView } from 'shared/bridge';
+import type { AgentEvent, AgentView, AsideResult } from 'shared/bridge';
 import {
   createAgentRuntime, createSessions, EDIT_TOOLS, writingRule, type AgentConfig, type Guard, type OutgoingMessage, type TurnHooks, type Sdk,
 } from 'core/agents';
@@ -168,11 +168,9 @@ export const leavePlan = (id: string) => setAgentSetting(id, 'mode', beforePlan.
 
 const LOST = 'L\'ancienne conversation n\'existe plus : Claude Code efface celles qui n\'ont pas servi depuis un mois. Votre message en ouvre une neuve.';
 
-// `message` part à l'agent ; la réponse arrivera par sa pastille.
-export function sendToAgent(agent: AgentConfig, message: OutgoingMessage, cfg: Config): { ok: true } | { ok: false; error: string } {
-  if (isBusy(agent.id)) return { ok: false, error: `${agent.name} travaille encore : message non envoyé.` };
-  if (!agents.isAvailable(cfg.agentCommand)) return { ok: false, error: CLAUDE_MISSING };
-  const hooks: TurnHooks = {
+// Ce qu'un agent reçoit et ce dont il prévient, pour un message comme pour une question à part.
+function turnHooks(agent: AgentConfig, cfg: Config): TurnHooks {
+  return {
     ...launchOptions(agent, cfg),
     onChange: pushAgents,
     onSession: (sessionId) => updateAgent(agent.id, { sessionId }),
@@ -185,6 +183,13 @@ export function sendToAgent(agent: AgentConfig, message: OutgoingMessage, cfg: C
       if (!conversationShown()) openConversation(agent.id, { focus: false });
     },
   };
+}
+
+// `message` part à l'agent ; la réponse arrivera par sa pastille. Au travail, il le lit à sa prochaine étape.
+export function sendToAgent(agent: AgentConfig, message: OutgoingMessage, cfg: Config): { ok: true } | { ok: false; error: string } {
+  if (agents.add(agent.id, message)) return { ok: true };
+  if (!agents.isAvailable(cfg.agentCommand)) return { ok: false, error: CLAUDE_MISSING };
+  const hooks = turnHooks(agent, cfg);
   // La conversation reprise n'existe plus : le même message en ouvre une neuve.
   const send = async (a: AgentConfig): Promise<void> => {
     await agents.send(a, message, hooks);
@@ -194,8 +199,19 @@ export function sendToAgent(agent: AgentConfig, message: OutgoingMessage, cfg: C
     conversationNotice(LOST, 'status');
     return send({ ...a, sessionId: null });
   };
-  send(agent).catch((err) => console.error(`agent ${agent.name} : ${err && err.message}`));
+  send(agent).catch((err) => {
+    // Un autre message est parti pendant que celui-ci attendait Claude Code : il suit.
+    if (err?.message === 'busy' && agents.add(agent.id, message)) return;
+    console.error(`agent ${agent.name} : ${err && err.message}`);
+  });
   return { ok: true };
+}
+
+// Une question à part (/btw) : l'agent y répond sans s'interrompre ni la garder dans sa conversation.
+export async function askAgentAside(agent: AgentConfig, question: string, cfg: Config): Promise<AsideResult> {
+  if (!agents.isAvailable(cfg.agentCommand)) return { ok: false, error: CLAUDE_MISSING };
+  const answer = await agents.aside(agent, question, turnHooks(agent, cfg)).catch(() => null);
+  return answer ? { ok: true, answer } : { ok: false, error: 'Claude Code n\'a pas répondu à cette question.' };
 }
 
 // Montrer cet agent dans le panneau (son id, vérifié dans la config : un message de page n'est jamais cru).

@@ -28,6 +28,10 @@ export type SdkQuery = AsyncIterable<SdkMessage> & {
   setModel(model?: string): Promise<unknown>;
   supportedCommands?(): Promise<unknown>;
   getContextUsage?(o: { detail: string }): Promise<SdkMessage | null>;
+  // Une question à part, sans toucher à la conversation (/btw) ; retirer un message pas encore lu. Présentes dans le SDK,
+  // la première absente de ses types.
+  askSideQuestion?(question: string): Promise<{ response: string } | null>;
+  cancelAsyncMessage?(uuid: string): Promise<boolean>;
 };
 
 // Le résultat d'un outil de l'appli.
@@ -49,6 +53,9 @@ export type JournalFn = (agent: { id: string; name?: string }, event: string, de
 
 export type Image = { mediaType: string; data: string };
 export type OutgoingMessage = { text?: string; images?: Image[] };
+// Un message envoyé pendant que l'agent travaille : pas encore lu (waiting), lu (read), ou jamais (lost : Claude Code
+// s'est arrêté avant).
+export type Queued = { uuid: string; message: OutgoingMessage; at: number; state: 'waiting' | 'read' | 'lost' };
 
 // Le garde-fou, appelé avant chaque outil : refuser, demander à l'utilisateur (une fois accordée, la même `key` n'est plus
 // demandée tant que le processus vit ; '' : à chaque fois), ou null : le mode de l'agent juge.

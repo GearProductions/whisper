@@ -37,6 +37,14 @@ describe('transcription relue', () => {
     expect(thread[4]).toMatchObject({ text: 'Je lis.\n\nVoilà', audio: 'Voilà.', tools: [{ tool: 'Read', input: { file_path: '/a' } }] });
     expect(thread.contextTokens).toBe(17);
   });
+  it('un message envoyé pendant le tour garde son identifiant, une notification n’est pas un message ; un tour arrêté se dit', () => {
+    const thread = parseThread([
+      user('et les tests', { uuid: 'u1', isQueuedCommand: true }),
+      user('<task-notification>fini</task-notification>', { isQueuedCommand: true, origin: { kind: 'task-notification' } }),
+      user([{ type: 'text', text: '[Request interrupted by user for tool use]' }]),
+    ]);
+    expect(thread.map((e) => [e.role, 'uuid' in e ? e.uuid : null, 'kind' in e ? e.kind : null])).toEqual([['user', 'u1', null], ['system', null, 'stopped']]);
+  });
 });
 
 describe('sessions d’un dossier', () => {
@@ -127,6 +135,98 @@ describe('tours', () => {
     await vi.waitFor(() => expect(rt.state('a1').status).toBe('working'));
     await expect(rt.send(agent, { text: 'y' }, hooks)).rejects.toThrow('busy');
     await expect(rt.send({ ...agent, id: 'a2' }, { text: 'y' }, { ...hooks, command: 'absent' })).rejects.toThrow('notInstalled');
+  });
+
+  it('un message pendant le tour : lu à la prochaine étape, ou en tour suivant ; retiré tant qu’il n’est pas lu', async () => {
+    const pushed: Record<string, unknown>[] = [];
+    const gates: (() => void)[] = [];
+    const gate = () => new Promise<void>((go) => { gates.push(go); });
+    const cancelAsyncMessage = vi.fn(async () => true);
+    const rt = createAgentRuntime({
+      loadSdk: async () => ({
+        query: ({ prompt }: { prompt: AsyncIterable<Record<string, unknown>> }) => Object.assign((async function* proc() {
+          const input = prompt[Symbol.asyncIterator]();
+          await input.next();
+          await gate();
+          const a = (await input.next()).value!;
+          pushed.push(a);
+          yield { type: 'command_lifecycle', command_uuid: a.uuid, state: 'started' };
+          await gate();
+          yield { type: 'result', subtype: 'success', is_error: false, result: 'premier' };
+          const b = (await input.next()).value!;
+          yield { type: 'command_lifecycle', command_uuid: b.uuid, state: 'started' };
+          await gate();
+          yield { type: 'result', subtype: 'success', is_error: false, result: 'second' };
+          await gate();
+        }()), { setPermissionMode: async () => {}, setModel: async () => {}, interrupt: async () => {}, cancelAsyncMessage }),
+      }) as never,
+      launcher: () => ({ executable: 'claude' }), journal: () => {},
+    });
+    const hooks = { onChange: vi.fn(), onSession: vi.fn(), onPermission: vi.fn() };
+    const states = () => rt.queued('a1').map((q) => [q.message.text, q.state]);
+    const open = async () => { await vi.waitFor(() => expect(gates).toHaveLength(1)); gates.pop()!(); };
+    expect(rt.add('a1', { text: 'au repos' })).toBe(false);
+    const turn = rt.send(agent, { text: 'vas-y' }, hooks);
+    await vi.waitFor(() => expect(rt.state('a1').status).toBe('working'));
+    expect([rt.add('a1', { text: 'un' }), rt.add('a1', { text: 'deux' }), rt.add('a1', { text: 'trois' })]).toEqual([true, true, true]);
+    expect(await rt.withdraw('a1', rt.queued('a1')[2].uuid)).toBe(true);
+    expect(cancelAsyncMessage).toHaveBeenCalledTimes(1);
+    expect(states()).toEqual([['un', 'waiting'], ['deux', 'waiting']]);
+    await open();
+    await vi.waitFor(() => expect(states()).toEqual([['un', 'read'], ['deux', 'waiting']]));
+    expect(pushed[0]).toMatchObject({ priority: 'next', message: { content: 'un' } });
+    expect(await rt.withdraw('a1', rt.queued('a1')[0].uuid)).toBe(false);   // déjà lu
+    await open();
+    await turn;
+    // le tour fini, le suivant s'ouvre sur le message qui attendait
+    await vi.waitFor(() => expect([rt.state('a1').status, states()]).toEqual(['working', [['deux', 'read']]]));
+    expect(rt.lastReply('a1')).toMatchObject({ text: 'premier', asked: 'vas-y' });
+    await open();
+    await vi.waitFor(() => expect(rt.lastReply('a1')).toMatchObject({ text: 'second', asked: 'deux' }));
+    expect(states()).toEqual([]);
+  });
+
+  it('une demande d’une tâche de fond, hors tour : un message ne la refuse pas, elle attend toujours', async () => {
+    let background = () => {};
+    const later = new Promise<void>((go) => { background = go; });
+    let answered: Record<string, unknown> | null = null;
+    const rt = createAgentRuntime({
+      loadSdk: async () => ({
+        query: ({ prompt, options }: { prompt: AsyncIterable<Record<string, unknown>>; options: { canUseTool: (t: string, i: unknown, c: unknown) => Promise<Record<string, unknown>> } }) => Object.assign((async function* proc() {
+          const input = prompt[Symbol.asyncIterator]();
+          await input.next();
+          yield ok;
+          await later;
+          void options.canUseTool('Bash', { command: 'ls' }, {}).then((r) => { answered = r; });
+          const m = (await input.next()).value!;
+          yield { type: 'command_lifecycle', command_uuid: m.uuid, state: 'started' };
+          yield { type: 'result', subtype: 'success', is_error: false, result: 'réponse au message' };
+          await new Promise(() => {});
+        }()), { setPermissionMode: async () => {}, setModel: async () => {}, interrupt: async () => {} }),
+      }) as never,
+      launcher: () => ({ executable: 'claude' }), journal: () => {},
+    });
+    const hooks = { onChange: vi.fn(), onSession: vi.fn(), onPermission: vi.fn() };
+    await rt.send(agent, { text: 'lance un sous-agent' }, hooks);
+    background();
+    await vi.waitFor(() => expect(rt.state('a1')).toMatchObject({ status: 'asking', since: null }));
+    await new Promise((go) => { setTimeout(go, 5); });   // la demande est d'avant le tour du message
+    expect(rt.add('a1', { text: 'et les tests' })).toBe(true);
+    await vi.waitFor(() => expect(rt.lastReply('a1')).toMatchObject({ text: 'réponse au message', asked: 'et les tests' }));
+    expect([rt.state('a1').status, rt.pendingPermission('a1')?.tool, answered]).toEqual(['asking', 'Bash', null]);
+    rt.answer('a1', 'allow');
+    await vi.waitFor(() => expect(answered).toMatchObject({ behavior: 'allow' }));
+  });
+
+  it('une question à part : pendant le tour ou au repos, sans bloc audio, sans ouvrir de tour', async () => {
+    const { rt, hooks, q, queries } = runtime(async function* t() { yield ok; });
+    const askSideQuestion = vi.fn(async () => ({ response: 'Au test. <audio>Au test.</audio>' }));
+    Object.assign(q, { askSideQuestion });
+    expect(await rt.aside(agent, 'où en es-tu ?', hooks)).toBe('Au test.');
+    expect([rt.state('a1').status, rt.lastReply('a1'), queries.length]).toEqual(['idle', null, 1]);
+    await rt.send(agent, { text: 'x' }, hooks);   // le même processus sert au message suivant
+    askSideQuestion.mockResolvedValueOnce(null as never);
+    expect([await rt.aside(agent, 'et là ?', hooks), queries.length]).toEqual([null, 1]);
   });
 
   it('la raison d’une demande suit la demande et va au journal', async () => {
