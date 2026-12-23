@@ -2,7 +2,7 @@
  *  l'appli montre dans un cadre sans réseau, avec panel.json ({ title, reads })
  *  et state.json, tout ce qu'elle peut écrire. Ici : lire panel.json et dire ce
  *  qui ne va pas (parsePanel, en anglais, pour l'agent), les sources qu'il peut
- *  lire (un chemin sous le dossier d'artefacts, ou `app:metrics` ; `{branch}` y
+ *  lire (un chemin sous le dossier d'artefacts, `app:metrics`, `app:journal` ; `{branch}` y
  *  vaut la branche affichée : branchPath), la page
  *  servie avec l'API `window.vibe` avant son code (panelPage), sa politique de
  *  sécurité (PANEL_CSP : aucun réseau).
@@ -16,6 +16,8 @@
 export const PANEL_SCHEME = 'vibe-panel';
 export const PANELS_DIR = 'panels';
 export const METRICS_SOURCE = 'app:metrics';
+export const JOURNAL_SOURCE = 'app:journal';   // celui de la branche affichée
+export const JOURNAL_DIR = 'journal';           // où il est gardé, sous le dossier d'artefacts
 export const STATE_FILE = 'state.json';
 export const STATE_MAX = 1024 * 1024;
 
@@ -26,8 +28,8 @@ const TITLE_MAX = 60;
 const READS_MAX = 20;
 export type PanelDef = { title: string; reads: string[] };
 
-// Un chemin relatif sous le dossier d'artefacts, ou app:metrics.
-const okSource = (s: unknown): s is string => s === METRICS_SOURCE || (typeof s === 'string' && s !== '' && s.length <= 300
+// Un chemin relatif sous le dossier d'artefacts, ou ce que l'appli relève.
+const okSource = (s: unknown): s is string => s === METRICS_SOURCE || s === JOURNAL_SOURCE || (typeof s === 'string' && s !== '' && s.length <= 300
   && !/^[/\\]|^[A-Za-z]:|[\\\x00-\x1f]/.test(s) && !s.split('/').some((part) => part === '..' || part === ''));
 
 // `{branch}` dans une source : la branche en un nom de fichier (feat/x → feat-x), pour ce qui est propre à un ticket ;
@@ -52,7 +54,7 @@ export function parsePanel(text: string | null, name: string): PanelDef & { erro
   const bad = reads.find((r) => !okSource(r));
   def.reads = reads.filter(okSource);
   return bad === undefined ? def
-    : { ...def, error: `panel.json: "reads" has ${JSON.stringify(bad)} (a path inside the artifacts folder, or "${METRICS_SOURCE}")` };
+    : { ...def, error: `panel.json: "reads" has ${JSON.stringify(bad)} (a path inside the artifacts folder, "${METRICS_SOURCE}" or "${JOURNAL_SOURCE}")` };
 }
 
 // L'API, exécutée avant le code du panneau : tout passe par des messages à la fenêtre, qui garde le dernier mot.

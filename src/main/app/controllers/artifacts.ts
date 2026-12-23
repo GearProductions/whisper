@@ -3,7 +3,7 @@
  *  projectArtifactsDir (le dossier du projet d'un dossier, d'après projectKey lu
  *  sur le disque : sans le créer / créé), listArtifacts (le relevé de ce
  *  dossier : les fichiers, et les dossiers même vides, ni lien ni dossier caché,
- *  sans celui des panneaux ; au plus LIST_MAX fichiers), artifactFile (un
+ *  sans ceux des panneaux et du journal ; au plus LIST_MAX fichiers), artifactFile (un
  *  artefact du dernier relevé de l'agent affiché, sans lien, dans le dossier de
  *  son projet : I-37), resolveArtifact (pour serveFiles, le schéma
  *  vibe-artifact : une page ou un media seulement), copyArtifact (la sélection
@@ -20,7 +20,7 @@ import { app, dialog } from 'electron';
 import type { VibeArtifact, VibeArtifactDir } from 'shared/bridge';
 import type { AgentConfig } from 'core/agents';
 import { vibeLang } from 'core/config';
-import { ARTIFACTS_ROOT, PANELS_DIR, addedLine, artifactDirs, artifactItem, artifactList, artifactOf, artifactType, droppedPaths, folderOf, noLinkPath, projectFolder, projectKey, safePath } from 'core/vibecoder';
+import { ARTIFACTS_ROOT, JOURNAL_DIR, PANELS_DIR, addedLine, artifactDirs, artifactItem, artifactList, artifactOf, artifactType, droppedPaths, folderOf, noLinkPath, projectFolder, projectKey, safePath } from 'core/vibecoder';
 import type { ArtifactsReport } from 'core/vibecoder';
 import type { DirectResult } from 'technicals/direct';
 import { copyInto } from 'technicals/file-tree';
@@ -55,7 +55,7 @@ export function projectArtifactsDir(dir: string): string {
 }
 
 // Les fichiers et les dossiers de `root` et de ses sous-dossiers, relatifs à root ; ni lien (ni fichier ni
-// dossier pour son Dirent) ni dossier caché (un fichier caché, oui) ni panneau ; root un dossier, pas un lien ; au plus
+// dossier pour son Dirent) ni dossier caché (un fichier caché, oui) ni panneau ni journal ; root un dossier, pas un lien ; au plus
 // LIST_MAX fichiers (les dossiers ne comptent pas).
 function listFiles(root: string): { files: string[]; dirs: string[] } {
   const files: string[] = [];
@@ -66,7 +66,7 @@ function listFiles(root: string): { files: string[]; dirs: string[] } {
         const rel = path.posix.join(r, e.name);
         if (e.isFile()) { if (files.length < LIST_MAX) files.push(rel); }
         // la limite atteinte : plus de descente (ses dossiers seulement, pas tout un arbre relu à chaque relevé)
-        else if (e.isDirectory() && !e.name.startsWith('.') && rel !== PANELS_DIR) { dirs.push(rel); if (files.length < LIST_MAX) walk(rel); }
+        else if (e.isDirectory() && !e.name.startsWith('.') && rel !== PANELS_DIR && rel !== JOURNAL_DIR) { dirs.push(rel); if (files.length < LIST_MAX) walk(rel); }
       }
     } catch { /* illisible : sans lui */ }
   };

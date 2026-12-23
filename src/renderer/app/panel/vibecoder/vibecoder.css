@@ -347,10 +347,10 @@
 .vc-quote:hover { background: var(--vc-hover); color: var(--vc-text); }
 
 /* ---- Au-dessus du champ : les commandes du parcours, discrètes ---- */
-.vc-skills { flex: none; display: flex; gap: 4px; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; }
-.vc-chip { flex: none; padding: 0 9px; border: 1px solid var(--vc-line); border-radius: 11px; background: transparent; color: var(--vc-muted); font: 11.5px/20px var(--vc-sans); cursor: pointer; }
+.vc-skills { flex: none; display: flex; flex-wrap: wrap; gap: 4px 3px; padding: 8px 12px; }
+.vc-chip { flex: none; padding: 0 6px; border: 1px solid var(--vc-line); border-radius: 11px; background: transparent; color: var(--vc-muted); font: 11.5px/20px var(--vc-sans); cursor: pointer; }
 .vc-chip:hover { border-color: var(--vc-edge); background: var(--vc-hover); color: var(--vc-text); }
-@container (max-width: 400px) { .vc-skills { gap: 3px; padding-inline: 8px; } .vc-chip { padding: 0 5px; } }
+@container (max-width: 400px) { .vc-skills { padding-inline: 8px; } .vc-chip { padding: 0 5px; } }
 
 /* ---- Barre d'état : 28 px, fond --vc-deep, libellés gris et valeurs claires ---- */
 .vc-status {
