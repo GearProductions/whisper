@@ -22,7 +22,7 @@
   .parts div { border-radius: 4px; min-width: 2px; }
   .legend { gap: 4px 18px; margin-bottom: 18px; font-size: 13px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
-  .legend span span { color: var(--vc-muted); }
+  .legend span span { color: var(--vc-muted); } .legend b { font-weight: 400; }
   .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; margin-top: 10px; }
   th { text-align: right; font-weight: 500; font-size: 13px; color: var(--vc-muted); cursor: pointer; white-space: nowrap; user-select: none; }
@@ -33,17 +33,22 @@
   tbody tr.go { cursor: pointer; } tbody tr:hover { background: var(--vc-hover); }
   .share { display: inline-block; height: 4px; border-radius: 2px; background: var(--vc-accent); vertical-align: middle; margin-right: 8px; }
   small { display: block; color: var(--vc-muted); }
+  .what { border-bottom: 1px dotted var(--vc-faint, var(--vc-muted)); cursor: help; border-radius: 2px; } .go .what { cursor: pointer; }
+  #tip { position: fixed; z-index: 9; max-width: min(320px, calc(100vw - 24px)); padding: 9px 12px; border: 1px solid var(--vc-edge); border-radius: 8px;
+    background: var(--vc-card); color: var(--vc-soft); box-shadow: 0 6px 24px color-mix(in srgb, var(--vc-bg) 70%, transparent); font-size: 13px; line-height: 1.5; pointer-events: none; }
+  #tip b { display: block; margin-bottom: 2px; color: var(--vc-text); overflow-wrap: anywhere; }
   .chip { background: var(--vc-active-bg); color: var(--vc-active); }
 </style>
 </head>
 <body>
 <div class="bar"><span class="bar" id="period"></span><select id="project"></select><span class="push"></span>
-  <button id="again"></button><button id="ask"></button></div>
+  <span class="bar"><button id="again"></button><button id="ask"></button></span></div>
 <div class="hero"><b id="total">…</b><span class="muted" id="about"></span></div>
 <div class="parts" id="parts"></div><div class="legend" id="legend"></div>
 <div class="bar"><span class="bar" id="group"></span><button id="focus" class="chip" hidden></button></div>
 <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="muted" id="more"></p>
+<div id="tip" role="tooltip" hidden></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, className) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (className) e.className = className; return e; };
@@ -52,6 +57,13 @@ const T = {
     locale: 'fr-FR', project: 'Projet', allProjects: 'Tous les projets', again: 'Actualiser', ask: 'Demander à Claude',
     reading: 'Lecture des conversations de cette machine. La première fois prend quelques secondes.', failed: (why) => `Relevé illisible : ${why}`,
     periods: ['Aujourd’hui', '7 jours', '30 jours', 'Tout'],
+    whys: {
+      reread: 'À chaque appel, Claude relit toute la conversation, à prix réduit. Une conversation longue coûte donc plus à chaque message.',
+      fresh: 'Ce qui entre pour la première fois : vos messages, les fichiers lus, les sorties des commandes.',
+      out: 'Ce que Claude écrit : réponses, code et réflexion. Ce sont les jetons les plus chers.',
+      lost: 'La conversation gardée en mémoire expire après une longue pause, et change après une compaction : Claude la réécrit alors, au prix fort.',
+      start: 'Le premier appel de chaque conversation : consignes, skills, outils et fichiers du projet.',
+    },
     parts: { reread: 'Contexte relu', fresh: 'Nouveau dans le contexte', out: 'Écrit par Claude', lost: 'Cache perdu, réécrit', start: 'Démarrages' },
     groups: { action: 'Actions', work: 'Travail', session: 'Conversations', branch: 'Branches', project: 'Projets', model: 'Modèles' },
     head: { cost: 'Coût', times: 'Fois', calls: 'Appels', each: 'Chacun', secs: 'Durée' },
@@ -65,6 +77,13 @@ const T = {
     locale: 'en-GB', project: 'Project', allProjects: 'All projects', again: 'Refresh', ask: 'Ask Claude',
     reading: 'Reading the conversations of this machine. The first time takes a few seconds.', failed: (why) => `Unreadable record: ${why}`,
     periods: ['Today', '7 days', '30 days', 'All'],
+    whys: {
+      reread: 'At each call, Claude reads the whole conversation again, at a reduced price. A long conversation thus costs more at each message.',
+      fresh: 'What enters for the first time: your messages, the files read, the outputs of commands.',
+      out: 'What Claude writes: answers, code and thinking. These are the dearest tokens.',
+      lost: 'The conversation kept in memory expires after a long pause, and changes after a compaction: Claude then writes it all again, at full price.',
+      start: 'The first call of each conversation: instructions, skills, tools and files of the project.',
+    },
     parts: { reread: 'Context read again', fresh: 'New in the context', out: 'Written by Claude', lost: 'Lost cache, rewritten', start: 'Starts' },
     groups: { action: 'Actions', work: 'Work', session: 'Conversations', branch: 'Branches', project: 'Projects', model: 'Models' },
     head: { cost: 'Cost', times: 'Times', calls: 'Calls', each: 'Each', secs: 'Duration' },
@@ -76,6 +95,156 @@ const T = {
   },
 }[vibe.lang];
 document.documentElement.lang = vibe.lang;
+
+// Ce que fait chaque nom de la table, en une phrase : [français, anglais]. Un nom absent prend la phrase de sa famille (whatIs).
+const WHAT = {
+  conversation: ['Vos demandes écrites sans commande, et tout ce que Claude a fait pour y répondre.', 'What you asked without a command, and all Claude did to answer.'],
+  Réponse: ['Claude écrit un texte, sans lancer d’action.', 'Claude writes text, without starting an action.'],
+  Read: ['Lire un fichier : son contenu entre dans la conversation, et y reste.', 'Read a file: its content enters the conversation, and stays there.'],
+  Write: ['Écrire un fichier entier.', 'Write a whole file.'],
+  Edit: ['Remplacer un passage d’un fichier.', 'Replace a passage of a file.'],
+  MultiEdit: ['Remplacer plusieurs passages d’un même fichier.', 'Replace several passages of one file.'],
+  NotebookEdit: ['Modifier une cellule d’un notebook Jupyter.', 'Edit a cell of a Jupyter notebook.'],
+  Grep: ['Chercher un texte dans les fichiers du projet.', 'Search the project’s files for a text.'],
+  Glob: ['Trouver des fichiers d’après leur nom.', 'Find files by their name.'],
+  Agent: ['Confier une tâche à un sous-agent, qui travaille dans sa propre conversation et rend un résumé.', 'Hand a task to a subagent, which works in its own conversation and returns a summary.'],
+  Skill: ['Charger un skill : des instructions prêtes pour un type de tâche.', 'Load a skill: ready-made instructions for a kind of task.'],
+  ToolSearch: ['Charger le mode d’emploi d’un outil avant de s’en servir.', 'Load a tool’s instructions before using it.'],
+  WebSearch: ['Chercher sur le web.', 'Search the web.'],
+  WebFetch: ['Lire une page web.', 'Read a web page.'],
+  SendMessage: ['Écrire à un sous-agent déjà lancé.', 'Write to a subagent already started.'],
+  SubagentHandback: ['Un sous-agent rend son résultat à l’agent qui l’a lancé.', 'A subagent returns its result to the agent that started it.'],
+  StructuredOutput: ['Rendre une réponse sous une forme fixée d’avance.', 'Return an answer in a shape set beforehand.'],
+  AskUserQuestion: ['Vous poser une question, avec des réponses à choisir.', 'Ask you a question, with answers to pick.'],
+  TaskStop: ['Arrêter une commande ou un sous-agent qui tourne en fond.', 'Stop a command or a subagent running in the background.'],
+  Monitor: ['Attendre un événement sans bloquer la conversation.', 'Wait for an event without blocking the conversation.'],
+  TodoWrite: ['Tenir la liste des étapes en cours.', 'Keep the list of the current steps.'],
+  ExitPlanMode: ['Vous présenter un plan à approuver.', 'Show you a plan to approve.'],
+  '$ cat': ['Afficher un fichier, ou en écrire un.', 'Show a file, or write one.'],
+  '$ head': ['Afficher le début d’un fichier.', 'Show the start of a file.'],
+  '$ tail': ['Afficher la fin d’un fichier.', 'Show the end of a file.'],
+  '$ sed': ['Afficher ou remplacer des lignes d’un fichier.', 'Show or replace lines of a file.'],
+  '$ awk': ['Extraire des colonnes ou des lignes d’un texte.', 'Extract columns or lines from a text.'],
+  '$ grep': ['Chercher un texte dans des fichiers.', 'Search files for a text.'],
+  '$ rg': ['Chercher un texte dans des fichiers, très vite.', 'Search files for a text, very fast.'],
+  '$ find': ['Trouver des fichiers d’après leur nom, leur date ou leur taille.', 'Find files by name, date or size.'],
+  '$ ls': ['Lister le contenu d’un dossier.', 'List what a folder contains.'],
+  '$ wc': ['Compter les lignes ou les mots d’un fichier.', 'Count the lines or words of a file.'],
+  '$ diff': ['Comparer deux fichiers.', 'Compare two files.'],
+  '$ stat': ['Donner la taille, la date et les droits d’un fichier.', 'Give the size, date and rights of a file.'],
+  '$ du': ['Mesurer la place que prend un dossier.', 'Measure the space a folder takes.'],
+  '$ df': ['Mesurer la place libre du disque.', 'Measure the free disk space.'],
+  '$ mkdir': ['Créer un dossier.', 'Create a folder.'],
+  '$ cp': ['Copier des fichiers.', 'Copy files.'],
+  '$ mv': ['Déplacer ou renommer des fichiers.', 'Move or rename files.'],
+  '$ rm': ['Supprimer des fichiers.', 'Delete files.'],
+  '$ rmdir': ['Supprimer un dossier vide.', 'Delete an empty folder.'],
+  '$ ln': ['Créer un lien vers un fichier ou un dossier.', 'Create a link to a file or a folder.'],
+  '$ cd': ['Changer de dossier, avant une autre commande.', 'Change folder, before another command.'],
+  '$ pwd': ['Dire dans quel dossier on est.', 'Say which folder this is.'],
+  '$ echo': ['Afficher un texte, souvent pour séparer deux résultats.', 'Show a text, often to separate two results.'],
+  '$ printf': ['Afficher ou écrire un texte mis en forme.', 'Show or write a formatted text.'],
+  '$ test': ['Vérifier qu’un fichier existe, ou une condition.', 'Check that a file exists, or a condition.'],
+  '$ [': ['Vérifier qu’un fichier existe, ou une condition.', 'Check that a file exists, or a condition.'],
+  '$ if': ['Lancer une commande seulement si une condition est vraie.', 'Run a command only if a condition holds.'],
+  '$ for': ['Répéter une commande sur plusieurs éléments.', 'Repeat a command over several items.'],
+  '$ while': ['Répéter une commande tant qu’une condition est vraie.', 'Repeat a command while a condition holds.'],
+  '$ until': ['Répéter une commande jusqu’à ce qu’une condition soit vraie.', 'Repeat a command until a condition holds.'],
+  '$ export': ['Donner une valeur aux commandes qui suivent.', 'Give a value to the commands that follow.'],
+  '$ set': ['Régler la façon dont la suite des commandes réagit aux erreurs.', 'Set how the commands that follow react to errors.'],
+  '$ sleep': ['Attendre quelques secondes.', 'Wait a few seconds.'],
+  '$ date': ['Donner la date et l’heure.', 'Give the date and time.'],
+  '$ which': ['Dire où se trouve un programme.', 'Say where a program is.'],
+  '$ ps': ['Lister les programmes qui tournent.', 'List the running programs.'],
+  '$ pgrep': ['Trouver un programme qui tourne d’après son nom.', 'Find a running program by its name.'],
+  '$ kill': ['Arrêter un programme, désigné par son numéro.', 'Stop a program, given by its number.'],
+  '$ pkill': ['Arrêter un programme, désigné par son nom.', 'Stop a program, given by its name.'],
+  '$ curl': ['Télécharger une adresse web, ou l’interroger.', 'Download a web address, or query it.'],
+  '$ jq': ['Extraire une donnée d’un fichier JSON.', 'Extract a piece of data from a JSON file.'],
+  '$ openssl': ['Chiffrer, signer ou calculer une empreinte.', 'Encrypt, sign or compute a hash.'],
+  '$ bash': ['Lancer un script du terminal.', 'Run a terminal script.'],
+  '$ python3': ['Lancer un petit programme Python, souvent pour modifier plusieurs fichiers d’un coup.', 'Run a small Python program, often to change several files at once.'],
+  '$ node': ['Lancer un programme JavaScript.', 'Run a JavaScript program.'],
+  '$ distrobox-host-exec': ['Lancer une commande sur la machine elle-même, hors du conteneur.', 'Run a command on the machine itself, outside the container.'],
+  '$ git status': ['Lister les fichiers modifiés et pas encore commités.', 'List the files changed and not committed yet.'],
+  '$ git diff': ['Montrer les lignes changées.', 'Show the changed lines.'],
+  '$ git log': ['Montrer l’historique des commits.', 'Show the history of the commits.'],
+  '$ git show': ['Montrer un commit, ou un fichier tel qu’il était.', 'Show a commit, or a file as it was.'],
+  '$ git blame': ['Dire quel commit a écrit chaque ligne.', 'Say which commit wrote each line.'],
+  '$ git grep': ['Chercher un texte dans les fichiers suivis par git.', 'Search the files git tracks for a text.'],
+  '$ git add': ['Choisir les fichiers du prochain commit.', 'Pick the files of the next commit.'],
+  '$ git commit': ['Enregistrer les changements dans l’historique.', 'Record the changes in the history.'],
+  '$ git push': ['Envoyer les commits au dépôt distant.', 'Send the commits to the remote repository.'],
+  '$ git pull': ['Récupérer les commits du dépôt distant dans la branche.', 'Bring the remote commits into the branch.'],
+  '$ git fetch': ['Relire le dépôt distant, sans toucher aux fichiers.', 'Read the remote repository again, without touching the files.'],
+  '$ git branch': ['Lister ou créer des branches.', 'List or create branches.'],
+  '$ git switch': ['Changer de branche.', 'Change branch.'],
+  '$ git checkout': ['Changer de branche, ou remettre un fichier dans son état d’avant.', 'Change branch, or put a file back as it was.'],
+  '$ git restore': ['Remettre un fichier dans son état d’avant.', 'Put a file back as it was.'],
+  '$ git reset': ['Défaire un commit ou un choix de fichiers.', 'Undo a commit or a choice of files.'],
+  '$ git rebase': ['Rejouer les commits de la branche sur une base plus récente.', 'Replay the branch’s commits on a newer base.'],
+  '$ git merge': ['Fusionner une autre branche dans celle-ci.', 'Merge another branch into this one.'],
+  '$ git stash': ['Mettre des changements de côté.', 'Put changes aside.'],
+  '$ git worktree': ['Gérer les copies du projet, une par branche.', 'Manage the copies of the project, one per branch.'],
+  '$ gh pr': ['Lire ou ouvrir une pull request sur GitHub.', 'Read or open a pull request on GitHub.'],
+  '$ gh api': ['Interroger GitHub directement.', 'Query GitHub directly.'],
+  '$ gh repo': ['Lire les informations d’un dépôt GitHub.', 'Read the details of a GitHub repository.'],
+  '$ npm test': ['Lancer les tests du projet.', 'Run the project’s tests.'],
+  '$ npm install': ['Installer les bibliothèques du projet.', 'Install the project’s libraries.'],
+  '$ npm run typecheck': ['Vérifier les types du code, sans le lancer.', 'Check the code’s types, without running it.'],
+  '$ npm run build': ['Construire l’application.', 'Build the application.'],
+  '$ npx vitest': ['Lancer des tests avec Vitest.', 'Run tests with Vitest.'],
+  '$ npx tsc': ['Vérifier les types du code TypeScript.', 'Check the types of the TypeScript code.'],
+  '$ npx playwright': ['Tester l’application dans un vrai navigateur.', 'Test the application in a real browser.'],
+  '$ npx biome': ['Vérifier et remettre en forme le code.', 'Check and format the code.'],
+  '$ npx prettier': ['Remettre en forme le code.', 'Format the code.'],
+  '$ cargo test': ['Lancer les tests d’un projet Rust.', 'Run the tests of a Rust project.'],
+  '$ cargo build': ['Construire un projet Rust.', 'Build a Rust project.'],
+  '$ cargo check': ['Vérifier qu’un projet Rust compile, sans le construire.', 'Check that a Rust project compiles, without building it.'],
+  '$ cargo clippy': ['Chercher des maladresses dans du code Rust.', 'Look for clumsy spots in Rust code.'],
+  '$ cargo fmt': ['Remettre en forme du code Rust.', 'Format Rust code.'],
+  '/goal': ['Un objectif donné à Claude, qu’il poursuit jusqu’à l’avoir atteint.', 'A goal given to Claude, which it pursues until it is reached.'],
+  '/vibecoder:note': ['Écrire ou mettre à jour la note du ticket.', 'Write or update the ticket note.'],
+  '/vibecoder:conception': ['Vérifier la conception de la note avant d’écrire du code.', 'Check the design of the note before writing code.'],
+  '/vibecoder:forme': ['Découper le ticket en modules, avec leurs squelettes.', 'Split the ticket into modules, with their skeletons.'],
+  '/vibecoder:invariants': ['Écrire puis prouver les tests des règles critiques.', 'Write then prove the tests of the critical rules.'],
+  '/vibecoder:coder': ['Écrire le code du ticket.', 'Write the code of the ticket.'],
+  '/vibecoder:revue': ['Relire la branche : défauts, écarts avec la note, code inutile.', 'Review the branch: defects, gaps with the note, needless code.'],
+  '/vibecoder:audit': ['Comparer ce qui a été fait à ce que demande la note.', 'Compare what was done with what the note asks.'],
+  '/vibecoder:livrer': ['Commiter, pousser, ouvrir la pull request et suivre sa CI.', 'Commit, push, open the pull request and follow its CI.'],
+  '/vibecoder:lancement': ['Régler les commandes qui lancent le projet.', 'Set the commands that start the project.'],
+  '/vibecoder:mesure': ['Expliquer les coûts et comment dépenser moins.', 'Explain the costs and how to spend less.'],
+  '/vibecoder:panneau': ['Écrire un panneau, ou changer la disposition de la fenêtre.', 'Write a panel, or change the layout of the window.'],
+  '⤷ general-purpose': ['Le sous-agent à tout faire de Claude Code.', 'Claude Code’s all-purpose subagent.'],
+  '⤷ Explore': ['Le sous-agent qui cherche dans le code sans rien modifier.', 'The subagent that searches the code without changing anything.'],
+  '⤷ Plan': ['Le sous-agent qui prépare un plan.', 'The subagent that prepares a plan.'],
+  '⤷ fork': ['Une copie de la conversation, partie travailler à part.', 'A copy of the conversation, gone to work apart.'],
+  '⤷ web-fetch': ['Le sous-agent qui lit des pages web.', 'The subagent that reads web pages.'],
+  '⤷ vibecoder:concepteur': ['Le sous-agent qui cherche les défauts d’une conception.', 'The subagent that looks for the flaws of a design.'],
+  '⤷ vibecoder:developpeur': ['Le sous-agent qui écrit un module et ses tests.', 'The subagent that writes a module and its tests.'],
+  '⤷ vibecoder:testeur': ['Le sous-agent qui écrit et prouve les tests des règles critiques.', 'The subagent that writes and proves the tests of the critical rules.'],
+  '⤷ vibecoder:lecteur': ['Le sous-agent qui traduit les tests en pseudo-code.', 'The subagent that turns the tests into pseudo-code.'],
+  '⤷ vibecoder:relecteur': ['Le sous-agent qui relit la branche avec un œil neuf.', 'The subagent that reviews the branch with fresh eyes.'],
+  '⤷ vibecoder:auditeur': ['Le sous-agent qui compare le journal à la note.', 'The subagent that compares the journal with the note.'],
+};
+// Les familles, de la plus précise à la plus large ; m : ce que le motif a trouvé.
+const FAMILIES = [
+  [/^\$ git /, ['Une commande git, l’outil qui garde l’historique du projet.', 'A git command, the tool that keeps the project’s history.']],
+  [/^\$ gh run/, ['Suivre les vérifications lancées par GitHub.', 'Follow the checks run by GitHub.']],
+  [/^\$ gh /, ['Une commande GitHub.', 'A GitHub command.']],
+  [/^\$ (npm|npx|yarn|pnpm|bun) (run )?test\b/, ['Lancer des tests du projet.', 'Run tests of the project.']],
+  [/^\$ (npm|npx|yarn|pnpm|bun|cargo)\b/, ['Une commande du projet : construire, vérifier ou lancer.', 'A command of the project: build, check or run.']],
+  [/^\$ /, ['Une commande du terminal.', 'A terminal command.']],
+  [/^(.+) · (.+)$/, (m) => [`L’outil « ${m[2]} » du serveur « ${m[1]} », branché à Claude.`, `The “${m[2]}” tool of the “${m[1]}” server, plugged into Claude.`]],
+  [/^\//, ['Un skill ou une commande, et tout ce que Claude a fait ensuite pour lui.', 'A skill or a command, and all Claude did for it afterwards.']],
+  [/^⤷ /, ['Un sous-agent, lancé pour une tâche à part.', 'A subagent, started for a separate task.']],
+  [/^/, ['Un outil de Claude Code.', 'A Claude Code tool.']],
+];
+const whatIs = (name) => {
+  const own = Object.hasOwn(WHAT, name) && WHAT[name];
+  const [pattern, texts] = own ? [] : FAMILIES.find(([p]) => p.test(name));
+  return (own || (typeof texts === 'function' ? texts(pattern.exec(name)) : texts))[vibe.lang === 'fr' ? 0 : 1];
+};
 const usd = (n) => n.toLocaleString(T.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: n >= 100 ? 0 : 2 });
 const pct = (n) => `${(100 * n).toLocaleString(T.locale, { maximumFractionDigits: n < 0.1 ? 1 : 0 })}${vibe.lang === 'fr' ? ' ' : ''}%`;
 const time = (s) => (s < 60 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toLocaleString(T.locale, { maximumFractionDigits: 1 })} h`);
@@ -84,6 +253,7 @@ const some = (n, one) => `${count(n)} ${one}${(vibe.lang === 'fr' ? n < 2 : n ==
 
 const PERIODS = [1, 7, 30, 0].map((days, i) => [days, T.periods[i]]);
 const LIMIT = 100;
+const NAMED = new Set(['action', 'work']);   // les regroupements dont chaque nom s'explique
 const view = { days: 7, project: '', by: 'action', focus: null, sort: 'cost', down: true };
 let data = { file: '', files: [] }, rows = [], shown = [];
 
@@ -123,18 +293,36 @@ function grouped(list) {
   return [...map.values()];
 }
 
+// La bulle d'un nom : au survol et au clavier, sous lui, au-dessus s'il manque de place.
+function explained(e, title, text) {
+  e.classList.add('what'); e.tabIndex = 0; e.setAttribute('aria-describedby', 'tip');
+  const show = () => {
+    const tip = $('tip'), at = e.getBoundingClientRect();
+    tip.replaceChildren(el('b', title), text); tip.hidden = false;
+    tip.style.left = `${Math.max(12, Math.min(at.left, innerWidth - tip.offsetWidth - 12))}px`;
+    tip.style.top = `${at.bottom + 8 + tip.offsetHeight > innerHeight ? Math.max(8, at.top - tip.offsetHeight - 8) : at.bottom + 8}px`;
+  };
+  e.onpointerenter = e.onfocus = show; e.onpointerleave = e.onblur = hideTip;
+  return e;
+}
+const hideTip = () => { $('tip').hidden = true; };
+// Tab fait défiler la page : la bulle du clavier suit son nom, celle de la souris se ferme.
+addEventListener('scroll', () => { const at = document.activeElement; if (!$('tip').hidden && at.matches('.what:focus-visible')) at.onfocus(); else hideTip(); }, true);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+
 function draw() {
+  hideTip();
   const list = selected(), total = sum(list, (r) => r.cost);
   $('total').textContent = usd(total);
   $('about').textContent = T.about(sum(list, (r) => r.calls), new Set(list.map((r) => r.session)).size);
-  const parts = Object.entries(T.parts).map(([id, label], i) => ({ label, value: sum(list, (r) => r[id]), color: `var(--p${i + 1})` }));
+  const parts = Object.entries(T.parts).map(([id, label], i) => ({ id, label, value: sum(list, (r) => r[id]), color: `var(--p${i + 1})` }));
   const say = (p) => T.part(p.label, usd(p.value), pct(p.value / (total || 1)));
   $('parts').replaceChildren(...parts.filter((p) => p.value > 0).map((p) => { const d = el('div'); d.style.cssText = `flex:${p.value} 1 0;background:${p.color}`; d.title = say(p); return d; }));
   $('parts').setAttribute('role', 'img');
   $('parts').setAttribute('aria-label', parts.map(say).join(' ; '));
   $('legend').replaceChildren(...parts.map((p) => {
     const s = el('span'), dot = el('i'); dot.style.background = p.color;
-    s.append(dot, `${p.label} `, el('span', `${usd(p.value)} · ${pct(p.value / (total || 1))}`)); return s;
+    s.append(dot, explained(el('b', p.label), p.label, T.whys[p.id]), ' ', el('span', `${usd(p.value)} · ${pct(p.value / (total || 1))}`)); return s;
   }));
 
   const press = (box, options, now, pick) => box.replaceChildren(...options.map(([id, label]) => {
@@ -159,12 +347,13 @@ function draw() {
   }));
   const go = view.by in keyOf;
   $('rows').replaceChildren(...shown.slice(0, LIMIT).map((g) => {
-    const tr = el('tr'), name = el('td', g.name), cost = el('td'), share = el('span', undefined, 'share');
+    const tr = el('tr'), name = el('td'), cost = el('td'), share = el('span', undefined, 'share');
+    name.append(NAMED.has(view.by) ? explained(el('span', g.name), g.name, whatIs(g.key)) : g.name);
     if (g.note) name.append(el('small', `${g.note} · ${g.day}`));
     share.style.width = `${Math.max(2, 60 * g.cost / top)}px`;
     cost.append(share, usd(g.cost)); cost.title = T.share(pct(g.cost / (total || 1)));
     tr.append(name, cost, el('td', count(g.n)), el('td', usd(g.cost / (g.n || 1))), el('td', time(g.secs)));
-    if (go) { tr.className = 'go'; tr.title = T.open; tr.onclick = () => { view.focus = { by: view.by, key: g.key, name: g.name }; view.by = 'action'; draw(); }; }
+    if (go) { tr.className = 'go'; for (const cell of NAMED.has(view.by) ? [...tr.children].slice(2) : [tr]) cell.title = T.open; tr.onclick = () => { view.focus = { by: view.by, key: g.key, name: g.name }; view.by = 'action'; draw(); }; }
     return tr;
   }));
   $('more').textContent = view.by === 'action' && list.length ? T.note : shown.length > LIMIT ? T.more(shown.length - LIMIT) : list.length ? '' : T.none;

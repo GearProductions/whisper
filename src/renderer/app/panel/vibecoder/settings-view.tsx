@@ -1,7 +1,7 @@
 /** settings-view — la page des réglages, par-dessus l'écran au centre comme la palette : à gauche les
  *  catégories, à droite les éléments de la choisie, chacun selon sa sorte (liste, case, champ, nombre,
  *  micro, info, bouton). Elle ne garde que la catégorie choisie ; un champ ou un nombre s'écrit en le
- *  quittant ou par Entrée (pas à chaque frappe), une liste ou une case tout de suite. Échap ou un clic
+ *  quittant ou par Entrée (pas à chaque frappe), et dit en gris ce qui vaut quand il est vide ; une liste ou une case tout de suite. Échap ou un clic
  *  dehors : onClose. Une info vide : son « introuvable » ; `downloading:<n>` : le téléchargement de whisper.
  *  Ne connaît pas : le pont (que des rappels), ce qui est valide (le principal décide, la page relue
  *  s'affiche). Utilisé par : panel-app (par vibecoder/index.ts). */
@@ -45,13 +45,13 @@ export function SettingsView({ view, mics, t, onSet, onRun, onMic, onClose }: Pr
 type RowProps = Pick<Props, 'mics' | 't' | 'onSet' | 'onRun' | 'onMic'> & { item: SettingItem };
 
 // Écrit en quittant le champ, ou par Entrée (qui le quitte) ; rien si la valeur n'a pas changé.
-function Field({ item, text, onSet, step }: { item: Extract<SettingItem, { kind: 'text' | 'command' | 'number' }>; text: string; onSet: Props['onSet']; step?: number }) {
+function Field({ item, text, empty, onSet, step }: { item: Extract<SettingItem, { kind: 'text' | 'command' | 'number' }>; text: string; empty?: string; onSet: Props['onSet']; step?: number }) {
   const commit = (raw: string) => {
     if (raw === text || (item.kind === 'number' && raw === '')) return;
     onSet(item.key, item.kind === 'number' ? Number(raw) : raw);
   };
   return (
-    <input key={text} defaultValue={text}
+    <input key={text} defaultValue={text} placeholder={empty}
       type={item.kind === 'number' ? 'number' : 'text'} step={step} min={item.kind === 'number' ? 0 : undefined}
       maxLength={item.kind === 'number' ? undefined : item.max}
       onBlur={(e) => commit(e.currentTarget.value)}
@@ -89,7 +89,7 @@ function Row({ item, mics, t, onSet, onRun, onMic }: RowProps) {
           <select value={item.value} onChange={(e) => onSet(item.key, e.target.value)}>
             {item.choices.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>)
-        : <Field item={item} text={String(item.value)} onSet={onSet} step={item.key === 'speakVolume' ? 0.05 : 1} />}
+        : <Field item={item} text={String(item.value)} empty={t.settingEmpty[item.key]} onSet={onSet} step={item.key === 'speakVolume' ? 0.05 : 1} />}
     </label>
   );
 }

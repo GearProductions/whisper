@@ -16,6 +16,7 @@
 .vc-pal-row { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0 8px; padding: 4px 10px; border-radius: 8px; color: var(--vc-text); cursor: pointer; }
 .vc-pal-row[data-kind="agent"] { min-height: 44px; }
 .vc-pal-row[aria-selected=true] { background: var(--vc-active-bg); }
+.vc-pal-row[aria-selected=true] .vc-pal-name { white-space: normal; overflow-wrap: anywhere; }  /* la ligne choisie au clavier se lit en entier */
 .vc-pal-tree { flex: none; width: 0; color: var(--vc-dim); font-family: var(--vc-mono); text-align: right; }
 .vc-pal-tree[data-child] { width: 24px; }
 .vc-pal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }

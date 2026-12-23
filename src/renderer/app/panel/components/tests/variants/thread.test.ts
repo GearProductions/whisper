@@ -32,15 +32,15 @@ it('12 actions : une ligne « 12 actions », fermée au départ', async () => {
   expect(fold.hasAttribute('open')).toBe(false);
 });
 
-it('un clic : une ligne par action, son texte entier en infobulle', async () => {
+it('un clic : une ligne par action, son texte entier', async () => {
   const { page } = await withTools(TWELVE);
   const fold = page.querySelector('.tools') as HTMLDetailsElement;
   await click(fold.querySelector('summary')!);
   expect(fold.hasAttribute('open')).toBe(true);
   const lines = [...fold.querySelectorAll('div')];
   expect(lines).toHaveLength(12);
-  expect(lines[11].getAttribute('title')).toBe(LONG);
-  expect(lines[0].getAttribute('title')).toBe('Lire le fichier : f0.ts');
+  expect(lines[11].textContent).toBe(LONG);
+  expect(lines[0].textContent).toBe('Lire le fichier : f0.ts');
 });
 
 it('une action : « 1 action » ; aucune : rien', async () => {

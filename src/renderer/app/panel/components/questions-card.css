@@ -17,6 +17,12 @@
 .vc-q-n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--vc-active-bg); color: var(--vc-active); font: 600 11.5px/22px var(--vc-sans); text-align: center; }
 .vc-q-head h3 { flex: 1; min-width: 0; margin: 0; color: var(--vc-title); font-size: 13.5px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; }
 .vc-q-tag { flex: none; margin-top: 2px; padding: 0 7px; border-radius: 4px; background: var(--vc-secondary-bg); color: var(--vc-secondary); font-size: 11px; line-height: 18px; }
+/* Étroite : la question prend toute la largeur, son étiquette passe dessous. */
+@container (max-width: 520px) {
+  .vc-q-head { flex-wrap: wrap; }
+  .vc-q-head h3 { flex-basis: calc(100% - 52px); }
+  .vc-q-tag { order: 1; margin: -4px 0 0 30px; }
+}
 .vc-q-check { flex: none; width: 14px; color: var(--vc-ok); font-size: 14px; line-height: 22px; opacity: 0; transform: scale(0.5); transition: opacity 0.18s, transform 0.18s; }
 .vc-q[data-answered] .vc-q-check { opacity: 1; transform: none; }
 .vc-questions code { padding: 0 4px; border-radius: 4px; background: var(--vc-inline-code-bg); color: var(--vc-inline-code); font: 12px/1.5 var(--vc-mono); }

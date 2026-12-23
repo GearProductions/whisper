@@ -213,9 +213,9 @@ const fr = {
     scope: (rules: string) => `« Toujours autoriser », jusqu'à la fin de cette session : ${rules}`,
   },
   field: {
-    write: (name: string) => `Écrire à ${name}… (Entrée : envoyer, Maj+Entrée : à la ligne)`,
+    write: (name: string) => `Écrire à ${name}…`,
     answerFirst: (name: string) => `${name} attend votre réponse, au-dessus.`,
-    sendTitle: 'Envoyer (Entrée)',
+    sendTitle: 'Envoyer (Entrée) ; Maj+Entrée : à la ligne',
     commandsLoading: 'Chargement des commandes…', commandsFailed: 'Commandes indisponibles.', commandsNone: 'Aucune commande ne correspond.',
     selection: (n: string, cut: boolean) => `❝ Sélection (${n} car.${cut ? ', coupée' : ''})`,
     pastedImage: 'image collée', file: 'Fichier', noPath: (name: string) => `${name} : impossible à joindre ici, déposez-le depuis le gestionnaire de fichiers.`,
@@ -255,6 +255,12 @@ const fr = {
     agentCommand: 'Commande de lancement', editorCommand: 'Commande de l\'éditeur', terminalCommand: 'Terminal',
     vibeCommandPrefix: 'Préfixe des commandes du projet et de gh',
   } as Record<SettingKey, string>,
+  // Un champ laissé vide : ce qui vaut alors, écrit dedans en gris.
+  settingEmpty: {
+    vocabulary: 'Noms et termes à reconnaître', agentCommand: 'claude',
+    editorCommand: 'Le premier éditeur trouvé', terminalCommand: 'Le premier terminal trouvé',
+    vibeCommandPrefix: 'Celui de la commande de lancement',
+  } as Partial<Record<SettingKey, string>>,
   settingMic: 'Micro',
   settingMicDefault: 'Micro par défaut du système',
   settingMicUnnamed: 'Micro sans nom',
@@ -462,9 +468,9 @@ const en: Strings = {
     scope: (rules) => `“Always allow”, until this session ends: ${rules}`,
   },
   field: {
-    write: (name) => `Write to ${name}… (Enter: send, Shift+Enter: new line)`,
+    write: (name) => `Write to ${name}…`,
     answerFirst: (name) => `${name} is waiting for your answer, above.`,
-    sendTitle: 'Send (Enter)',
+    sendTitle: 'Send (Enter); Shift+Enter: new line',
     commandsLoading: 'Loading the commands…', commandsFailed: 'Commands not available.', commandsNone: 'No command matches.',
     selection: (n, cut) => `❝ Selection (${n} char.${cut ? ', cut' : ''})`,
     pastedImage: 'pasted image', file: 'File', noPath: (name) => `${name}: it cannot be attached here, drop it from the file manager.`,
@@ -500,6 +506,11 @@ const en: Strings = {
     artifactTextMax: 'Size beyond which an artifact is truncated (bytes)',
     agentCommand: 'Launch command', editorCommand: 'Editor command', terminalCommand: 'Terminal',
     vibeCommandPrefix: 'Prefix of the project commands and gh',
+  },
+  settingEmpty: {
+    vocabulary: 'Names and terms to recognise', agentCommand: 'claude',
+    editorCommand: 'The first editor found', terminalCommand: 'The first terminal found',
+    vibeCommandPrefix: 'The one of the launch command',
   },
   settingMic: 'Microphone',
   settingMicDefault: 'System default microphone',

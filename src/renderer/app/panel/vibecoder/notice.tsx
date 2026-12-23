@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 export function Notice({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
     <div className="vc-error" role="status">
-      <span title={text}><b>{title}</b> {text}</span>
+      <span><b>{title}</b> {text}</span>
       {children}
     </div>
   );

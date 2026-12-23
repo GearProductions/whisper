@@ -33,6 +33,13 @@ describe('le plugin livré', () => {
     expect(read('panels', name, 'index.html')).toMatch(/<!doctype html>/i);
   });
 
+  it('métriques : chaque skill et chaque sous-agent livré a sa phrase, dans les deux langues', () => {
+    const table = /const WHAT = (\{[\s\S]*?\n\});/.exec(read('panels', 'metriques', 'index.html'))?.[1];
+    const what = new Function(`return ${table}`)() as Record<string, string[]>;
+    for (const name of [...skills.map((n) => `/vibecoder:${n}`), ...agents.map((n) => `⤷ vibecoder:${n}`)]) expect(what[name], name).toBeDefined();
+    for (const [name, texts] of Object.entries(what)) expect(texts.filter((t) => /^\S.*\.$/.test(t)), name).toHaveLength(2);
+  });
+
   // Un skill, un agent ou un fichier du plugin nommé dans un skill existe.
   it.each(skills)('skill %s : ce qu’il nomme existe', (name) => {
     const text = read('skills', name, 'SKILL.md');

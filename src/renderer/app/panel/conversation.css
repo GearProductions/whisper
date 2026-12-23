@@ -398,7 +398,7 @@ body { box-sizing: border-box; }
 
 /* Commandes proposées quand le champ commence par « / ». */
 #slash {
-  max-height: 220px;
+  max-height: 300px;
   overflow-y: auto;
   margin-bottom: 8px;
   border: 1px solid var(--vc-edge);
@@ -422,6 +422,8 @@ body { box-sizing: border-box; }
 }
 .slash-item.active, .slash-item:hover { background: var(--vc-active-bg) !important; }
 .slash-name { font: 600 12.5px/1.4 var(--vc-mono); color: var(--vc-text); }
+/* La commande choisie au clavier dit tout ce qu'elle fait ; les autres, au survol (full-text). */
+.slash-item.active .slash-desc { white-space: normal; }
 .slash-desc { font-size: 11.5px; color: var(--vc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* Messages « système » : sortie d'une commande, résumé d'une compaction. */

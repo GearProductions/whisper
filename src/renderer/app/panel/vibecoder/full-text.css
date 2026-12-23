@@ -1,0 +1,3 @@
+/* La bulle d'un texte coupé (full-text) : au-dessus de tout, elle laisse passer la souris. */
+.vc-full { position: fixed; z-index: 95; width: max-content; max-width: min(460px, calc(100vw - 16px)); max-height: calc(100vh - 16px); box-sizing: border-box; overflow: hidden; padding: 10px 14px; border: 1px solid var(--vc-edge); border-radius: 10px; background: var(--vc-card); color: var(--vc-text); box-shadow: 0 6px 24px color-mix(in srgb, var(--vc-backdrop) 45%, transparent); font: 13px/1.55 var(--vc-sans); white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
+.vc-full[data-mono] { font: 12px/1.55 var(--vc-mono); }

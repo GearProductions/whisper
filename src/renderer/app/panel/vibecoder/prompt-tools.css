@@ -11,5 +11,11 @@
 .vc-send:hover:not(:disabled) { background: var(--vc-accent-soft); }
 .vc-send:disabled { opacity: 0.4; cursor: default; }
 .vc-prompt { display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--vc-edge); border-radius: 10px; background: var(--vc-bg); }
+/* Trop étroit pour tout sur une ligne : le texte d'abord, les boutons dessous. */
+@container (max-width: 300px) {
+  .vc-prompt { flex-wrap: wrap; }
+  .vc-prompt > .vc-prompt-body { flex: 1 0 100%; order: -1; }
+  .vc-prompt > .vc-prompt-tools { margin-left: auto; }
+}
 .vc-prompt:focus-within { border-color: var(--vc-active-edge); }
 .vc-prompt > textarea { flex: 1; min-width: 0; margin: 0; padding: 4px 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; outline: none; color: var(--vc-text); }

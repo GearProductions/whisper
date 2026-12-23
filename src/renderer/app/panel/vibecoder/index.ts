@@ -4,6 +4,7 @@
  *  le champ de saisie, son micro, ses images en grand, la saisie gardée. */
 export type { VibeActs } from './acts';
 export { useArtifactMention } from './artifact-mention';
+export { FullText } from './full-text';
 export { Guide } from './guide';
 export { useKept } from './kept-scope';
 export { InlineMd, MarkdownView } from './markdown-view';

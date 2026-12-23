@@ -8,6 +8,7 @@
  *  événements ajoutés au journal d'une branche, à la place des mêmes.
  *  Pur. Ne connaît pas : le disque, l'appli, le journal des agents (agents.log).
  *  Utilisé par : app/controllers/journal, digest. */
+import { saysNothing } from 'core/agents';
 import { oneLine } from 'helpers';
 
 export type JournalKind = 'ask' | 'say' | 'skill' | 'agent' | 'question' | 'run' | 'edit' | 'read' | 'tool' | 'compact' | 'stop';
@@ -135,6 +136,7 @@ export function journalReader(src: string, who: string, short: (file: string) =>
     if (d.type === 'system') { if (d.subtype === 'compact_boundary') add(d.timestamp, 'compact', ''); return; }
     const content = d.message?.content;
     if (d.type === 'assistant') {
+      if (saysNothing(d.message)) return;
       for (const b of Array.isArray(content) ? content : []) {
         if (b?.type === 'text') {
           const words = said(String(b.text).replace(/<audio>[\s\S]*$/, ''));

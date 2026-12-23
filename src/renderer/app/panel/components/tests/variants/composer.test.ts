@@ -70,7 +70,16 @@ it('« @ » : rien ne correspond, au milieu d\'un mot, sans dossier : Entrée en
 });
 
 it('« / » : les commandes gardent la main, pas de liste d\'artefacts', async () => {
-  expect((await typed('/he')).open).toEqual({ slash: true, mention: null });
+  const r = await typed('/he');
+  expect(r.open).toEqual({ slash: true, mention: null });
+  expect(r.calls.at(-1)).toBe('text:/help ');
+});
+
+it('« / » : une commande écrite en entier part au premier Entrée ; /btw attend sa question', async () => {
+  const r = await typed('/help');
+  expect(r.calls.at(-1)).toBe('send');
+  expect(r.page.querySelector('#slash')!.hasAttribute('hidden')).toBe(true);
+  expect((await typed('/btw')).calls.at(-1)).toBe('text:/btw ');
 });
 
 it('les pièces du brouillon : libellé, × qui retire, fichier déposé → onFiles', async () => {
