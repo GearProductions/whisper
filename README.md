@@ -175,10 +175,11 @@ envoyez. Rien n'est obligatoire : pour un petit correctif, demandez-le simplemen
 | | |
 |---|---|
 | **Note** | dictez ce que vous voulez : l'agent en fait la note, et pose ses questions en formulaire |
+| **Conception** | un regard neuf vérifie la note avant vous : cas oubliés, contradictions, trop compliqué. Vous acceptez ou refusez en formulaire, il recommence jusqu'à « rien de bloquant » |
 | **Forme** | les modules et ce que chacun expose |
 | **Invariants** | les tests de ce qui ne doit jamais arriver |
-| **Coder** | le code, puis vous testez |
-| **Revue** | une relecture par des agents au regard neuf |
+| **Coder** | le code, chaque module relu, puis vous testez |
+| **Revue** | une relecture par des agents au regard neuf, puis un second passage sur les corrections |
 | **Livrer** | commits, PR, CI |
 
 Pour relire la PR de quelqu'un, demandez-le : « relis la PR 12 ».

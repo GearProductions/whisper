@@ -32,4 +32,4 @@ An issue the request comes from: one plain line `Issues : #42` under the title.
 
 ## Then
 
-Stop: the user reads it in the app and validates. Say what to look at first. Once validated, the note changes only through their decisions, except « Forme ».
+Stop: the user reads it in the app and validates. Say what to look at first, and propose the design check (skill `conception`) unless the ticket is small. Once validated, the note changes only through their decisions, except « Forme ».

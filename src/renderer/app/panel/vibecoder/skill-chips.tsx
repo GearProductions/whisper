@@ -1,5 +1,5 @@
-/** skill-chips — au-dessus du champ, les commandes du parcours (Note, Forme,
- *  Invariants, Coder, Revue, Livrer) : un clic écrit la commande en tête du
+/** skill-chips — au-dessus du champ, les commandes du parcours (Note,
+ *  Conception, Forme, Invariants, Coder, Revue, Livrer) : un clic écrit la commande en tête du
  *  champ (onPick), rien ne part.
  *  Ne connaît pas : le pont, le champ. Utilisé par : panel-app. */
 import { SKILLS, type Skill, type Strings } from 'core/vibecoder';

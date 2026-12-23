@@ -16,4 +16,6 @@ Look for, in this order:
 
 Not worth a line: taste, style the linter owns, what was there before the change, « could be » without a case.
 
+**Second pass**: read only what changed since. Is each finding truly closed, and did the fix break something else?
+
 Return the findings, most serious first, 15 at most: `file:line`, what is wrong in one sentence, the case that shows it, the fix in a few words, and how sure you are. None: say so, and say what you checked.
