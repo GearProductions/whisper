@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Invariants</title>
+<!-- Les règles du ticket qui ne doivent jamais casser (invariants/<branche>.md, dans les artefacts, écrit par le
+     sous-agent lecteur) : une carte par règle, ses tests en pseudo-code, son état, ses alertes. Un bouton propose un
+     message à l'agent, que l'utilisateur envoie. -->
+<style>
+  body { padding-bottom: 32px; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  header b { font-size: 15px; }
+  header span { color: var(--vc-muted); flex: 1; min-width: 120px; }
+  button { font: inherit; font-size: 13px; color: var(--vc-text); background: var(--vc-control); border: 1px solid var(--vc-line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  button:hover { background: var(--vc-hover); }
+  button.main { background: var(--vc-active-bg); color: var(--vc-active); border-color: var(--vc-active-edge); }
+  details { background: var(--vc-card); border: 1px solid var(--vc-sep); border-radius: 8px; margin: 10px 0; }
+  details.weak { border-color: var(--vc-warn); }
+  summary { display: flex; gap: 10px; align-items: baseline; padding: 10px 12px; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: '▸'; color: var(--vc-muted); width: 10px; flex: none; }
+  details[open] > summary::before { content: '▾'; }
+  .rule { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+  .state { font-size: 12px; white-space: nowrap; color: var(--state, var(--vc-muted)); }
+  .state::before { content: '●'; margin-right: 5px; font-size: 9px; vertical-align: 1px; }
+  .rouge, .manquant { --state: var(--vc-ko); } .vert { --state: var(--vc-ok); } .prouvé { --state: var(--vc-ok); font-weight: 650; }
+  .prouvé::before { content: '✓'; font-size: 12px; vertical-align: 0; } .non { --state: var(--vc-warn); }
+  .body { padding: 0 14px 14px 32px; }
+  .test { margin: 4px 0 18px; }
+  .test h3 { font-size: 13.5px; font-weight: 600; margin: 0 0 2px; overflow-wrap: anywhere; }
+  .file { font-size: 12px; color: var(--vc-muted); overflow-wrap: anywhere; }
+  pre { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--vc-sep-soft); border-radius: 6px; background: var(--vc-bg); font: 12.5px/1.65 ui-monospace, 'JetBrains Mono', monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre b { color: var(--vc-accent); font-weight: 600; } pre i { color: var(--vc-muted); font-style: normal; }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 13px; }
+  .body > dl { margin-bottom: 14px; }
+  dt { color: var(--vc-muted); } dd { margin: 0; overflow-wrap: anywhere; }
+  .warn { color: var(--vc-warn); }
+  .empty { color: var(--vc-soft); padding: 20px 0 14px; max-width: 62ch; }
+  @media (max-width: 420px) { dl { grid-template-columns: 1fr; } dd { margin-bottom: 6px; } .body { padding-left: 14px; } }
+</style>
+</head>
+<body>
+<header><b>Invariants</b><span id="count"></span><button id="again" hidden>Relire les tests</button><button id="prove" hidden>Prouver</button></header>
+<main id="list"></main>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
+// Un texte où `ceci` est du code.
+const said = (tag, className, text) => { const e = el(tag, className); e.append(...text.split('`').map((part, i) => (i % 2 ? el('code', '', part) : part))); return e; };
+const FIELD = /^(État|Fichier|Cas limites|Garantit|Attention|Preuve)\s*:\s*(.*)$/;
+const LOOSE = 'Sans règle';
+
+// ## règle, ### test ; sous chacun des lignes « Champ : valeur » et, dans un test, son pseudo-code entre ```.
+function parse(text) {
+  const rules = [];
+  let at = null, code = null, last = null;
+  for (const line of text.split('\n')) {
+    if (/^```/.test(line)) { if (code) { at?.code.push(code.join('\n')); code = null; } else code = []; continue; }
+    if (code) { code.push(line); continue; }
+    const h = /^(##|###)\s+(.+?)\s*$/.exec(line);
+    if (h) {
+      at = { title: h[2], fields: {}, code: [], tests: [] }; last = null;
+      const rule = h[1] === '###' ? rules.at(-1) : null;
+      (rule ? rule.tests : rules).push(at);
+      continue;
+    }
+    const f = at && FIELD.exec(line.replace(/^[-*]\s+/, '').replace(/\*\*/g, ''));
+    if (f) { last = f[1]; at.fields[last] = at.fields[last] ? `${at.fields[last]}\n${f[2]}` : f[2]; }
+    else if (at && last && line.trim()) at.fields[last] += `\n${line.trim()}`;
+    else last = null;
+  }
+  return rules;
+}
+
+const STEP = /^(\s*)(étant donné(?:e|es|s)?|quand|alors|et|given|when|then|and|test)(?=\s|$)/i;
+function pseudo(text) {
+  const pre = el('pre');
+  for (const [i, line] of text.split('\n').entries()) {
+    if (i) pre.append('\n');
+    const at = line.search(/\s#\s/);
+    const words = at < 0 ? line : line.slice(0, at);
+    const m = STEP.exec(words);
+    if (m) pre.append(m[1], el('b', '', m[2]), words.slice(m[0].length)); else pre.append(words);
+    if (at >= 0) pre.append(el('i', '', line.slice(at)));
+  }
+  return pre;
+}
+const fields = (from, names) => {
+  const dl = el('dl');
+  for (const name of names) if (from[name]) dl.append(el('dt', name === 'Attention' ? 'warn' : '', name), said('dd', name === 'Attention' ? 'warn' : '', from[name]));
+  return dl.childElementCount ? [dl] : [];
+};
+
+const closed = new Set();
+function card(rule) {
+  const loose = rule.title === LOOSE;
+  const state = (rule.fields['État'] ?? (rule.tests.length ? '' : 'manquant')).toLowerCase();
+  const weak = rule.tests.some((t) => t.fields.Attention) || !!rule.fields.Attention;
+  const box = el('details', weak ? 'weak' : '');
+  box.open = !closed.has(rule.title);
+  box.addEventListener('toggle', () => (box.open ? closed.delete(rule.title) : closed.add(rule.title)));
+  const top = el('summary');
+  top.append(said('span', 'rule', loose ? 'Tests qui ne gardent aucune règle' : rule.title));
+  if (weak) top.append(el('span', 'state non', 'attention'));
+  if (!loose && state) top.append(el('span', `state ${state.split(' ')[0]}`, state));
+  const body = el('div', 'body');
+  body.append(...fields(rule.fields, ['Attention', 'Preuve']));
+  if (!rule.tests.length && !loose) body.append(el('p', 'file', 'Aucun test ne garde encore cette règle.'));
+  for (const t of rule.tests) {
+    const test = el('section', 'test');
+    test.append(said('h3', '', t.title));
+    if (t.fields.Fichier) test.append(el('div', 'file', t.fields.Fichier.replace(/`/g, '')));
+    test.append(...t.code.map(pseudo), ...fields(t.fields, ['Cas limites', 'Garantit', 'Attention']));
+    body.append(test);
+  }
+  const talk = el('button', '', loose ? 'En parler' : 'Ce n’est pas la bonne règle');
+  talk.onclick = () => vibe.propose(loose ? 'À propos des tests d’invariants sans règle : ' : `L’invariant « ${rule.title} » ne va pas : `);
+  body.append(talk);
+  box.append(top, body);
+  return box;
+}
+
+const plural = (n, one) => `${n} ${one}${n > 1 ? 's' : ''}`;
+vibe.watch('invariants/{branch}.md', (text) => {
+  const rules = parse(text ?? '');
+  const real = rules.filter((r) => r.title !== LOOSE);
+  const proved = real.filter((r) => /^prouvé/i.test(r.fields['État'] ?? '')).length;
+  $('count').textContent = real.length ? `${plural(real.length, 'règle')}, ${proved ? plural(proved, 'prouvée') : 'pas encore prouvées'}` : '';
+  $('again').hidden = $('prove').hidden = !rules.length;
+  $('list').replaceChildren(...rules.map(card));
+  if (rules.length) return;
+  $('list').append(el('p', 'empty', 'Rien pour cette branche. L’agent peut écrire les tests des règles « ne doit pas » de la note, puis les montrer ici en pseudo-code. Il peut aussi lire ceux qui existent déjà.'));
+  const write = el('button', 'main', 'Écrire les tests de la note'), read = el('button', '', 'Lire les tests existants');
+  write.onclick = () => vibe.propose('/vibecoder:invariants');
+  read.onclick = () => vibe.propose('/vibecoder:invariants Montre-moi les tests d’invariants qui existent déjà, sans rien écrire : ');
+  const row = el('header'); row.append(write, read); $('list').append(row);
+});
+$('again').onclick = () => vibe.propose('/vibecoder:invariants Relis les tests de cette branche et mets le panneau à jour.');
+$('prove').onclick = () => vibe.propose('/vibecoder:invariants Le code est là : prouve chaque règle.');
+</script>
+</body>
+</html>

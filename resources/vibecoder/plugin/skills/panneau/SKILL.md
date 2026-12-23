@@ -11,7 +11,7 @@ All in the `panels/` folder of the project's artifacts folder (mcp__vibecoder__s
 
 `<name>`: lower-case letters, digits, `-`. One self-contained page, inline CSS and JavaScript, images as `data:`. No network at all: nothing loads from outside.
 
-`panels/<name>/panel.json`: `{ "title": "…", "reads": ["plan.md", "data/results.json"] }`. `reads`: the files it may read, relative to the artifacts folder, or `app:metrics`.
+`panels/<name>/panel.json`: `{ "title": "…", "reads": ["plan.md", "data/results.json"] }`. `reads`: the files it may read, relative to the artifacts folder, or `app:metrics`. `{branch}` in a path is the branch shown (`feat/x` → `feat-x`): `plan/{branch}.md` follows the ticket.
 
 In the page, `window.vibe`:
 
@@ -25,7 +25,7 @@ A panel that stops answering for some 12 seconds (an endless loop) is stopped, a
 
 Look like the app: colours from its variables, already set and following the light and dark themes: `--vc-bg`, `--vc-side`, `--vc-card`, `--vc-line`, `--vc-text`, `--vc-soft`, `--vc-accent`, `--vc-ok`, `--vc-warn`, `--vc-ko`. The page already has the app's font, text and background colours and padding on `body`: write only what is specific. It is often narrow: let it wrap, scroll wide tables on their own. Text that comes from a file goes in with `textContent`, never `innerHTML`.
 
-A panel named like one of the app's (`a-faire`, `metriques`) replaces it for this project: start from its page, in `${CLAUDE_PLUGIN_ROOT}/panels/`. Remove a panel: delete its folder.
+A panel named like one of the app's (`a-faire`, `invariants`, `metriques`) replaces it for this project: start from its page, in `${CLAUDE_PLUGIN_ROOT}/panels/`. Remove a panel: delete its folder.
 
 ## The layout: `panels/layout.json`
 

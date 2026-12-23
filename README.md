@@ -177,7 +177,7 @@ envoyez. Rien n'est obligatoire : pour un petit correctif, demandez-le simplemen
 | **Note** | dictez ce que vous voulez : l'agent en fait la note, et pose ses questions en formulaire |
 | **Conception** | un regard neuf vérifie la note avant vous : cas oubliés, contradictions, trop compliqué. Vous acceptez ou refusez en formulaire, il recommence jusqu'à « rien de bloquant » |
 | **Forme** | les modules et ce que chacun expose |
-| **Invariants** | les tests de ce qui ne doit jamais arriver |
+| **Invariants** | les tests de ce qui ne doit jamais arriver, écrits avant le code. L'onglet *Invariants* les montre en pseudo-code, avec leur état |
 | **Coder** | le code, chaque module relu, puis vous testez |
 | **Revue** | une relecture par des agents au regard neuf, puis un second passage sur les corrections |
 | **Livrer** | commits, PR, CI |
@@ -216,6 +216,8 @@ seule. Un panneau n'a pas de réseau et n'écrit que son propre état.
 
 - **À faire** montre `a-faire.md`, la liste du projet. Dépliez un élément :
   *Commencer ici* ou *Dans un worktree* prépare la demande dans le champ.
+- **Invariants** montre les règles du ticket qui ne doivent jamais casser : ce que chaque
+  test vérifie, en pseudo-code, s'il est rouge, vert ou prouvé, et s'il est trop faible.
 - **Métriques** montre ce que Claude Code coûte sur la machine : par projet, branche,
   skill, action, et ce qui pèse le plus. Aux prix de l'API.
 
