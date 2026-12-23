@@ -24,10 +24,10 @@ export function userMessage({ text, images = [] }: OutgoingMessage): SdkMessage 
 }
 
 // Ce qu'un processus vivant ne peut pas changer : il est relancé si ça change
-// entre deux tours. Mode et modèle, eux, se changent à chaud (setPermissionMode,
-// setModel) ; la session, par close() quand on en reprend une autre.
-export const launchKey = (agent: AgentConfig, command: unknown, instructions: string, { plugins = [], dirs = [], language = '' }: Extras = {}) => (
-  JSON.stringify([agent.dir, agent.effort || '', instructions, String(command || ''), plugins, dirs, language]));
+// entre deux tours. Mode, modèle et langue, eux, se changent à chaud (setPermissionMode,
+// setModel, applyFlagSettings) ; la session, par close() quand on en reprend une autre.
+export const launchKey = (agent: AgentConfig, command: unknown, instructions: string, { plugins = [], dirs = [] }: Extras = {}) => (
+  JSON.stringify([agent.dir, agent.effort || '', instructions, String(command || ''), plugins, dirs]));
 
 export function queryOptions(agent: AgentConfig, launch: Launch, instructions: string, { plugins = [], dirs = [], language }: Extras = {}) {
   return {

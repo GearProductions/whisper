@@ -17,7 +17,7 @@ One file, `docs/tickets/<type>/<slug>.md` (`<type>`: `feat`, `fix`, `refactor`, 
 
 ## The text
 
-In the user's language. The design and the final result, never its history: no date, no « decided by », no change of direction. Short sentences, 20 words at most, one idea each.
+In the language of your answers. The design and the final result, never its history: no date, no « decided by », no change of direction. Short sentences, 20 words at most, one idea each.
 
 Only the sections that serve, with these exact titles, each opening with one summary sentence (all a folded section shows):
 

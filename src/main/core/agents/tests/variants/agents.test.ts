@@ -72,6 +72,7 @@ describe('tours', () => {
     const q = {
       setPermissionMode: vi.fn(async (m: string) => { log.push(`mode:${m}`); }),
       setModel: vi.fn(async (m?: string) => { log.push(`model:${m}`); }),
+      applyFlagSettings: vi.fn(async () => {}),
       interrupt: vi.fn(async () => {}),
       supportedCommands: vi.fn(async () => [{ name: 'compact' }]),
       getContextUsage: vi.fn(async () => ({ maxTokens: 200000, totalTokens: 1234 })),
@@ -389,13 +390,13 @@ describe('tours', () => {
     expect(o).not.toHaveProperty('settings');
   });
 
-  it('la langue des réponses : le réglage de Claude Code ; changée entre deux tours : nouveau processus', async () => {
-    const { rt, hooks, queries } = runtime(async function* t() { yield ok; });
+  it('la langue des réponses : le réglage de Claude Code ; changée entre deux tours : le même processus la prend', async () => {
+    const { rt, hooks, queries, q } = runtime(async function* t() { yield ok; });
     await rt.send(agent, { text: 'un' }, { ...hooks, language: 'french' });
-    await rt.send(agent, { text: 'deux' }, { ...hooks, language: 'french' });
+    expect(queries[0]).toMatchObject({ settings: { language: 'french' }, settingsDelivery: 'argv' });
+    await rt.send(agent, { text: 'deux' }, { ...hooks, language: 'english' });
     expect(queries).toHaveLength(1);
-    await rt.send(agent, { text: 'trois' }, { ...hooks, language: 'english' });
-    expect(queries[1]).toMatchObject({ settings: { language: 'english' }, settingsDelivery: 'argv' });
+    expect(q.applyFlagSettings).toHaveBeenLastCalledWith({ language: 'english' });
   });
 
   it('la sonde sans processus (sans droits) : lancée avec le plugin, le dossier de sorties et les réglages de l’utilisateur, du projet et locaux, comme la conversation', async () => {

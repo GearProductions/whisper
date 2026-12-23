@@ -12,7 +12,7 @@
  *  Utilisé par : app (ipc, lifecycle), controllers (survey, tools). */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PanelText, SendResult, VibePanel } from 'shared/bridge';
+import type { PanelText, SendResult, VibeLang, VibePanel } from 'shared/bridge';
 import { DEFAULT_LAYOUT, PANEL_NAME, parseLayout, type Layout } from 'shared/layout';
 import type { AgentConfig } from 'core/agents';
 import { vibeLang } from 'core/config';
@@ -43,22 +43,22 @@ export function panelDir(agent: AgentConfig, name: string): { dir: string; shipp
   return lstat(path.join(dir, PAGE))?.isFile() ? { dir, shipped: true } : null;
 }
 
-const defOf = (dir: string, name: string) => parsePanel(readFile(path.join(dir, 'panel.json')), name, vibeLang(loadConfig()));
+const defOf = (dir: string, name: string, lang?: VibeLang) => parsePanel(readFile(path.join(dir, 'panel.json')), name, lang);
 
 // La dernière erreur du code d'un panneau, et la version de sa page (sa date) qui l'a faite.
 const errors = new Map<string, { time: number; message: string }>();
 
-export function listPanels(agent: AgentConfig): VibePanel[] {
+export function listPanels(agent: AgentConfig, lang: VibeLang): VibePanel[] {
   const names = (root: string | null) => { try { return root ? fs.readdirSync(root) : []; } catch { return []; } };
   return [...new Set([...names(shippedRoot()), ...names(ownRoot(agent))])].sort().flatMap((name) => {
     const at = panelDir(agent, name);
     if (!at) return [];
     const time = Math.floor(lstat(path.join(at.dir, PAGE))?.mtimeMs ?? 0);
-    const def = defOf(at.dir, name);
+    const def = defOf(at.dir, name, lang);
     const failed = errors.get(`${agent.id}/${name}`);
     const error = def.error ?? (failed?.time === time ? failed.message : undefined);
     return [{
-      name, title: def.title, url: `${PANEL_SCHEME}://${name}.${agent.id}/${PAGE}?t=${time}&lang=${vibeLang(loadConfig())}`,
+      name, title: def.title, url: `${PANEL_SCHEME}://${name}.${agent.id}/${PAGE}?t=${time}&lang=${lang}`,
       ...(at.shipped ? { shipped: true as const } : {}), ...(error ? { error } : {}),
     }];
   });

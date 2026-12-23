@@ -91,7 +91,7 @@ export function prepareDraft(draft: unknown, { prepareImage, files: disk }: Draf
     const one = prepareImage(img);
     if (!one) {
       const name = String((img && img.name) || 'image');
-      return { error: say({ fr: `Image illisible ou trop lourde : ${name}.`, en: `Unreadable or too heavy image: ${name}.` }) };
+      return { error: say({ fr: `Image illisible ou trop lourde : ${name}.`, en: `Image unreadable or too large: ${name}.` }) };
     }
     ready.push(one);
   }

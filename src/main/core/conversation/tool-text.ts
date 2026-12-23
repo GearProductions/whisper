@@ -3,7 +3,7 @@
  *  pour une demande d'autorisation, ce qui va s'exécuter EN ENTIER et TEL QUEL
  *  (I-13), pourquoi, avec ses boutons ; pour des questions ou un plan, de quoi les
  *  montrer ; dans la langue de l'écran.
- *  Pur. Utilisé par : app/controllers/conversation. */
+ *  Pur, à la langue près (say). Utilisé par : app/controllers/conversation. */
 import type { Permission, Question } from 'shared/bridge';
 import { toolTarget } from 'core/agents';
 import { say } from 'helpers';

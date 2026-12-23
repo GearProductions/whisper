@@ -4,7 +4,7 @@
  *  (fusionner une PR, publier ou supprimer une release, supprimer une branche ou
  *  un tag du dépôt distant), et modifier un fichier protégé (isProtected :
  *  les tests d'invariants) que la branche n'a pas créé.
- *  Pur. Ne connaît pas : git (l'appelant dit si le fichier est de la base),
+ *  Pur, à la langue près (say). Ne connaît pas : git (l'appelant dit si le fichier est de la base),
  *  l'agent, Electron.
  *  Utilisé par : app/controllers/agents. */
 import type { VibeLang } from 'shared/bridge';

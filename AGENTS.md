@@ -36,7 +36,7 @@ suffit-il ? Une étape du travail n'est jamais un moteur de l'appli.
   - `core/` : le métier, sans Electron (`config`, `dictation`, `sound`,
     `agents`, `conversation`, `switcher`, `vibecoder`, `runner`, `metrics`…) ;
     outils, SDK et disque injectés ;
-  - `helpers/` : fonctions pures ;
+  - `helpers/` : fonctions pures, et `say`, le texte dans la langue de l'écran ;
   - `technicals/` : ce que fournit le système (`ipc`, `whisper-cli`,
     `pipewire`, `pocket-tts`, `claude`, `git`, `direct`…).
 - Un module = un dossier avec son `index.ts` (barrel) ; on importe le module,

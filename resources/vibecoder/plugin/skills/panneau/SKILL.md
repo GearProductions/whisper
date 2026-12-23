@@ -11,7 +11,7 @@ All in the `panels/` folder of the project's artifacts folder (mcp__vibecoder__s
 
 `<name>`: lower-case letters, digits, `-`. One self-contained page, inline CSS and JavaScript, images as `data:`. No network at all: nothing loads from outside.
 
-`panels/<name>/panel.json`: `{ "title": "…", "reads": ["plan.md", "data/results.json"] }`. `reads`: the files it may read, relative to the artifacts folder, or `app:metrics`. `{branch}` in a path is the branch shown (`feat/x` → `feat-x`): `plan/{branch}.md` follows the ticket.
+`panels/<name>/panel.json`: `{ "title": "…", "reads": ["plan.md", "data/results.json"] }`, plus `"titles": { "en": "…" }` for a title per language. `reads`: the files it may read, relative to the artifacts folder, or `app:metrics`. `{branch}` in a path is the branch shown (`feat/x` → `feat-x`): `plan/{branch}.md` follows the ticket.
 
 In the page, `window.vibe`:
 

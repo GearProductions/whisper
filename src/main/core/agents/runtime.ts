@@ -17,7 +17,7 @@
  *  Processus fini sans tour ouvert : idle (error gardé).
  *  Le premier processus crée la session, les suivants la reprennent
  *  (`resume`). Ce qu'un processus vivant ne peut pas changer (dossier, effort,
- *  consigne, commande, plugins, dossiers en plus, langue : launchKey)
+ *  consigne, commande, plugins, dossiers en plus : launchKey)
  *  le fait relancer au message suivant.
  *
  *  Mode « manuel » : l'agent demande l'autorisation avant d'agir (canUseTool) ;
@@ -297,6 +297,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     if (r.process) {
       await r.process.query.setPermissionMode(agent.mode || 'default').catch(() => {});
       await r.process.query.setModel(agent.model || undefined).catch(() => {});
+      if (hooks.language) await r.process.query.applyFlagSettings?.({ language: hooks.language }).catch(() => {});
     }
     if (!r.process) {
       const input = createQueue<SdkMessage>();

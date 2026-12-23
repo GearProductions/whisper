@@ -26,6 +26,7 @@ export type SdkQuery = AsyncIterable<SdkMessage> & {
   interrupt(): Promise<unknown>;
   setPermissionMode(mode: string): Promise<unknown>;
   setModel(model?: string): Promise<unknown>;
+  applyFlagSettings?(settings: { language: string }): Promise<unknown>;
   supportedCommands?(): Promise<unknown>;
   getContextUsage?(o: { detail: string }): Promise<SdkMessage | null>;
   // Une question à part, sans toucher à la conversation (/btw) ; retirer un message pas encore lu. Présentes dans le SDK,

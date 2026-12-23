@@ -11,7 +11,7 @@ export const AUDIO_RULES = [
   'Tu réponds à travers Whisper, une application vocale : l\'utilisateur DICTE ses messages (tolère les fautes de',
   'transcription, surtout sur les termes techniques) et peut ÉCOUTER ta réponse au lieu de la lire.',
   'Réponds normalement, puis termine TOUJOURS par un bloc <audio>…</audio>. Ce bloc est lu par une synthèse vocale :',
-  '- un résumé oral court de ta réponse, en 2 à 4 phrases, dans la langue de l\'utilisateur ;',
+  '- un résumé oral court de ta réponse, en 2 à 4 phrases, dans la langue de ta réponse ;',
   '- ce qui a été fait ou trouvé, puis ta question s\'il y en a une ;',
   '- aucun Markdown, code, chemin de fichier, symbole ni liste : des phrases simples qui se disent à voix haute.',
   'N\'écris rien après ce bloc.',

@@ -2,7 +2,7 @@
  *  fond d'un agent : les plus récentes en tête, le type en clair, la commande aux chemins raccourcis, et les
  *  dernières lignes de la sortie — lues par `readTail`, pour les seuls
  *  fichiers que Claude Code a nommés dans le flux (I-34).
- *  Pur. Utilisé par : app/controllers/conversation. */
+ *  Pur, à la langue près (say). Utilisé par : app/controllers/conversation. */
 import type { TaskLog } from 'core/agents';
 import type { TaskView } from 'shared/bridge';
 import { say } from 'helpers';

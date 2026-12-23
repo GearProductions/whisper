@@ -1,7 +1,7 @@
 /** failure — pourquoi un tour a échoué, en clair (failureText), avec l'heure à
  *  laquelle la limite d'usage se libère (limitOf : le message rate_limit_event
  *  du SDK) ; et le cas d'une conversation que Claude Code a effacée (isLost).
- *  Pur. Ne connaît pas : le SDK, l'écran. Utilisé par : core/agents (runtime). */
+ *  Pur, à la langue près (say). Ne connaît pas : le SDK, l'écran. Utilisé par : core/agents (runtime). */
 import { say } from 'helpers';
 import type { SdkMessage } from './types';
 

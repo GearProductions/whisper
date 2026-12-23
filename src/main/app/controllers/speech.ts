@@ -18,12 +18,12 @@ const speakOptions = (cfg: Config) => ({ lang: cfg.speakLang, voices: cfg.speakV
 export async function installPocket() {
   conversationNotice(say({
     fr: 'Installation de la lecture à voix haute (~400 Mo à télécharger, une seule fois)… La lecture suivra.',
-    en: 'Installing the reading aloud (~400 MB to download, only once)… The reading will follow.',
+    en: 'Installing Read aloud (~400 MB to download, only once)… Your text will then be read.',
   }), 'status');
   const ok = await tts.install();
-  conversationNotice(say(ok ? { fr: 'Lecture à voix haute installée.', en: 'Reading aloud installed.' } : {
+  conversationNotice(say(ok ? { fr: 'Lecture à voix haute installée.', en: 'Read aloud is installed.' } : {
     fr: 'Installation de la lecture à voix haute impossible (réseau ?) : elle sera retentée au prochain clic.',
-    en: 'Could not install the reading aloud (network?): it will be tried again at the next click.',
+    en: 'Could not install Read aloud (network?): it will be tried again at the next click.',
   }), 'status');
   return ok;
 }

@@ -55,11 +55,11 @@ const T = {
     parts: { reread: 'Contexte relu', fresh: 'Nouveau dans le contexte', out: 'Écrit par Claude', lost: 'Cache perdu, réécrit', start: 'Démarrages' },
     groups: { action: 'Actions', work: 'Travail', session: 'Conversations', branch: 'Branches', project: 'Projets', model: 'Modèles' },
     head: { cost: 'Coût', times: 'Fois', calls: 'Appels', each: 'Chacun', secs: 'Durée' },
-    about: (calls, talks) => `en équivalent API · ${calls} appels · ${talks} conversations`, part: (label, cost, share) => `${label} : ${cost}, ${share}`,
+    about: (calls, talks) => `en équivalent API · ${some(calls, 'appel')} · ${some(talks, 'conversation')}`, part: (label, cost, share) => `${label} : ${cost}, ${share}`,
     untitled: 'Sans titre', names: {}, share: (p) => `${p} du total`, open: 'Voir ses actions',
     note: 'Une action compte ce que son résultat ajoute au contexte et ce que Claude écrit pour la lancer. Le contexte relu à chaque appel est au-dessus, à part.',
-    more: (n) => `${n} autres lignes, plus petites.`, none: 'Rien sur cette période.',
-    asked: (file, shown) => `D'où vient ce coût, et que changer pour dépenser moins ? (skill mesure, relevé : ${file})\nAffiché : ${shown}.`, by: 'par', everywhere: 'tous les projets', row: (name, cost, n) => `- ${name} : ${cost}, ${n} fois`,
+    more: (n) => (n === 1 ? 'Une autre ligne, plus petite.' : `${count(n)} autres lignes, plus petites.`), none: 'Rien sur cette période.',
+    asked: (file, shown) => `D'où vient ce coût, et que changer pour dépenser moins ? (skill mesure, relevé : ${file})\nAffiché : ${shown}.`, by: 'par', everywhere: 'tous les projets', row: (name, cost, n) => `- ${name} : ${cost}, ${count(n)} fois`,
   },
   en: {
     locale: 'en-GB', project: 'Project', allProjects: 'All projects', again: 'Refresh', ask: 'Ask Claude',
@@ -68,11 +68,11 @@ const T = {
     parts: { reread: 'Context read again', fresh: 'New in the context', out: 'Written by Claude', lost: 'Lost cache, rewritten', start: 'Starts' },
     groups: { action: 'Actions', work: 'Work', session: 'Conversations', branch: 'Branches', project: 'Projects', model: 'Models' },
     head: { cost: 'Cost', times: 'Times', calls: 'Calls', each: 'Each', secs: 'Duration' },
-    about: (calls, talks) => `in API equivalent · ${calls} calls · ${talks} conversations`, part: (label, cost, share) => `${label}: ${cost}, ${share}`,
-    untitled: 'Untitled', names: { Réponse: 'Reply', 'sous-agent': 'subagent' }, share: (p) => `${p} of the total`, open: 'See its actions',
-    note: 'An action counts what its result adds to the context and what Claude writes to start it. The context read again at each call is above, apart.',
-    more: (n) => `${n} more rows, smaller.`, none: 'Nothing over this period.',
-    asked: (file, shown) => `Where does this cost come from, and what should change to spend less? (skill mesure, record: ${file})\nShown: ${shown}.`, by: 'by', everywhere: 'all projects', row: (name, cost, n) => `- ${name}: ${cost}, ${n} times`,
+    about: (calls, talks) => `API-equivalent cost · ${some(calls, 'call')} · ${some(talks, 'conversation')}`, part: (label, cost, share) => `${label}: ${cost}, ${share}`,
+    untitled: 'Untitled', names: { Réponse: 'Reply', '⤷ sous-agent': '⤷ subagent' }, share: (p) => `${p} of the total`, open: 'See its actions',
+    note: 'An action counts what its result adds to the context and what Claude writes to start it. The context read again at each call is shown separately, above.',
+    more: (n) => `${some(n, 'smaller row')} not shown.`, none: 'Nothing over this period.',
+    asked: (file, shown) => `Where does this cost come from, and what should change to spend less? (skill mesure, record: ${file})\nShown: ${shown}.`, by: 'by', everywhere: 'all projects', row: (name, cost, n) => `- ${name}: ${cost}, ${some(n, 'time')}`,
   },
 }[vibe.lang];
 document.documentElement.lang = vibe.lang;
@@ -80,6 +80,7 @@ const usd = (n) => n.toLocaleString(T.locale, { style: 'currency', currency: 'US
 const pct = (n) => `${(100 * n).toLocaleString(T.locale, { maximumFractionDigits: n < 0.1 ? 1 : 0 })}${vibe.lang === 'fr' ? ' ' : ''}%`;
 const time = (s) => (s < 60 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toLocaleString(T.locale, { maximumFractionDigits: 1 })} h`);
 const count = (n) => n.toLocaleString(T.locale);
+const some = (n, one) => `${count(n)} ${one}${(vibe.lang === 'fr' ? n < 2 : n === 1) ? '' : 's'}`;
 
 const PERIODS = [1, 7, 30, 0].map((days, i) => [days, T.periods[i]]);
 const LIMIT = 100;
@@ -125,7 +126,7 @@ function grouped(list) {
 function draw() {
   const list = selected(), total = sum(list, (r) => r.cost);
   $('total').textContent = usd(total);
-  $('about').textContent = T.about(count(sum(list, (r) => r.calls)), count(new Set(list.map((r) => r.session)).size));
+  $('about').textContent = T.about(sum(list, (r) => r.calls), new Set(list.map((r) => r.session)).size);
   const parts = Object.entries(T.parts).map(([id, label], i) => ({ label, value: sum(list, (r) => r[id]), color: `var(--p${i + 1})` }));
   const say = (p) => T.part(p.label, usd(p.value), pct(p.value / (total || 1)));
   $('parts').replaceChildren(...parts.filter((p) => p.value > 0).map((p) => { const d = el('div'); d.style.cssText = `flex:${p.value} 1 0;background:${p.color}`; d.title = say(p); return d; }));
@@ -181,7 +182,7 @@ $('project').onchange = (e) => { view.project = e.target.value; draw(); };
 $('focus').onclick = () => { view.focus = null; draw(); };
 $('ask').onclick = () => vibe.propose([
   T.asked(data.file, [PERIODS.find(([d]) => d === view.days)[1], view.project || T.everywhere, ...(view.focus ? [view.focus.name] : []), `${T.by} ${T.groups[view.by].toLowerCase()}`, $('total').textContent].join(', ')),
-  ...shown.slice(0, 5).map((g) => T.row(g.name, usd(g.cost), count(g.n))),
+  ...shown.slice(0, 5).map((g) => T.row(g.name, usd(g.cost), g.n)),
 ].join('\n'));
 load();
 </script>

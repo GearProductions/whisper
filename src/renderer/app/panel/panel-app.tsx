@@ -74,7 +74,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const thread = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const lang = agents?.lang ?? vibe?.lang ?? 'fr';
+  const lang = vibe?.lang ?? agents?.lang ?? 'fr';
   const t = strings(lang);
   const words = useRef(t);   // pour ce qui est créé une fois (dictée, lecture)
   words.current = t;

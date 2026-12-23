@@ -277,7 +277,7 @@ lecture refuserait n'est pas écrite ; une clé inconnue reste, sans effet.
 | `sound`, `muteOthers`, `discordMute` | `true`, `false`, `false` | bips, coupures |
 | `deviceId`, `deviceLabel` | `''` | le micro |
 | `speakLang`, `speakVoices`, `speakVolume` | `auto`, estelle et jane, `1` | la voix |
-| `vibeLang`, `agentLang` | `fr`, celle de l'écran | la langue de l'écran ; celle de ce qu'écrivent les agents (le réglage `language` de Claude Code), dès le prochain message |
+| `vibeLang`, `agentLang` | `fr`, celle de l'écran | la langue de l'écran ; celle de ce qu'écrivent les agents (le réglage `language` de Claude Code), dès la prochaine demande |
 | `vibeTheme`, `vibeZoom` | `dark`, `100` | l'apparence |
 | `artifactTextMax` | 10 Mo | au-delà, un texte affiché est coupé |
 | `agentCommand` | `''` → `claude` | ex. `distrobox enter dev -- claude` |
@@ -380,6 +380,7 @@ du SDK (230 Mo) n'est pas livré : Claude Code est celui de la machine.
 - Le dossier d'un agent est supposé à la racine de son dépôt.
 - Le journal des agents (`agents.log`) est en français. Les mots repères de `a-faire.md` et des fichiers
   d'invariants, et les trois rubriques de la note, aussi : l'écran les traduit, sauf dans la note.
+- Une commande de lancement qui a son propre `--settings` perd ce fichier : l'appli passe le sien.
 - Une commande du projet qui attend une réponse au clavier échoue : `yes | …`.
 - L'appli tuée net laisse tourner les processus qu'elle a lancés.
 - Les coûts viennent des transcriptions de Claude Code, aux prix de l'API : un

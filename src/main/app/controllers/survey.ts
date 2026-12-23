@@ -70,7 +70,7 @@ export async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView>
     note: facts && noteOf(agent, facts, ignored ?? []),
     branches, sync, ops: opsOf(agent.id), ...processView(agent, cfg),
     artifacts, artifactsDir: root, artifactDirs: dirs,
-    panels: listPanels(agent), ...layoutOf(agent),
+    panels: listPanels(agent, lang), ...layoutOf(agent),
     dev: devState(),
   };
 }
