@@ -2,7 +2,8 @@
  *  l'appli montre dans un cadre sans réseau, avec panel.json ({ title, reads })
  *  et state.json, tout ce qu'elle peut écrire. Ici : lire panel.json et dire ce
  *  qui ne va pas (parsePanel, en anglais, pour l'agent), les sources qu'il peut
- *  lire (un chemin sous le dossier d'artefacts, ou `app:metrics`), la page
+ *  lire (un chemin sous le dossier d'artefacts, ou `app:metrics` ; `{branch}` y
+ *  vaut la branche affichée : branchPath), la page
  *  servie avec l'API `window.vibe` avant son code (panelPage), sa politique de
  *  sécurité (PANEL_CSP : aucun réseau).
  *  L'API, vue du panneau : read(source) → le texte ; watch(source, rappel) → à
@@ -28,6 +29,14 @@ export type PanelDef = { title: string; reads: string[] };
 // Un chemin relatif sous le dossier d'artefacts, ou app:metrics.
 const okSource = (s: unknown): s is string => s === METRICS_SOURCE || (typeof s === 'string' && s !== '' && s.length <= 300
   && !/^[/\\]|^[A-Za-z]:|[\\\x00-\x1f]/.test(s) && !s.split('/').some((part) => part === '..' || part === ''));
+
+// `{branch}` dans une source : la branche en un nom de fichier (feat/x → feat-x), pour ce qui est propre à un ticket ;
+// null quand il n'y a pas de branche.
+export const branchPath = (source: string, branch: string | null): string | null => {
+  if (!source.includes('{branch}')) return source;
+  const name = (branch ?? '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^\.+/, '');
+  return name ? source.replaceAll('{branch}', name) : null;
+};
 
 // panel.json lu (null : absent) ; `name` : le titre par défaut ; error : ce qui ne va pas, le reste gardé.
 export function parsePanel(text: string | null, name: string): PanelDef & { error?: string } {

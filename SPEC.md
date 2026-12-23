@@ -212,7 +212,7 @@ Il reçoit `window.vibe` :
 
 | | |
 |---|---|
-| `read(source)`, `watch(source, rappel)` | un fichier des artefacts déclaré dans `reads`, ou `app:metrics` |
+| `read(source)`, `watch(source, rappel)` | un fichier des artefacts déclaré dans `reads`, ou `app:metrics` ; `{branch}` y vaut la branche affichée (`feat/x` → `feat-x`) |
 | `save(état)` | son `state.json`, lisible par l'agent |
 | `propose(texte)` | après un clic dans le panneau : un texte dans le champ, que l'utilisateur relit et envoie |
 | `open(nom)` | un artefact, un bloc ou un autre panneau |
@@ -222,8 +222,9 @@ de son code s'affiche au-dessus de lui et se lit par l'outil `screen`. Un pannea
 ne répond plus depuis une douzaine de secondes est arrêté, sans gêner les autres :
 *Réessayer* le relance.
 
-Livrés : **À faire** (la liste `a-faire.md` : un clic propose la demande) et
-**Métriques** (le coût de Claude Code sur la machine, par projet, branche, skill et
+Livrés : **À faire** (la liste `a-faire.md` : un clic propose la demande),
+**Invariants** (`invariants/<branche>.md` : les règles du ticket, leurs tests en
+pseudo-code, leur état et leurs alertes) et **Métriques** (le coût de Claude Code sur la machine, par projet, branche, skill et
 action, aux prix de l'API). Un panneau du même nom dans le projet les remplace.
 
 ## 8. Le parcours d'un ticket
@@ -236,7 +237,7 @@ obligatoire ; un petit correctif s'en passe.
 | `note` | la demande, même dictée, devient la note ; les questions passent par le formulaire |
 | `conception` | un sous-agent au regard neuf vérifie la note ; ses remarques passent par le formulaire, puis il relit ce qui a changé, jusqu'à « rien de bloquant » ; la note n'est validée que par l'utilisateur |
 | `forme` | les modules et leurs contrats, dans la note |
-| `invariants` | les tests rouges de ce qui ne doit jamais arriver |
+| `invariants` | les tests rouges de ce qui ne doit jamais arriver, lus en pseudo-code dans le panneau *Invariants* par un sous-agent qui ne les a pas écrits ; le code là, chaque règle est cassée exprès pour prouver que son test rougit |
 | `coder` | le code, par vagues de sous-agents, chaque diff relu (Opus reprend après deux échecs), puis l'utilisateur teste |
 | `revue` | la relecture par des sous-agents au contexte neuf, avec celle de Claude Code sur un changement risqué, puis un second passage sur les corrections |
 | `livrer` | commits, PR, CI |

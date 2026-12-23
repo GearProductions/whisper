@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { METRICS_SOURCE, PANEL_CSP, panelPage, parsePanel } from 'core/vibecoder';
+import { branchPath, METRICS_SOURCE, PANEL_CSP, panelPage, parsePanel } from 'core/vibecoder';
 
 describe('parsePanel', () => {
   it('sans panel.json : le nom du dossier, aucune source', () => {
@@ -22,6 +22,15 @@ describe('parsePanel', () => {
     expect(parsePanel('[]', 'p').error).toContain('expected');
     expect(parsePanel('{"title":"T","reads":"x"}', 'p')).toMatchObject({ title: 'T', reads: [], error: expect.stringContaining('reads') });
   });
+});
+
+describe('branchPath : {branch} dans une source', () => {
+  it.each([
+    ['a-faire.md', 'feat/x', 'a-faire.md'], ['a-faire.md', null, 'a-faire.md'],
+    ['invariants/{branch}.md', 'feat/0.2.0-quota', 'invariants/feat-0.2.0-quota.md'],
+    ['invariants/{branch}.md', 'fix/été chaud', 'invariants/fix-t-chaud.md'],
+    ['{branch}', '../../secret', '-..-secret'], ['{branch}', '..', null], ['invariants/{branch}.md', null, null],
+  ])('%s sur %s : %s', (source, branch, path) => expect(branchPath(source, branch)).toBe(path));
 });
 
 describe('panelPage : l’API avant le code du panneau', () => {

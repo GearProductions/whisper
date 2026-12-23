@@ -3,7 +3,7 @@
  *  puis ceux du projet ; un même nom remplace le livré), resolvePanel (la page
  *  servie par le schéma vibe-panel, l'API en tête et sans réseau), readPanel
  *  (une source que son panel.json déclare, ou son propre state.json ; toute
- *  autre est refusée), savePanel (son state.json, tout ce qu'un panneau peut
+ *  autre est refusée ; `{branch}` : la branche de l'agent), savePanel (son state.json, tout ce qu'un panneau peut
  *  écrire), panelError (l'erreur de son code, gardée jusqu'à la version suivante
  *  de sa page), layoutOf (panels/layout.json : la dernière bonne disposition et
  *  ce qui ne va pas dans le fichier du moment), saveLayout.
@@ -15,8 +15,9 @@ import path from 'node:path';
 import type { PanelText, SendResult, VibePanel } from 'shared/bridge';
 import { DEFAULT_LAYOUT, PANEL_NAME, parseLayout, type Layout } from 'shared/layout';
 import type { AgentConfig } from 'core/agents';
+import { branchOf } from 'core/family';
 import {
-  METRICS_SOURCE, noLinkPath, PANEL_CSP, PANEL_SCHEME, panelPage, PANELS_DIR, parsePanel, STATE_FILE, STATE_MAX,
+  branchPath, METRICS_SOURCE, noLinkPath, PANEL_CSP, PANEL_SCHEME, panelPage, PANELS_DIR, parsePanel, STATE_FILE, STATE_MAX,
 } from 'core/vibecoder';
 import type { Served } from 'technicals/file-scheme';
 import { resourcePath } from 'technicals/paths';
@@ -90,7 +91,8 @@ export async function readPanel(panel: unknown, source: unknown): Promise<PanelT
   if (!agent || !at || typeof source !== 'string') return no('unknown panel');
   if (source !== STATE_FILE && !defOf(at.dir, panel as string).reads.includes(source)) return no(`"${source}" is not in the "reads" of panel.json`);
   if (source === METRICS_SOURCE) return { ok: true, text: await metricsText() };
-  const file = noLinkPath(projectArtifactsPath(agent.dir), source === STATE_FILE ? `${PANELS_DIR}/${panel}/${STATE_FILE}` : source, lstat);
+  const rel = source === STATE_FILE ? `${PANELS_DIR}/${panel}/${STATE_FILE}` : branchPath(source, branchOf(agent.dir, readFile));
+  const file = rel && noLinkPath(projectArtifactsPath(agent.dir), rel, lstat);
   const text = file && readFile(file);
   return text === null ? no(`"${source}" is missing, too big or not a file`) : { ok: true, text };
 }
