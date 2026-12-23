@@ -234,10 +234,11 @@ obligatoire ; un petit correctif s'en passe.
 | Skill | Ce qu'il fait |
 |---|---|
 | `note` | la demande, même dictée, devient la note ; les questions passent par le formulaire |
+| `conception` | un sous-agent au regard neuf vérifie la note ; ses remarques passent par le formulaire, puis il relit ce qui a changé, jusqu'à « rien de bloquant » ; la note n'est validée que par l'utilisateur |
 | `forme` | les modules et leurs contrats, dans la note |
 | `invariants` | les tests rouges de ce qui ne doit jamais arriver |
-| `coder` | le code, par vagues de sous-agents, puis l'utilisateur teste |
-| `revue` | la relecture par des sous-agents au contexte neuf |
+| `coder` | le code, par vagues de sous-agents, chaque diff relu (Opus reprend après deux échecs), puis l'utilisateur teste |
+| `revue` | la relecture par des sous-agents au contexte neuf, avec celle de Claude Code sur un changement risqué, puis un second passage sur les corrections |
 | `livrer` | commits, PR, CI |
 | `panneau`, `mesure`, `lancement` | une vue, un coût, les commandes du projet |
 

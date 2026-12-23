@@ -36,7 +36,7 @@ describe('paletteItems', () => {
     expect(keys('all')).toEqual([
       ['agents:gear', ['a', 'b']], ['agents:other', ['d']],
       ['blocks', ['conversation', 'note', 'artifacts', 'branches', 'tasks', 'processes', 'panel:tests']],
-      ['actions', ['new-agent', 'fetch', 'pull', 'push', 'rebase', ...['note', 'forme', 'invariants', 'coder', 'revue', 'livrer'].map((s) => `skill:${s}`)]],
+      ['actions', ['new-agent', 'fetch', 'pull', 'push', 'rebase', ...['note', 'conception', 'forme', 'invariants', 'coder', 'revue', 'livrer'].map((s) => `skill:${s}`)]],
     ]);
   });
 

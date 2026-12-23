@@ -37,7 +37,7 @@ export const CONTROLS = {
   'processes.edit': 'the file that lists the project\'s commands',
   'conversation.history': 'the past conversations of this folder',
   'conversation.listen': 'read the last reply aloud',
-  'conversation.skills': 'the steps of a ticket: Note, Forme, Invariants, Coder, Revue, Livrer',
+  'conversation.skills': 'the steps of a ticket: Note, Conception, Forme, Invariants, Coder, Revue, Livrer',
   'conversation.field': 'the message to the agent; / lists the commands, @ the artifacts',
   'conversation.attach': 'attach a file or the selected text',
   'conversation.mic': 'dictate: hold, speak, release',

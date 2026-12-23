@@ -11,6 +11,8 @@ A bug: find every caller first, fix the cause where they all pass, and start wit
 
 **Who writes.** Up to about three files, or code that hangs together: you do. Otherwise the subagent `vibecoder:developpeur`, one per group of modules, in parallel when their files do not overlap. Give it the note's path, its modules, the files it may touch. You keep the integration: nobody else sees the whole.
 
+**Each module that comes back**, you read its diff before going on: its files and the note's contract only, no new dependency, its variants there and green, no invariant touched. A small defect: fix it. A real one: `SendMessage` to the same subagent with the precise correction, then read again. It fails twice: a new `vibecoder:developpeur` with `model: "opus"`, told what went wrong both times.
+
 **The tests.** The variants of the « Forme » first, red, then the code. Run the tests of what you touch while you work; the whole suite, the typecheck and the linter once at the end (AGENTS.md says how).
 
 **Look at it.** A change that shows: run it, look at the screen (mcp__vibecoder__capture for this app's window, the project's own tools otherwise), before saying it works.

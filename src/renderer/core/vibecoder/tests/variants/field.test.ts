@@ -12,7 +12,7 @@ describe('withSkill', () => {
   });
 
   it('les six commandes du parcours', () => {
-    expect(SKILLS).toEqual(['note', 'forme', 'invariants', 'coder', 'revue', 'livrer']);
+    expect(SKILLS).toEqual(['note', 'conception', 'forme', 'invariants', 'coder', 'revue', 'livrer']);
   });
 });
 

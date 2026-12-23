@@ -54,6 +54,7 @@ const fr = {
   skillsLabel: 'Commandes du parcours',
   skills: {
     note: ['Note', 'Rédiger ou reprendre la note du ticket avec l\'agent'],
+    conception: ['Conception', 'Faire vérifier la note par un regard neuf, avant de la valider'],
     forme: ['Forme', 'Poser les modules et leurs fichiers, d\'après la note'],
     invariants: ['Invariants', 'Écrire les tests des règles « ne doit pas »'],
     coder: ['Coder', 'Écrire le code de la note'],
@@ -252,6 +253,7 @@ const en: Strings = {
   skillsLabel: 'Journey commands',
   skills: {
     note: ['Note', 'Write or resume the ticket note with the agent'],
+    conception: ['Design', 'Have the note checked by fresh eyes before you validate it'],
     forme: ['Shape', 'Lay down the modules and their files, from the note'],
     invariants: ['Invariants', 'Write the tests of the “must not” rules'],
     coder: ['Code', 'Write the code of the note'],
