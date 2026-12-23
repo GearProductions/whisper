@@ -126,7 +126,11 @@ function Note({ note, s, t, act }: { note: VibeNote; s: typeof fr; t: Strings; a
     setEditing(false);
     if (holds) setToggled((o) => ({ ...o, [keyOf(holds)]: true }));
   }, [passage, met, here, holds]);
-  useEffect(() => { card.current?.querySelector('[data-here]')?.scrollIntoView?.({ block: 'center' }); }, [met]);
+  const last = useRef(met);   // le bloc revenu garde son défilement
+  useEffect(() => {
+    if (last.current !== met) card.current?.querySelector('[data-here]')?.scrollIntoView?.({ block: 'center' });
+    last.current = met;
+  }, [met]);
 
   return (
     <section className="vc-card vc-note" ref={card}>

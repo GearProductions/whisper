@@ -8,7 +8,7 @@
 import { flat } from 'shared/guide';
 import { blockQuotes } from './markdown';
 
-const SHORT = 10;   // une question cite aussi un mot, une étiquette (« save ») : ce n'est pas un passage
+const SHORT = 10;   // en dessous, un mot, une étiquette (« save »), un bout de phrase : pas un passage
 
 const isHeading = (line: string) => /^\s{0,3}#+\s/.test(line);
 const linesOf = (md: string) => md.split(/\r?\n/).map((raw) => ({ heading: isHeading(raw), text: flat(raw) }));
@@ -27,8 +27,8 @@ function lineOf(lines: Line[], said: string): number {
 // La ligne (depuis 0) du bloc ou de l'élément de liste qui contient le passage ; null : il n'y est pas, ou plus.
 export function passageLine(md: string, quote: string): number | null {
   const lines = linesOf(md);
-  const longest = quote.split(/…|\.\.\./).sort((a, b) => b.length - a.length)[0];
-  for (const said of [quote, longest].map(flat)) {
+  const longest = flat(quote.split(/…|\.\.\./).sort((a, b) => b.length - a.length)[0]);
+  for (const said of [flat(quote), longest.length < SHORT ? '' : longest]) {
     const at = said ? lineOf(lines, said) : -1;
     if (at >= 0) return blockQuotes(md).filter((q) => q.line <= at).pop()?.line ?? null;
   }
@@ -51,7 +51,7 @@ export function quotedIn(md: string, question: string): string | null {
   const lines = linesOf(md);
   const found = quotes(question).filter((said) => {
     const text = flat(said);
-    return lines.some((l) => l.text === text) || (text.length >= SHORT && text.includes(' ') && passageLine(md, said) !== null);
+    return !!text && lines.some((l) => l.text === text) || (text.length >= SHORT && text.includes(' ') && passageLine(md, said) !== null);
   });
   return found.find((said) => !lines.some((l) => l.heading && l.text === flat(said))) ?? found[0] ?? null;
 }

@@ -49,6 +49,8 @@ it('une question : le premier passage qu\'elle cite de la note, pas un mot ni un
   expect(quotedIn('La conversation reste.', 'Masquer la « conversation » ?')).toBeNull();
   expect(quotedIn(NOTE, 'Dans « Ce que ça fait », « L\'en-tête est en français » : sûr ?')).toBe('L\'en-tête est en français');
   expect(quotedIn(NOTE, '« Ce que ça fait » : est-ce complet ?')).toBe('Ce que ça fait');
+  expect(quotedIn(NOTE, 'Le signe « * » ? « L\'en-tête est en français » : sûr ?')).toBe('L\'en-tête est en français');
+  expect(quotedIn('Garder ou non le total.', '« Oui… ou non… ? » : que répondre ?')).toBeNull();
   expect(quotedIn(NOTE, '« Le fichier est chiffré » : vraiment ?')).toBeNull();
   const nested = '- « Vu » fait de la note la référence\n- La marque « par lui »\n- La marque « par lui » : `by`\n';
   expect(quotedIn(nested, '« « Vu » fait de la note la référence » : et après ?')).toBe('« Vu » fait de la note la référence');
