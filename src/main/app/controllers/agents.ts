@@ -19,10 +19,11 @@ import type { AgentEvent, AgentView, AsideResult } from 'shared/bridge';
 import {
   createAgentRuntime, createSessions, EDIT_TOOLS, writingRule, type AgentConfig, type Guard, type OutgoingMessage, type TurnHooks, type Sdk,
 } from 'core/agents';
-import { agentList, folderColors, needsTrust, vibeLang, type Config } from 'core/config';
+import { agentLang, agentList, folderColors, needsTrust, vibeLang, type Config } from 'core/config';
 import { branchOf } from 'core/family';
 import { agentEvents, switcherAgents, waitingCount, waitPhrases, type Wait } from 'core/switcher';
 import { appRule, askProtected, guardCommand, isProtected } from 'core/vibecoder';
+import { say } from 'helpers';
 import { launcher, loadSdk } from 'technicals/claude';
 import { gitReader, gitRun } from 'technicals/git';
 import { createJournal } from 'technicals/journal';
@@ -38,7 +39,10 @@ const sdk = loadSdk as unknown as () => Promise<Sdk>;
 export const agents = createAgentRuntime({ loadSdk: sdk, launcher, journal: createJournal(() => journalFile()) });
 export const sessions = createSessions({ loadSdk: sdk, realpath: fs.realpathSync });
 
-export const CLAUDE_MISSING = 'Claude Code introuvable : installez-le, ou réglez la commande de lancement (⚙ Réglages → Agents → Commande de lancement).';
+export const claudeMissing = () => say({
+  fr: 'Claude Code introuvable : installez-le, ou réglez la commande de lancement (⚙ Réglages → Agents → Commande de lancement).',
+  en: 'Claude Code not found: install it, or set the launch command (⚙ Settings → Agents → Launch command).',
+});
 
 export const isBusy = (id: string) => ['working', 'asking'].includes(agents.state(id).status);
 export const newId = () => `a${Date.now().toString(36)}`;
@@ -69,9 +73,9 @@ function asks(id: string, cfg: Config): Wait | null {
   const p = agents.pendingPermission(id);
   if (!p) return null;
   const asked = p.tool === 'AskUserQuestion' ? (p.input as { questions?: { question?: unknown }[] } | null)?.questions?.[0]?.question : null;
-  const say = waitPhrases(vibeLang(cfg));
-  if (p.tool === 'AskUserQuestion') return { kind: 'question', text: typeof asked === 'string' ? asked : say.question };
-  return p.tool === 'ExitPlanMode' ? { kind: 'question', text: say.plan } : { kind: 'permission', text: say.permission(p.tool) };
+  const phrases = waitPhrases(vibeLang(cfg));
+  if (p.tool === 'AskUserQuestion') return { kind: 'question', text: typeof asked === 'string' ? asked : phrases.question };
+  return p.tool === 'ExitPlanMode' ? { kind: 'question', text: phrases.plan } : { kind: 'permission', text: phrases.permission(p.tool) };
 }
 
 // La liste au dernier envoi : les événements sont ses différences ; null, au lancement : aucun événement.
@@ -102,7 +106,7 @@ export function pushAgents() {
   previous = list;
   app.setBadgeCount(waitingCount(list));
   if (win) {
-    win.webContents.send('agents:state', { agents: list, shown, ...(events.length ? { beep: true as const } : {}) });
+    win.webContents.send('agents:state', { agents: list, shown, lang: vibeLang(cfg), ...(events.length ? { beep: true as const } : {}) });
     notify(events, list);
   }
   void refreshConversation(); // le panneau suit (réponse arrivée, agent au travail…)
@@ -146,7 +150,7 @@ export function launchOptions(agent: AgentConfig, cfg: Config) {
   const artifacts = projectArtifactsDir(agent.dir);
   return {
     command: cfg.agentCommand,
-    instructions: [agentInstructions(), writingRule(), appRule(artifacts)].filter(Boolean).join('\n\n'),
+    instructions: [agentInstructions(), writingRule(), appRule(artifacts, agentLang(cfg))].filter(Boolean).join('\n\n'),
     plugins: fs.existsSync(pluginDir()) ? [pluginDir()] : [], dirs: [artifacts],
     tools: (loaded: Sdk) => agentTools(loaded, agent.id), guard,
   };
@@ -166,7 +170,10 @@ export function setAgentSetting(id: string, key: 'model' | 'effort' | 'mode', va
 // Son plan approuvé : l'agent reprend le mode qu'il avait avant.
 export const leavePlan = (id: string) => setAgentSetting(id, 'mode', beforePlan.get(id) ?? 'default');
 
-const LOST = 'L\'ancienne conversation n\'existe plus : Claude Code efface celles qui n\'ont pas servi depuis un mois. Votre message en ouvre une neuve.';
+const LOST = {
+  fr: 'L\'ancienne conversation n\'existe plus : Claude Code efface celles qui n\'ont pas servi depuis un mois. Votre message en ouvre une neuve.',
+  en: 'The old conversation no longer exists: Claude Code deletes those not used for a month. Your message starts a new one.',
+};
 
 // Ce qu'un agent reçoit et ce dont il prévient, pour un message comme pour une question à part.
 function turnHooks(agent: AgentConfig, cfg: Config): TurnHooks {
@@ -188,7 +195,7 @@ function turnHooks(agent: AgentConfig, cfg: Config): TurnHooks {
 // `message` part à l'agent ; la réponse arrivera par sa pastille. Au travail, il le lit à sa prochaine étape.
 export function sendToAgent(agent: AgentConfig, message: OutgoingMessage, cfg: Config): { ok: true } | { ok: false; error: string } {
   if (agents.add(agent.id, message)) return { ok: true };
-  if (!agents.isAvailable(cfg.agentCommand)) return { ok: false, error: CLAUDE_MISSING };
+  if (!agents.isAvailable(cfg.agentCommand)) return { ok: false, error: claudeMissing() };
   const hooks = turnHooks(agent, cfg);
   // La conversation reprise n'existe plus : le même message en ouvre une neuve.
   const send = async (a: AgentConfig): Promise<void> => {
@@ -196,7 +203,7 @@ export function sendToAgent(agent: AgentConfig, message: OutgoingMessage, cfg: C
     if (!a.sessionId || !agents.lastReply(a.id)?.lost) return;
     await agents.close(a.id);
     updateAgent(a.id, { sessionId: null });
-    conversationNotice(LOST, 'status');
+    conversationNotice(say(LOST), 'status');
     return send({ ...a, sessionId: null });
   };
   send(agent).catch((err) => {
@@ -209,9 +216,9 @@ export function sendToAgent(agent: AgentConfig, message: OutgoingMessage, cfg: C
 
 // Une question à part (/btw) : l'agent y répond sans s'interrompre ni la garder dans sa conversation.
 export async function askAgentAside(agent: AgentConfig, question: string, cfg: Config): Promise<AsideResult> {
-  if (!agents.isAvailable(cfg.agentCommand)) return { ok: false, error: CLAUDE_MISSING };
+  if (!agents.isAvailable(cfg.agentCommand)) return { ok: false, error: claudeMissing() };
   const answer = await agents.aside(agent, question, turnHooks(agent, cfg)).catch(() => null);
-  return answer ? { ok: true, answer } : { ok: false, error: 'Claude Code n\'a pas répondu à cette question.' };
+  return answer ? { ok: true, answer } : { ok: false, error: say({ fr: 'Claude Code n\'a pas répondu à cette question.', en: 'Claude Code did not answer this question.' }) };
 }
 
 // Montrer cet agent dans le panneau (son id, vérifié dans la config : un message de page n'est jamais cru).
@@ -226,12 +233,16 @@ export function showAgent(id: unknown) {
 export async function trustFolder(dir: string) {
   if (!needsTrust(loadConfig(), dir)) return true;
   const { response } = await dialog.showMessageBox({
-    type: 'warning', buttons: ['Annuler', 'Faire confiance et ajouter'], defaultId: 0, cancelId: 0,
-    title: 'Nouveau dossier pour un agent',
-    message: 'Faire confiance à ce dossier ?',
-    detail: `${dir}\n\nClaude Code y sera lancé avec les réglages du projet (dossier .claude : hooks, serveurs MCP, `
-      + 'autorisations), qui peuvent exécuter des commandes sur cette machine. '
-      + 'N\'ajoutez que des dossiers dont vous connaissez le contenu.',
+    type: 'warning', defaultId: 0, cancelId: 0,
+    buttons: say({ fr: ['Annuler', 'Faire confiance et ajouter'], en: ['Cancel', 'Trust and add'] }),
+    title: say({ fr: 'Nouveau dossier pour un agent', en: 'New folder for an agent' }),
+    message: say({ fr: 'Faire confiance à ce dossier ?', en: 'Trust this folder?' }),
+    detail: `${dir}\n\n${say({
+      fr: 'Claude Code y sera lancé avec les réglages du projet (dossier .claude : hooks, serveurs MCP, autorisations), qui peuvent exécuter des commandes sur cette machine. '
+        + 'N\'ajoutez que des dossiers dont vous connaissez le contenu.',
+      en: 'Claude Code will run there with the project\'s settings (.claude folder: hooks, MCP servers, permissions), which can run commands on this machine. '
+        + 'Only add folders whose content you know.',
+    })}`,
   });
   return response === 1;
 }

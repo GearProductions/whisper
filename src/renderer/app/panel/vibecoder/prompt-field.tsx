@@ -72,7 +72,7 @@ export function PromptField({
               {pieces.map((piece, i) => (
                 <div key={i} className="piece" title={pieceTitle(piece)}>
                   {piece.kind === 'image' ? <img src={piece.url} alt="" data-zoom={zoom ? '' : undefined} title={zoom ? t.zoom : undefined} onClick={zoom ? () => zoom(piece.url) : undefined} /> : null}
-                  <span>{pieceLabel(piece)}</span>
+                  <span>{pieceLabel(piece, t)}</span>
                   <button type="button" className="remove" title={t.removePiece} aria-label={t.removePiece} onClick={() => onRemove?.(piece)}>×</button>
                 </div>
               ))}

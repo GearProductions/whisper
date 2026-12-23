@@ -19,12 +19,12 @@ import { permissionView, prepareDraft, relativeTo, splitComposed, taskViews, too
 import { sentences } from 'core/agents';
 import { agentColor, agentList } from 'core/config';
 import { showableFile, webUrl } from 'core/guards';
-import { tail } from 'helpers';
+import { say, tail } from 'helpers';
 import { prepareImage, thumbnail } from 'technicals/images';
 import { loadConfig, updateAgent } from 'app/settings';
 import { state } from 'app/state';
 import { conversationShown, deliverPending, openConversation } from 'app/windows';
-import { agents, askAgentAside, CLAUDE_MISSING, isBusy, launchOptions, leavePlan, liveViewAgent, pushAgents, sendToAgent, sessions, viewAgent } from './agents';
+import { agents, askAgentAside, claudeMissing, isBusy, launchOptions, leavePlan, liveViewAgent, pushAgents, sendToAgent, sessions, viewAgent } from './agents';
 import { refreshVibe } from './survey';
 
 const CONV_PROGRESS_MS = 800;    // pendant un tour
@@ -149,7 +149,7 @@ export function showFile(file: unknown) {
 export function sendDraft(draft: unknown) {
   const cfg = loadConfig();
   const agent = liveViewAgent(cfg);
-  if (!agent) return { ok: false, error: 'Ancienne conversation : reprenez-la pour lui écrire.' };
+  if (!agent) return { ok: false, error: say({ fr: 'Ancienne conversation : reprenez-la pour lui écrire.', en: 'Old conversation: resume it to write to it.' }) };
   const ready = prepareDraft(draft, { prepareImage, files: { size: (p) => fs.statSync(p).size, read: (p) => fs.readFileSync(p) } });
   return 'error' in ready ? { ok: false, error: ready.error } : sendToAgent(agent, ready.message, cfg);
 }
@@ -158,14 +158,14 @@ export function sendDraft(draft: unknown) {
 export async function withdrawDraft(id: unknown) {
   const agent = liveViewAgent();
   const gone = !!agent && typeof id === 'string' && await agents.withdraw(agent.id, id);
-  return gone ? { ok: true } : { ok: false, error: 'Trop tard : l\'agent l\'a déjà lu.' };
+  return gone ? { ok: true } : { ok: false, error: say({ fr: 'Trop tard : l\'agent l\'a déjà lu.', en: 'Too late: the agent has already read it.' }) };
 }
 
 // Une question à part à l'agent affiché : sa réponse revient à la page, la conversation n'en garde rien.
 export async function askAside(question: unknown): Promise<AsideResult> {
   const cfg = loadConfig();
   const agent = liveViewAgent(cfg);
-  if (!agent || typeof question !== 'string' || !question.trim()) return { ok: false, error: 'Aucune question à poser.' };
+  if (!agent || typeof question !== 'string' || !question.trim()) return { ok: false, error: say({ fr: 'Aucune question à poser.', en: 'No question to ask.' }) };
   return askAgentAside(agent, question.trim(), cfg);
 }
 
@@ -185,7 +185,7 @@ export function answerPermission(decision: unknown, key: unknown, answers: unkno
 // contexte et les commandes de l'agent, par la sonde.
 export async function probeAgent() {
   const agent = viewAgent();
-  if (!agent) return { error: 'Aucun agent.' };
+  if (!agent) return { error: say({ fr: 'Aucun agent.', en: 'No agent.' }) };
   const cfg = loadConfig();
   try {
     const { context: c, commands } = await agents.probe(agent, launchOptions(agent, cfg));
@@ -200,7 +200,8 @@ export async function probeAgent() {
       commands: (commands || []).map(({ name, description, argumentHint }) => ({ name, description, argumentHint })),
     };
   } catch (err) {
-    return { error: err instanceof Error && err.message === 'notInstalled' ? CLAUDE_MISSING : 'Claude Code n\'a pas répondu.' };
+    const missing = err instanceof Error && err.message === 'notInstalled';
+    return { error: missing ? claudeMissing() : say({ fr: 'Claude Code n\'a pas répondu.', en: 'Claude Code did not answer.' }) };
   }
 }
 

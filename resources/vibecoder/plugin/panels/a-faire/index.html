@@ -31,12 +31,30 @@
 </style>
 </head>
 <body>
-<header><b>À faire</b><span id="count"></span><button id="edit">Ouvrir le fichier</button></header>
+<header><b id="title"></b><span id="count"></span><button id="edit"></button></header>
 <main id="list"></main>
 <script>
+document.documentElement.lang = vibe.lang;
 const list = document.getElementById('list'), count = document.getElementById('count');
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 const key = (t) => t.toLowerCase().replace(/[`*]/g, '').trim();
+
+const T = {
+  fr: {
+    title: 'À faire', edit: 'Ouvrir le fichier', items: (n) => `${n} élément${n > 1 ? 's' : ''}`, waits: 'Attend', branch: 'Branche', sources: {},
+    start: ['Commencer ici', (t) => `Commence ce ticket de la liste À faire : « ${t} ».`],
+    worktree: ['Dans un worktree', (t) => `Ouvre un worktree pour ce ticket de la liste À faire, et confie-le à son agent : « ${t} ».`],
+    remove: ['Retirer', (t) => `Retire de la liste À faire : « ${t} ».`],
+    empty: 'Rien à faire pour l’instant. Demandez à l’agent d’ajouter une idée, un défaut, un ticket pour plus tard.',
+  },
+  en: {
+    title: 'To do', edit: 'Open the file', items: (n) => `${n} item${n > 1 ? 's' : ''}`, waits: 'Waits for', branch: 'Branch', sources: { demande: 'request', défaut: 'defect', revue: 'review' },
+    start: ['Start here', (t) => `Start this ticket of the to-do list: “${t}”.`],
+    worktree: ['In a worktree', (t) => `Open a worktree for this ticket of the to-do list, and hand it to its agent: “${t}”.`],
+    remove: ['Remove', (t) => `Remove from the to-do list: “${t}”.`],
+    empty: 'Nothing to do for now. Ask the agent to add an idea, a defect, a ticket for later.',
+  },
+}[vibe.lang];
 
 // ## élément, ### sous-tâche ; sous chacun : du texte, « Source : », « Dépend de : », « Branche : ».
 function parse(text) {
@@ -72,16 +90,17 @@ function card(item, all) {
   title.append(...item.title.split('`').map((part, i) => (i % 2 ? el('code', '', part) : part)));
   top.append(title);
   if (item.kids.length) top.append(el('span', '', `${item.kids.length}`));
-  if (item.source) top.append(el('span', `tag ${item.source}`, item.source));
+  if (item.source) top.append(el('span', `tag ${item.source}`, T.sources[item.source] ?? item.source));
   const body = el('div', 'body');
   for (const p of item.text.join('\n').split(/\n\s*\n/)) if (p.trim()) body.append(el('p', '', p.trim()));
-  if (waits.length) body.append(el('p', '', `Attend : ${waits.join(', ')}`));
-  if (item.branch) body.append(el('p', '', `Branche : ${item.branch}`));
+  if (waits.length) body.append(el('p', '', `${T.waits}${vibe.lang === 'fr' ? ' :' : ':'} ${waits.join(', ')}`));
+  if (item.branch) body.append(el('p', '', `${T.branch}${vibe.lang === 'fr' ? ' :' : ':'} ${item.branch}`));
   const row = el('div', 'row');
-  const say = (label, text, main) => { const b = el('button', main ? 'main' : '', label); b.onclick = () => vibe.propose(text); row.append(b); };
-  say('Commencer ici', `Commence ce ticket de la liste À faire : « ${item.title} ».`, true);
-  say('Dans un worktree', `Ouvre un worktree pour ce ticket de la liste À faire, et confie-le à son agent : « ${item.title} ».`);
-  say('Retirer', `Retire de la liste À faire : « ${item.title} ».`);
+  for (const [label, text] of [T.start, T.worktree, T.remove]) {
+    const b = el('button', label === T.start[0] ? 'main' : '', label);
+    b.onclick = () => vibe.propose(text(item.title));
+    row.append(b);
+  }
   body.append(row);
   box.append(top, body, ...item.kids.map((k) => card(k, all)));
   return box;
@@ -91,10 +110,12 @@ vibe.watch('a-faire.md', (text) => {
   const items = parse(text ?? '');
   const flat = items.flatMap((i) => [i, ...i.kids]);
   const all = new Set(flat.map((i) => key(i.title)));
-  count.textContent = items.length ? `${flat.length} élément${flat.length > 1 ? 's' : ''}` : '';
+  count.textContent = items.length ? T.items(flat.length) : '';
   list.replaceChildren(...items.map((i) => card(i, all)));
-  if (!items.length) list.append(el('p', 'empty', 'Rien à faire pour l’instant. Demandez à l’agent d’ajouter une idée, un défaut, un ticket pour plus tard.'));
+  if (!items.length) list.append(el('p', 'empty', T.empty));
 });
+document.getElementById('title').textContent = T.title;
+document.getElementById('edit').textContent = T.edit;
 document.getElementById('edit').onclick = () => vibe.open('a-faire.md');
 </script>
 </body>

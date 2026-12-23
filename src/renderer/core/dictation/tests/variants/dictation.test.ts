@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createDictation, isSilent, type Phase, type Recording } from 'core/dictation';
+import { createDictation, isSilent, type Phase, type Recording, type Trouble } from 'core/dictation';
 import { RATE, rms, toPcm } from 'technicals/audio';
 import type { DictationConfig, TranscribeResult } from 'technicals/bridge';
 
@@ -7,7 +7,7 @@ const cfg: DictationConfig = { lang: 'fr', vocabulary: '', sound: true, deviceId
 const stream = () => ({ getTracks: () => [{ stop: vi.fn() }] }) as unknown as MediaStream;
 
 function run(rec: Recording, result: TranscribeResult) {
-  const phases: [Phase, string | undefined][] = [];
+  const phases: [Phase, Trouble | undefined][] = [];
   const transcribe = vi.fn(async () => result);
   const beep = vi.fn();
   const onText = vi.fn();
@@ -42,7 +42,7 @@ describe('dictée', () => {
     await d.start();
     await d.stop();
     expect(transcribe).not.toHaveBeenCalled();
-    expect(phases.at(-1)).toEqual(['idle', 'Aucune parole détectée.']);
+    expect(phases.at(-1)).toEqual(['idle', 'silence']);
   });
 
   it('bip aigu au micro ouvert, grave au relâché', async () => {
@@ -55,9 +55,9 @@ describe('dictée', () => {
 
   it.each([
     [{ ok: true, text: 'x' }, ['idle', undefined], ['x']],
-    [{ ok: true, text: '' }, ['idle', 'Aucune parole détectée.'], []],
-    [{ ok: false, error: 'La transcription a pris trop de temps.' }, ['error', 'La transcription a pris trop de temps.'], []],
-  ] as [TranscribeResult, [Phase, string | undefined], string[]][])('résultat %j → infobulle et texte', async (result, expected, texts) => {
+    [{ ok: true, text: '' }, ['idle', 'silence'], []],
+    [{ ok: false, error: 'La transcription a pris trop de temps.' }, ['error', { error: 'La transcription a pris trop de temps.' }], []],
+  ] as [TranscribeResult, [Phase, Trouble | undefined], string[]][])('résultat %j → infobulle et texte', async (result, expected, texts) => {
     const { d, phases, onText } = run(voice(), result);
     await d.start();
     await d.stop();

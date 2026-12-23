@@ -5,7 +5,7 @@ import type { AgentStatus, ContextUse, Message, Thread } from 'technicals/bridge
 
 export const isBusy = (status: AgentStatus) => status === 'working' || status === 'asking';
 
-export const titleOf = (t: Pick<Thread, 'title' | 'live'>) => t.title || (t.live ? 'Nouvelle conversation' : 'Conversation sans titre');
+export const titleOf = (d: Pick<Thread, 'title' | 'live'>, t: { thread: { fresh: string; untitled: string } }) => d.title || (d.live ? t.thread.fresh : t.thread.untitled);
 
 // La jauge de l'en-tête : la part de la fenêtre de contexte occupée (orange à
 // 80 %, rouge à 90 % : l'agent compactera bientôt de lui-même).

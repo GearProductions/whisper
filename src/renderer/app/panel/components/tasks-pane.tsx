@@ -3,14 +3,15 @@
  *  avancement, résumé, sortie). Il ne fait rien : il montre.
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : panel-app. */
 import { Linkified } from 'core/ui';
+import type { Strings } from 'core/vibecoder';
 import { elapsed } from 'helpers';
 import type { TaskStatus, TaskView } from 'technicals/bridge';
 
 const MARK: Record<TaskStatus, string> = { running: '●', completed: '✓', failed: '✕', stopped: '■' };
 
-type Props = { tasks: TaskView[]; onOpenLink(url: string): void; onShowFile(path: string): void };
+type Props = { tasks: TaskView[]; t: Strings; onOpenLink(url: string): void; onShowFile(path: string): void };
 
-export function TasksPane({ tasks, onOpenLink, onShowFile }: Props) {
+export function TasksPane({ tasks, t: { tasks: w }, onOpenLink, onShowFile }: Props) {
   return (
     <div id="tasks" className="scroll">
       {tasks.length ? tasks.map((t) => (
@@ -26,13 +27,13 @@ export function TasksPane({ tasks, onOpenLink, onShowFile }: Props) {
           {t.summary ? <div className="task-line">{t.summary}</div> : null}
           {t.output ? (
             <details open={t.status === 'running'}>
-              <summary>Sortie</summary>
+              <summary>{w.output}</summary>
               <pre>{t.output}</pre>
             </details>
           ) : null}
-          {t.outputFile ? <button type="button" onClick={() => onShowFile(t.outputFile!)}>Montrer le fichier</button> : null}
+          {t.outputFile ? <button type="button" onClick={() => onShowFile(t.outputFile!)}>{w.showFile}</button> : null}
         </section>
-      )) : <div className="hint">Aucune tâche de fond pour l'instant.</div>}
+      )) : <div className="hint">{w.none}</div>}
     </div>
   );
 }

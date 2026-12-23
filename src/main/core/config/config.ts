@@ -82,9 +82,10 @@ export function withDefaults(raw: Record<string, unknown>): Config {
 // fois, modifiable au clic droit sur son agent. Elle aide à s'y retrouver :
 // un dossier garde sa couleur, même si son agent est retiré puis recréé.
 // [valeur, nom, pastille pour les menus].
-export const AGENT_COLORS: [string, string, string][] = [
-  ['#8b5cf6', 'Violet', '🟣'], ['#3b82f6', 'Bleu', '🔵'], ['#06b6d4', 'Cyan', '🩵'], ['#22c55e', 'Vert', '🟢'],
-  ['#eab308', 'Jaune', '🟡'], ['#f97316', 'Orange', '🟠'], ['#ef4444', 'Rouge', '🔴'], ['#ec4899', 'Rose', '🩷'],
+export const AGENT_COLORS: [value: string, label: Record<VibeLang, string>, dot: string][] = [
+  ['#8b5cf6', { fr: 'Violet', en: 'Purple' }, '🟣'], ['#3b82f6', { fr: 'Bleu', en: 'Blue' }, '🔵'], ['#06b6d4', { fr: 'Cyan', en: 'Cyan' }, '🩵'],
+  ['#22c55e', { fr: 'Vert', en: 'Green' }, '🟢'], ['#eab308', { fr: 'Jaune', en: 'Yellow' }, '🟡'], ['#f97316', { fr: 'Orange', en: 'Orange' }, '🟠'],
+  ['#ef4444', { fr: 'Rouge', en: 'Red' }, '🔴'], ['#ec4899', { fr: 'Rose', en: 'Pink' }, '🩷'],
 ];
 export const isColor = (c: unknown) => AGENT_COLORS.some(([v]) => v === c);
 export const colorDot = (c: string | null) => (AGENT_COLORS.find(([v]) => v === c) || AGENT_COLORS[0])[2];

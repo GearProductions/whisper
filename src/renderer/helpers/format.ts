@@ -1,18 +1,18 @@
-/** format — heures, dates, durées, nombres de jetons, en français ; un texte
+/** format — heures, dates (dans la langue de l'écran : `locale`), durées, nombres de jetons ; un texte
  *  sans casse ni accents, pour comparer.
  *  Ne connaît pas : le DOM, le pont, les conversations. Fonctions pures.
  *  Utilisé par : core/conversation, core/vibecoder, app/panel. */
 
 // « 14:32 », ou « 30 sept., 21:18 » un autre jour.
-export function clock(ms: number | null | undefined, today = new Date()) {
+export function clock(ms: number | null | undefined, locale: string, today = new Date()) {
   if (!ms) return '';
   const d = new Date(ms);
   const same = d.toDateString() === today.toDateString();
-  return d.toLocaleString('fr-FR', same ? { timeStyle: 'short' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(locale, same ? { timeStyle: 'short' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
-export const fullDate = (ms: number) => new Date(ms).toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'medium' });
-export const when = (ms: number) => new Date(ms).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+export const fullDate = (ms: number, locale: string) => new Date(ms).toLocaleString(locale, { dateStyle: 'full', timeStyle: 'medium' });
+export const when = (ms: number, locale: string) => new Date(ms).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 
 // « 12 s », « 1 min 05 s ».
 export function elapsed(ms: number) {

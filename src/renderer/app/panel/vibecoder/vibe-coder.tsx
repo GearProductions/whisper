@@ -108,7 +108,7 @@ function Screen(p: Props) {
   const tasks = count(t.blocks.tasks, running(thread.tasks));
   const tab = (b: BlockId): Tab => {
     switch (b) {
-      case 'conversation': return { label: t.blocks.conversation, more: titleOf(thread), title: titleOf(thread) };
+      case 'conversation': return { label: t.blocks.conversation, more: titleOf(thread, t), title: titleOf(thread, t) };
       case 'tasks': return { label: tasks, title: t.blockTitles.tasks };
       case 'processes': return { label: count(t.blocks.processes, running(view.processes)), title: t.blockTitles.processes };
       case 'note': case 'artifacts': case 'branches': return { label: t.blocks[b], title: t.blockTitles[b] };

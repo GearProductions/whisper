@@ -201,7 +201,7 @@ describe('ce que reçoit Claude Code (launchOptions)', () => {
     write(path.join(root, 'consigne-agents.md'), 'MA CONSIGNE\n');
     const { opts, arts } = await options();
     const { appRule } = await import('core/vibecoder');
-    expect(opts.instructions).toBe(`MA CONSIGNE\n\n${writingRule()}\n\n${appRule(arts)}`);
+    expect(opts.instructions).toBe(`MA CONSIGNE\n\n${writingRule()}\n\n${appRule(arts, 'fr')}`);
     expect(fs.readFileSync(path.join(root, 'consigne-agents.md'), 'utf8')).toBe('MA CONSIGNE\n');
   });
 

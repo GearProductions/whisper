@@ -1,1 +1,1 @@
-{ "title": "Métriques", "reads": ["app:metrics"] }
+{ "title": "Métriques", "titles": { "en": "Metrics" }, "reads": ["app:metrics"] }

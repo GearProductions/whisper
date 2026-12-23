@@ -44,20 +44,20 @@ function Body({ text, role, t, openLink }: { text: string; role: Message['role']
 }
 
 // Ce que l'agent a fait pendant le tour : « 12 actions », fermé ; ouvert, une ligne par action (le texte entier en infobulle).
-function Tools({ tools }: { tools: string[] }) {
+function Tools({ tools, t }: { tools: string[]; t: Strings }) {
   if (!tools.length) return null;
   return (
     <details className="tools">
-      <summary>{tools.length === 1 ? '1 action' : `${tools.length} actions`}</summary>
-      {tools.map((t, i) => <div key={i} title={t}>{t}</div>)}
+      <summary>{t.thread.actions(tools.length)}</summary>
+      {tools.map((line, i) => <div key={i} title={line}>{line}</div>)}
     </details>
   );
 }
 
 function who(m: Message, name: string, t: Strings) {
-  if (m.role === 'user') return 'Vous';
+  if (m.role === 'user') return t.thread.you;
   if (m.kind === 'stopped') return t.stopped;
-  if (m.role === 'system') return m.kind === 'compact' ? 'Contexte compacté' : m.kind === 'error' ? 'Le tour a échoué' : 'Sortie de la commande';
+  if (m.role === 'system') return m.kind === 'compact' ? t.thread.compacted : m.kind === 'error' ? t.thread.failed : t.thread.output;
   return name;
 }
 
@@ -67,23 +67,23 @@ const MessageView = memo(function MessageView({ m, index, name, t, act, part }: 
     <article className={`message ${m.role}`} data-kind={m.kind ?? undefined} data-waiting={m.waiting}>
       <div className="who">
         {who(m, name, t)}
-        {m.time ? <time title={fullDate(m.time)}>{clock(m.time)}</time> : null}
+        {m.time ? <time title={fullDate(m.time, t.locale)}>{clock(m.time, t.locale)}</time> : null}
         {m.waiting ? <span className="waiting" title={m.waiting === 'next' ? t.waitingNextTitle : undefined}>{m.waiting === 'next' ? t.waitingNext : t.waitingLost}</span> : null}
         {m.waiting && act.takeBack ? <button type="button" className="vc-mini" title={t.takeBackTitle} onClick={() => act.takeBack!(m)}>{t.takeBack}</button> : null}
       </div>
       {/* Le résumé laissé par une compaction : long, à déplier. */}
-      {m.kind === 'compact' ? <details><summary>Résumé de la conversation précédente</summary>{body}</details> : null}
-      <Tools tools={m.tools || []} />
+      {m.kind === 'compact' ? <details><summary>{t.thread.summary}</summary>{body}</details> : null}
+      <Tools tools={m.tools || []} t={t} />
       {m.kind === 'compact' ? null : body}
       <details className="context" hidden={!m.context}>
-        <summary>{m.context ? `Texte sélectionné joint (${m.context.length.toLocaleString('fr-FR')} caractères)` : ''}</summary>
+        <summary>{m.context ? t.thread.selection(m.context.length.toLocaleString(t.locale)) : ''}</summary>
         <pre>{m.context}</pre>
       </details>
       {/* Images (aperçus, clic : en grand) et fichiers (clic : dans le gestionnaire de fichiers). */}
       <div className="attachments">
-        {(m.images || []).map((src, i) => <img key={`i${i}`} src={src} alt="Image jointe" title="Agrandir" onClick={() => act.zoom(src)} />)}
+        {(m.images || []).map((src, i) => <img key={`i${i}`} src={src} alt={t.thread.image} title={t.zoom} onClick={() => act.zoom(src)} />)}
         {(m.files || []).map((file, i) => (
-          <button key={`f${i}`} type="button" className="file" title={`${file}\n(clic : montrer dans le gestionnaire de fichiers)`}
+          <button key={`f${i}`} type="button" className="file" title={`${file}\n(${t.thread.file})`}
             onClick={() => act.showFile(file)}>
             <span>{kindOf(file)}</span><span className="file-name">{baseName(file)}</span>
           </button>
@@ -91,24 +91,24 @@ const MessageView = memo(function MessageView({ m, index, name, t, act, part }: 
       </div>
       {part === null ? null : <p className="spoken">{(m.audio ?? []).map((s, i) => <span key={i} data-on={i === part || undefined}>{s} </span>)}</p>}
       <button className="listen" type="button" {...ui('conversation.listen')} hidden={m.role !== 'assistant' || !m.audio?.length} onClick={() => act.listen(index)}>
-        {part === null ? '▶ Écouter' : '■ Arrêter'}
+        {part === null ? t.thread.listen : t.thread.listenStop}
       </button>
     </article>
   );
 });
 
 // L'agent au travail (ou qui attend une autorisation), au bas du fil.
-function Working({ data }: { data: ThreadData }) {
+function Working({ data, t }: { data: ThreadData; t: Strings }) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!data.since) return;
-    const t = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
   }, [data.since]);
   return (
     <div className="working" data-status={data.status}>
       <span className="dots"><i /><i /><i /></span>
-      <span className="what">{data.status === 'asking' ? `${data.name} attend votre autorisation` : `${data.name} travaille`}</span>
+      <span className="what">{(data.status === 'asking' ? t.thread.asking : t.thread.working)(data.name)}</span>
       <span className="elapsed">{data.since ? elapsed(Date.now() - data.since) : ''}</span>
     </div>
   );
@@ -121,7 +121,7 @@ function Ask({ p, t, act }: { p: Permission; t: Strings; act: ThreadActions }) {
   const common = { t, onOpenLink: act.openLink, onAnswer: (d: Decision, answers?: Answers) => act.answer(d, p.key, answers) };
   if (p.questions?.length) return <QuestionsCard permission={{ ...p, questions: p.questions }} {...common} />;
   if (p.plan) return <PlanCard plan={p.plan} {...common} />;
-  return <PermissionCard permission={p} onAnswer={common.onAnswer} />;
+  return <PermissionCard permission={p} t={t} onAnswer={common.onAnswer} />;
 }
 
 // Les enfants de #thread, pour une conversation. Monté de nouveau quand elle change
@@ -133,7 +133,7 @@ export const ThreadContent = memo(function ThreadContent({ data, t, act, speakin
         <MessageView key={index} m={m} index={index} name={data.name} t={t} act={act} part={speaking?.index === index ? speaking.part : null} />
       ))}
       {data.permission ? <Ask key={data.permission.key} p={data.permission} t={t} act={act} /> : null}
-      {showsWorking(data) ? <Working data={data} /> : null}
+      {showsWorking(data) ? <Working data={data} t={t} /> : null}
     </>
   );
 });

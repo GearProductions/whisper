@@ -21,8 +21,9 @@ export const kindOf = (file: string) => (KINDS.find(([re]) => re.test(file)) || 
 
 export const baseName = (file: string) => file.split('/').filter(Boolean).pop() || file;
 
-export function pieceLabel(p: Piece) {
-  if (p.kind === 'selection') return `❝ Sélection (${p.text.length.toLocaleString('fr-FR')} car.${p.cut ? ', coupée' : ''})`;
+// `t` : ce qu'on dit d'une sélection, et comment s'écrit un nombre (core/vibecoder, i18n).
+export function pieceLabel(p: Piece, t: { locale: string; field: { selection(n: string, cut: boolean): string } }) {
+  if (p.kind === 'selection') return t.field.selection(p.text.length.toLocaleString(t.locale), p.cut);
   return p.kind === 'file' ? `${kindOf(p.path)} ${p.name}` : p.name;
 }
 

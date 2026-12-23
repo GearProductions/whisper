@@ -140,7 +140,7 @@ export type AgentView = {
 // Un agent vient de passer en attente : une notification du système (principal seul).
 export type AgentEvent = { agentId: string; detail: string | null };
 // beep : un agent vient de passer en attente (jamais au premier envoi) : la page bipe.
-export type AgentsState = { agents: AgentView[]; shown: string | null; beep?: true };
+export type AgentsState = { agents: AgentView[]; shown: string | null; lang: VibeLang; beep?: true };
 
 export interface ConvApi {
   onThread(fn: (data: Thread) => void): void;
