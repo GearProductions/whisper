@@ -10,9 +10,9 @@
  *  Ne connaît pas : l'écoute elle-même (technicals/ipc). Utilisé par : app/ipc. */
 import { PANEL_CHANNELS, type HandlerTable } from 'shared/bridge';
 import {
-  answerPermission, cancelSpeak, currentSession, dropOnArtifacts, followCode, history, openLink, openSession, openVibeItem, panelError,
+  answerPermission, askAside, cancelSpeak, currentSession, dropOnArtifacts, followCode, history, openLink, openSession, openVibeItem, panelError,
   panelReady, probeAgent, pushAgents, readPanel, resumeSession, runVibe, saveCode, savePanel, sendDraft, setRecording,
-  settingsOp, setVibe, showAgent, showFile, speakReply, transcribe, vibeProcess,
+  settingsOp, setVibe, showAgent, showFile, speakReply, transcribe, vibeProcess, withdrawDraft,
 } from 'app/controllers';
 import { openAddAgentMenu, openAgentMenu, openAttachMenu } from 'app/menus';
 import { loadConfig, saveConfig } from 'app/settings';
@@ -44,6 +44,8 @@ export const panelHandlers: HandlerTable<typeof PANEL_CHANNELS> = {
     'conv:history': history,
     'conv:probe': probeAgent,
     'conv:send': sendDraft,
+    'conv:withdraw': withdrawDraft,
+    'conv:aside': askAside,
     'conv:vibeRun': runVibe,
     'conv:vibeSave': saveCode,
     'conv:vibeDrop': dropOnArtifacts,

@@ -95,6 +95,21 @@ body {
 .message:not(:nth-last-child(-n+20)) { content-visibility: auto; }
 .message.user { max-width: 85%; margin-left: auto; padding: 10px 12px; border-radius: 10px 10px 2px 10px; background: var(--vc-active-bg); color: var(--vc-user); }
 .message.user .who { color: var(--vc-who-toi); }
+/* Envoyé pendant que l'agent travaille : en pointillés tant qu'il ne l'a pas lu ; orange s'il ne le lira jamais. */
+.message[data-waiting] { border: 1px dashed var(--vc-active-edge); background: transparent; }
+.message[data-waiting="lost"] { border-color: var(--vc-warn-edge); }
+.message[data-waiting] .who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.message[data-waiting] .who time { margin-left: 0; }
+.waiting { font-weight: 400; font-style: italic; color: var(--vc-muted); }
+.message[data-waiting="lost"] .waiting { color: var(--vc-warn); }
+/* Une question à part et sa réponse : une carte au bas du fil, hors de la conversation. */
+.aside { margin: 4px 0 14px; padding: 10px 12px; border: 1px solid var(--vc-edge); border-radius: 10px; background: var(--vc-side); overflow-wrap: anywhere; }
+.aside .who { display: flex; align-items: center; }
+.aside-close { margin-left: auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--vc-muted); font: 15px/22px var(--vc-sans); cursor: pointer; }
+.aside-close:hover { background: var(--vc-edge); color: var(--vc-text); }
+.aside-question { margin: 0 0 8px; color: var(--vc-user); white-space: pre-wrap; }
+.aside-wait { margin: 0; color: var(--vc-muted); animation: pulse 1.4s steps(4) infinite alternate; }
+.aside-error { margin: 0; color: var(--vc-ko-text); }
 .message.assistant { padding: 2px 0 2px 12px; border-left: 2px solid color-mix(in srgb, var(--vc-who-agent) 45%, transparent); }
 .message.assistant .who { color: var(--vc-who-agent); }
 .who { margin-bottom: 4px; font-size: 11px; font-weight: 600; color: var(--vc-muted); }
@@ -268,6 +283,7 @@ body {
   cursor: pointer;
 }
 #attach:hover { background: var(--vc-hover); color: var(--vc-text); }
+.while-working { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-size: 12px; color: var(--vc-muted); }
 #composer-status { font-size: 12px; color: var(--vc-ko-text); }
 #composer-status:not(:empty) { margin-top: 6px; }
 
@@ -411,5 +427,6 @@ body { box-sizing: border-box; }
 /* Messages « système » : sortie d'une commande, résumé d'une compaction. */
 .message.system { padding: 8px 12px; border: 1px dashed var(--vc-line); border-radius: 8px; background: var(--vc-side); }
 .message.system .who { color: var(--vc-muted); }
+.message[data-kind="stopped"] { padding: 0; border: 0; background: transparent; text-align: center; }
 .message.system .body { font: 12px/1.45 var(--vc-mono); color: var(--vc-soft); }
 .message.system details summary { cursor: pointer; font-size: 12px; color: var(--vc-muted); }

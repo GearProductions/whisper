@@ -44,7 +44,7 @@ export type Permission = { key: number; title: string; text: string; reason?: st
 
 export type Message = {
   role: 'user' | 'assistant' | 'system';
-  kind?: 'compact' | 'output' | 'error' | null;   // error : pourquoi le dernier tour a échoué
+  kind?: 'compact' | 'output' | 'error' | 'stopped' | null;   // error : pourquoi le dernier tour a échoué ; stopped : arrêté par l'utilisateur
   text: string;
   context?: string;     // texte sélectionné joint
   files?: string[];
@@ -52,6 +52,8 @@ export type Message = {
   time?: number | null;
   tools?: string[];
   audio?: string[];     // le résumé oral de l'agent, par phrases (Écouter)
+  waiting?: 'next' | 'lost';   // envoyé pendant un tour : sera lu à la prochaine étape ; ou jamais lu (Claude Code s'est arrêté)
+  id?: string;          // avec waiting : l'identifiant pour le retirer
 };
 
 export type ContextUse = { used: number | null; max: number };
@@ -109,6 +111,7 @@ export type ProbeResult = { context?: ContextDetail | null; commands?: Command[]
 export type DraftImage = { name: string; type: string; data: ArrayBuffer };
 export type OutgoingDraft = { text: string; images: DraftImage[]; files: string[]; selection: string };
 export type SendResult = { ok: boolean; error?: string };
+export type AsideResult = { ok: true; answer: string } | { ok: false; error: string };
 
 export type Attached = { files?: string[] };
 
@@ -158,7 +161,12 @@ export interface ConvApi {
   resume(): void;
   current(): void;
   onNotice(fn: (notice: Notice | null) => void): void;
+  /** Au travail, l'agent lit le message à sa prochaine étape. */
   send(draft: OutgoingDraft): Promise<SendResult>;
+  /** Retirer un message pas encore lu (Message.id). */
+  withdraw(id: string): Promise<SendResult>;
+  /** Une question à part, sans interrompre l'agent ni entrer dans sa conversation : sa réponse, en Markdown. */
+  aside(question: string): Promise<AsideResult>;
   attach(): void;
   onAttached(fn: (what: Attached) => void): void;
   onFocusInput(fn: () => void): void;

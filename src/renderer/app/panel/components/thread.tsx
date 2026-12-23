@@ -22,6 +22,7 @@ export type ThreadActions = {
   showFile(file: string): void;
   listen(index: number): void;   // lire ce message, ou arrêter sa lecture
   zoom(src: string): void;
+  takeBack?(m: Message): void;    // un message pas encore lu, remis dans le champ
   answer(decision: Decision, key: number, answers?: Answers): boolean;
 };
 // Le message lu à voix haute et sa phrase en cours (-1 : pas encore de son).
@@ -53,8 +54,9 @@ function Tools({ tools }: { tools: string[] }) {
   );
 }
 
-function who(m: Message, name: string) {
+function who(m: Message, name: string, t: Strings) {
   if (m.role === 'user') return 'Vous';
+  if (m.kind === 'stopped') return t.stopped;
   if (m.role === 'system') return m.kind === 'compact' ? 'Contexte compacté' : m.kind === 'error' ? 'Le tour a échoué' : 'Sortie de la commande';
   return name;
 }
@@ -62,10 +64,12 @@ function who(m: Message, name: string) {
 const MessageView = memo(function MessageView({ m, index, name, t, act, part }: { m: Message; index: number; name: string; t: Strings; act: ThreadActions; part: number | null }) {
   const body = <Body text={m.text} role={m.role} t={t} openLink={act.openLink} />;
   return (
-    <article className={`message ${m.role}`} data-kind={m.kind ?? undefined}>
+    <article className={`message ${m.role}`} data-kind={m.kind ?? undefined} data-waiting={m.waiting}>
       <div className="who">
-        {who(m, name)}
+        {who(m, name, t)}
         {m.time ? <time title={fullDate(m.time)}>{clock(m.time)}</time> : null}
+        {m.waiting ? <span className="waiting" title={m.waiting === 'next' ? t.waitingNextTitle : undefined}>{m.waiting === 'next' ? t.waitingNext : t.waitingLost}</span> : null}
+        {m.waiting && act.takeBack ? <button type="button" className="vc-mini" title={t.takeBackTitle} onClick={() => act.takeBack!(m)}>{t.takeBack}</button> : null}
       </div>
       {/* Le résumé laissé par une compaction : long, à déplier. */}
       {m.kind === 'compact' ? <details><summary>Résumé de la conversation précédente</summary>{body}</details> : null}

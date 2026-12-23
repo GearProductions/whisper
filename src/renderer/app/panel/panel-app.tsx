@@ -13,8 +13,8 @@
  *  Ne connaît pas : le principal autrement que par le pont. Utilisé par : main.tsx. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import {
-  appendDictation, createDrafts, createPermissionGuard, EMPTY, followsEnd, IMAGE_TYPES, isBusy, keepMessages, revoke, titleOf, toDraft,
-  withAttached, withPieces, type Draft, type Piece,
+  appendDictation, asideOf, createDrafts, createPermissionGuard, EMPTY, followsEnd, IMAGE_TYPES, isBusy, keepMessages, revoke, titleOf, toDraft,
+  withAttached, withFile, withPieces, type Draft, type Piece,
 } from 'core/conversation';
 import { createDictation, type Phase } from 'core/dictation';
 import { withProposal } from 'core/panels';
@@ -23,12 +23,12 @@ import { lastShown, nextWaiting, recent, shortcut, type PaletteMove, type Scope 
 import { createKept, t as strings, withQuote, withSkill, type Skill } from 'core/vibecoder';
 import { placeOf, type GuideStep, type GuideTarget } from 'shared/guide';
 import type {
-  AgentsState, Command, ConvApi, MicDevice, Notice, ProbeResult, SendResult, Session, SettingsOp, SettingsView, Thread, VibeCode, VibeView,
+  AgentsState, Command, ConvApi, Message, MicDevice, Notice, ProbeResult, SendResult, Session, SettingsOp, SettingsView, Thread, VibeCode, VibeView,
 } from 'technicals/bridge';
 import { beep, listInputs, openMic, record } from 'technicals/audio';
 import { dictationField, dictationText, imagePng } from 'technicals/dom';
 import {
-  ArchivedBar, ColdBar, Composer, ContextDetail, HistoryList, Lightbox, NoticeBar, TasksPane, ThreadContent, type Speaking, type ThreadActions,
+  ArchivedBar, AsideCards, ColdBar, Composer, ContextDetail, HistoryList, Lightbox, NoticeBar, TasksPane, ThreadContent, type Aside, type Speaking, type ThreadActions,
 } from './components';
 import { Guide, Mic, NoAgent, Palette, SettingsPage, SkillChips, Spaces, VibeCoder, Zoom, type Reveal, type VibeActs } from './vibecoder';
 
@@ -45,6 +45,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [status, setStatus] = useState('');
   const [sending, setSending] = useState(false);
+  const [asides, setAsides] = useState<Record<string, Aside[]>>({});   // les questions à part, par conversation : la page seule les garde
   const [dragging, setDragging] = useState(false);
   const [convOpen, setConvOpen] = useState(true);
   const [spacesOpen, setSpacesOpen] = useState(() => (localStorage.getItem('spaces') ?? (window.innerWidth < 900 ? 'folded' : 'open')) === 'open');
@@ -224,7 +225,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     document.title = `${titleOf(data)} — ${data.name}`;
     if (toEnd.current) scrollToEnd(toEnd.current);
     toEnd.current = null;
-  }, [data]);
+  }, [data, asides]);
 
   useLayoutEffect(() => {
     if (!focusEnd.current) return;
@@ -256,7 +257,8 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   async function send() {
     const d = shown.current.thread;
     const text = draft.text.trim();
-    if ((!text && !draft.pieces.length) || sending || !d || isBusy(d.status)) return;
+    if (asideOf(text)) { void askAside(asideOf(text)!); return; }
+    if ((!text && !draft.pieces.length) || sending || !d) return;
     setSending(true);
     const sent = await ask(conv.send(toDraft(text, draft.pieces)));
     setSending(false);
@@ -266,6 +268,30 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     drafts.drop(d.key);
     setStatus('');
     scrollToEnd();
+  }
+
+  // Une question à part : le texte quitte le champ, la réponse arrive au bas du fil ; les pièces jointes restent.
+  async function askAside(question: string) {
+    const key = shown.current.thread?.key;
+    if (!question || !key) return;
+    const id = performance.now();
+    setAsides((all) => ({ ...all, [key]: [...(all[key] ?? []), { id, question }] }));
+    toEnd.current = 'stay';
+    setDraft((d) => ({ ...d, text: '' }));
+    const res = await conv.aside(question).catch(() => null);
+    toEnd.current = 'stay';
+    setAsides((all) => ({ ...all, [key]: (all[key] ?? []).map((a) => (a.id !== id ? a
+      : res?.ok ? { id, question, answer: res.answer } : { id, question, error: res?.error ?? t.sendFailed })) }));
+  }
+
+  // Un message pas encore lu, remis dans le champ ; ses images ne reviennent pas (la page n'en a que l'aperçu).
+  async function takeBack(m: Message) {
+    if (!m.id || !(await ask(conv.withdraw(m.id)))) return;
+    compose((text) => [m.text, text].filter(Boolean).join('\n'));
+    setDraft((d) => ({
+      ...d, pieces: [...(m.files ?? []).reduce((all, f) => withFile(all, f), d.pieces), ...(m.context ? [{ kind: 'selection' as const, text: m.context, cut: false }] : [])],
+    }));
+    if (m.images?.length) setStatus(t.takeBackImages);
   }
 
   const follow = (id: string | null) => { followed.current = id; setCode(null); conv.vibeFollow(id); };
@@ -300,8 +326,11 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   // Gardé d'un rendu à l'autre (le fil ne se redessine pas à chaque frappe) : seul listen lit l'état du moment.
   const listenNow = useRef(listen);
   listenNow.current = listen;
+  const takeBackNow = useRef(takeBack);
+  takeBackNow.current = takeBack;
   const [threadAct] = useState<ThreadActions>(() => ({
     openLink: conv.openLink, showFile: conv.showFile, listen: (index) => listenNow.current(index), zoom: setZoom,
+    takeBack: (m) => { void takeBackNow.current(m); },
     answer: (decision, key, answers) => guard.answer(key, decision, (d, k) => (answers ? conv.answer(d, k, answers) : conv.answer(d, k))),
   }));
 
@@ -355,7 +384,11 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       {noticeBar}
       <ArchivedBar data={d} onCurrent={() => conv.current()} onResume={() => conv.resume()} />
       <div id="body">
-        <main id="thread" className="scroll" ref={mountThread}><ThreadContent key={d.key} data={d} t={t} act={threadAct} speaking={heard} /></main>
+        <main id="thread" className="scroll" ref={mountThread}>
+          <ThreadContent key={d.key} data={d} t={t} act={threadAct} speaking={heard} />
+          <AsideCards asides={asides[d.key] ?? []} t={t} onOpenLink={conv.openLink}
+            onClose={(id) => setAsides((all) => ({ ...all, [d.key]: all[d.key].filter((a) => a.id !== id) }))} />
+        </main>
         <ContextDetail open={contextOpen} probe={probe} canCompact={live && !isBusy(d.status)}
           onCompact={async () => {
             const sent = await command('/compact');
@@ -371,7 +404,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
         removePiece={(p) => { revoke([p]); setDraft((cur) => ({ ...cur, pieces: cur.pieces.filter((x) => x !== p) })); }}
         artifacts={view.artifacts} artifactsDir={view.artifactsDir}
         status={status} setStatus={setStatus} dir={d.dir || ''} commands={commands} probe={conv.probe}
-        onSend={send} onAttach={conv.attach} onFiles={addFiles} input={input} />
+        onSend={send} onAside={() => { void askAside(asideOf(draft.text.trim()) ?? draft.text.trim()); }} onAttach={conv.attach} onFiles={addFiles} input={input} />
     </>
   ));
 

@@ -34,6 +34,13 @@
  *  mode : il refuse, ou fait demander ; ce que l'utilisateur a accordé n'est
  *  plus demandé tant que le processus vit (Proc.granted).
  *
+ *  Un message pendant un tour (add) : poussé dans l'entrée avec un identifiant,
+ *  Claude Code le lit à sa prochaine étape, ou en fait le tour suivant ;
+ *  command_lifecycle dit quand. D'ici là il se retire (withdraw) ; un processus
+ *  mort avant de l'avoir lu le laisse « lost » : jamais perdu sans le dire (I-64).
+ *  Une question à part (aside, le /btw de Claude Code) : elle voit la conversation
+ *  et n'y laisse rien, tour en cours ou non.
+ *
  *  Le mode et le modèle changés s'appliquent aussitôt au processus, tour en
  *  cours ou non (setMode, setModel). Interrompre = demander à Claude Code
  *  d'arrêter son tour ; fermer = fermer son entrée ; on ne tue qu'en dernier
@@ -45,6 +52,7 @@
  *  erreur dont le texte commence par « Tool permission request failed ».
  *  Ne connaît pas : Electron, les fenêtres ; SDK, lancement et journal injectés.
  *  Utilisé par : app/controllers (agents, conversation), app/lifecycle. */
+import { randomUUID } from 'node:crypto';
 import type { Answers } from 'shared/bridge';
 import { createQueue, type AsyncQueue } from 'helpers/async-queue';
 import { AUDIO_RULES, EDIT_TOOLS, MODES } from './constants';
@@ -53,7 +61,7 @@ import { guardHooks, launchKey, queryOptions, userMessage } from './options';
 import { describeRules, sessionRules, type SessionRule } from './permissions';
 import { shortTarget, splitReply } from './reply';
 import { applyTaskEvent, EMPTY_LOG, resultText, runningTasks, type TaskLog } from './tasks';
-import type { AgentConfig, Guard, JournalFn, Launch, OutgoingMessage, Sdk, SdkMessage, SdkQuery, TurnHooks } from './types';
+import type { AgentConfig, Guard, JournalFn, Launch, OutgoingMessage, Queued, Sdk, SdkMessage, SdkQuery, TurnHooks } from './types';
 
 export type AgentStatus = 'idle' | 'working' | 'asking' | 'error';
 // lost : la conversation reprise n'existe plus.
@@ -75,6 +83,7 @@ type Runtime = {
   pending: Pending[];
   last: Reply | null;
   sent?: OutgoingMessage | null;
+  queue: Queued[]; // les messages envoyés pendant qu'il travaille
   unread: boolean;
   limit?: Limit | null; // la limite d'usage atteinte, d'après son dernier message
   name?: string;
@@ -102,7 +111,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
   let nextKey = 1; // numéro des demandes d'autorisation (cf. answer)
 
   const rt = (id: string) => {
-    if (!runtime.has(id)) runtime.set(id, { status: 'idle', process: null, turn: null, hooks: null, pending: [], last: null, unread: false, tasks: EMPTY_LOG });
+    if (!runtime.has(id)) runtime.set(id, { status: 'idle', process: null, turn: null, hooks: null, pending: [], last: null, queue: [], unread: false, tasks: EMPTY_LOG });
     return runtime.get(id)!;
   };
   const changed = (r: Runtime) => { if (r.hooks) r.hooks.onChange(); };
@@ -173,6 +182,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     journal({ id, name: r.name }, 'tour fini', `${reply !== null ? 'réponse' : `${failure}${detail && ` (${detail.slice(0, 200)})`}`} en ${Math.round((Date.now() - t.since) / 1000)} s`
       + `${t.permissionFailures ? `, ${t.permissionFailures} demande(s) d'autorisation en échec` : ''}`);
     r.sent = null;
+    r.queue = r.queue.filter((q) => q.state !== 'read'); // la transcription les a
     const { asked } = t;
     // Après /compact, la dernière mesure du contexte ne vaut plus.
     if (/^\/compact\b/.test(asked)) r.contextUsed = null;
@@ -205,6 +215,15 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
         r.tasks = applyTaskEvent(r.tasks, m, Date.now());
         if (runningTasks(r.tasks) !== before) changed(r); // les robots suivent
         if (m.type === 'system' && m.subtype === 'init' && m.session_id) r.hooks!.onSession(m.session_id);
+        // Un message envoyé pendant le tour vient d'être lu ; hors tour, c'est lui qui en ouvre un.
+        if (m.type === 'command_lifecycle' && m.state === 'started') {
+          const q = r.queue.find((x) => x.uuid === m.command_uuid && x.state === 'waiting');
+          if (q) {
+            q.state = 'read';
+            if (r.turn) changed(r);
+            else begin(r, id, q.message.text || '', () => {});
+          }
+        }
         // L'agent repart sans message de notre part (une tâche de fond l'a notifié). Un message d'un sous-agent
         // (parent_tool_use_id) n'est pas l'agent : il travaille en fond, l'agent reste joignable (note 0.15.0-stabilisation).
         if (m.type === 'assistant' && !r.turn && !m.parent_tool_use_id) begin(r, id, '', () => {}, !r.pending.length);
@@ -242,7 +261,11 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     } catch (err) {
       failure = (err instanceof Error && err.message) || failure;
     }
-    if (r.process === proc) { r.process = null; r.tasks = EMPTY_LOG; } // ses tâches de fond meurent avec lui
+    if (r.process === proc) { // ses tâches de fond meurent avec lui, et ce qu'il n'avait pas lu
+      r.process = null;
+      r.tasks = EMPTY_LOG;
+      for (const q of r.queue) if (q.state === 'waiting') q.state = 'lost';
+    }
     journal({ id, name: r.name }, 'processus terminé', proc.abort.signal.aborted ? 'tué' : '');
     if (r.turn) end(r, id, null, proc.abort.signal.aborted ? 'interrupted' : failure);
     else {
@@ -251,26 +274,22 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     }
   }
 
-  // Envoie `message` à l'agent. Résout quand le tour est fini ; rejette 'busy'
-  // ou 'notInstalled'. `instructions` : la consigne ajoutée au prompt système
-  // (AUDIO_RULES par défaut ; '' : aucune).
-  async function send(agent: AgentConfig, message: OutgoingMessage, hooks: TurnHooks) {
+  // Le processus de l'agent, à jour de ses réglages, lancé s'il n'y en a pas. Rejette 'notInstalled'.
+  // `instructions` : la consigne ajoutée au prompt système (AUDIO_RULES par défaut ; '' : aucune).
+  async function prepare(agent: AgentConfig, hooks: TurnHooks): Promise<Proc> {
     const { command, instructions = AUDIO_RULES } = hooks;
     const r = rt(agent.id);
-    if (r.turn) throw new Error('busy');
     const launch = launcher(command);
     if (!launch) throw new Error('notInstalled');
     const sdk = await loadSdk();
     r.hooks = hooks;
     r.name = agent.name;
     const key = launchKey(agent, command, instructions, hooks);
-    if (r.process && r.process.key !== key) await close(agent.id);
+    if (r.process && r.process.key !== key && !r.turn) await close(agent.id);
     if (r.process) {
       await r.process.query.setPermissionMode(agent.mode || 'default').catch(() => {});
       await r.process.query.setModel(agent.model || undefined).catch(() => {});
     }
-    if (r.turn) throw new Error('busy'); // un autre send est passé pendant l'attente
-
     if (!r.process) {
       const input = createQueue<SdkMessage>();
       const abort = new AbortController();
@@ -287,15 +306,54 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
         abortController: abort, canUseTool: asker(r, agent.id),
       } });
       r.process = { id: agent.id, query, input, abort, key, ended: Promise.resolve(), asked, granted };
-      r.process.ended = loop(r, agent.id, r.process); // ne lit rien avant le tour ouvert ci-dessous (pas d'await entre)
+      r.process.ended = loop(r, agent.id, r.process); // Claude Code ne dit rien d'un tour avant son premier message
       journal(agent, 'processus lancé', `mode ${agent.mode || 'default'}${agent.sessionId ? `, reprise ${agent.sessionId.slice(0, 8)}` : ', nouvelle session'}`);
     }
+    return r.process;
+  }
+
+  // Envoie `message` à l'agent. Résout quand le tour est fini ; rejette 'busy' (cf. add) ou 'notInstalled'.
+  async function send(agent: AgentConfig, message: OutgoingMessage, hooks: TurnHooks) {
+    const r = rt(agent.id);
+    if (r.turn) throw new Error('busy');
+    const proc = await prepare(agent, hooks);
+    if (r.turn) throw new Error('busy'); // un autre send est passé pendant l'attente
     // Le message envoyé, gardé avec la réponse : une commande (« /context ») s'y
     // reconnaît (cf. app/controllers/conversation).
     r.sent = message; // affiché tant que la transcription ne l'a pas (cf. core/conversation)
     const done = new Promise<void>((resolve) => begin(r, agent.id, message.text || '', resolve));
-    r.process.input.push(userMessage(message));
+    proc.input.push(userMessage(message));
     return done;
+  }
+
+  // Un message pendant que l'agent travaille : lu à sa prochaine étape. false : il ne travaille pas (cf. send).
+  function add(id: string, message: OutgoingMessage) {
+    const r = rt(id);
+    if (!r.process || (!r.turn && r.status !== 'working')) return false;
+    const uuid = randomUUID();
+    r.queue.push({ uuid, message, at: Date.now(), state: 'waiting' });
+    r.process.input.push({ ...userMessage(message), uuid, priority: 'next' });
+    journal({ id, name: r.name }, 'message pendant le tour');
+    changed(r);
+    return true;
+  }
+
+  // Retire un message que l'agent n'a pas lu. false : trop tard, ou inconnu.
+  async function withdraw(id: string, uuid: string) {
+    const r = rt(id);
+    const q = r.queue.find((x) => x.uuid === uuid);
+    if (!q || q.state === 'read') return false;
+    if (q.state === 'waiting' && !(await r.process?.query.cancelAsyncMessage?.(uuid).catch(() => false))) return false;
+    r.queue = r.queue.filter((x) => x !== q);
+    changed(r);
+    return true;
+  }
+
+  // Une question à part : sa réponse, null s'il n'y en a pas (ou si le processus meurt avant).
+  async function aside(agent: AgentConfig, question: string, hooks: TurnHooks): Promise<string | null> {
+    const proc = rt(agent.id).process ?? await prepare(agent, hooks);
+    const said = await Promise.race([proc.query.askSideQuestion!(question), proc.ended.then(() => null)]);
+    return said?.response ? splitReply(said.response).text : null;
   }
 
   // Réponse à la demande en tête de file : 'allow', 'always' (ne plus demander,
@@ -439,14 +497,19 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     tasks: (id: string) => rt(id).tasks,
     // Le message du tour en cours, null hors tour (à part de state : pas d'images dans l'état des robots).
     sent: (id: string) => rt(id).sent || null,
+    // Les messages envoyés pendant qu'il travaille : pas encore lus, ou à peine.
+    queued: (id: string) => rt(id).queue,
     markRead: (id: string) => { rt(id).unread = false; },
     // Session changée : la dernière réponse connue, et les tâches, étaient celles de l'autre.
-    forgetReply: (id: string) => { const r = rt(id); r.last = null; r.unread = false; r.tasks = EMPTY_LOG; },
+    forgetReply: (id: string) => { const r = rt(id); r.last = null; r.unread = false; r.tasks = EMPTY_LOG; r.queue = []; },
     forget: (id: string) => { void close(id); runtime.delete(id); },
     close,
     // Le nombre de processus vivants, ceux qui sortent compris.
     active: () => [...runtime.values()].filter((r) => r.process).length + closing.size,
     send,
+    add,
+    withdraw,
+    aside,
     answer,
     pendingPermission,
     setMode,

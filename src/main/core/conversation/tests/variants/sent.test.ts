@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Thread } from 'core/agents';
-import { withFailure, withSent } from 'core/conversation';
+import { withFailure, withQueued, withSent } from 'core/conversation';
 
 const since = Date.parse('2026-10-09T10:00:00Z');
 const thread = (...entries: Thread): Thread => Object.assign(entries, { contextTokens: 42 });
@@ -29,6 +29,24 @@ describe('le message envoyé s\'affiche aussitôt', () => {
   });
 });
 
+describe('un message envoyé pendant le tour', () => {
+  const q = { uuid: 'u1', message: { text: 'et les tests' }, at: since, state: 'waiting' as const };
+  it('au bas, avec ce qui lui arrive ; dans la transcription, plus deux fois', () => {
+    expect(withQueued(thread(before), [q]).at(-1)).toEqual({ role: 'user', text: 'et les tests', images: [], time: since, uuid: 'u1', waiting: 'next' });
+    expect(withQueued(thread(before), [{ ...q, state: 'lost' }]).at(-1)).toMatchObject({ waiting: 'lost' });
+    expect(withQueued(thread(before), [{ ...q, state: 'read' }]).at(-1)).not.toHaveProperty('waiting');
+    const written = thread(before, { role: 'user', text: 'et les tests', images: [], time: since, uuid: 'u1' });
+    expect(withQueued(written, [q])).toBe(written);
+  });
+
+  it('une commande, écrite sous un autre identifiant : reconnue à son texte une fois lue', () => {
+    const compact = { ...q, message: { text: '/compact' } };
+    const written = thread(before, { role: 'user', text: '/compact', images: [], time: since + 5000 });
+    expect(withQueued(written, [{ ...compact, state: 'read' }])).toBe(written);
+    expect(withQueued(written, [compact])).toHaveLength(3);   // la même commande d'avant n'est pas celle qui attend
+  });
+});
+
 describe('un tour en échec se lit dans le fil', () => {
   const failed = { text: 'Limite d\'usage atteinte.', audio: '', asked: 'bonjour', error: true };
 
@@ -43,6 +61,8 @@ describe('un tour en échec se lit dans le fil', () => {
 
   it('le message déjà écrit : la raison seule ; un tour réussi : le fil tel quel', () => {
     expect(withFailure(thread(before, reply), { ...failed, asked: 'avant' })).toHaveLength(3);
+    const during = { role: 'user' as const, text: 'et les tests', images: [], time: since, queued: true };
+    expect(withFailure(thread(before, during), { ...failed, asked: 'avant' })).toHaveLength(3);   // un message lu pendant le tour n'est pas le sien
     const t = thread(before, reply);
     expect(withFailure(t, { ...failed, error: false })).toBe(t);
     expect(withFailure(t, null)).toBe(t);

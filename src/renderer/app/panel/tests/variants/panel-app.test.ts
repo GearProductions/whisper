@@ -7,7 +7,7 @@ import { act, createElement } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { ConvApi } from 'technicals/bridge';
 import { PanelApp } from '../../panel-app';
-import { click, gesture, mount, T, threadOf, type, vibeView } from '../fixtures';
+import { click, gesture, mount, press, T, threadOf, type, vibeView } from '../fixtures';
 
 // Le micro et le bip : un flux et un enregistrement factices, assez longs et forts pour être transcrits.
 vi.mock('technicals/audio', async (orig) => ({
@@ -155,6 +155,45 @@ it('un message envoyé vide le champ ; refusé, il reste et son motif s\'affiche
   replies.send = { ok: true };
   await click(page.querySelector('#send')!);
   expect(field().value).toBe('');
+});
+
+it('l\'agent travaille : le message part quand même ; pas encore lu, il se reprend dans le champ', async () => {
+  const waiting = { role: 'user' as const, text: 'et les tests', waiting: 'next' as const, id: 'u1', files: ['/tmp/a.md'], context: 'choisi' };
+  await show({}, { status: 'working', messages: [waiting] });
+  await type(field(), 'salut');
+  await click(page.querySelector('#send')!);
+  expect(called('send').map(([d]) => (d as { text: string }).text)).toEqual(['salut']);
+  await type(field(), 'suite');
+  replies.withdraw = { ok: false, error: 'Trop tard' };
+  await click(find('.message[data-waiting] button', T.takeBack));
+  expect([field().value, find('#composer-status').textContent]).toEqual(['suite', 'Trop tard']);
+  replies.withdraw = { ok: true };
+  await click(find('.message[data-waiting] button', T.takeBack));
+  expect(called('withdraw')).toEqual([['u1'], ['u1']]);
+  expect(field().value).toBe('et les tests\nsuite');
+  expect([...page.querySelectorAll('#composer .piece')]).toHaveLength(2);
+  for (const b of [...page.querySelectorAll('#composer .piece .remove')].reverse()) await click(b);
+});
+
+it('une question à part (/btw, Ctrl+Entrée) : rien n\'est envoyé à l\'agent, la réponse se lit au bas du fil et se ferme', async () => {
+  let answer = (_: unknown) => {};
+  replies.aside = new Promise((done) => { answer = done; });
+  await type(field(), '/btw où en es-tu ?');
+  await click(page.querySelector('#send')!);
+  expect([called('send'), called('aside'), field().value]).toEqual([[], [['où en es-tu ?']], '']);
+  expect(find('.aside').textContent).toContain(T.asideWait);
+  await act(async () => { answer({ ok: true, answer: 'Au **test**.' }); });
+  expect(find('.aside strong').textContent).toBe('test');
+  await show({}, { key: 'a1:vieille' });
+  expect(page.querySelector('.aside')).toBeNull();   // elle reste à sa conversation
+  await show();
+  await click(find('.aside-close'));
+  expect(page.querySelector('.aside')).toBeNull();
+  replies.aside = { ok: false, error: 'pas de réponse' };
+  await type(field(), 'encore ?');
+  await press(field(), 'Enter', { ctrlKey: true });
+  expect(find('.aside-error').textContent).toBe('pas de réponse');
+  await click(find('.aside-close'));
 });
 
 it('répondre au formulaire de l\'agent : conv.answer, une seule fois', async () => {

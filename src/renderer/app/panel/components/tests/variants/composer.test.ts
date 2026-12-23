@@ -14,7 +14,7 @@ async function shown(over: Partial<ComponentProps<typeof Composer>> = {}) {
     t: T, draft: { text: 'salut', pieces: [] }, setText: (x) => calls.push(`text:${x}`), removePiece: (p) => calls.push(`remove:${p.kind}`),
     live: true, name: 'Agent', agent: 'idle', sending: false, status: '', setStatus() {}, dir: '/d',
     commands: new Map([['/d', [{ name: 'help', description: '' }]]]), probe: async () => ({ commands: [] }),
-    onSend: () => calls.push('send'), onAttach: () => calls.push('attach'), onFiles: (f) => calls.push(`files:${f.length}`),
+    onSend: () => calls.push('send'), onAside: () => calls.push('aside'), onAttach: () => calls.push('attach'), onFiles: (f) => calls.push(`files:${f.length}`),
     artifacts: [], artifactsDir: '', input, ...over,
   }));
   return { ...ui, calls, input: input.current! };
@@ -31,12 +31,17 @@ it('les deux icônes : nommées, leurs rappels ; Entrée envoie', async () => {
   expect(calls).toEqual(['attach', 'send', 'send']);
 });
 
-it('l\'agent n\'est pas libre : Envoyer éteint, le champ dit pourquoi', async () => {
-  for (const [agent, why] of [['working', 'travaille'], ['asking', 'attend votre réponse']] as const) {
-    const { page, input } = await shown({ agent });
-    expect(page.querySelector<HTMLButtonElement>('#send')!.disabled).toBe(true);
+it('l\'agent travaille ou attend : on lui écrit quand même, le champ dit quand il lira', async () => {
+  for (const [agent, why] of [['working', 'prochaine étape'], ['asking', 'attend votre réponse']] as const) {
+    const { page, input, calls } = await shown({ agent });
     expect(input.placeholder).toContain(why);
+    page.querySelector<HTMLButtonElement>('#send')!.click();
+    page.querySelector<HTMLButtonElement>('.while-working button')!.click();
+    await press(input, 'Enter', { ctrlKey: true });
+    expect(calls).toEqual(['send', 'aside', 'aside']);
   }
+  expect((await shown()).page.querySelector('.while-working')).toBeNull();
+  expect((await shown({ agent: 'working', draft: { text: ' ', pieces: [] } })).page.querySelector('.while-working')).toBeNull();
 });
 
 const ARTS = [{ id: '1', name: 'plan.pdf' }, { id: '2', name: 'maquette.png' }] as VibeArtifact[];

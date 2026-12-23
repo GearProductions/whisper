@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  appendDictation, createDrafts, cycle, EMPTY, gauge, kindOf, matchCommands, pickCommand, pieceLabel, slashQuery, titleOf, toDraft,
+  appendDictation, asideOf, createDrafts, cycle, EMPTY, gauge, kindOf, matchCommands, pickCommand, pieceLabel, slashQuery, titleOf, toDraft,
   withAttached, withFile, type Piece,
 } from 'core/conversation';
 import { elapsed, kTokens } from 'helpers';
@@ -85,6 +85,7 @@ describe('commandes « / »', () => {
     expect(slashQuery('/Co', 3)).toBe('co');
     expect(slashQuery('/co x', 5)).toBe(null);
     expect(slashQuery('bonjour', 3)).toBe(null);
+    expect([asideOf('/btw où en es-tu ?'), asideOf('/btw'), asideOf('dis /btw x')]).toEqual(['où en es-tu ?', null, null]);
   });
   it('d’abord ce qui commence par la saisie', () => {
     expect(matchCommands(list, 'comp').map((c) => c.name)).toEqual(['compact', 'recompile']);

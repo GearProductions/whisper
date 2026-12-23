@@ -9,9 +9,10 @@ import { splitReply } from './reply';
 import type { AgentConfig, Sdk, SdkMessage } from './types';
 
 export type ThreadEntry =
-  | { role: 'user'; text: string; images: SdkMessage[]; time: number | null }
+  // uuid : son identifiant ; queued : envoyé pendant un tour ; waiting : pas encore lu, ou jamais (cf. core/conversation).
+  | { role: 'user'; text: string; images: SdkMessage[]; time: number | null; uuid?: string; queued?: boolean; waiting?: 'next' | 'lost' }
   | { role: 'assistant'; text: string; audio?: string; tools: { tool: string; input: unknown }[]; time?: number | null }
-  | { role: 'system'; kind: 'compact' | 'output' | 'error'; text: string; time: number | null };
+  | { role: 'system'; kind: 'compact' | 'output' | 'error' | 'stopped'; text: string; time: number | null };
 export type Thread = ThreadEntry[] & { contextTokens?: number | null };
 
 // Les chemins sous lesquels Claude Code a pu ranger les sessions du dossier.
@@ -34,7 +35,7 @@ const timeOf = (m: SdkMessage) => { const t = Date.parse(m.timestamp); return Nu
 
 // Toute une session, relue dans sa transcription. Une commande tapée
 // (« /compact ») s'affiche telle quelle ; sa sortie et le résumé laissé par une
-// compaction, comme des messages « système » ; les messages que Claude Code
+// compaction, comme des messages « système », ainsi qu'un tour arrêté ; les messages que Claude Code
 // s'envoie (notifications de tâches) n'y sont pas. `contextTokens` : le contexte
 // occupé lors de la dernière réponse, null s'il n'y en a pas. Les messages
 // successifs d'un même tour de l'agent (texte, outil, texte…) sont regroupés ;
@@ -61,7 +62,8 @@ export function parseThread(messages: SdkMessage[]): Thread {
       else if (tag('local-command-stdout') !== null || tag('local-command-stderr') !== null) {
         const output = [tag('local-command-stdout'), tag('local-command-stderr')].filter(Boolean).join('\n');
         if (output) out.push({ role: 'system', kind: 'output', text: output, time: timeOf(m) });
-      } else if (text || images.length) out.push({ role: 'user', text, images, time: timeOf(m) });
+      } else if (/^\[Request interrupted by user[^\]]*\]$/.test(text)) out.push({ role: 'system', kind: 'stopped', text: '', time: timeOf(m) });
+      else if (text || images.length) out.push({ role: 'user', text, images, time: timeOf(m), uuid: m.uuid, ...(m.isQueuedCommand ? { queued: true } : {}) });
     } else if (m.type === 'assistant') {
       const u = m.message && m.message.usage;
       if (u) contextTokens = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);
