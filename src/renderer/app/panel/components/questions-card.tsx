@@ -48,7 +48,7 @@ type QuestionProps = { n: number; q: Question; pick: Pick; t: Strings; onOpenLin
 
 function QuestionView({ n, q, pick, t, onOpenLink, onPick }: QuestionProps) {
   const [over, setOver] = useState<string | null>(null);   // la réponse survolée, ou au clavier
-  const { note, quote, show } = useContext(Passages);
+  const { note, shown, show } = useContext(Passages);
   const cited = useMemo(() => note && quotedIn(note, q.question), [note, q.question]);
   const md = (text: string) => <InlineMd text={text} t={t} onOpenLink={onOpenLink} />;
   const previewOf = (label: string | null | undefined) => q.options.find((o) => o.label === label)?.preview;
@@ -62,8 +62,8 @@ function QuestionView({ n, q, pick, t, onOpenLink, onPick }: QuestionProps) {
         <span className="vc-q-check" aria-hidden="true">✓</span>
       </div>
       {cited ? (
-        <button type="button" className="vc-mini vc-q-note" title={t.questions.inNoteTitle} aria-pressed={quote === cited}
-          onClick={() => show(quote === cited ? null : cited)}>{t.questions.inNote}</button>
+        <button type="button" className="vc-mini vc-q-note" title={t.questions.inNoteTitle} aria-pressed={shown?.quote === cited}
+          onClick={() => show(cited)}>{t.questions.inNote}</button>
       ) : null}
       <div className="vc-q-body" data-preview={preview ? true : undefined}>
         <div className="vc-q-options" role={q.multiSelect ? 'group' : 'radiogroup'} aria-label={q.question} onMouseLeave={() => setOver(null)}>

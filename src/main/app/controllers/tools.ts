@@ -54,6 +54,9 @@ async function guide(agent: AgentConfig, raw: unknown, cfg: Config): Promise<Too
     const note = flat((await survey(agent, cfg)).note?.text ?? '');
     const lost = read.steps.findIndex((s) => s.quote && !note.includes(flat(s.quote)));
     if (lost >= 0) return failed(`steps[${lost}]: ${note ? 'this passage is not in the note: copy it word for word' : 'this branch has no note'}`);
+    await refreshVibe({ now: true });   // la page a la note qu'on vient de vérifier
+    const gone = unseen(agent);
+    if (gone) return failed(gone);
   }
   state.panel!.webContents.send('conv:guide', read.steps);
   return text('On screen: the user goes through it at their own pace.');

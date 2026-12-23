@@ -237,9 +237,12 @@ it('une question qui cite la note : un bouton y montre le passage, sans perdre l
   expect(find('.vc-note [data-here]').textContent).toContain('Un clic écrit le fichier.');
   expect(find('.vc-q-opt', 'A').getAttribute('aria-checked')).toBe('true');
   expect(find('.vc-pin').textContent).toBe('2');
-  await click(find('.vc-q-note'));
-  expect(page.querySelector('[data-here]')).toBeNull();
-  await click(find('.vc-q-note'));
+  await click(find('.vc-q-note'));                               // redemandé : il y reste
+  expect(page.querySelectorAll('[data-here]')).toHaveLength(1);
+  await click(find('[data-ui="conversation.history"]'));
+  expect(page.querySelector('.vc-q')).toBeNull();
+  await click(find('.vc-pin'));                                   // le numéro ramène au formulaire, même depuis l'historique
+  expect(page.querySelectorAll('.vc-q')).toHaveLength(2);
   await show({ note }, ask(7, 'Autre chose ?'));
   expect(page.querySelector('[data-here], .vc-q-note, .vc-pin')).toBeNull();
 });

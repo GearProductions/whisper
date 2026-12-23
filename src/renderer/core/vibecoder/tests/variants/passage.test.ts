@@ -33,7 +33,9 @@ it('un passage retrouvé : ses marques, sa casse, ses blancs et ses apostrophes 
 it('un titre de rubrique avant la phrase qui en parle ; plusieurs blocs : le premier ; « … » : le plus long morceau', () => {
   const md = 'Voir « Ce que ça fait » plus bas.\n\n## Ce que ça fait\n\nTout.';
   expect(passageLine(md, 'Ce que ça fait')).toBe(2);
-  expect(passageLine(md, 'Tout')).toBeNull();          // trop court pour désigner un passage
+  expect(passageLine('- Exporter en CSV\n\n## Exporter en CSV\n', 'Exporter en CSV')).toBe(2);
+  expect(passageLine('Garder le total des ventes.\n\n- le total\n', 'le total')).toBe(2);   // la ligne entière avant un bout de phrase
+  expect(passageLine('Un CSV. Puis le reste.', 'Un CSV.')).toBe(0);                       // l'agent le cite : même court
   expect(passageLine(NOTE, 'L\'en-tête est en français\nLes dates')).toBe(line('- [ ]'));
   expect(passageLine(NOTE, 'L\'en-tête… jamais l\'heure de la machine')).toBe(line('- jamais'));
   expect(passageLine(NOTE, 'le fichier est chiffré')).toBeNull();
@@ -44,5 +46,11 @@ it('une question : le premier passage qu\'elle cite de la note, pas un mot ni un
   expect(quotedIn(NOTE, 'On garde « total » ? « L’en-tête est en français » : et en anglais ?')).toBe('L’en-tête est en français');
   expect(quotedIn(NOTE, 'The note says "jamais l\'heure de la machine": why?')).toBe('jamais l\'heure de la machine');
   expect(quotedIn(NOTE, 'Le bouton Exporter écrit où ?')).toBeNull();
+  expect(quotedIn('La conversation reste.', 'Masquer la « conversation » ?')).toBeNull();
+  expect(quotedIn(NOTE, 'Dans « Ce que ça fait », « L\'en-tête est en français » : sûr ?')).toBe('L\'en-tête est en français');
+  expect(quotedIn(NOTE, '« Ce que ça fait » : est-ce complet ?')).toBe('Ce que ça fait');
   expect(quotedIn(NOTE, '« Le fichier est chiffré » : vraiment ?')).toBeNull();
+  const nested = '- « Vu » fait de la note la référence\n- La marque « par lui »\n- La marque « par lui » : `by`\n';
+  expect(quotedIn(nested, '« « Vu » fait de la note la référence » : et après ?')).toBe('« Vu » fait de la note la référence');
+  expect(passageLine(nested, quotedIn(nested, '« La marque « par lui » : `by` » : pourquoi ?')!)).toBe(2);
 });

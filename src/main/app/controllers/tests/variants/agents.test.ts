@@ -252,13 +252,17 @@ describe('ce que reçoit Claude Code (launchOptions)', () => {
     const quoted = async (quote: string, target = 'note') => (await appTools()).mcpServers.vibecoder.tools.find((t) => t.name === 'guide')!
       .run({ steps: [{ target, text: 'Ici.', quote }] });
     const why = (text: string) => ({ isError: true, content: [{ text: expect.stringContaining(text) }] });
-    const { win } = await panel('a2');
+    const { win, state } = await panel('a2');
     expect(await quoted('Un clic écrit le fichier')).toMatchObject(why('no note'));
     const real = path.join(root, 'vrai');
     repoWithNote(real, { note: '# Export\n\n- Un clic écrit **le fichier**.\n' });
     writeConfig(root, [{ ...AGENT, id: 'a1', name: 'projet', dir: repo }, { ...AGENT, id: 'a2', name: 'vrai', dir: real }], { agentSelected: 'a2' });
     expect(await quoted('Un clic écrit deux fichiers')).toMatchObject(why('word for word'));
     expect(await quoted('Un clic écrit le fichier', 'branch')).toMatchObject(why('"note" only'));
+    const late = quoted('Un clic écrit le fichier');
+    state.convView = { agentId: 'a1', sessionId: null };   // l'utilisateur change d'agent pendant le relevé
+    expect(await late).toMatchObject(why('another agent'));
+    state.convView = { agentId: 'a2', sessionId: null };
     expect((await quoted('Un clic écrit le fichier')).isError).toBeUndefined();
     expect(win.sent.filter(([ch]) => ch === 'conv:guide').map(([, steps]) => steps)).toEqual([[{ target: 'note', text: 'Ici.', quote: 'Un clic écrit le fichier' }]]);
   });

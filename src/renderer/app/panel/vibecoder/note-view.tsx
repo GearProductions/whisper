@@ -20,7 +20,7 @@ import { Icon, IconButton } from './icons';
 import { useKept } from './kept-scope';
 import { MarkdownView } from './markdown-view';
 import { NoteEditor } from './note-editor';
-import { Passages } from './passages';
+import { Passages, type Shown } from './passages';
 import './note-view.css';
 
 const fr = {
@@ -96,8 +96,8 @@ function Note({ note, s, t, act }: { note: VibeNote; s: typeof fr; t: Strings; a
   const rendered = useMemo(() => withoutMarks(text, noteMarks(text)), [text]);
 
   // Le passage montré, et ceux que citent les questions en cours (ligne → leurs numéros).
-  const { quote, questions, toQuestion } = useContext(Passages);
-  const here = useMemo(() => (quote ? passageLine(text, quote) : null), [text, quote]);
+  const { shown: passage, questions, toQuestion } = useContext(Passages);
+  const here = useMemo(() => (passage ? passageLine(text, passage.quote) : null), [text, passage]);
   const asked = useMemo(() => {
     const out = new Map<number, number[]>();
     questions.forEach((q, i) => {
@@ -116,15 +116,17 @@ function Note({ note, s, t, act }: { note: VibeNote; s: typeof fr; t: Strings; a
   const sections = useMemo(() => noteSections(text, [...changedLines(diff), ...gone.map((g) => Math.max(0, g.at - 1)), ...asked.keys()]), [text, diff, gone, asked]);
   const open = new Set(sections.filter((x) => toggled[keyOf(x.title)] ?? x.open).map((x) => x.title));
 
+  // Chaque demande de passage, une fois : l'éditeur quitté, la rubrique ouverte, puis le passage amené à l'écran.
   const card = useRef<HTMLElement>(null);
+  const [met, setMet] = useKept<Shown | null>('passage', null);
   const holds = here === null ? undefined : sections.find((x) => here > x.line && here < x.end)?.title;
   useEffect(() => {
-    if (here === null) return;
+    if (here === null || met === passage) return;
+    setMet(passage);
     setEditing(false);
     if (holds) setToggled((o) => ({ ...o, [keyOf(holds)]: true }));
-  }, [here, holds]);
-  const seen = here !== null && !editing && (!holds || open.has(holds));
-  useEffect(() => { if (seen) card.current?.querySelector('[data-here]')?.scrollIntoView?.({ block: 'center' }); }, [seen, here]);
+  }, [passage, met, here, holds]);
+  useEffect(() => { card.current?.querySelector('[data-here]')?.scrollIntoView?.({ block: 'center' }); }, [met]);
 
   return (
     <section className="vc-card vc-note" ref={card}>

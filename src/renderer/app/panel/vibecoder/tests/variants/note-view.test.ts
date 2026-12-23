@@ -89,17 +89,23 @@ it('le passage montré : encadré, sa rubrique ouverte, l\'éditeur quitté ; un
   const scope = scoped(createKept(), 'a1', 'note');
   const toQuestion = vi.fn();
   const text = '# Titre\n\n## Une\n\nCorps un.\n\n## Deux\n\n- le premier point\n- le second point\n';
-  const node = (api: Partial<PassagesApi>) => createElement(Passages.Provider, { value: { note: text, quote: null, questions: [], show() {}, toQuestion, ...api } },
+  const node = (api: Partial<PassagesApi>, md = text) => createElement(Passages.Provider, { value: { note: md, shown: null, questions: [], show() {}, toQuestion, ...api } },
     createElement(KeptScope.Provider, { value: scope }, createElement(NoteView, { t: T, act: {} as VibeActs,
-      view: vibeView({ note: { path: 'docs/tickets/n.md', text, before: null } }) })));
+      view: vibeView({ note: { path: 'docs/tickets/n.md', text: md, before: null } }) })));
   const { page, find, render } = await mount(node({}));
   const fold = find('h2', 'Deux').querySelector('.vc-fold')!;
   if (fold.getAttribute('aria-expanded') === 'true') await click(fold);
   await click(find('button', 'Modifier'));
   expect(page.querySelector('.vc-md')).toBeNull();
-  await render(node({ quote: 'Le second point' }));
+  const again = { quote: 'Le second point' };
+  await render(node({ shown: again }));
   expect([...page.querySelectorAll('[data-here]')].map((x) => x.firstChild?.textContent)).toEqual(['le second point']);
-  await render(node({ quote: 'un passage disparu' }));
+  await click(find('button', 'Modifier'));                       // l'éditeur rouvert reste ouvert : la note change, le bloc revient
+  await render(node({ shown: again }, text.replace('- le premier', '- un de plus\n- le premier')));
+  expect(page.querySelector('.vc-md')).toBeNull();
+  await render(node({ shown: { ...again } }));                   // redemandé : on y revient
+  expect(page.querySelectorAll('[data-here]')).toHaveLength(1);
+  await render(node({ shown: { quote: 'un passage disparu' } }));
   expect(page.querySelector('[data-here]')).toBeNull();
   await render(node({ questions: ['Quand ?', '« le second point » : pourquoi ?'] }));
   expect(page.querySelector('.vc-pin')!.parentElement!.textContent).toContain('le second point');
