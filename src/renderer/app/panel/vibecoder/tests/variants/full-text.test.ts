@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // FullText : un texte coupé s'ouvre dans une bulle au survol, un texte entier non ; ni quand l'infobulle du système le dit
-// déjà ; un clic, une touche ou un défilement la ferme ; quitter le texte aussi.
+// déjà ; un clic, une touche ou le défilement du texte la ferme, pas celui d'un autre bloc ; au clavier, elle suit le texte.
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mount } from '../../../tests/fixtures';
@@ -30,7 +30,8 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); document.querySelectorAll('.essai').forEach((e) => e.remove()); });
 
 const tip = () => document.querySelector('.vc-full')?.textContent ?? null;
-const over = (el: Element) => act(async () => { el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); vi.advanceTimersByTime(1000); });
+const fire = (el: EventTarget, name: string) => act(async () => { el.dispatchEvent(new PointerEvent(name, { bubbles: true })); vi.advanceTimersByTime(1000); });
+const over = (el: Element) => fire(el, 'pointermove');
 
 it('coupé en largeur ou en hauteur : le texte entier ; pas coupé : rien', async () => {
   await mount(createElement(FullText));
@@ -50,10 +51,34 @@ it('l\'infobulle du système dit déjà tout : rien ; elle dit autre chose : la 
   expect(tip()).toBe('docs/b.md');
 });
 
-it.each(['pointerdown', 'keydown', 'scroll', 'wheel'])('%s : la bulle se ferme', async (name) => {
+it.each(['pointerdown', 'keydown'])('%s : la bulle se ferme, et le même texte ne la rouvre pas', async (name) => {
   await mount(createElement(FullText));
   const el = line('Une description très longue', 300);
   await over(el);
-  await act(async () => { el.dispatchEvent(new Event(name, { bubbles: true })); });
+  await fire(el, name);
   expect(tip()).toBeNull();
+  await over(el);
+  expect(tip()).toBeNull();
+});
+
+it('défiler : la bulle se ferme si son texte bouge, pas pour un autre bloc ; sous une souris immobile, rien ne s\'ouvre', async () => {
+  await mount(createElement(FullText));
+  const el = line('Une description très longue', 300), other = line('un journal', 10);
+  await over(el);
+  await fire(other, 'scroll');
+  expect(tip()).toBe('Une description très longue');
+  await fire(document, 'scroll');
+  expect(tip()).toBeNull();
+  await fire(el, 'pointerover');
+  expect(tip()).toBeNull();
+});
+
+it('au clavier : la bulle même si l\'infobulle du système le dit, et elle suit le texte qui défile', async () => {
+  await mount(createElement(FullText));
+  const el = line('Une branche au nom très long', 300, { title: 'Une branche au nom très long' });
+  Object.assign(el, { matches: (s: string) => s === ':focus-visible' });
+  await act(async () => { el.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); document.dispatchEvent(new Event('scroll')); vi.advanceTimersByTime(1000); });
+  expect(tip()).toBe('Une branche au nom très long');
+  await fire(document, 'scroll');
+  expect(tip()).toBe('Une branche au nom très long');
 });

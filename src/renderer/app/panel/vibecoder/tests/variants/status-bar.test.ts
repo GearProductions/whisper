@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// StatusBar : modèle, effort et mode de l'agent, la jauge, Arrêter pendant un tour.
+// StatusBar : modèle, effort et mode de l'agent, leur nom, la jauge, Arrêter pendant un tour.
 import { createElement, type ComponentProps } from 'react';
 import { expect, it } from 'vitest';
 import { click, mount, T, threadOf, type, vibeView } from '../../../tests/fixtures';
@@ -22,6 +22,12 @@ it('modèle, effort, mode : la valeur de l\'agent, un choix part par onSet ; une
   await type(selects[0], 'sonnet');
   expect(calls).toEqual([{ model: 'sonnet' }]);
   expect((await shown({ view: vibeView({ agent: { model: 'neuf', effort: '', mode: '' } }) })).selects.map((s) => s.value)).toEqual(['neuf', '', 'default']);
+});
+
+it('un réglage par défaut garde son nom dans une barre étroite ; chaque liste dit ce qu\'elle règle', async () => {
+  const { page, selects } = await shown({ view: vibeView({ agent: { model: 'opus', effort: '', mode: 'plan' } }) });
+  expect([...page.querySelectorAll('.vc-choice')].map((c) => c.hasAttribute('data-set'))).toEqual([true, false, true]);
+  expect(selects.map((s) => s.getAttribute('aria-label'))).toEqual([T.model, T.effort, T.mode]);
 });
 
 it('la jauge : sa part, le détail au clic', async () => {

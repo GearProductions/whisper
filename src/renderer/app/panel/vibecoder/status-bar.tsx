@@ -44,9 +44,9 @@ function Choice({ id, label, title, value, options, onPick }: {
 }) {
   const list = options.some(([v]) => v === value) ? options : [...options, [value, value] as [string, string]];
   return (
-    <label className="vc-sitem vc-choice" {...ui(id)} title={title}>
+    <label className="vc-sitem vc-choice" {...ui(id)} title={title} data-set={value ? true : undefined}>
       <span className="vc-slabel">{label}</span>
-      <select value={value} onChange={(e) => onPick(e.target.value)}>
+      <select value={value} aria-label={label} onChange={(e) => onPick(e.target.value)}>
         {list.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     </label>

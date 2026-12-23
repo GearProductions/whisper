@@ -7,7 +7,7 @@
 .vc-strip[data-side] { background: var(--vc-side); }
 .vc-strip > .vc-icon { align-self: center; }
 /* Trop étroite pour ses onglets, la bande défile (molette comprise) ; un bord estompé dit qu'il y en a d'autres de ce côté. */
-.vc-tabs { --l: 0px; --r: 0px; display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.vc-tabs { --l: 0px; --r: 0px; display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 32px; }
 .vc-tabs[data-more-left] { --l: 32px; }
 .vc-tabs[data-more-right] { --r: 32px; }
 .vc-tabs:is([data-more-left], [data-more-right]) { mask: linear-gradient(to right, transparent, var(--vc-text) var(--l), var(--vc-text) calc(100% - var(--r)), transparent); }

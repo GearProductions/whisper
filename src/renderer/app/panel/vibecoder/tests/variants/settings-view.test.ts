@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // SettingsView (settings-view.tsx) : les catégories et le changement, chaque sorte rendue, onSet en quittant le champ
-// ou par Entrée (pas à la frappe), onRun, onMic, Échap et un clic dehors : onClose.
+// ou par Entrée (pas à la frappe), ce que dit un champ vide, onRun, onMic, Échap et un clic dehors : onClose.
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, expect, it } from 'vitest';
@@ -22,6 +22,7 @@ const view: View = { categories: [
   ] },
   { id: 'speech', items: [
     { kind: 'number', key: 'speakVolume', value: 0.5 },
+    { kind: 'command', key: 'editorCommand', value: '', max: 300 },
     { kind: 'run', key: 'installTts', disabled: true },
     { kind: 'run', key: 'whisperDir', disabled: false },
   ] },
@@ -114,4 +115,9 @@ it('Échap, un clic dehors et la croix ferment ; un clic dedans non', () => {
   act(() => q('.vc-set-back').dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
   act(() => q('.vc-set-close').dispatchEvent(new MouseEvent('click', { bubbles: true })));
   expect(calls).toEqual(['close', 'close', 'close']);
+});
+
+it('un champ vide dit en gris ce qui vaut', () => {
+  goTo('Lecture à voix haute');
+  expect(q<HTMLInputElement>('input[type=text]').placeholder).toBe('Le premier éditeur trouvé');
 });

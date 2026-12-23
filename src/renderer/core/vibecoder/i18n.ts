@@ -255,6 +255,12 @@ const fr = {
     agentCommand: 'Commande de lancement', editorCommand: 'Commande de l\'éditeur', terminalCommand: 'Terminal',
     vibeCommandPrefix: 'Préfixe des commandes du projet et de gh',
   } as Record<SettingKey, string>,
+  // Un champ laissé vide : ce qui vaut alors, écrit dedans en gris.
+  settingEmpty: {
+    vocabulary: 'Noms et termes à reconnaître', agentCommand: 'claude',
+    editorCommand: 'Le premier éditeur trouvé', terminalCommand: 'Le premier terminal trouvé',
+    vibeCommandPrefix: 'Celui de la commande de lancement',
+  } as Partial<Record<SettingKey, string>>,
   settingMic: 'Micro',
   settingMicDefault: 'Micro par défaut du système',
   settingMicUnnamed: 'Micro sans nom',
@@ -500,6 +506,11 @@ const en: Strings = {
     artifactTextMax: 'Size beyond which an artifact is truncated (bytes)',
     agentCommand: 'Launch command', editorCommand: 'Editor command', terminalCommand: 'Terminal',
     vibeCommandPrefix: 'Prefix of the project commands and gh',
+  },
+  settingEmpty: {
+    vocabulary: 'Names and terms to recognise', agentCommand: 'claude',
+    editorCommand: 'The first editor found', terminalCommand: 'The first terminal found',
+    vibeCommandPrefix: 'The one of the launch command',
   },
   settingMic: 'Microphone',
   settingMicDefault: 'System default microphone',

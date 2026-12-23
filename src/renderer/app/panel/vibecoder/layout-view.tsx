@@ -49,18 +49,18 @@ export function LayoutView(p: Props) {
   const all = frames(tree);
   const seen = p.without ? frames(tree, p.without) : all;
   const alone = blocksOf(tree).length < 2;
-  // Une bande plus étroite que ses onglets défile jusqu'à l'actif.
-  const actives = seen.frames.map((f) => activeOf(f.tabs, recent)).join();
+  // Une bande plus étroite que ses onglets défile jusqu'à l'actif, aussi quand une poignée la rétrécit ou qu'un titre s'allonge.
+  const strips = seen.frames.map((f) => `${f.tabs} ${activeOf(f.tabs, recent)}`).join();
   useLayoutEffect(() => {
     const reach = () => {
       root.current?.querySelectorAll('.vc-tab-box[data-on]').forEach((el) => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
       root.current?.querySelectorAll('.vc-tabs').forEach(markMore);
     };
     reach();
-    window.addEventListener('resize', reach);
-    return () => window.removeEventListener('resize', reach);
-  }, [actives]);
-  useLayoutEffect(() => root.current!.querySelectorAll('.vc-tabs').forEach(markMore));   // une poignée ou un titre a changé les largeurs
+    const sizes = new ResizeObserver(reach);
+    root.current?.querySelectorAll('.vc-tabs, .vc-tab-box').forEach((el) => sizes.observe(el));
+    return () => sizes.disconnect();
+  }, [strips]);
 
   const under = (e: { currentTarget: Element }) => { const r = e.currentTarget.getBoundingClientRect(); return { x: r.left, y: r.bottom }; };
   const entries: ContextMenuEntry[] = !menu ? [] : menu.block === null

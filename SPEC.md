@@ -272,8 +272,9 @@ obligatoire ; un petit correctif s'en passe.
 
 ## 9. Réglages (`config.json`)
 
-Changés dans la page des réglages, relus à chaque usage. Une valeur que la
-lecture refuserait n'est pas écrite ; une clé inconnue reste, sans effet.
+Changés dans la page des réglages, relus à chaque usage ; un champ vide y dit ce qui
+vaut alors. Une valeur que la lecture refuserait n'est pas écrite ; une clé inconnue
+reste, sans effet.
 
 | Clé | Défaut | |
 |---|---|---|

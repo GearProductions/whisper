@@ -61,7 +61,7 @@ const T = {
       reread: 'À chaque appel, Claude relit toute la conversation, à prix réduit. Une conversation longue coûte donc plus à chaque message.',
       fresh: 'Ce qui entre pour la première fois : vos messages, les fichiers lus, les sorties des commandes.',
       out: 'Ce que Claude écrit : réponses, code et réflexion. Ce sont les jetons les plus chers.',
-      lost: 'Après une longue pause, la conversation gardée en mémoire expire : Claude la réécrit en entier, au prix fort.',
+      lost: 'La conversation gardée en mémoire expire après une longue pause, et change après une compaction : Claude la réécrit alors, au prix fort.',
       start: 'Le premier appel de chaque conversation : consignes, skills, outils et fichiers du projet.',
     },
     parts: { reread: 'Contexte relu', fresh: 'Nouveau dans le contexte', out: 'Écrit par Claude', lost: 'Cache perdu, réécrit', start: 'Démarrages' },
@@ -81,7 +81,7 @@ const T = {
       reread: 'At each call, Claude reads the whole conversation again, at a reduced price. A long conversation thus costs more at each message.',
       fresh: 'What enters for the first time: your messages, the files read, the outputs of commands.',
       out: 'What Claude writes: answers, code and thinking. These are the dearest tokens.',
-      lost: 'After a long pause, the conversation kept in memory expires: Claude writes it all again, at full price.',
+      lost: 'The conversation kept in memory expires after a long pause, and changes after a compaction: Claude then writes it all again, at full price.',
       start: 'The first call of each conversation: instructions, skills, tools and files of the project.',
     },
     parts: { reread: 'Context read again', fresh: 'New in the context', out: 'Written by Claude', lost: 'Lost cache, rewritten', start: 'Starts' },
@@ -193,7 +193,7 @@ const WHAT = {
   '$ npm install': ['Installer les bibliothèques du projet.', 'Install the project’s libraries.'],
   '$ npm run typecheck': ['Vérifier les types du code, sans le lancer.', 'Check the code’s types, without running it.'],
   '$ npm run build': ['Construire l’application.', 'Build the application.'],
-  '$ npx vitest': ['Lancer des tests, choisis un par un.', 'Run tests, picked one by one.'],
+  '$ npx vitest': ['Lancer des tests avec Vitest.', 'Run tests with Vitest.'],
   '$ npx tsc': ['Vérifier les types du code TypeScript.', 'Check the types of the TypeScript code.'],
   '$ npx playwright': ['Tester l’application dans un vrai navigateur.', 'Test the application in a real browser.'],
   '$ npx biome': ['Vérifier et remettre en forme le code.', 'Check and format the code.'],
@@ -232,7 +232,7 @@ const FAMILIES = [
   [/^\$ git /, ['Une commande git, l’outil qui garde l’historique du projet.', 'A git command, the tool that keeps the project’s history.']],
   [/^\$ gh run/, ['Suivre les vérifications lancées par GitHub.', 'Follow the checks run by GitHub.']],
   [/^\$ gh /, ['Une commande GitHub.', 'A GitHub command.']],
-  [/^\$ (npm|npx|yarn|pnpm|bun) .*test/, ['Lancer des tests du projet.', 'Run tests of the project.']],
+  [/^\$ (npm|npx|yarn|pnpm|bun) (run )?test\b/, ['Lancer des tests du projet.', 'Run tests of the project.']],
   [/^\$ (npm|npx|yarn|pnpm|bun|cargo)\b/, ['Une commande du projet : construire, vérifier ou lancer.', 'A command of the project: build, check or run.']],
   [/^\$ /, ['Une commande du terminal.', 'A terminal command.']],
   [/^(.+) · (.+)$/, (m) => [`L’outil « ${m[2]} » du serveur « ${m[1]} », branché à Claude.`, `The “${m[2]}” tool of the “${m[1]}” server, plugged into Claude.`]],
@@ -306,7 +306,8 @@ function explained(e, title, text) {
   return e;
 }
 const hideTip = () => { $('tip').hidden = true; };
-addEventListener('scroll', hideTip, true);
+// Tab fait défiler la page : la bulle du clavier suit son nom, celle de la souris se ferme.
+addEventListener('scroll', () => { const at = document.activeElement; if (!$('tip').hidden && at.matches('.what:focus-visible')) at.onfocus(); else hideTip(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
 
 function draw() {
@@ -352,7 +353,7 @@ function draw() {
     share.style.width = `${Math.max(2, 60 * g.cost / top)}px`;
     cost.append(share, usd(g.cost)); cost.title = T.share(pct(g.cost / (total || 1)));
     tr.append(name, cost, el('td', count(g.n)), el('td', usd(g.cost / (g.n || 1))), el('td', time(g.secs)));
-    if (go) { tr.className = 'go'; if (!NAMED.has(view.by)) tr.title = T.open; tr.onclick = () => { view.focus = { by: view.by, key: g.key, name: g.name }; view.by = 'action'; draw(); }; }
+    if (go) { tr.className = 'go'; for (const cell of NAMED.has(view.by) ? [...tr.children].slice(2) : [tr]) cell.title = T.open; tr.onclick = () => { view.focus = { by: view.by, key: g.key, name: g.name }; view.by = 'action'; draw(); }; }
     return tr;
   }));
   $('more').textContent = view.by === 'action' && list.length ? T.note : shown.length > LIMIT ? T.more(shown.length - LIMIT) : list.length ? '' : T.none;

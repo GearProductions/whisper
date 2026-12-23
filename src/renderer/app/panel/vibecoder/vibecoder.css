@@ -407,7 +407,8 @@
 .vc-sstop:hover { color: var(--vc-ko-text); }
 .vc-spacer { flex: 1; }
 .vc-sinfo { min-width: 0; align-self: center; overflow: hidden; padding: 0 9px; color: var(--vc-muted); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-@media (max-width: 860px) { .vc-slabel { display: none; } }
+/* Étroite, la barre ne garde le nom que d'un réglage par défaut : « Sonnet » se comprend seul, « défaut » non. */
+@media (max-width: 860px) { .vc-choice[data-set] .vc-slabel { display: none; } }
 
 @keyframes vc-fade { from { opacity: 0; } }
 @keyframes vc-tick { from { transform: rotate(45deg) scale(0); } }
