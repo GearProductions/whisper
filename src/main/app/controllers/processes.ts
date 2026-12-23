@@ -18,6 +18,7 @@ import type { AgentConfig } from 'core/agents';
 import { agentList, type Config } from 'core/config';
 import { branchOf, familyOwner, heldBy } from 'core/family';
 import { commandAt, commandPrefix, logTail, parseProject, projectPath, withExclude, type Project } from 'core/runner';
+import { say } from 'helpers';
 import { findEditor } from 'technicals/editor';
 import { createProcesses, readTail, writeNew } from 'technicals/process';
 import { agentOutPath } from 'app/settings';
@@ -141,9 +142,10 @@ export async function processAction(agent: AgentConfig, cfg: Config, op: unknown
   if (op !== 'start' && op !== 'stop' && op !== 'restart') return;
   const holder = op === 'stop' ? null : holderOf(agent, cfg, name);
   if (holder) {
+    const where = branchOf(holder.dir, readFile) ?? holder.name;
     const { response } = await dialog.showMessageBox({
-      type: 'question', buttons: ['Non', 'Arrêter et lancer ici'], defaultId: 0, cancelId: 0,
-      message: `${name} tourne dans ${branchOf(holder.dir, readFile) ?? holder.name} : l'arrêter et le lancer ici ?`,
+      type: 'question', buttons: say({ fr: ['Non', 'Arrêter et lancer ici'], en: ['No', 'Stop it and run it here'] }), defaultId: 0, cancelId: 0,
+      message: say({ fr: `${name} tourne dans ${where} : l'arrêter et le lancer ici ?`, en: `${name} is running in ${where}: stop it and run it here?` }),
     });
     if (response !== 1) return;
     await procs.stop(key(holder.id, name));

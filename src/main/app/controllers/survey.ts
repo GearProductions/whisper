@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { dialog, shell } from 'electron';
-import { EFFORTS, MODELS, MODES, type AgentConfig } from 'core/agents';
+import { EFFORTS, MODELS, MODES, type AgentConfig, type Choice } from 'core/agents';
 import { agentList, vibeLang, type Config } from 'core/config';
 import { beforeOf, locateNote, nextRef, safePath, type NoteRef } from 'core/vibecoder';
 import type { VibeNote, VibeView } from 'shared/bridge';
@@ -70,7 +70,7 @@ export async function survey(agent: AgentConfig, cfg: Config): Promise<VibeView>
     note: facts && noteOf(agent, facts, ignored ?? []),
     branches, sync, ops: opsOf(agent.id), ...processView(agent, cfg),
     artifacts, artifactsDir: root, artifactDirs: dirs,
-    panels: listPanels(agent), ...layoutOf(agent),
+    panels: listPanels(agent, lang), ...layoutOf(agent),
     dev: devState(),
   };
 }
@@ -126,7 +126,7 @@ export function startSurvey() {
 
 /* ---- Ce que demande la page ------------------------------------------------ */
 
-const listed = (options: [string, string][], v: unknown): v is string => options.some(([o]) => o === v);
+const listed = (options: Choice[], v: unknown): v is string => options.some(([o]) => o === v);
 
 export async function setVibe(patch: unknown) {
   const cfg = loadConfig();

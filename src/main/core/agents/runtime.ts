@@ -54,6 +54,7 @@
  *  Utilisé par : app/controllers (agents, conversation), app/lifecycle. */
 import { randomUUID } from 'node:crypto';
 import type { Answers } from 'shared/bridge';
+import { say } from 'helpers';
 import { createQueue, type AsyncQueue } from 'helpers/async-queue';
 import { AUDIO_RULES, EDIT_TOOLS, MODES } from './constants';
 import { failureText, isLost, limitOf, type Limit } from './failure';
@@ -190,12 +191,15 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     // Après /compact, la dernière mesure du contexte ne vaut plus.
     if (/^\/compact\b/.test(asked)) r.contextUsed = null;
     // Une commande sans réponse écrite (/compact…) : on dit qu'elle est faite.
-    if (reply === '' && /^\//.test(asked)) reply = `${asked.split(/\s/)[0]} : fait.`;
+    if (reply === '' && /^\//.test(asked)) reply = `${asked.split(/\s/)[0]}${say({ fr: ' : fait.', en: ': done.' })}`;
     if (reply !== null) {
       r.last = { ...splitReply(reply), asked };
       // Dit dans la réponse elle-même qu'une action n'a pas pu être autorisée.
       if (t.permissionFailures) {
-        r.last.text += `\n\n⚠ ${t.permissionFailures} demande(s) d'autorisation n'ont pas pu aboutir : l'agent n'a pas pu faire ces actions (détails dans le journal des agents).`;
+        r.last.text += `\n\n⚠ ${say({
+          fr: `${t.permissionFailures} demande(s) d'autorisation n'ont pas pu aboutir : l'agent n'a pas pu faire ces actions (détails dans le journal des agents).`,
+          en: `${t.permissionFailures} permission request(s) could not get through: the agent could not do these actions (details in the agents' journal).`,
+        })}`;
       }
       if (!r.process?.states) r.status = 'idle'; // sinon, `idle` viendra (ou running, si Claude Code enchaîne)
     } else {
@@ -212,7 +216,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
   // Lit le processus jusqu'à sa fin. Mort (de lui-même, fermé ou tué), il est
   // oublié : le message suivant en relance un.
   async function loop(r: Runtime, id: string, proc: Proc) {
-    let failure = 'erreur';
+    let failure = say({ fr: 'erreur', en: 'error' });
     try {
       for await (const m of proc.query) {
         const before = runningTasks(r.tasks);
@@ -259,7 +263,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
           if (windows.length) r.contextWindow = Math.max(...windows);
           if (!r.turn) continue;
           if (m.subtype === 'success' && !m.is_error) end(r, id, m.result, null);
-          else end(r, id, null, m.subtype === 'success' ? String(m.result || 'erreur') : m.subtype, Array.isArray(m.errors) ? m.errors.join('\n') : '');
+          else end(r, id, null, m.subtype === 'success' ? String(m.result || say({ fr: 'erreur', en: 'error' })) : m.subtype, Array.isArray(m.errors) ? m.errors.join('\n') : '');
         }
       }
     } catch (err) {
@@ -293,6 +297,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     if (r.process) {
       await r.process.query.setPermissionMode(agent.mode || 'default').catch(() => {});
       await r.process.query.setModel(agent.model || undefined).catch(() => {});
+      if (hooks.language) await r.process.query.applyFlagSettings?.({ language: hooks.language }).catch(() => {});
     }
     if (!r.process) {
       const input = createQueue<SdkMessage>();
@@ -474,7 +479,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
   // est lancé le temps des deux questions, sans message (avec les plugins et
   // dossiers d'un tour) : la conversation n'en est pas touchée. Lance
   // 'notInstalled' ou une erreur.
-  async function probe(agent: AgentConfig, { command, instructions = AUDIO_RULES, plugins, dirs }: Pick<TurnHooks, 'command' | 'instructions' | 'plugins' | 'dirs'> = {}) {
+  async function probe(agent: AgentConfig, { command, instructions = AUDIO_RULES, plugins, dirs, language }: Pick<TurnHooks, 'command' | 'instructions' | 'plugins' | 'dirs' | 'language'> = {}) {
     const r = rt(agent.id);
     if (r.process) return askProbe(r, r.process.query);
     const launch = launcher(command);
@@ -483,7 +488,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     const held = createQueue<SdkMessage>(); // entrée vide, fermée à la fin : Claude Code sort
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), PROBE_MS);
-    const q = sdk.query({ prompt: held, options: { ...queryOptions(agent, launch, instructions, { plugins, dirs }), abortController: abort } });
+    const q = sdk.query({ prompt: held, options: { ...queryOptions(agent, launch, instructions, { plugins, dirs, language }), abortController: abort } });
     try {
       return await askProbe(r, q);
     } finally {

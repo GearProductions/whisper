@@ -15,7 +15,7 @@
 import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { numberedName } from 'helpers';
+import { numberedName, say } from 'helpers';
 
 export type TreeReport = {
   copied: string[];                          // chemins sous root
@@ -34,7 +34,7 @@ const isHidden = (name: string) => name.startsWith('.');
 async function ensureRoot(root: string) {
   const st = await fs.lstat(root).catch(e => { if (code(e) === 'ENOENT') return null; throw e; });
   if (!st) await fs.mkdir(root, { recursive: true });
-  else if (!st.isDirectory()) throw new Error(`${root} n'est pas un dossier (lien ou fichier)`);
+  else if (!st.isDirectory()) throw new Error(say({ fr: `${root} n'est pas un dossier (lien ou fichier)`, en: `${root} is not a folder (a link or a file)` }));
 }
 
 // Un dossier qui contient la racine (créée avant) se copierait lui-même sans fin.
@@ -129,11 +129,11 @@ async function renameOnce(from: string, to: string, isFile: boolean): Promise<'o
 // nom visé, c'est ce cas, et on passe par un nom provisoire visible (jamais `rename`, qui écrase).
 export async function renameItem(src: string, name: string): Promise<'ok' | 'taken' | 'left'> {
   const from = path.resolve(src);
-  if (!name || name === '.' || name === '..' || path.basename(name) !== name) throw new Error(`nom invalide : ${name}`);
+  if (!name || name === '.' || name === '..' || path.basename(name) !== name) throw new Error(say({ fr: `nom invalide : ${name}`, en: `invalid name: ${name}` }));
   const dir = path.dirname(from);
   const to = path.join(dir, name);
   const st = await fs.lstat(from);
-  if (!st.isFile() && !st.isDirectory()) throw new Error(`${from} est un lien ou un fichier spécial`);
+  if (!st.isFile() && !st.isDirectory()) throw new Error(say({ fr: `${from} est un lien ou un fichier spécial`, en: `${from} is a link or a special file` }));
   const first = await renameOnce(from, to, st.isFile());
   const base = path.basename(from);
   if (first !== 'taken' || name === base || name.toLowerCase() !== base.toLowerCase()) return first;

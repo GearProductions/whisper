@@ -212,6 +212,13 @@ describe('ce que reçoit Claude Code (launchOptions)', () => {
     expect(writingRule()).not.toContain('\n');
   });
 
+  it('la langue des réponses : celle de l’écran, sinon celle choisie pour les agents', async () => {
+    const { launchOptions } = await import('app/controllers');
+    const cfg = await config();
+    expect(launchOptions(cfg.agents[1], { ...cfg, vibeLang: 'fr' }).language).toBe('french');
+    expect(launchOptions(cfg.agents[1], { ...cfg, vibeLang: 'fr', agentLang: 'en' }).language).toBe('english');
+  });
+
   it('le dossier d’artefacts du projet, le plugin seulement s’il est là, le garde-fou', async () => {
     const without = await options();
     expect(without.opts.dirs).toEqual([without.arts]);

@@ -17,6 +17,8 @@ const END_FREQ = 520;
 
 // idle | starting | recording | transcribing | error
 export type Phase = 'idle' | 'starting' | 'recording' | 'transcribing' | 'error';
+// Ce qui n'a pas marché : la page a les mots ; `error` : ceux du principal.
+export type Trouble = 'mic' | 'silence' | 'failed' | { error: string };
 
 // Énergie (RMS) du morceau le plus fort : en dessous, on n'a capté que du
 // silence — et whisper, sur du silence, INVENTE (« Sous-titres réalisés par… »).
@@ -32,7 +34,7 @@ export type DictationDeps = {
   record(stream: MediaStream): Recording;
   beep(cfg: DictationConfig, freq: number): void;
   stopSpeaking(): void;
-  setPhase(phase: Phase, message?: string): void;
+  setPhase(phase: Phase, trouble?: Trouble): void;
   onText(text: string): void;
 };
 
@@ -58,7 +60,7 @@ export function createDictation({ api, openMic, record, beep, stopSpeaking, setP
     } catch {
       session = null;
       api.setRecording(false);
-      setPhase('error', 'Micro inaccessible.');
+      setPhase('error', 'mic');
       return;
     }
     if (own.stopRequested) {
@@ -87,18 +89,18 @@ export function createDictation({ api, openMic, record, beep, stopSpeaking, setP
     beep(own.cfg, END_FREQ);
 
     if (isSilent(rec.length, rec.peak)) {
-      setPhase('idle', 'Aucune parole détectée.');
+      setPhase('idle', 'silence');
       return;
     }
     setPhase('transcribing');
     try {
       const res = await api.transcribe(toPcm(rec.chunks, rec.length).buffer as ArrayBuffer);
-      if (!res || !res.ok) { setPhase('error', (res && res.error) || 'La transcription a échoué.'); return; }
-      if (!res.text) { setPhase('idle', 'Aucune parole détectée.'); return; }
+      if (!res || !res.ok) { setPhase('error', res?.error ? { error: res.error } : 'failed'); return; }
+      if (!res.text) { setPhase('idle', 'silence'); return; }
       setPhase('idle');
       onText(res.text);
     } catch {
-      setPhase('error', 'La transcription a échoué.');
+      setPhase('error', 'failed');
     }
   }
 

@@ -9,6 +9,7 @@
  *  Ne connaît pas : le disque ni le décodage des images (passés).
  *  Utilisé par : app/controllers/conversation. */
 import path from 'node:path';
+import { say } from 'helpers';
 
 export const SELECTION_MAX = 100000;   // caractères ; au-delà, coupée
 const FILES_MAX = 50;
@@ -76,20 +77,26 @@ export function prepareDraft(draft: unknown, { prepareImage, files: disk }: Draf
       if (disk.size(f) <= IMAGE_INPUT_MAX) {
         img = prepareImage({ name: path.basename(f), type: IMAGE_MIME[path.extname(f).slice(1).toLowerCase()], data: disk.read(f) });
       }
-    } catch { return { error: `Image introuvable : ${path.basename(f)}.` }; }
+    } catch { return { error: say({ fr: `Image introuvable : ${path.basename(f)}.`, en: `Image not found: ${path.basename(f)}.` }) }; }
     if (img) fromDisk.push(img); else others.push(f);
   }
   if (others.length > FILES_MAX || list.length + fromDisk.length > IMAGES_MAX) {
-    return { error: `Trop de pièces jointes (${IMAGES_MAX} images et ${FILES_MAX} fichiers au plus).` };
+    return { error: say({
+      fr: `Trop de pièces jointes (${IMAGES_MAX} images et ${FILES_MAX} fichiers au plus).`,
+      en: `Too many attachments (${IMAGES_MAX} images and ${FILES_MAX} files at most).`,
+    }) };
   }
   const ready: PreparedImage[] = [];
   for (const img of list) {
     const one = prepareImage(img);
-    if (!one) return { error: `Image illisible ou trop lourde : ${String((img && img.name) || 'image')}.` };
+    if (!one) {
+      const name = String((img && img.name) || 'image');
+      return { error: say({ fr: `Image illisible ou trop lourde : ${name}.`, en: `Image unreadable or too large: ${name}.` }) };
+    }
     ready.push(one);
   }
   ready.push(...fromDisk);
   const message = composeMessage(text, selection, others);
-  if (!message && !ready.length) return { error: 'Message vide.' };
+  if (!message && !ready.length) return { error: say({ fr: 'Message vide.', en: 'Empty message.' }) };
   return { message: { text: message, images: ready } };
 }

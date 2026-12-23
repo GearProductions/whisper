@@ -11,6 +11,13 @@ describe('parsePanel', () => {
       .toEqual({ title: 'Suivi', reads: ['a-faire.md', 'notes/x.md', METRICS_SOURCE] });
   });
 
+  it('le titre de la langue de l’écran, sinon le titre', () => {
+    const text = '{"title":"À faire","titles":{"en":"To do"}}';
+    expect(parsePanel(text, 'p', 'en').title).toBe('To do');
+    expect(parsePanel(text, 'p', 'fr').title).toBe('À faire');
+    expect(parsePanel('{"title":"Suivi","titles":null}', 'p', 'en').title).toBe('Suivi');
+  });
+
   it.each(['../secret', '/etc/passwd', 'a/../../b', 'C:\\x', 'a\\b', '', 'a//b', 'app:autre/..', 3])('une source hors du dossier d’artefacts (%j) : écartée, et dite', (source) => {
     const def = parsePanel(JSON.stringify({ reads: ['ok.md', source] }), 'p');
     expect(def.reads).toEqual(['ok.md']);

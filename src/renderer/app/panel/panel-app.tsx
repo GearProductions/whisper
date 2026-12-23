@@ -74,7 +74,12 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const thread = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const t = strings(vibe?.lang ?? 'fr');
+  const lang = vibe?.lang ?? agents?.lang ?? 'fr';
+  const t = strings(lang);
+  const words = useRef(t);   // pour ce qui est créé une fois (dictée, lecture)
+  words.current = t;
+
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   // La lecture à voix haute (Écouter) : le message lu et sa phrase, dans leur conversation (key) ; une erreur, dans la ligne d'état.
   const [speaking, setSpeaking] = useState<(Speaking & { key: string }) | null>(null);
@@ -82,7 +87,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     api: conv, newContext: () => new AudioContext(),
     onChange: (p, message) => {
       if (p === 'idle' || p === 'error') setSpeaking(null);
-      if (p === 'error') setStatus(message || 'La lecture a échoué.');
+      if (p === 'error') setStatus(message || words.current.thread.listenFailed);
     },
     onPart: (part) => setSpeaking((s) => s && { ...s, part }),
   }));
@@ -93,7 +98,11 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     record,
     beep: (cfg, freq) => { if (cfg.sound !== false) beep(freq); },
     stopSpeaking: player.stop,
-    setPhase: (p, message) => { setMicPhase(p); if (message || p === 'starting') setStatus(message ?? ''); },
+    setPhase: (p, trouble) => {
+      setMicPhase(p);
+      if (trouble) setStatus(typeof trouble === 'string' ? words.current.dictation[trouble] : trouble.error);
+      else if (p === 'starting') setStatus('');
+    },
     onText: (text) => {
       // Une autre zone de texte a le clavier : la dictée s'y insère, sous sa longueur (son onChange suit) ; plus de place : rien.
       const f = dictationField(document.activeElement, input.current);
@@ -132,12 +141,12 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     const added: Piece[] = [];
     for (const file of files) {
       if (IMAGE_TYPES.includes(file.type)) {
-        added.push({ kind: 'image', name: file.name || 'image collée', ...await imagePng(file), url: URL.createObjectURL(file) });
+        added.push({ kind: 'image', name: file.name || words.current.field.pastedImage, ...await imagePng(file), url: URL.createObjectURL(file) });
         continue;
       }
       const path = conv.pathFor(file);
       if (path) added.push({ kind: 'file', name: file.name, path });
-      else setStatus(`${file.name || 'Fichier'} : impossible à joindre ici, déposez-le depuis le gestionnaire de fichiers.`);
+      else setStatus(words.current.field.noPath(file.name || words.current.field.file));
     }
     setDraft((d) => ({ ...d, pieces: withPieces(d.pieces, added) }));
   }
@@ -240,10 +249,10 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
 
   useLayoutEffect(() => {
     if (!data) return;
-    document.title = `${titleOf(data)} — ${data.name}`;
+    document.title = `${titleOf(data, t)} — ${data.name}`;
     if (toEnd.current) scrollToEnd(toEnd.current);
     toEnd.current = null;
-  }, [data, asides]);
+  }, [data, asides, t]);
 
   useLayoutEffect(() => {
     if (!focusEnd.current) return;
@@ -396,21 +405,21 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   // Un réglage ou une commande : la page des réglages, relue, remplace l'affichée.
   const changeSettings = async (op: SettingsOp | null) => { const view = await conv.settings(op); setSettings((s) => s && { ...s, view }); };
 
-  const noticeBar = <NoticeBar notice={notice} onClose={() => setNotice(null)} />;
+  const noticeBar = <NoticeBar notice={notice} t={t} onClose={() => setNotice(null)} />;
   const live = !!data?.live;
   const conversation = (view: VibeView, d: Thread) => (historyOpen ? (
-    <HistoryList sessions={sessions} back={t.historyBack} onBack={toggleHistory} onOpen={(id) => { setHistoryOpen(false); conv.open(id); }} />
+    <HistoryList sessions={sessions} t={t} onBack={toggleHistory} onOpen={(id) => { setHistoryOpen(false); conv.open(id); }} />
   ) : (
     <>
       {noticeBar}
-      <ArchivedBar data={d} onCurrent={() => conv.current()} onResume={() => conv.resume()} />
+      <ArchivedBar data={d} t={t} onCurrent={() => conv.current()} onResume={() => conv.resume()} />
       <div id="body">
         <main id="thread" className="scroll" ref={mountThread}>
           <ThreadContent key={d.key} data={d} t={t} act={threadAct} speaking={heard} />
           <AsideCards asides={asides[asidesKey(d)!] ?? []} t={t} onOpenLink={conv.openLink}
             onClose={(id) => setAsides((all) => ({ ...all, [asidesKey(d)!]: all[asidesKey(d)!].filter((a) => a.id !== id) }))} />
         </main>
-        <ContextDetail open={contextOpen} probe={probe} canCompact={live && !isBusy(d.status)}
+        <ContextDetail t={t} open={contextOpen} probe={probe} canCompact={live && !isBusy(d.status)}
           onCompact={async () => {
             const sent = await command('/compact');
             if (sent?.ok) setContextOpen(false);
@@ -440,7 +449,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
                 {agents ? <Spaces agents={agents.agents} shown={agents.shown} open={spacesOpen} t={t}
                   onShow={conv.showAgent} onMenu={conv.agentMenu} onAdd={conv.addAgent} onOpen={setSpacesOpen} /> : null}
                 <VibeCoder key={screen.view.agentId} view={screen.view} thread={screen.thread} act={act} code={code} kept={kept} reveal={reveal}
-                  tasks={<TasksPane tasks={screen.thread.tasks ?? []} onOpenLink={conv.openLink} onShowFile={conv.showFile} />}
+                  tasks={<TasksPane tasks={screen.thread.tasks ?? []} t={t} onOpenLink={conv.openLink} onShowFile={conv.showFile} />}
                   convOpen={convOpen} onConvOpen={setConvOpen} historyOpen={historyOpen} onHistory={toggleHistory}
                   contextOpen={contextOpen} onGauge={toggleContext} onSearch={() => setPalette('all')}
                   onSettings={openSettings}>

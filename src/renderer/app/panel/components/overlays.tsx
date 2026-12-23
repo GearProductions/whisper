@@ -2,23 +2,24 @@
  *  (posé sur le fil, et Compacter), l'image en grand.
  *  Ne connaît pas : le pont (rappels passés). Utilisé par : panel-app. */
 import { useState, type CSSProperties } from 'react';
+import type { Strings } from 'core/vibecoder';
 import { kTokens, when } from 'helpers';
 import type { ProbeResult, SendResult, Session } from 'technicals/bridge';
 
 const Hint = ({ text }: { text: string }) => <div className="hint">{text}</div>;
 
-type HistoryProps = { sessions: Session[] | null; back: string; onBack(): void; onOpen(sessionId: string): void };
+type HistoryProps = { sessions: Session[] | null; t: Strings; onBack(): void; onOpen(sessionId: string): void };
 
-export function HistoryList({ sessions, back, onBack, onOpen }: HistoryProps) {
+export function HistoryList({ sessions, t, onBack, onOpen }: HistoryProps) {
   return (
     <div id="history" className="scroll">
-      <button type="button" className="vc-mini" onClick={onBack}>{back}</button>
-      {!sessions ? <Hint text="Chargement…" />
-        : !sessions.length ? <Hint text="Aucune conversation dans ce dossier." />
+      <button type="button" className="vc-mini" onClick={onBack}>{t.historyBack}</button>
+      {!sessions ? <Hint text={t.past.loading} />
+        : !sessions.length ? <Hint text={t.past.none} />
           : sessions.map((s) => (
             <button key={s.sessionId} type="button" className={`session${s.current ? ' current' : ''}`} onClick={() => onOpen(s.sessionId)}>
-              <div className="session-title">{s.title || 'Conversation sans titre'}</div>
-              <div className="session-date">{`${when(s.lastModified)}${s.current ? ' · en cours' : ''}`}</div>
+              <div className="session-title">{s.title || t.thread.untitled}</div>
+              <div className="session-date">{`${when(s.lastModified, t.locale)}${s.current ? ` · ${t.past.current}` : ''}`}</div>
             </button>
           ))}
     </div>
@@ -26,6 +27,7 @@ export function HistoryList({ sessions, back, onBack, onOpen }: HistoryProps) {
 }
 
 type ContextProps = {
+  t: Strings;
   open: boolean;
   probe: ProbeResult | null;   // null : mesure en cours
   canCompact: boolean;          // agent inactif, conversation en cours
@@ -33,26 +35,26 @@ type ContextProps = {
 };
 
 // Le détail : par catégorie (instructions, outils, mémoire, messages…), et de quoi le réduire.
-export function ContextDetail({ open, probe, canCompact, onCompact }: ContextProps) {
+export function ContextDetail({ t, open, probe, canCompact, onCompact }: ContextProps) {
   return (
     <aside id="context-panel" className="scroll" hidden={!open}>
-      {!probe ? <Hint text="Mesure du contexte…" />
-        : !probe.context ? <Hint text={probe.error || 'Mesure impossible.'} />
-          : <Detail probe={probe} canCompact={canCompact} onCompact={onCompact} />}
+      {!probe ? <Hint text={t.contextDetail.measuring} />
+        : !probe.context ? <Hint text={probe.error || t.contextDetail.failed} />
+          : <Detail t={t} probe={probe} canCompact={canCompact} onCompact={onCompact} />}
     </aside>
   );
 }
 
-function Detail({ probe, canCompact, onCompact }: Pick<ContextProps, 'canCompact' | 'onCompact'> & { probe: ProbeResult }) {
-  const c = probe.context!;
+function Detail({ t, probe, canCompact, onCompact }: Pick<ContextProps, 't' | 'canCompact' | 'onCompact'> & { probe: ProbeResult }) {
+  const c = probe.context!, w = t.contextDetail;
   const [failed, setFailed] = useState('');
   const [pending, setPending] = useState(false);
   return (
     <>
-      <div className="ctx-total">{`${kTokens(c.total)} / ${kTokens(c.max)} jetons (${Math.round(c.percentage)} %)`}</div>
+      <div className="ctx-total">{w.total(kTokens(c.total), kTokens(c.max), Math.round(c.percentage))}</div>
       <div className="ctx-model">{c.model}</div>
       {c.categories.filter((x) => x.tokens > 0).map((x, i) => (
-        <div key={i} className={`ctx-row ${x.kind}`} title={x.kind === 'deferred' ? 'Hors de la fenêtre : chargés à la demande' : ''}>
+        <div key={i} className={`ctx-row ${x.kind}`} title={x.kind === 'deferred' ? w.deferred : ''}>
           <span className="ctx-name">{x.name}</span>
           <span className="ctx-bar" style={{ '--w': `${Math.max(1, Math.round((x.tokens / c.max) * 100))}%` } as CSSProperties} />
           <span className="ctx-tokens">{kTokens(x.tokens)}</span>
@@ -60,20 +62,19 @@ function Detail({ probe, canCompact, onCompact }: Pick<ContextProps, 'canCompact
       ))}
       {c.memoryFiles.length ? (
         <>
-          <div className="ctx-section">Fichiers de mémoire</div>
+          <div className="ctx-section">{w.memory}</div>
           {c.memoryFiles.map((f, i) => <div key={i} className="ctx-file">{`${f.path} — ${kTokens(f.tokens)}`}</div>)}
         </>
       ) : null}
       <button type="button" className="ctx-compact" disabled={!canCompact || pending || !!failed}
-        title={canCompact ? 'Résumer la conversation pour libérer le contexte (l\'historique complet reste dans la transcription)'
-          : 'Possible quand l\'agent a fini, sur la conversation en cours'}
+        title={canCompact ? w.compactTitle : w.compactLater}
         onClick={async () => {
           setPending(true);
           const sent = await onCompact();
           setPending(false);
-          if (!sent || !sent.ok) setFailed((sent && sent.error) || 'Échec');
+          if (!sent || !sent.ok) setFailed((sent && sent.error) || w.compactFailed);
         }}>
-        {failed || 'Compacter (/compact)'}
+        {failed || w.compact}
       </button>
     </>
   );

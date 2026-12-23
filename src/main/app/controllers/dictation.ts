@@ -9,8 +9,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
-import { checkAudio, cleanTranscript, TRANSCRIBE_MESSAGES } from 'core/dictation';
+import { checkAudio, cleanTranscript, transcribeProblem } from 'core/dictation';
 import { createMuter, createStreamMuter, isWanted, streamKey, type MutePlatform } from 'core/sound';
+import { say } from 'helpers';
 import { readJson, writeJson } from 'technicals/config-file';
 import * as pipewire from 'technicals/pipewire';
 import * as windows from 'technicals/windows-helper';
@@ -63,7 +64,8 @@ export function startHealing() {
 export async function forceRestoreSound() {
   const own = ownPids();
   const n = (await muter.force('others', own)) + (await muter.force('discord', own));
-  conversationNotice(n ? `Son rétabli : ${n} flux remis en marche.` : 'Rien n\'était coupé : le son et le micro Discord sont déjà rétablis.', 'status');
+  conversationNotice(say(n ? { fr: `Son rétabli : ${n} flux remis en marche.`, en: `Sound restored: ${n} stream${n > 1 ? 's' : ''} back on.` }
+    : { fr: 'Rien n\'était coupé : le son et le micro Discord sont déjà rétablis.', en: 'Nothing was muted: the sound and the Discord microphone are already on.' }), 'status');
 }
 
 // Les processus de l'appli : leurs flux audio (les bips) ne sont jamais coupés.
@@ -81,7 +83,7 @@ export function setRecording(on: unknown) {
     const cfg = loadConfig();
     if (cfg.muteOthers === true) muter.mute('others', ownPids());
     if (cfg.discordMute === true) {
-      muter.mute('discord', []).then((n) => { if (n > 0 && state.recording) conversationNotice('Micro Discord coupé', 'notice'); });
+      muter.mute('discord', []).then((n) => { if (n > 0 && state.recording) conversationNotice(say({ fr: 'Micro Discord coupé', en: 'Discord microphone muted' }), 'notice'); });
     }
   } else {
     if (state.convNotice && state.convNotice.kind === 'notice') conversationNotice(null); // elle n'a plus lieu d'être
@@ -98,12 +100,12 @@ export async function transcribe(pcm: unknown): Promise<TranscribeResult> {
   try {
     return { ok: true, text: cleanTranscript(await runWhisper(whisperDirs(), checkAudio(pcm), { lang: cfg.lang, prompt: cfg.vocabulary })) };
   } catch (err) {
-    const message = err instanceof Error ? err.message : '';
-    const code = TRANSCRIBE_MESSAGES[message] ? message : 'failed';
-    if (code === 'notInstalled' && state.modelDownload) {
-      return { ok: false, code, error: `Modèle de dictée en cours de téléchargement (${state.modelDownload.percent} %).` };
+    const problem = transcribeProblem(err instanceof Error ? err.message : '');
+    if (problem.code === 'notInstalled' && state.modelDownload) {
+      const { percent } = state.modelDownload;
+      problem.error = say({ fr: `Modèle de dictée en cours de téléchargement (${percent} %).`, en: `The dictation model is downloading (${percent}%).` });
     }
-    return { ok: false, code, error: TRANSCRIBE_MESSAGES[code] };
+    return { ok: false, ...problem };
   }
 }
 
@@ -120,7 +122,7 @@ export async function ensureModel() {
   const part = `${dest}.part`;
   const download = { percent: 0 };
   state.modelDownload = download;
-  conversationNotice('Téléchargement du modèle de dictée (548 Mo)… Une seule fois.', 'status');
+  conversationNotice(say({ fr: 'Téléchargement du modèle de dictée (548 Mo)… Une seule fois.', en: 'Downloading the dictation model (548 MB)… Only once.' }), 'status');
   try {
     const res = await fetch(MODEL_URL);
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
@@ -135,11 +137,14 @@ export async function ensureModel() {
     }
     await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())));
     fs.renameSync(part, dest);
-    conversationNotice('Modèle de dictée prêt : maintenir le micro pour dicter.', 'status');
+    conversationNotice(say({ fr: 'Modèle de dictée prêt : maintenir le micro pour dicter.', en: 'Dictation model ready: hold the microphone to dictate.' }), 'status');
   } catch (err) {
     console.error(`Téléchargement du modèle whisper : ${err instanceof Error ? err.message : err}`);
     fs.rmSync(part, { force: true });
-    conversationNotice('Téléchargement du modèle de dictée impossible : il sera retenté au prochain lancement.', 'status');
+    conversationNotice(say({
+      fr: 'Téléchargement du modèle de dictée impossible : il sera retenté au prochain lancement.',
+      en: 'Could not download the dictation model: it will be tried again at the next start.',
+    }), 'status');
   } finally {
     state.modelDownload = null;
   }

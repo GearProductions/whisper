@@ -5,18 +5,34 @@
  *  Ne connaît pas : whisper, le presse-papiers, les agents.
  *  Utilisé par : app/controllers/dictation. */
 
+import { say } from 'helpers';
+
 const SAMPLE_RATE = 16000;
 const MIN_BYTES = SAMPLE_RATE * 2 * 0.3;     // < 0,3 s : un clic, pas une phrase
 const MAX_BYTES = SAMPLE_RATE * 2 * 5 * 60;  // 5 min : la page coupe avant
 const MIN_RMS = 0.008;                       // en dessous, du silence (même seuil que la page, qui ne se fie pas)
 const BLOCK = 4096;                          // échantillons par bloc : ceux du recorder de la page
 
-export const TRANSCRIBE_MESSAGES: Record<string, string> = {
-  notInstalled: 'whisper.cpp introuvable : placez whisper-cli et un modèle ggml-*.bin dans le dossier whisper (⚙ Réglages → Général → Ouvrir le dossier whisper).',
-  badAudio: 'Enregistrement trop court, trop long ou muet.',
-  timeout: 'La transcription a pris trop de temps.',
-  failed: 'La transcription a échoué.',
+const MESSAGES = {
+  fr: {
+    notInstalled: 'whisper.cpp introuvable : placez whisper-cli et un modèle ggml-*.bin dans le dossier whisper (⚙ Réglages → Général → Ouvrir le dossier whisper).',
+    badAudio: 'Enregistrement trop court, trop long ou muet.',
+    timeout: 'La transcription a pris trop de temps.',
+    failed: 'La transcription a échoué.',
+  },
+  en: {
+    notInstalled: 'whisper.cpp not found: put whisper-cli and a ggml-*.bin model in the whisper folder (⚙ Settings → General → Open the whisper folder).',
+    badAudio: 'Recording too short, too long or silent.',
+    timeout: 'The transcription took too long.',
+    failed: 'The transcription failed.',
+  },
 };
+// Ce qu'on dit d'une transcription en échec ; `code` inconnu : 'failed'.
+export function transcribeProblem(code: string) {
+  const texts = say(MESSAGES);
+  const known = (Object.hasOwn(texts, code) ? code : 'failed') as keyof typeof texts;
+  return { code: known, error: texts[known] };
+}
 
 // Le RMS du bloc le plus fort, comme `rec.peak` de la page : une phrase dite
 // doucement dans un long silence n'est pas du silence.

@@ -2,14 +2,14 @@
  *  Code lancé dans le dossier de l'agent (CLAUDE.md, skills et réglages de
  *  l'utilisateur, du projet et locaux : settingSources), avec la consigne de
  *  l'appli dans le prompt système de NOS sessions seulement ; et ce que
- *  l'appli y ajoute : plugins locaux, dossiers de travail. guardHooks : le
- *  garde-fou en crochet PreToolUse.
+ *  l'appli y ajoute : plugins locaux, dossiers de travail, langue des réponses.
+ *  guardHooks : le garde-fou en crochet PreToolUse.
  *  Pur. Ne connaît pas : ce que juge le garde-fou, les outils de l'appli.
  *  Utilisé par : core/agents (runtime). */
 import { MODES } from './constants';
 import type { AgentConfig, Guard, Launch, OutgoingMessage, SdkMessage, TurnHooks } from './types';
 
-type Extras = Pick<TurnHooks, 'plugins' | 'dirs'>;
+type Extras = Pick<TurnHooks, 'plugins' | 'dirs' | 'language'>;
 
 // Un message pour le SDK : les images ([{ mediaType, data (base64) }]) avant le
 // texte. Sans image, le texte seul : c'est sous cette forme que Claude Code
@@ -24,15 +24,16 @@ export function userMessage({ text, images = [] }: OutgoingMessage): SdkMessage 
 }
 
 // Ce qu'un processus vivant ne peut pas changer : il est relancé si ça change
-// entre deux tours. Mode et modèle, eux, se changent à chaud (setPermissionMode,
-// setModel) ; la session, par close() quand on en reprend une autre.
+// entre deux tours. Mode, modèle et langue, eux, se changent à chaud (setPermissionMode,
+// setModel, applyFlagSettings) ; la session, par close() quand on en reprend une autre.
 export const launchKey = (agent: AgentConfig, command: unknown, instructions: string, { plugins = [], dirs = [] }: Extras = {}) => (
   JSON.stringify([agent.dir, agent.effort || '', instructions, String(command || ''), plugins, dirs]));
 
-export function queryOptions(agent: AgentConfig, launch: Launch, instructions: string, { plugins = [], dirs = [] }: Extras = {}) {
+export function queryOptions(agent: AgentConfig, launch: Launch, instructions: string, { plugins = [], dirs = [], language }: Extras = {}) {
   return {
     ...(plugins.length ? { plugins: plugins.map((p) => ({ type: 'local' as const, path: p })) } : {}),
     ...(dirs.length ? { additionalDirectories: dirs } : {}),
+    ...(language ? { settings: { language }, settingsDelivery: 'argv' as const } : {}),   // argv : toute version de Claude Code le lit
     cwd: agent.dir,
     permissionMode: MODES.some(([v]) => v === agent.mode) ? agent.mode : 'default',
     ...(agent.model ? { model: agent.model } : {}),

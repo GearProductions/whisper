@@ -64,7 +64,8 @@ const T = {
     before: 'Before the first request', noAnswer: 'no answer', refused: 'refused', compact: 'The conversation was summed up.', stop: 'Stopped by the user.',
     empty: 'Nothing on this branch yet. The journal fills itself, with every conversation in this folder.', none: 'Nothing matches.', older: (n) => `Show ${n} older requests`,
   },
-}[document.documentElement.lang === 'en' ? 'en' : 'fr'];
+}[vibe.lang];
+document.documentElement.lang = vibe.lang;
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };

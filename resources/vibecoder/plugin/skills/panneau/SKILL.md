@@ -11,7 +11,7 @@ All in the `panels/` folder of the project's artifacts folder (mcp__vibecoder__s
 
 `<name>`: lower-case letters, digits, `-`. One self-contained page, inline CSS and JavaScript, images as `data:`. No network at all: nothing loads from outside.
 
-`panels/<name>/panel.json`: `{ "title": "…", "reads": ["plan.md", "data/results.json"] }`. `reads`: the files it may read, relative to the artifacts folder, or `app:metrics`. `{branch}` in a path is the branch shown (`feat/x` → `feat-x`): `plan/{branch}.md` follows the ticket.
+`panels/<name>/panel.json`: `{ "title": "…", "reads": ["plan.md", "data/results.json"] }`, plus `"titles": { "en": "…" }` for a title per language. `reads`: the files it may read, relative to the artifacts folder, or `app:metrics`. `{branch}` in a path is the branch shown (`feat/x` → `feat-x`): `plan/{branch}.md` follows the ticket.
 
 In the page, `window.vibe`:
 
@@ -20,6 +20,7 @@ In the page, `window.vibe`:
 - `vibe.save(object)`: into the panel's `state.json`, the only thing it can write. Read it back with `vibe.read('state.json')`; you read it too.
 - `vibe.propose(text)`: puts text in the user's message field. They send it. This is how a button talks to you: it works only after a click or a key in the panel, never on its own.
 - `vibe.open(name)`: shows an artifact, a block or another panel.
+- `vibe.lang`: `fr` or `en`, the language of the window.
 
 A panel that stops answering for some 12 seconds (an endless loop) is stopped, and `screen` says so.
 

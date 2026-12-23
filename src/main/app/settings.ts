@@ -1,6 +1,6 @@
 /** settings — où vivent les données de l'appli (userData) et les réglages :
  *  config.json relu à chaque usage (une retouche à la main prend effet à
- *  l'usage suivant, sans relancer), la consigne des agents, le journal, le
+ *  l'usage suivant, sans relancer ; il pose la langue du principal, helpers/say), la consigne des agents, le journal, le
  *  dossier whisper, le plugin de VibeCoder (recopié à chaque lancement), le
  *  dossier de sorties d'un agent (les journaux de ses processus). Les pages
  *  construites (out/renderer) et le pont.
@@ -8,16 +8,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
-import { agentList, withDefaults, type Config } from 'core/config';
+import { agentList, vibeLang, withDefaults, type Config } from 'core/config';
 import { AUDIO_RULES, type AgentConfig } from 'core/agents';
+import { setLang } from 'helpers';
 import { readJson, writeJson } from 'technicals/config-file';
 import { binDir, resourcePath } from 'technicals/paths';
 
 export const configFile = () => path.join(app.getPath('userData'), 'config.json');
-export const loadConfig = (): Config => withDefaults(readJson(configFile()));
+export function loadConfig(): Config {
+  const cfg = withDefaults(readJson(configFile()));
+  setLang(vibeLang(cfg));
+  return cfg;
+}
 export function saveConfig(patch: Partial<Config>) {
   const cfg = { ...loadConfig(), ...patch };
   writeJson(configFile(), cfg);
+  setLang(vibeLang(cfg));
   return cfg;
 }
 

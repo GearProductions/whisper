@@ -1,5 +1,6 @@
 /** panels — les panneaux d'un projet : une page web (<nom>/index.html) que
- *  l'appli montre dans un cadre sans réseau, avec panel.json ({ title, reads })
+ *  l'appli montre dans un cadre sans réseau, avec panel.json ({ title, reads,
+ *  titles : { en } })
  *  et state.json, tout ce qu'elle peut écrire. Ici : lire panel.json et dire ce
  *  qui ne va pas (parsePanel, en anglais, pour l'agent), les sources qu'il peut
  *  lire (un chemin sous le dossier d'artefacts, `app:metrics`, `app:journal` ; `{branch}` y
@@ -9,9 +10,10 @@
  *  L'API, vue du panneau : read(source) → le texte ; watch(source, rappel) → à
  *  chaque changement ; save(objet) → state.json ; propose(texte) → dans le champ
  *  de la conversation, l'utilisateur envoie ; open(nom) → un artefact ; le thème
- *  dans data-theme et les variables --vc-*.
+ *  dans data-theme et les variables --vc-* ; lang, la langue de l'écran.
  *  Ne connaît pas : le disque, Electron, la fenêtre (elle répond aux messages).
  *  Utilisé par : app/controllers/panels. */
+import type { VibeLang } from 'shared/bridge';
 
 export const PANEL_SCHEME = 'vibe-panel';
 export const PANELS_DIR = 'panels';
@@ -40,14 +42,15 @@ export const branchPath = (source: string, branch: string | null): string | null
   return name ? source.replaceAll('{branch}', name) : null;
 };
 
-// panel.json lu (null : absent) ; `name` : le titre par défaut ; error : ce qui ne va pas, le reste gardé.
-export function parsePanel(text: string | null, name: string): PanelDef & { error?: string } {
+// panel.json lu (null : absent) ; `titles.<langue>` passe avant `title` ; `name` : le titre par défaut ; error : ce qui ne va pas, le reste gardé.
+export function parsePanel(text: string | null, name: string, lang: VibeLang = 'fr'): PanelDef & { error?: string } {
   const def: PanelDef = { title: name, reads: [] };
   if (text === null) return def;
   let raw: unknown;
   try { raw = JSON.parse(text); } catch (err) { return { ...def, error: `panel.json: ${(err as Error).message}` }; }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...def, error: 'panel.json: expected { "title": "…", "reads": ["…"] }' };
-  const { title, reads } = raw as { title?: unknown; reads?: unknown };
+  const { title: own, titles, reads } = raw as { title?: unknown; titles?: Record<string, unknown> | null; reads?: unknown };
+  const title = titles?.[lang] ?? own;
   if (typeof title === 'string' && title.trim()) def.title = title.trim().slice(0, TITLE_MAX);
   if (reads === undefined) return def;
   if (!Array.isArray(reads) || reads.length > READS_MAX) return { ...def, error: `panel.json: "reads" must be a list of ${READS_MAX} sources at most` };
@@ -58,7 +61,7 @@ export function parsePanel(text: string | null, name: string): PanelDef & { erro
 }
 
 // L'API, exécutée avant le code du panneau : tout passe par des messages à la fenêtre, qui garde le dernier mot.
-const API = `(() => {
+const API = (lang: VibeLang) => `(() => {
   const waiting = new Map(); let last = 0;
   const post = (m) => parent.postMessage({ vibe: 1, ...m }, '*');
   const ask = (m) => new Promise((ok, no) => { waiting.set(++last, [ok, no]); post({ ...m, id: last }); });
@@ -80,6 +83,7 @@ const API = `(() => {
   addEventListener('DOMContentLoaded', () => post({ type: 'ready' }));
   const read = (source) => ask({ type: 'read', source });
   window.vibe = {
+    lang: '${lang}',
     read,
     watch(source, change) {
       let seen;
@@ -98,9 +102,9 @@ const BASE = "body{margin:0;padding:14px 16px;font:14px/1.55 'Inter',system-ui,s
   + '::-webkit-scrollbar-thumb{background:var(--vc-edge);border-radius:4px}';
 
 // La page du panneau, l'API en tête (avant tout autre script) ; font : Inter en data: (la police de l'appli), '' sans elle.
-export function panelPage(html: string, font = ''): string {
+export function panelPage(html: string, font = '', lang: VibeLang = 'fr'): string {
   const face = font && `@font-face{font-family:'Inter';src:url('${font}') format('woff2');font-weight:100 900}`;
-  const script = `<style>${face}${BASE}</style><script>${API}</script>`;
+  const script = `<style>${face}${BASE}</style><script>${API(lang)}</script>`;
   const head = /<head[^>]*>/i.exec(html);
   if (head) return html.slice(0, head.index + head[0].length) + script + html.slice(head.index + head[0].length);
   const top = /^\s*<!doctype[^>]*>\s*(<html[^>]*>)?/i.exec(html)?.[0] ?? '<!doctype html>';

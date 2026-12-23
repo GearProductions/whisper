@@ -14,6 +14,7 @@ import { app, shell } from 'electron';
 import { vibeLang } from 'core/config';
 import { settingsPatch, settingsView, isSettingsCommand, type SettingsFacts } from 'core/settings';
 import type { SettingsCommand, SettingsView } from 'shared/bridge';
+import { say } from 'helpers';
 import { findEditor } from 'technicals/editor';
 import * as tts from 'technicals/pocket-tts';
 import { locateWhisper } from 'technicals/whisper-cli';
@@ -22,7 +23,7 @@ import {
 } from 'app/settings';
 import { state } from 'app/state';
 import { applyAppearance } from 'app/windows';
-import { agents } from './agents';
+import { agents, pushAgents } from './agents';
 import { forceRestoreSound } from './dictation';
 import { installPocket } from './speech';
 import { refreshVibe } from './survey';
@@ -44,7 +45,7 @@ function facts(): SettingsFacts {
     voices: { fr: voices('fr'), en: voices('en') },
     agentFound: agents.isAvailable(cfg.agentCommand),
     editor: findEditor(cfg.editorCommand)?.name ?? null,
-    version: `${app.getVersion()}${app.isPackaged ? '' : ' (développement)'}`,
+    version: `${app.getVersion()}${app.isPackaged ? '' : ` (${say({ fr: 'développement', en: 'development' })})`}`,
   };
 }
 
@@ -69,6 +70,7 @@ export async function settingsOp(op: unknown): Promise<SettingsView> {
     if (patch) {
       saveConfig(patch);
       if ('vibeTheme' in patch || 'vibeZoom' in patch) applyAppearance();
+      if ('vibeLang' in patch) pushAgents();   // la page, même sans agent, et ce qui attend
       void refreshVibe({ now: true });
     }
   } else if (isSettingsCommand(o.run)) {

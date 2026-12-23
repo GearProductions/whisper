@@ -37,9 +37,9 @@
 </style>
 </head>
 <body>
-<div class="bar"><span class="bar" id="period"></span><select id="project" aria-label="Projet"></select><span class="push"></span>
-  <button id="again">Actualiser</button><button id="ask">Demander à Claude</button></div>
-<div class="hero"><b id="total">…</b><span class="muted" id="about">Lecture des conversations de cette machine. La première fois prend quelques secondes.</span></div>
+<div class="bar"><span class="bar" id="period"></span><select id="project"></select><span class="push"></span>
+  <button id="again"></button><button id="ask"></button></div>
+<div class="hero"><b id="total">…</b><span class="muted" id="about"></span></div>
 <div class="parts" id="parts"></div><div class="legend" id="legend"></div>
 <div class="bar"><span class="bar" id="group"></span><button id="focus" class="chip" hidden></button></div>
 <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
@@ -47,14 +47,42 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, className) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (className) e.className = className; return e; };
-const usd = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'USD', maximumFractionDigits: n >= 100 ? 0 : 2 });
-const pct = (n) => `${(100 * n).toLocaleString('fr-FR', { maximumFractionDigits: n < 0.1 ? 1 : 0 })} %`;
-const time = (s) => (s < 60 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} h`);
-const count = (n) => n.toLocaleString('fr-FR');
+const T = {
+  fr: {
+    locale: 'fr-FR', project: 'Projet', allProjects: 'Tous les projets', again: 'Actualiser', ask: 'Demander à Claude',
+    reading: 'Lecture des conversations de cette machine. La première fois prend quelques secondes.', failed: (why) => `Relevé illisible : ${why}`,
+    periods: ['Aujourd’hui', '7 jours', '30 jours', 'Tout'],
+    parts: { reread: 'Contexte relu', fresh: 'Nouveau dans le contexte', out: 'Écrit par Claude', lost: 'Cache perdu, réécrit', start: 'Démarrages' },
+    groups: { action: 'Actions', work: 'Travail', session: 'Conversations', branch: 'Branches', project: 'Projets', model: 'Modèles' },
+    head: { cost: 'Coût', times: 'Fois', calls: 'Appels', each: 'Chacun', secs: 'Durée' },
+    about: (calls, talks) => `en équivalent API · ${some(calls, 'appel')} · ${some(talks, 'conversation')}`, part: (label, cost, share) => `${label} : ${cost}, ${share}`,
+    untitled: 'Sans titre', names: {}, share: (p) => `${p} du total`, open: 'Voir ses actions',
+    note: 'Une action compte ce que son résultat ajoute au contexte et ce que Claude écrit pour la lancer. Le contexte relu à chaque appel est au-dessus, à part.',
+    more: (n) => (n === 1 ? 'Une autre ligne, plus petite.' : `${count(n)} autres lignes, plus petites.`), none: 'Rien sur cette période.',
+    asked: (file, shown) => `D'où vient ce coût, et que changer pour dépenser moins ? (skill mesure, relevé : ${file})\nAffiché : ${shown}.`, by: 'par', everywhere: 'tous les projets', row: (name, cost, n) => `- ${name} : ${cost}, ${count(n)} fois`,
+  },
+  en: {
+    locale: 'en-GB', project: 'Project', allProjects: 'All projects', again: 'Refresh', ask: 'Ask Claude',
+    reading: 'Reading the conversations of this machine. The first time takes a few seconds.', failed: (why) => `Unreadable record: ${why}`,
+    periods: ['Today', '7 days', '30 days', 'All'],
+    parts: { reread: 'Context read again', fresh: 'New in the context', out: 'Written by Claude', lost: 'Lost cache, rewritten', start: 'Starts' },
+    groups: { action: 'Actions', work: 'Work', session: 'Conversations', branch: 'Branches', project: 'Projects', model: 'Models' },
+    head: { cost: 'Cost', times: 'Times', calls: 'Calls', each: 'Each', secs: 'Duration' },
+    about: (calls, talks) => `API-equivalent cost · ${some(calls, 'call')} · ${some(talks, 'conversation')}`, part: (label, cost, share) => `${label}: ${cost}, ${share}`,
+    untitled: 'Untitled', names: { Réponse: 'Reply', '⤷ sous-agent': '⤷ subagent' }, share: (p) => `${p} of the total`, open: 'See its actions',
+    note: 'An action counts what its result adds to the context and what Claude writes to start it. The context read again at each call is shown separately, above.',
+    more: (n) => `${some(n, 'smaller row')} not shown.`, none: 'Nothing over this period.',
+    asked: (file, shown) => `Where does this cost come from, and what should change to spend less? (skill mesure, record: ${file})\nShown: ${shown}.`, by: 'by', everywhere: 'all projects', row: (name, cost, n) => `- ${name}: ${cost}, ${some(n, 'time')}`,
+  },
+}[vibe.lang];
+document.documentElement.lang = vibe.lang;
+const usd = (n) => n.toLocaleString(T.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: n >= 100 ? 0 : 2 });
+const pct = (n) => `${(100 * n).toLocaleString(T.locale, { maximumFractionDigits: n < 0.1 ? 1 : 0 })}${vibe.lang === 'fr' ? ' ' : ''}%`;
+const time = (s) => (s < 60 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toLocaleString(T.locale, { maximumFractionDigits: 1 })} h`);
+const count = (n) => n.toLocaleString(T.locale);
+const some = (n, one) => `${count(n)} ${one}${(vibe.lang === 'fr' ? n < 2 : n === 1) ? '' : 's'}`;
 
-const PERIODS = [['Aujourd’hui', 1], ['7 jours', 7], ['30 jours', 30], ['Tout', 0]];
-const PARTS = [['reread', 'Contexte relu'], ['fresh', 'Nouveau dans le contexte'], ['out', 'Écrit par Claude'], ['lost', 'Cache perdu, réécrit'], ['start', 'Démarrages']];
-const GROUPS = { action: 'Actions', work: 'Travail', session: 'Conversations', branch: 'Branches', project: 'Projets', model: 'Modèles' };
+const PERIODS = [1, 7, 30, 0].map((days, i) => [days, T.periods[i]]);
 const LIMIT = 100;
 const view = { days: 7, project: '', by: 'action', focus: null, sort: 'cost', down: true };
 let data = { file: '', files: [] }, rows = [], shown = [];
@@ -85,11 +113,11 @@ function grouped(list) {
     map.set(key, g);
   };
   for (const r of list) {
-    if (view.by === 'action') for (const [name, a] of Object.entries(r.actions)) add(name, name, '', a.fresh + a.out, a.n, a.secs, r.day);
+    if (view.by === 'action') for (const [name, a] of Object.entries(r.actions)) add(name, T.names[name] ?? name, '', a.fresh + a.out, a.n, a.secs, r.day);
     else if (view.by === 'model') for (const [name, c] of Object.entries(r.models)) add(name, name, '', c, r.calls, r.secs, r.day);
     else {
       const key = keyOf[view.by](r);
-      add(key, view.by === 'session' ? r.title || 'Sans titre' : key, view.by === 'session' ? `${r.project} · ${r.branch}` : '', r.cost, r.calls, r.secs, r.day);
+      add(key, view.by === 'session' ? r.title || T.untitled : T.names[key] ?? key, view.by === 'session' ? `${r.project} · ${r.branch}` : '', r.cost, r.calls, r.secs, r.day);
     }
   }
   return [...map.values()];
@@ -98,9 +126,9 @@ function grouped(list) {
 function draw() {
   const list = selected(), total = sum(list, (r) => r.cost);
   $('total').textContent = usd(total);
-  $('about').textContent = `en équivalent API · ${count(sum(list, (r) => r.calls))} appels · ${count(new Set(list.map((r) => r.session)).size)} conversations`;
-  const parts = PARTS.map(([id, label], i) => ({ label, value: sum(list, (r) => r[id]), color: `var(--p${i + 1})` }));
-  const say = (p) => `${p.label} : ${usd(p.value)}, ${pct(p.value / (total || 1))}`;
+  $('about').textContent = T.about(sum(list, (r) => r.calls), new Set(list.map((r) => r.session)).size);
+  const parts = Object.entries(T.parts).map(([id, label], i) => ({ label, value: sum(list, (r) => r[id]), color: `var(--p${i + 1})` }));
+  const say = (p) => T.part(p.label, usd(p.value), pct(p.value / (total || 1)));
   $('parts').replaceChildren(...parts.filter((p) => p.value > 0).map((p) => { const d = el('div'); d.style.cssText = `flex:${p.value} 1 0;background:${p.color}`; d.title = say(p); return d; }));
   $('parts').setAttribute('role', 'img');
   $('parts').setAttribute('aria-label', parts.map(say).join(' ; '));
@@ -112,12 +140,12 @@ function draw() {
   const press = (box, options, now, pick) => box.replaceChildren(...options.map(([id, label]) => {
     const b = el('button', label); b.setAttribute('aria-pressed', String(id === now)); b.onclick = () => { pick(id); draw(); }; return b;
   }));
-  press($('period'), PERIODS.map(([label, id]) => [id, label]), view.days, (d) => { view.days = d; });
-  press($('group'), Object.entries(GROUPS), view.by, (by) => { view.by = by; });
+  press($('period'), PERIODS, view.days, (d) => { view.days = d; });
+  press($('group'), Object.entries(T.groups), view.by, (by) => { view.by = by; });
   const byProject = new Map();
   for (const r of inPeriod()) byProject.set(r.project, (byProject.get(r.project) ?? 0) + r.cost);
   if (view.project && !byProject.has(view.project)) byProject.set(view.project, 0);
-  $('project').replaceChildren(new Option('Tous les projets', ''), ...[...byProject].sort((a, b) => b[1] - a[1]).map(([p, c]) => new Option(`${p} · ${usd(c)}`, p)));
+  $('project').replaceChildren(new Option(T.allProjects, ''), ...[...byProject].sort((a, b) => b[1] - a[1]).map(([p, c]) => new Option(`${p} · ${usd(c)}`, p)));
   $('project').value = view.project;
   $('focus').hidden = !view.focus;
   $('focus').textContent = view.focus ? `${view.focus.name}  ✕` : '';
@@ -125,7 +153,7 @@ function draw() {
   shown = grouped(list).sort((a, b) => (view.down ? -1 : 1) * (view.sort === 'name' ? b.name.localeCompare(a.name) : a[view.sort] - b[view.sort]));
   if (view.sort === 'each') shown.sort((a, b) => (view.down ? 1 : -1) * (b.cost / (b.n || 1) - a.cost / (a.n || 1)));
   const top = Math.max(...shown.map((g) => g.cost), 1e-9);
-  $('head').replaceChildren(...[['name', GROUPS[view.by]], ['cost', 'Coût'], ['n', view.by === 'action' ? 'Fois' : 'Appels'], ['each', 'Chacun'], ['secs', 'Durée']].map(([id, label]) => {
+  $('head').replaceChildren(...[['name', T.groups[view.by]], ['cost', T.head.cost], ['n', view.by === 'action' ? T.head.times : T.head.calls], ['each', T.head.each], ['secs', T.head.secs]].map(([id, label]) => {
     const th = el('th', label + (view.sort === id ? (view.down ? ' ↓' : ' ↑') : ''));
     th.onclick = () => { view.down = view.sort === id ? !view.down : true; view.sort = id; draw(); }; return th;
   }));
@@ -134,27 +162,27 @@ function draw() {
     const tr = el('tr'), name = el('td', g.name), cost = el('td'), share = el('span', undefined, 'share');
     if (g.note) name.append(el('small', `${g.note} · ${g.day}`));
     share.style.width = `${Math.max(2, 60 * g.cost / top)}px`;
-    cost.append(share, usd(g.cost)); cost.title = `${pct(g.cost / (total || 1))} du total`;
+    cost.append(share, usd(g.cost)); cost.title = T.share(pct(g.cost / (total || 1)));
     tr.append(name, cost, el('td', count(g.n)), el('td', usd(g.cost / (g.n || 1))), el('td', time(g.secs)));
-    if (go) { tr.className = 'go'; tr.title = 'Voir ses actions'; tr.onclick = () => { view.focus = { by: view.by, key: g.key, name: g.name }; view.by = 'action'; draw(); }; }
+    if (go) { tr.className = 'go'; tr.title = T.open; tr.onclick = () => { view.focus = { by: view.by, key: g.key, name: g.name }; view.by = 'action'; draw(); }; }
     return tr;
   }));
-  $('more').textContent = view.by === 'action' && list.length ? 'Une action compte ce que son résultat ajoute au contexte et ce que Claude écrit pour la lancer. Le contexte relu à chaque appel est au-dessus, à part.'
-    : shown.length > LIMIT ? `${shown.length - LIMIT} autres lignes, plus petites.` : list.length ? '' : 'Rien sur cette période.';
+  $('more').textContent = view.by === 'action' && list.length ? T.note : shown.length > LIMIT ? T.more(shown.length - LIMIT) : list.length ? '' : T.none;
 }
 
 async function load() {
   $('again').disabled = true;
-  try { data = JSON.parse(await vibe.read('app:metrics')); flatten(); draw(); } catch (err) { $('about').textContent = `Relevé illisible : ${err.message}`; }
+  try { data = JSON.parse(await vibe.read('app:metrics')); flatten(); draw(); } catch (err) { $('about').textContent = T.failed(err.message); }
   $('again').disabled = false;
 }
+$('project').setAttribute('aria-label', T.project);
+$('again').textContent = T.again; $('ask').textContent = T.ask; $('about').textContent = T.reading;
 $('again').onclick = load;
 $('project').onchange = (e) => { view.project = e.target.value; draw(); };
 $('focus').onclick = () => { view.focus = null; draw(); };
 $('ask').onclick = () => vibe.propose([
-  `D'où vient ce coût, et que changer pour dépenser moins ? (skill mesure, relevé : ${data.file})`,
-  `Affiché : ${PERIODS.find(([, d]) => d === view.days)[0]}, ${view.project || 'tous les projets'}${view.focus ? `, ${view.focus.name}` : ''}, par ${GROUPS[view.by].toLowerCase()}, ${$('total').textContent}.`,
-  ...shown.slice(0, 5).map((g) => `- ${g.name} : ${usd(g.cost)}, ${count(g.n)} fois`),
+  T.asked(data.file, [PERIODS.find(([d]) => d === view.days)[1], view.project || T.everywhere, ...(view.focus ? [view.focus.name] : []), `${T.by} ${T.groups[view.by].toLowerCase()}`, $('total').textContent].join(', ')),
+  ...shown.slice(0, 5).map((g) => T.row(g.name, usd(g.cost), g.n)),
 ].join('\n'));
 load();
 </script>

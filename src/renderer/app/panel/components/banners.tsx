@@ -9,27 +9,26 @@ import type { Strings } from 'core/vibecoder';
 import { kTokens } from 'helpers';
 import type { Notice, Thread } from 'technicals/bridge';
 
-export function NoticeBar({ notice, onClose }: { notice: Notice | null; onClose(): void }) {
+export function NoticeBar({ notice, t, onClose }: { notice: Notice | null; t: Strings; onClose(): void }) {
   return (
     <div id="notice" hidden={!notice} data-kind={notice?.kind}>
       <span id="notice-text">{notice?.text}</span>
-      <button id="notice-close" type="button" title="Fermer" aria-label="Fermer" onClick={onClose}>×</button>
+      <button id="notice-close" type="button" title={t.close} aria-label={t.close} onClick={onClose}>×</button>
     </div>
   );
 }
 
-type ArchivedProps = { data: Thread | null; onCurrent(): void; onResume(): void };
+type ArchivedProps = { data: Thread | null; t: Strings; onCurrent(): void; onResume(): void };
 
-export function ArchivedBar({ data, onCurrent, onResume }: ArchivedProps) {
+export function ArchivedBar({ data, t, onCurrent, onResume }: ArchivedProps) {
   const busy = !!data && isBusy(data.status);
   return (
     <div id="archived" hidden={!data || data.live}>
-      <span>Ancienne conversation : en lecture seule.</span>
-      <button id="current" type="button" onClick={onCurrent}>← Conversation en cours</button>
+      <span>{t.archived.text}</span>
+      <button id="current" type="button" onClick={onCurrent}>{t.historyBack}</button>
       <button id="resume" type="button" disabled={busy} onClick={onResume}
-        title={data ? (busy ? `${data.name} travaille : attendez qu'il ait fini.`
-          : `${data.name} reprend cette conversation ; celle en cours reste dans l'historique.`) : undefined}>
-        Reprendre cette conversation
+        title={data ? (busy ? t.archived.busy : t.archived.resumeTitle)(data.name) : undefined}>
+        {t.archived.resume}
       </button>
     </div>
   );

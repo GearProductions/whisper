@@ -3,6 +3,7 @@ import {
   appendDictation, asideOf, createDrafts, cycle, EMPTY, gauge, kindOf, matchCommands, pickCommand, pieceLabel, slashQuery, titleOf, toDraft,
   withAttached, withFile, type Piece,
 } from 'core/conversation';
+import { t } from 'core/vibecoder';
 import { elapsed, kTokens } from 'helpers';
 
 describe('brouillons', () => {
@@ -49,9 +50,9 @@ describe('format', () => {
   });
 
   it('intitulé', () => {
-    expect(titleOf({ title: 'T', live: true })).toBe('T');
-    expect(titleOf({ title: '', live: true })).toBe('Nouvelle conversation');
-    expect(titleOf({ title: '', live: false })).toBe('Conversation sans titre');
+    expect(titleOf({ title: 'T', live: true }, t('fr'))).toBe('T');
+    expect(titleOf({ title: '', live: true }, t('fr'))).toBe('Nouvelle conversation');
+    expect(titleOf({ title: '', live: false }, t('en'))).toBe('Untitled conversation');
   });
 });
 
@@ -68,7 +69,8 @@ describe('pièces jointes', () => {
     p = withFile(p, '/a/b.txt');
     expect(p).toHaveLength(1);
     p = withAttached(p, { files: ['/a/b.txt', '/c'] });
-    expect(p.map(pieceLabel)).toEqual(['📄 b.txt', '📁 c']);
+    expect(p.map((x) => pieceLabel(x, t('fr')))).toEqual(['📄 b.txt', '📁 c']);
+    expect(pieceLabel({ ...sel, cut: true } as Piece, t('en'))).toBe('❝ Selection (3 char., cut)');
   });
 
   it('brouillon envoyé', () => {

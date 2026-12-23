@@ -65,18 +65,18 @@ export function Composer(p: Props) {
     if (q === null || !p.live) { close(); return; }
     const known = p.commands.get(p.dir);
     if (!known) {
-      hint('Chargement des commandes…');
+      hint(p.t.field.commandsLoading);
       if (loading.current) return;
       loading.current = true;
       const res = await p.probe();
       loading.current = false;
       p.commands.set(p.dir, res.commands || []);
-      if (!res.commands) { hint(res.error || 'Commandes indisponibles.'); return; }
+      if (!res.commands) { hint(res.error || p.t.field.commandsFailed); return; }
       update(index);
       return;
     }
     const items = matchCommands([{ name: 'btw', description: p.t.asideCommand, argumentHint: p.t.asideHint }, ...known.filter((c) => c.name !== 'btw')], q);
-    if (!items.length) { hint('Aucune commande ne correspond.'); return; }
+    if (!items.length) { hint(p.t.field.commandsNone); return; }
     setSlash({ open: true, items, index: Math.min(index, items.length - 1), hint: '' });
   }
 
@@ -116,10 +116,10 @@ export function Composer(p: Props) {
     <footer id="composer" hidden={!p.live}>
       <PromptField t={p.t} ids field={p.input} text={p.draft.text} setText={type}
         pieces={p.draft.pieces} onRemove={p.removePiece} onAttach={p.onAttach} onFiles={p.onFiles}
-        onSend={p.onSend} sendDisabled={p.sending} sendTitle="Envoyer (Entrée)"
-        placeholder={p.agent === 'asking' ? `${p.name} attend votre réponse, au-dessus.`
+        onSend={p.onSend} sendDisabled={p.sending} sendTitle={p.t.field.sendTitle}
+        placeholder={p.agent === 'asking' ? p.t.field.answerFirst(p.name)
           : busy ? p.t.whileWorking(p.name)
-          : `Écrire à ${p.name}… (Entrée : envoyer, Maj+Entrée : à la ligne)`}
+          : p.t.field.write(p.name)}
         onKeyDown={(e) => {
           if (slashKey(e) || mention.key(e)) return;
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.ctrlKey ? p.onAside() : p.onSend(); }

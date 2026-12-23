@@ -40,9 +40,34 @@
 </style>
 </head>
 <body>
-<header><b>Invariants</b><span id="count"></span><button id="again" hidden>Relire les tests</button><button id="prove" hidden>Prouver</button></header>
+<header><b>Invariants</b><span id="count"></span><button id="again" hidden></button><button id="prove" hidden></button></header>
 <main id="list"></main>
 <script>
+// Les champs et les états s'écrivent en français dans le fichier, quelle que soit la langue de l'écran (agent lecteur).
+const T = {
+  fr: {
+    again: ['Relire les tests', '/vibecoder:invariants Relis les tests de cette branche et mets le panneau à jour.'],
+    prove: ['Prouver', '/vibecoder:invariants Le code est là : prouve chaque règle.'],
+    write: 'Écrire les tests de la note', read: ['Lire les tests existants', '/vibecoder:invariants Montre-moi les tests d’invariants qui existent déjà, sans rien écrire : '],
+    names: {}, states: {}, warn: 'attention', loose: 'Tests qui ne gardent aucune règle', noTest: 'Aucun test ne garde encore cette règle.',
+    talk: (rule) => ['Ce n’est pas la bonne règle', `L’invariant « ${rule} » ne va pas : `], talkLoose: ['En parler', 'À propos des tests d’invariants sans règle : '],
+    count: (n, proved) => `${n} règle${n > 1 ? 's' : ''}, ${proved ? `${proved} prouvée${proved > 1 ? 's' : ''}` : 'pas encore prouvées'}`,
+    empty: 'Rien pour cette branche. L’agent peut écrire les tests des règles « ne doit pas » de la note, puis les montrer ici en pseudo-code. Il peut aussi lire ceux qui existent déjà.',
+  },
+  en: {
+    again: ['Read the tests again', '/vibecoder:invariants Read the tests of this branch again and update the panel.'],
+    prove: ['Prove', '/vibecoder:invariants The code is there: prove each rule.'],
+    write: 'Write the tests of the note', read: ['Read the existing tests', '/vibecoder:invariants Show me the invariant tests that already exist, without writing anything: '],
+    names: { 'Cas limites': 'Edge cases', Garantit: 'Guarantees', Attention: 'Warning', Preuve: 'Proof' },
+    states: { manquant: 'missing', rouge: 'red', vert: 'green', prouvé: 'proved', non: 'not' }, warn: 'warning', loose: 'Tests that guard no rule', noTest: 'No test guards this rule yet.',
+    talk: (rule) => ['This is not the right rule', `The invariant “${rule}” is wrong: `], talkLoose: ['Talk about it', 'About the invariant tests without a rule: '],
+    count: (n, proved) => `${n} rule${n > 1 ? 's' : ''}, ${proved ? `${proved} proved` : 'not proved yet'}`,
+    empty: 'Nothing for this branch. The agent can write the tests of the note’s “must not” rules, then show them here in pseudo-code. It can also read those that already exist.',
+  },
+}[vibe.lang];
+document.documentElement.lang = vibe.lang;
+const stateName = (state) => state.replace(/[\p{L}]+/gu, (w) => T.states[w] ?? w);
+
 const $ = (id) => document.getElementById(id);
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 // Un texte où `ceci` est du code.
@@ -87,10 +112,12 @@ function pseudo(text) {
 }
 const fields = (from, names) => {
   const dl = el('dl');
-  for (const name of names) if (from[name]) dl.append(el('dt', name === 'Attention' ? 'warn' : '', name), said('dd', name === 'Attention' ? 'warn' : '', from[name]));
+  for (const name of names) if (from[name]) dl.append(el('dt', name === 'Attention' ? 'warn' : '', T.names[name] ?? name), said('dd', name === 'Attention' ? 'warn' : '', from[name]));
   return dl.childElementCount ? [dl] : [];
 };
 
+// Un bouton : ce qu'il dit, et le message qu'il propose à l'agent.
+const proposes = (button, [label, text]) => { button.textContent = label; button.onclick = () => vibe.propose(text); return button; };
 const closed = new Set();
 function card(rule) {
   const loose = rule.title === LOOSE;
@@ -100,12 +127,12 @@ function card(rule) {
   box.open = !closed.has(rule.title);
   box.addEventListener('toggle', () => (box.open ? closed.delete(rule.title) : closed.add(rule.title)));
   const top = el('summary');
-  top.append(said('span', 'rule', loose ? 'Tests qui ne gardent aucune règle' : rule.title));
-  if (weak) top.append(el('span', 'state non', 'attention'));
-  if (!loose && state) top.append(el('span', `state ${state.split(' ')[0]}`, state));
+  top.append(said('span', 'rule', loose ? T.loose : rule.title));
+  if (weak) top.append(el('span', 'state non', T.warn));
+  if (!loose && state) top.append(el('span', `state ${state.split(' ')[0]}`, stateName(state)));
   const body = el('div', 'body');
   body.append(...fields(rule.fields, ['Attention', 'Preuve']));
-  if (!rule.tests.length && !loose) body.append(el('p', 'file', 'Aucun test ne garde encore cette règle.'));
+  if (!rule.tests.length && !loose) body.append(el('p', 'file', T.noTest));
   for (const t of rule.tests) {
     const test = el('section', 'test');
     test.append(said('h3', '', t.title));
@@ -113,30 +140,25 @@ function card(rule) {
     test.append(...t.code.map(pseudo), ...fields(t.fields, ['Cas limites', 'Garantit', 'Attention']));
     body.append(test);
   }
-  const talk = el('button', '', loose ? 'En parler' : 'Ce n’est pas la bonne règle');
-  talk.onclick = () => vibe.propose(loose ? 'À propos des tests d’invariants sans règle : ' : `L’invariant « ${rule.title} » ne va pas : `);
-  body.append(talk);
+  body.append(proposes(el('button'), loose ? T.talkLoose : T.talk(rule.title)));
   box.append(top, body);
   return box;
 }
 
-const plural = (n, one) => `${n} ${one}${n > 1 ? 's' : ''}`;
 vibe.watch('invariants/{branch}.md', (text) => {
   const rules = parse(text ?? '');
   const real = rules.filter((r) => r.title !== LOOSE);
   const proved = real.filter((r) => /^prouvé/i.test(r.fields['État'] ?? '')).length;
-  $('count').textContent = real.length ? `${plural(real.length, 'règle')}, ${proved ? plural(proved, 'prouvée') : 'pas encore prouvées'}` : '';
+  $('count').textContent = real.length ? T.count(real.length, proved) : '';
   $('again').hidden = $('prove').hidden = !rules.length;
   $('list').replaceChildren(...rules.map(card));
   if (rules.length) return;
-  $('list').append(el('p', 'empty', 'Rien pour cette branche. L’agent peut écrire les tests des règles « ne doit pas » de la note, puis les montrer ici en pseudo-code. Il peut aussi lire ceux qui existent déjà.'));
-  const write = el('button', 'main', 'Écrire les tests de la note'), read = el('button', '', 'Lire les tests existants');
-  write.onclick = () => vibe.propose('/vibecoder:invariants');
-  read.onclick = () => vibe.propose('/vibecoder:invariants Montre-moi les tests d’invariants qui existent déjà, sans rien écrire : ');
-  const row = el('header'); row.append(write, read); $('list').append(row);
+  const row = el('header');
+  row.append(proposes(el('button', 'main'), [T.write, '/vibecoder:invariants']), proposes(el('button'), T.read));
+  $('list').append(el('p', 'empty', T.empty), row);
 });
-$('again').onclick = () => vibe.propose('/vibecoder:invariants Relis les tests de cette branche et mets le panneau à jour.');
-$('prove').onclick = () => vibe.propose('/vibecoder:invariants Le code est là : prouve chaque règle.');
+proposes($('again'), T.again);
+proposes($('prove'), T.prove);
 </script>
 </body>
 </html>

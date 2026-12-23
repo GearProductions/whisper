@@ -6,4 +6,5 @@ export * from './file-name';
 export * from './git-ref';
 export * from './lang';
 export * from './numbered-name';
+export * from './say';
 export * from './text';

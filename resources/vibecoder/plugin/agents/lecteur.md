@@ -11,7 +11,7 @@ Read the rules (the « → invariant » lines of the note; without a note, the l
 
 ## The file
 
-In the user's language (the note's). The headings, `État :`, `Fichier :`, `Cas limites :`, `Garantit :`, `Attention :`, `Preuve :` stay as written: the app reads them.
+In the note's language. The headings, `État :`, `Fichier :`, `Cas limites :`, `Garantit :`, `Attention :`, `Preuve :` stay as written: the app reads them.
 
 ````markdown
 # Invariants — <the ticket's title>
