@@ -386,6 +386,16 @@ describe('tours', () => {
     const o = queryOptions(agent, { executable: 'claude' }, '', { plugins: [], dirs: [] });
     expect(o).not.toHaveProperty('plugins');
     expect(o).not.toHaveProperty('additionalDirectories');
+    expect(o).not.toHaveProperty('settings');
+  });
+
+  it('la langue des réponses : le réglage de Claude Code ; changée entre deux tours : nouveau processus', async () => {
+    const { rt, hooks, queries } = runtime(async function* t() { yield ok; });
+    await rt.send(agent, { text: 'un' }, { ...hooks, language: 'french' });
+    await rt.send(agent, { text: 'deux' }, { ...hooks, language: 'french' });
+    expect(queries).toHaveLength(1);
+    await rt.send(agent, { text: 'trois' }, { ...hooks, language: 'english' });
+    expect(queries[1]).toMatchObject({ settings: { language: 'english' }, settingsDelivery: 'argv' });
   });
 
   it('la sonde sans processus (sans droits) : lancée avec le plugin, le dossier de sorties et les réglages de l’utilisateur, du projet et locaux, comme la conversation', async () => {

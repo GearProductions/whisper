@@ -277,7 +277,7 @@ lecture refuserait n'est pas écrite ; une clé inconnue reste, sans effet.
 | `sound`, `muteOthers`, `discordMute` | `true`, `false`, `false` | bips, coupures |
 | `deviceId`, `deviceLabel` | `''` | le micro |
 | `speakLang`, `speakVoices`, `speakVolume` | `auto`, estelle et jane, `1` | la voix |
-| `vibeLang`, `agentLang` | `fr`, celle de l'écran | la langue de l'écran ; celle de ce qu'écrivent les agents, dès le prochain message |
+| `vibeLang`, `agentLang` | `fr`, celle de l'écran | la langue de l'écran ; celle de ce qu'écrivent les agents (le réglage `language` de Claude Code), dès le prochain message |
 | `vibeTheme`, `vibeZoom` | `dark`, `100` | l'apparence |
 | `artifactTextMax` | 10 Mo | au-delà, un texte affiché est coupé |
 | `agentCommand` | `''` → `claude` | ex. `distrobox enter dev -- claude` |

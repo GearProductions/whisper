@@ -67,6 +67,7 @@ export type TurnHooks = {
   instructions?: string;
   plugins?: string[];   // dossiers de plugins locaux (celui de VibeCoder)
   dirs?: string[];      // dossiers de travail en plus du sien (les artefacts de son projet)
+  language?: string;    // le réglage `language` de Claude Code (« french », « english »), devant celui de l'utilisateur
   tools?(sdk: Sdk): SdkMessage;   // les outils de l'appli (options mcpServers et allowedTools), un serveur neuf par processus
   guard?: Guard;
   onChange(): void;

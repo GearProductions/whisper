@@ -5,7 +5,8 @@
  *  attente : une notification du système, le bip de la page, et le compteur sur
  *  l'icône ; ce qui attendait déjà au lancement n'en fait pas.
  *  Chaque lancement de Claude Code reçoit (launchOptions) la consigne de
- *  l'utilisateur, la règle d'écriture, ce qu'est VibeCoder (appRule), le plugin
+ *  l'utilisateur, la règle d'écriture, ce qu'est VibeCoder (appRule), la langue
+ *  des réponses (agentLang, par le réglage de Claude Code), le plugin
  *  de l'appli, le dossier d'artefacts du projet, les outils de l'appli
  *  (controllers/tools) et le garde-fou (core/vibecoder/guard).
  *  Retirer un agent oublie son processus et ses commandes ; ses enfants gardent
@@ -150,8 +151,9 @@ export function launchOptions(agent: AgentConfig, cfg: Config) {
   const artifacts = projectArtifactsDir(agent.dir);
   return {
     command: cfg.agentCommand,
-    instructions: [agentInstructions(), writingRule(), appRule(artifacts, agentLang(cfg))].filter(Boolean).join('\n\n'),
+    instructions: [agentInstructions(), writingRule(), appRule(artifacts)].filter(Boolean).join('\n\n'),
     plugins: fs.existsSync(pluginDir()) ? [pluginDir()] : [], dirs: [artifacts],
+    language: agentLang(cfg) === 'fr' ? 'french' : 'english',
     tools: (loaded: Sdk) => agentTools(loaded, agent.id), guard,
   };
 }

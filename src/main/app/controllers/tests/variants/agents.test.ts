@@ -201,7 +201,7 @@ describe('ce que reçoit Claude Code (launchOptions)', () => {
     write(path.join(root, 'consigne-agents.md'), 'MA CONSIGNE\n');
     const { opts, arts } = await options();
     const { appRule } = await import('core/vibecoder');
-    expect(opts.instructions).toBe(`MA CONSIGNE\n\n${writingRule()}\n\n${appRule(arts, 'fr')}`);
+    expect(opts.instructions).toBe(`MA CONSIGNE\n\n${writingRule()}\n\n${appRule(arts)}`);
     expect(fs.readFileSync(path.join(root, 'consigne-agents.md'), 'utf8')).toBe('MA CONSIGNE\n');
   });
 
@@ -210,6 +210,13 @@ describe('ce que reçoit Claude Code (launchOptions)', () => {
     const { opts } = await options();
     expect(opts.instructions.startsWith(`${writingRule()}\n\n`)).toBe(true);
     expect(writingRule()).not.toContain('\n');
+  });
+
+  it('la langue des réponses : celle de l’écran, sinon celle choisie pour les agents', async () => {
+    const { launchOptions } = await import('app/controllers');
+    const cfg = await config();
+    expect(launchOptions(cfg.agents[1], { ...cfg, vibeLang: 'fr' }).language).toBe('french');
+    expect(launchOptions(cfg.agents[1], { ...cfg, vibeLang: 'fr', agentLang: 'en' }).language).toBe('english');
   });
 
   it('le dossier d’artefacts du projet, le plugin seulement s’il est là, le garde-fou', async () => {

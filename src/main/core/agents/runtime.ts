@@ -17,7 +17,7 @@
  *  Processus fini sans tour ouvert : idle (error gardé).
  *  Le premier processus crée la session, les suivants la reprennent
  *  (`resume`). Ce qu'un processus vivant ne peut pas changer (dossier, effort,
- *  consigne, commande, plugins, dossiers en plus : launchKey)
+ *  consigne, commande, plugins, dossiers en plus, langue : launchKey)
  *  le fait relancer au message suivant.
  *
  *  Mode « manuel » : l'agent demande l'autorisation avant d'agir (canUseTool) ;
@@ -478,7 +478,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
   // est lancé le temps des deux questions, sans message (avec les plugins et
   // dossiers d'un tour) : la conversation n'en est pas touchée. Lance
   // 'notInstalled' ou une erreur.
-  async function probe(agent: AgentConfig, { command, instructions = AUDIO_RULES, plugins, dirs }: Pick<TurnHooks, 'command' | 'instructions' | 'plugins' | 'dirs'> = {}) {
+  async function probe(agent: AgentConfig, { command, instructions = AUDIO_RULES, plugins, dirs, language }: Pick<TurnHooks, 'command' | 'instructions' | 'plugins' | 'dirs' | 'language'> = {}) {
     const r = rt(agent.id);
     if (r.process) return askProbe(r, r.process.query);
     const launch = launcher(command);
@@ -487,7 +487,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     const held = createQueue<SdkMessage>(); // entrée vide, fermée à la fin : Claude Code sort
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), PROBE_MS);
-    const q = sdk.query({ prompt: held, options: { ...queryOptions(agent, launch, instructions, { plugins, dirs }), abortController: abort } });
+    const q = sdk.query({ prompt: held, options: { ...queryOptions(agent, launch, instructions, { plugins, dirs, language }), abortController: abort } });
     try {
       return await askProbe(r, q);
     } finally {

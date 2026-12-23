@@ -102,6 +102,21 @@ describe('clic droit : Worktrees', () => {
   });
 });
 
+describe('l’écran en anglais', () => {
+  it('les menus aussi, choix compris', async () => {
+    const file = path.join(fake.userData, 'config.json');
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), vibeLang: 'en' }));
+    const labels = (list: Item[]): string[] => list.flatMap((i) => [i.label ?? '', ...labels(i.submenu ?? [])]).filter(Boolean);
+    await open('a1');
+    const agent = labels(items());
+    const { openAddAgentMenu } = await import('app/menus');
+    openAddAgentMenu();
+    const all = [...agent, ...labels(items())];
+    expect(all.length).toBeGreaterThan(20);
+    expect(all.filter((l) => /[éèêàçù]|\b(le|la|un|une|dans|du)\b/i.test(l))).toEqual([]);
+  });
+});
+
 describe('« + »', () => {
   it('un dossier favori : newAgent puis syncFamilies', async () => {
     const { state } = await import('app/state');
