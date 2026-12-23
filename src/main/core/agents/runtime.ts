@@ -73,8 +73,8 @@ type Pending = { key: number; toolUseId?: string; tool: string; input: unknown; 
 // statut le suit. Le garde-fou : `asked` ce qu'il a fait demander (par appel d'outil),
 // `granted` ce que l'utilisateur a accordé.
 type Proc = { id: string; query: SdkQuery; input: AsyncQueue<SdkMessage>; abort: AbortController; key: string; ended: Promise<void>; states?: boolean; asked: Map<string, string>; granted: Set<string> };
-// Le tour en cours : `asked` le message envoyé ('' : tour commencé par l'agent).
-type Turn = { asked: string; since: number; resolve: () => void; permissionFailures: number; interrupted: boolean };
+// Le tour en cours : `asked` le message envoyé ('' : tour commencé par l'agent), `before` les demandes qui l'attendaient déjà.
+type Turn = { asked: string; since: number; before: Pending[]; resolve: () => void; permissionFailures: number; interrupted: boolean };
 type Runtime = {
   status: AgentStatus;
   process: Proc | null;
@@ -165,10 +165,10 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     if (r.pending[0] === p) r.hooks!.onPermission({ tool, input });
   });
 
-  // `working` : poser le statut (le message envoyé, ou un processus sans messages d'état) ; sinon `running` l'a posé.
-  function begin(r: Runtime, id: string, asked: string, resolve: () => void, working = true) {
-    r.turn = { asked, since: Date.now(), resolve, permissionFailures: 0, interrupted: false };
-    if (working) r.status = 'working';
+  // `before` : les demandes d'autorisation d'avant ce tour (une tâche de fond) : elles lui survivent, et l'état reste asking.
+  function begin(r: Runtime, id: string, asked: string, resolve: () => void, before: Pending[] = []) {
+    r.turn = { asked, since: Date.now(), before, resolve, permissionFailures: 0, interrupted: false };
+    if (!before.length) r.status = 'working';
     journal({ id, name: r.name }, 'tour commencé', asked ? '' : 'par l\'agent lui-même (tâche de fond)');
     changed(r);
   }
@@ -181,7 +181,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     // une réponse partielle, c'est une interruption.
     if (t.interrupted) { failure = 'interrupted'; reply = null; }
     // Fin du tour : une demande de ce tour restée sans réponse n'a plus d'objet ; celle d'une tâche de fond, d'avant lui, attend encore.
-    for (const p of r.pending.filter((x) => x.at >= t.since)) settle(r, p, { behavior: 'deny', message: 'Tour terminé.' });
+    for (const p of r.pending.filter((x) => !t.before.includes(x))) settle(r, p, { behavior: 'deny', message: 'Tour terminé.' });
     journal({ id, name: r.name }, 'tour fini', `${reply !== null ? 'réponse' : `${failure}${detail && ` (${detail.slice(0, 200)})`}`} en ${Math.round((Date.now() - t.since) / 1000)} s`
       + `${t.permissionFailures ? `, ${t.permissionFailures} demande(s) d'autorisation en échec` : ''}`);
     r.sent = null;
@@ -225,12 +225,12 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
           if (q) {
             q.state = 'read';
             if (r.turn) changed(r);
-            else begin(r, id, q.message.text || '', () => {}, !r.pending.length);
+            else begin(r, id, q.message.text || '', () => {}, [...r.pending]);
           }
         }
         // L'agent repart sans message de notre part (une tâche de fond l'a notifié). Un message d'un sous-agent
         // (parent_tool_use_id) n'est pas l'agent : il travaille en fond, l'agent reste joignable (note 0.15.0-stabilisation).
-        if (m.type === 'assistant' && !r.turn && !m.parent_tool_use_id) begin(r, id, '', () => {}, !r.pending.length);
+        if (m.type === 'assistant' && !r.turn && !m.parent_tool_use_id) begin(r, id, '', () => {}, [...r.pending]);
         // Le statut suit Claude Code : running → working (asking gardé tant que des demandes attendent), idle → idle (error gardé).
         if (m.type === 'system' && m.subtype === 'session_state_changed') {
           proc.states = true;
