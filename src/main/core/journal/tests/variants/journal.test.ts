@@ -68,6 +68,8 @@ describe('journalReader', () => {
 });
 
 it.each([
+  'rg -n token src/main/core/x2.ts', 'git log --grep=token --since=2026-01-01', 'if (password === other) {}', 'const f = (token) => 1', 'output_token_count: 345, token_count=12, tokenCount: 3',
+  'first-pass: ok', 'use jsonwebtoken::decode', 'docker run -u 1000:1000 x', 'hf_hub_download(repo)', 'npm_config_registry=https://h', 'date -u +%H:%M', 'echo $PASS', 'tmux -p 30; mkdir -p a/b',
   'npm test : 12 tokens, max_tokens=1000, input_tokens: 3400', 'cd "$PWD" && export GITHUB_TOKEN=$TOKEN', 'curl -H "Authorization: Bearer $TOKEN" https://h/x', 'git clone git@github.com:moi/x.git',
   'ssh://git@h/x', 'https://exemple.fr/a@b', 'le mot de passe est trop court', 'une passe de tests: 12', 'secretary: Anne', 'ls -u moi', 'une basic understanding', 'PASSWORD="$(cat clé)"',
 ])('ce qui n\'est pas un secret se lit : %s', (text) => { expect(redact(text)).toBe(text); });

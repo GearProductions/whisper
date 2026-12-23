@@ -13,7 +13,7 @@ import path from 'node:path';
 import type { AgentConfig } from 'core/agents';
 import { agentList, type Config } from 'core/config';
 import { branchOf } from 'core/family';
-import { digest, journalReader, readEvents, withEvents } from 'core/journal';
+import { digest, journalReader, readEvents, withEvents, type JournalEvent } from 'core/journal';
 import { projectRoot } from 'core/metrics';
 import { branchPath, JOURNAL_DIR, noLinkPath } from 'core/vibecoder';
 import { projectArtifactsPath } from './artifacts';
@@ -45,6 +45,19 @@ const read = (artifacts: string, rel: string) => {
   return file && fs.readFileSync(file, 'utf8');
 };
 
+// Les événements d'une transcription, ajoutés au journal `rel` ; lance s'il ne se lit ou ne s'écrit pas.
+function keep(folder: string, rel: string, events: JournalEvent[]) {
+  fs.mkdirSync(path.join(folder, JOURNAL_DIR), { recursive: true });
+  if (!noLinkPath(folder, JOURNAL_DIR, lstat)) return;
+  const kept = read(folder, rel);
+  const text = withEvents(kept, events, MAX);
+  if (text === kept) return;
+  const file = path.join(folder, rel);
+  fs.rmSync(`${file}.tmp`, { force: true });   // un lien posé là, compris
+  fs.writeFileSync(`${file}.tmp`, text, { flag: 'wx' });
+  fs.renameSync(`${file}.tmp`, file);
+}
+
 // Le journal d'une transcription, lue ligne à ligne : ours, un projet de l'appli (undefined : pas encore su) ; root, la
 // racine de son projet ; save : ses événements écrits dans le journal de chaque branche. line et save lancent.
 export function journalOf(projects: JournalProjects, src: string, who: string) {
@@ -70,20 +83,14 @@ export function journalOf(projects: JournalProjects, src: string, who: string) {
       reader?.line(text);
     },
     save() {
+      let failed: unknown;
       for (const [branch, events] of reader?.done() ?? []) {
         // ponytail: un sous-agent isolé dans sa copie a sa propre branche (worktree-agent-…) : pas de journal (dit dans la note) ; rattacher à la branche du parent si on s'en sert
         const rel = branch.startsWith('worktree-agent-') ? null : fileOf(branch);
         if (!rel || !folder) continue;
-        fs.mkdirSync(path.join(folder, JOURNAL_DIR), { recursive: true });
-        if (!noLinkPath(folder, JOURNAL_DIR, lstat)) continue;
-        const kept = read(folder, rel);
-        const text = withEvents(kept, events, MAX);
-        if (text === kept) continue;
-        const file = path.join(folder, rel);
-        fs.rmSync(`${file}.tmp`, { force: true });   // un lien posé là, compris
-        fs.writeFileSync(`${file}.tmp`, text, { flag: 'wx' });
-        fs.renameSync(`${file}.tmp`, file);
+        try { keep(folder, rel, events); } catch (err) { failed = err; }   // les autres branches, quand même
       }
+      if (failed) throw failed;
     },
   };
   return log;

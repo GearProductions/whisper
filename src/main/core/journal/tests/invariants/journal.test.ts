@@ -41,9 +41,12 @@ it.each([
   ['redis://:abricot@h:6379', 'abricot'], ['https://abcdefghijklmnopqrst@h/x', 'abcdefgh'], ['postgres://u:p@ss@h/db', 'p@ss', 'ss@'],
   ['password="correct horse battery"', 'correct', 'horse', 'battery'], ['{"password": "correct horse"}', 'correct', 'horse'],
   ['-d "{\\"password\\": \\"correct horse\\"}"', 'correct', 'horse'], ['PASSWORD=ab&cd', 'ab&', 'cd'], ['login --password abricot', 'abricot'],
-  ['curl -u moi:abricot https://h', 'abricot'], ['hf_abcdefghijkl', 'abcdefgh'], ['ASIAABCDEFGHIJKLMNOP', 'ABCDEFGH'], ['ya29.a0AfH6SMBx', 'a0AfH6'],
+  ['curl -u moi:abricot https://h', 'abricot'], ['hf_abcdefghijklmnopqrstuvwxyz', 'abcdefgh'], ['ASIAABCDEFGHIJKLMNOP', 'ABCDEFGH'], ['ya29.a0AfH6SMBx', 'a0AfH6'],
   ['le mot de passe : abricot', 'abricot'], ['Authorization: Basic bW9pOmFicmljb3Q=', 'bW9pOm'], ['secretAccessKey: \'abricot\'', 'abricot'],
-  ['le token est là, token abricot42', 'abricot42'],
+  ['le token est là, token abricot42', 'abricot42'], ['PASSWORD=ab\\$cd12', 'ab', 'cd12'], ['password="ab\\"cd ef" x', 'cd', 'ef'],
+  ['Authorization: ApiKey abricot12', 'abricot'], ['-H "authorization: Key abricot"', 'abricot'], ['export PASS=abricot', 'abricot'], ['password := "abricot"', 'abricot'],
+  ['curl --user=moi:abricot h', 'abricot'], ['curl -umoi:abricot h', 'abricot'], ['curl -u "moi:deux mots" h', 'deux', 'mots'],
+  ['sshpass -p abricot ssh h', 'abricot'], ['docker login -u moi -p abricot r.io', 'abricot'], ['mysql -u root -pabricot db', 'abricot'],
 ])('un secret : %s', (text, ...parts) => {
   for (const p of parts) expect(redact(text)).not.toContain(p);
 });

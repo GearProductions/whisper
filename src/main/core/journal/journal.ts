@@ -35,19 +35,27 @@ const GIT_MOVES = /\bgit\b[^;&|\n]*\b(?:checkout|switch|pull|merge|rebase|reset|
 
 // Ce qui annonce un secret, et le secret : entre guillemets, jusqu'au guillemet fermant ; une variable ($X) n'en est pas un.
 // Chaque répétition est bornée : un long texte d'un seul tenant (base64) se lit en temps linéaire.
-const NAME = String.raw`(?:(?:token|password|passwd|passphrase|mot de passe|mdp|secret|(?:api|(?:secret[_-]?)?access|private|encryption|signing)[_-]?key)|(?<=[_-])(?:pass|pwd))(?:[_-][\w-]{0,40}|[_-]?key)?`;
-const VALUE = String.raw`(?!["'\\]{0,2}[$•])(?:\\"(?:(?!\\").)*|"[^"]*|'[^']*|[^\s"'\\]+)`;
+const NAME = String.raw`(?:(?:token|password|passwd|passphrase|mot de passe|mdp|secret|(?:api|(?:secret[_-]?)?access|private|encryption|signing)[_-]?key)|(?<=_)(?:pass|pwd))`
+  + String.raw`(?![_-]?(?:count|limit|budget|usage|size|length|type)(?![a-z]))(?:[_-][\w-]{0,40}|[_-]?key)?`;
+const VALUE = String.raw`(?!["'\\]{0,2}[$•])(?:\\"(?:(?!\\")[\s\S])*|"(?:\\[\s\S]|[^"\\])*|'[^']*|(?:\\(?!["'])[\s\S]|[^\s"'\\])+)`;
+const SET = String.raw`\s*(?::(?!:)=?|=(?![=>~]))\s*`;
+const USER = String.raw`\s(?:-u\s*|--user[\s=]\s*)`;
 const SECRETS: [RegExp, string][] = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '•••'],
-  [/\b(?:gh[pousr]_|github_pat_|glpat-|npm_|hf_|lin_api_|figd_|dop_v1_|whsec_|[prs]k_(?:live|test)_|sk-|xox[a-z]-|SG\.|ya29\.|ATATT|AKIA|ASIA|AIza)[\w.-]{8,}/g, '•••'],
+  [/\b(?:gh[pousr]_|github_pat_|glpat-|lin_api_|figd_|dop_v1_|whsec_|[prs]k_(?:live|test)_|sk-|xox[a-z]-|SG\.|ya29\.|ATATT|AKIA|ASIA|AIza)[\w.-]{8,}/g, '•••'],
+  [/\b(?:npm|hf)_[A-Za-z0-9]{20,}/g, '•••'],
   [/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]+/g, '•••'],
-  [/\b(authorization\\?["']?\s*[:=]\s*\\?["']?(?:(?:bearer|basic|token)\s+)?)(?!\$|•|(?:bearer|basic|token)\s)[^\s"'\\]+/gi, '$1•••'],
+  [/\b(authorization\\?["']?\s*[:=]\s*\\?["']?)(?!(?:[\w-]{1,40}\s+)?[$•])(?:[\w-]{1,40}[ \t]+)?[^\s"'\\]+/gi, '$1•••'],
   [/\b(bearer\s+)(?=[^\s"']*\d)[\w.~+/=-]{8,}/gi, '$1•••'],
-  [new RegExp(String.raw`(${NAME}(?:\\?["'])?\s*[:=]\s*)${VALUE}`, 'gi'), '$1•••'],
+  [new RegExp(`(${NAME}(?:\\\\?["'])?${SET})${VALUE}`, 'gi'), '$1•••'],
+  [new RegExp(`(\\bPASS${SET})${VALUE}`, 'g'), '$1•••'],
   [new RegExp(String.raw`(--?[\w-]{0,40}?${NAME}\s+)(?!-)${VALUE}`, 'gi'), '$1•••'],
-  [new RegExp(String.raw`(${NAME}["']?\s+)(?=\S{0,200}\d)(?=\S{6})${VALUE}`, 'gi'), '$1•••'],
-  [/(\s(?:-u|--user)\s+["']?[^\s:"']+:)(?!\$|•)[^\s"']+/g, '$1•••'],
-  [/(:\/\/[^\s:/@]*:)(?!\$|•)[^\s/]+@/g, '$1•••@'],
+  // Dit en passant (« mon token abc123 ») : un mot d'un seul tenant, avec un chiffre ; ni une option ni un chemin.
+  [new RegExp(String.raw`(${NAME}["']?\s+["']?)(?!-)(?=[a-z_+=~-]{0,200}\d)[\w+=~-]{6,}(?![\w./]|=)`, 'gi'), '$1•••'],
+  [new RegExp(String.raw`(${USER}(["'])[^\s:"'+\d][^:"']*:)(?![$•])(?:(?!\2)[\s\S])+`, 'g'), '$1•••'],
+  [new RegExp(String.raw`(${USER}[^\s:"'+\d][^\s:"']*:)(?![$•])[^\s"']+`, 'g'), '$1•••'],
+  [new RegExp(String.raw`(\b(?:sshpass|mysql\w*|mariadb|(?:docker|podman) login)\b[^\n;|&]{0,200}?\s-p\s*)${VALUE}`, 'g'), '$1•••'],
+  [/(:\/\/[^\s:/@]*:)(?![$•])[^\s/]+@/g, '$1•••@'],
   [/(:\/\/)[^\s:/@•]{16,}@/g, '$1•••@'],
 ];
 export const redact = (text: string) => SECRETS.reduce((s, [re, to]) => s.replace(re, to), text);

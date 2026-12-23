@@ -107,6 +107,14 @@ it('un journal qui ne peut pas s\'écrire ne coûte rien au relevé, et se reten
   expect(await texts()).toEqual(['un', 'dit a', 'dit b']);
 });
 
+it('une branche dont le journal est abîmé n\'arrête pas les autres', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  fs.mkdirSync(path.join(await folder(), 'feat-x.jsonl'), { recursive: true });
+  write(transcript('p/s1.jsonl'), ask(0, 'un') + ask(1, 'deux', { gitBranch: 'fix/y' }));
+  await scan();
+  expect(await texts('fix-y')).toEqual(['deux']);
+});
+
 it('une transcription dont le début a été réécrit se relit en entier, même plus longue', async () => {
   const file = transcript('p/s1.jsonl');
   write(file, ask(0, 'un') + call(1, 'retiré'));
