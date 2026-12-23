@@ -6,7 +6,9 @@
  *  qui les contient ; tag : une pastille devant l'élément de liste d'une ligne ;
  *  removed (placeRemoved) : ce qui a été retiré, rendu à sa place, barré, en
  *  lecture seule ; folding : chaque rubrique `##` se replie sur son titre et son
- *  résumé, avec une coche « lue ». InlineMd : un texte d'une ligne.
+ *  résumé, avec une coche « lue » ; here : le bloc ou l'élément de cette ligne est
+ *  montré (data-here) ; pin : une marque devant celui d'une ligne.
+ *  InlineMd : un texte d'une ligne.
  *  Ne connaît pas : le pont (rappels passés).
  *  Utilisé par : note-view, artifacts-view ; components (thread, questions-card). */
 import { Fragment, useMemo, type ReactNode } from 'react';
@@ -21,6 +23,8 @@ type Ctx = {
   removed?: RemovedPlaces;         // les lignes retirées, rendues à part et barrées, devant ce qui les suit
   tag?(line: number): ReactNode;   // devant le texte de l'élément de liste qui commence à cette ligne
   folding?: Folding;               // les rubriques `##` repliables (la note rendue)
+  here?: number | null;            // la ligne du passage montré
+  pin?(line: number): ReactNode;   // devant le bloc ou l'élément qui commence à cette ligne
 };
 
 // Les rubriques repliables : sections (noteSections) ; open, les titres ouverts ; read, ceux cochés lus.
@@ -56,8 +60,8 @@ export function MarkdownView({ md, ...given }: Ctx & { md: string }) {
           <Fragment key={i}>
             {b.kind === 'list' || !shown ? null : <Removed md={ctx.removed?.before.get(b.line)} ctx={ctx} />}
             {b.kind === 'list' || b.kind === 'rule' ? <BlockView b={b} end={end} ctx={ctx} /> : (
-              <div className="vc-block" data-changed={touched(ctx, b.line, end) || undefined}>
-                <BlockView b={b} end={end} ctx={ctx} done={b.line} /><Quote line={b.line} ctx={ctx} />
+              <div className="vc-block" data-changed={touched(ctx, b.line, end) || undefined} data-here={b.line === ctx.here || undefined}>
+                {ctx.pin?.(b.line)}<BlockView b={b} end={end} ctx={ctx} done={b.line} /><Quote line={b.line} ctx={ctx} />
               </div>
             )}
             {head && !isOpen(k) && sections[k].summary ? <p className="vc-summary"><InlineMd text={sections[k].summary} t={ctx.t} onOpenLink={ctx.onOpenLink} /></p> : null}
@@ -153,7 +157,9 @@ function BlockView({ b, end, ctx, done }: { b: Block; end: number; ctx: Full; do
             return (
               <Fragment key={i}>
               {item.line === done ? null : <Removed as="li" md={ctx.removed?.before.get(item.line)} ctx={ctx} />}
-              <li className={item.checked === null ? undefined : 'vc-task'} data-changed={touched(ctx, item.line, sub) || undefined}>
+              <li className={item.checked === null ? undefined : 'vc-task'} data-changed={touched(ctx, item.line, sub) || undefined}
+                data-here={item.line === ctx.here || undefined}>
+                {ctx.pin?.(item.line)}
                 {item.checked === null ? null : <span className="vc-box" data-checked={item.checked || undefined} aria-hidden="true" />}
                 {ctx.tag?.(item.line)}
                 <Inlines inline={item.inline} ctx={ctx} />

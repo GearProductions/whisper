@@ -13,7 +13,7 @@ One file, `docs/tickets/<type>/<slug>.md` (`<type>`: `feat`, `fix`, `refactor`, 
 
 1. Read the code the request touches. A question the code answers is not a question.
 2. Clean the dictation: repetitions, hesitations, misheard technical words. Never invent a requirement, a number, a module.
-3. What is still open and changes the result: ask with AskUserQuestion, 2 to 4 options each, understandable without the code. Mark one « (recommandé) » only when the code or the request justifies it. What has an obvious default: take it, say so.
+3. What is still open and changes the result: ask with AskUserQuestion, 2 to 4 options each, understandable without the code. Mark one « (recommandé) » only when the code or the request justifies it. What has an obvious default: take it, say so. About a note already written, quote the passage between « », word for word: the app shows it from the question.
 
 ## The text
 
@@ -32,4 +32,4 @@ An issue the request comes from: one plain line `Issues : #42` under the title.
 
 ## Then
 
-Stop: the user reads it in the app and validates. Say what to look at first, and propose the design check (skill `conception`) unless the ticket is small. Once validated, the note changes only through their decisions, except « Forme ».
+Stop: the user reads it in the app and validates. Say what to look at first (« walk me through the note »: the tool `guide`, target `note`, with a `quote` per step, only the passages that decide something), and propose the design check (skill `conception`) unless the ticket is small. Once validated, the note changes only through their decisions, except « Forme ».

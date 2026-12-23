@@ -2,8 +2,9 @@
  *  doigt (CONTROLS : un id stable, « bloc.contrôle », et ce qu'il fait, en
  *  anglais, pour l'agent), l'id posé sur le contrôle (ui), les étapes que
  *  l'agent envoie, lues sans s'y fier (parseSteps), et ce qu'il faut ouvrir pour
- *  voir une cible (placeOf). Un onglet se désigne par son bloc. Que des
- *  contrôles, jamais du texte.
+ *  voir une cible (placeOf). Un onglet se désigne par son bloc. Du texte à
+ *  l'écran, un seul : un passage de la note (quote), reconnu sans ses marques
+ *  Markdown (flat).
  *  Pur. Ne connaît pas : le DOM. Utilisé par : controllers/tools, les vues de la page. */
 import { BLOCKS, isBlock, type BlockId } from 'shared/layout';
 
@@ -50,10 +51,16 @@ export const CONTROLS = {
 
 export type ControlId = keyof typeof CONTROLS;
 export type GuideTarget = ControlId | BlockId;
-export type GuideStep = { target: GuideTarget; text: string };
+// quote : avec la cible « note », le passage à montrer, tel qu'il y est écrit.
+export type GuideStep = { target: GuideTarget; text: string; quote?: string };
 
 export const STEPS_MAX = 10;
 export const STEP_TEXT_MAX = 400;
+
+// Un texte sans ce qui ne se compare pas : puces, titres, marques Markdown, colonnes, blancs, casse, apostrophes.
+export const flat = (text: string) => text.replace(/\[([^\]]*)\]\([^)\s]*\)/g, '$1')
+  .replace(/^[ \t]*(?:[-*+]|\d+[.)]|#+|>)[ \t]+(?:\[[ xX]\][ \t]+)?/gm, '')
+  .replace(/[*_`~]/g, '').replace(/\|/g, ' ').replace(/[’‘]/g, '\'').replace(/\s+/g, ' ').trim().toLowerCase();
 
 export const ui = (id: GuideTarget) => ({ 'data-ui': id });
 
@@ -67,7 +74,9 @@ export function parseSteps(raw: unknown): { ok: true; steps: GuideStep[] } | { o
     if (!isTarget(s?.target)) return { ok: false, error: `steps[${i}]: no control named "${String(s?.target)}". A block (${BLOCKS.join(', ')}, panel:<name>) or one of: ${Object.keys(CONTROLS).join(', ')}` };
     const text = typeof s.text === 'string' ? s.text.trim() : '';
     if (!text || text.length > STEP_TEXT_MAX) return { ok: false, error: `steps[${i}]: a text of ${STEP_TEXT_MAX} characters at most` };
-    steps.push({ target: s.target, text });
+    const { quote } = s;
+    if (quote !== undefined && (typeof quote !== 'string' || !flat(quote) || s.target !== 'note')) return { ok: false, error: `steps[${i}]: quote is a passage of the note, with the target "note" only` };
+    steps.push({ target: s.target, text, ...(quote ? { quote } : {}) });
   }
   return { ok: true, steps };
 }

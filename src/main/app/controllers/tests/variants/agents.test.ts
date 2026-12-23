@@ -9,7 +9,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentsState } from 'shared/bridge';
 import { writingRule } from 'core/agents';
-import { closeAll, fakeClaude, fakeElectron, FakeWin, profile, quiet, repoResources, write, writeConfig } from 'app/tests/harness';
+import { closeAll, fakeClaude, fakeElectron, FakeWin, profile, quiet, repo as repoWithNote, repoResources, write, writeConfig } from 'app/tests/harness';
 
 const fake = vi.hoisted(() => {
   class Notif {
@@ -246,6 +246,21 @@ describe('ce que reçoit Claude Code (launchOptions)', () => {
     state.convView = { agentId: 'a1', sessionId: null };
     expect(await guide.run({ steps })).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('another agent') }] });
     expect(sent()).toHaveLength(1);
+  });
+
+  it('guide : un passage de la note, cité mot pour mot ; absent, ou sans note : refusé, rien ne part', async () => {
+    const quoted = async (quote: string, target = 'note') => (await appTools()).mcpServers.vibecoder.tools.find((t) => t.name === 'guide')!
+      .run({ steps: [{ target, text: 'Ici.', quote }] });
+    const why = (text: string) => ({ isError: true, content: [{ text: expect.stringContaining(text) }] });
+    const { win } = await panel('a2');
+    expect(await quoted('Un clic écrit le fichier')).toMatchObject(why('no note'));
+    const real = path.join(root, 'vrai');
+    repoWithNote(real, { note: '# Export\n\n- Un clic écrit **le fichier**.\n' });
+    writeConfig(root, [{ ...AGENT, id: 'a1', name: 'projet', dir: repo }, { ...AGENT, id: 'a2', name: 'vrai', dir: real }], { agentSelected: 'a2' });
+    expect(await quoted('Un clic écrit deux fichiers')).toMatchObject(why('word for word'));
+    expect(await quoted('Un clic écrit le fichier', 'branch')).toMatchObject(why('"note" only'));
+    expect((await quoted('Un clic écrit le fichier')).isError).toBeUndefined();
+    expect(win.sent.filter(([ch]) => ch === 'conv:guide').map(([, steps]) => steps)).toEqual([[{ target: 'note', text: 'Ici.', quote: 'Un clic écrit le fichier' }]]);
   });
 });
 

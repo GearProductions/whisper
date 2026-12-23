@@ -6,10 +6,12 @@
  *  (note.before) a un liseré vert, ce qui en a été retiré est barré à sa place ;
  *  « Vu » fait de la note actuelle la référence. *Modifier* ouvre l'éditeur
  *  (NoteEditor) sur la modification gardée (useFileDraft) ; *Fermer* la garde.
+ *  Le passage dont on parle (Passages) est encadré, sa rubrique ouverte ; ceux que
+ *  citent les questions en cours portent leur numéro, qui y mène.
  *  Pas de note : ce qui en donne une. Styles : note-view.css.
  *  Ne connaît pas : le pont (rappels passés), le disque. Utilisé par : vibe-coder. */
-import { useMemo } from 'react';
-import { changedLines, lineDiff, noteMarks, noteSections, parseMarkdown, placeRemoved, removedGroups, withoutMarks, type Mark, type Strings } from 'core/vibecoder';
+import { useContext, useEffect, useMemo, useRef } from 'react';
+import { changedLines, lineDiff, noteMarks, noteSections, parseMarkdown, passageLine, placeRemoved, quotedIn, removedGroups, withoutMarks, type Mark, type Strings } from 'core/vibecoder';
 import { ui } from 'shared/guide';
 import type { VibeLang, VibeNote, VibeView } from 'technicals/bridge';
 import type { VibeActs } from './acts';
@@ -18,6 +20,7 @@ import { Icon, IconButton } from './icons';
 import { useKept } from './kept-scope';
 import { MarkdownView } from './markdown-view';
 import { NoteEditor } from './note-editor';
+import { Passages } from './passages';
 import './note-view.css';
 
 const fr = {
@@ -37,6 +40,7 @@ const fr = {
   none: 'Pas encore de note pour cette branche',
   noneText: 'Dites à l\'agent ce que vous voulez : il pose ses questions, puis écrit la note dans le dépôt.',
   write: 'Écrire la note',
+  question: (n: number) => `La question ${n} parle de ce passage : la voir`,
 };
 const S: Record<VibeLang, typeof fr> = {
   fr,
@@ -57,6 +61,7 @@ const S: Record<VibeLang, typeof fr> = {
     none: 'No note for this branch yet',
     noneText: 'Tell the agent what you want: it asks its questions, then writes the note in the repository.',
     write: 'Write the note',
+    question: (n) => `Question ${n} is about this passage: see it`,
   },
 };
 
@@ -90,16 +95,39 @@ function Note({ note, s, t, act }: { note: VibeNote; s: typeof fr; t: Strings; a
   const marks = useMemo(() => noteMarks(shown), [shown]);
   const rendered = useMemo(() => withoutMarks(text, noteMarks(text)), [text]);
 
+  // Le passage montré, et ceux que citent les questions en cours (ligne → leurs numéros).
+  const { quote, questions, toQuestion } = useContext(Passages);
+  const here = useMemo(() => (quote ? passageLine(text, quote) : null), [text, quote]);
+  const asked = useMemo(() => {
+    const out = new Map<number, number[]>();
+    questions.forEach((q, i) => {
+      const said = quotedIn(text, q);
+      const line = said && passageLine(text, said);
+      if (typeof line === 'number') out.set(line, [...(out.get(line) ?? []), i + 1]);
+    });
+    return out;
+  }, [text, questions]);
+
   // Les rubriques : une que l'utilisateur n'a pas touchée suit noteSections, donc s'ouvre quand un changement y arrive.
   const [toggled, setToggled] = useKept<Record<string, boolean>>('sections', {});
   const [read, setRead] = useKept<Record<string, boolean>>('read', {});
   const keyOf = (title: string) => `${path}\n${title}`;
   // un retrait suit la ligne d'avant : il ouvre sa rubrique
-  const sections = useMemo(() => noteSections(text, [...changedLines(diff), ...gone.map((g) => Math.max(0, g.at - 1))]), [text, diff, gone]);
+  const sections = useMemo(() => noteSections(text, [...changedLines(diff), ...gone.map((g) => Math.max(0, g.at - 1)), ...asked.keys()]), [text, diff, gone, asked]);
   const open = new Set(sections.filter((x) => toggled[keyOf(x.title)] ?? x.open).map((x) => x.title));
 
+  const card = useRef<HTMLElement>(null);
+  const holds = here === null ? undefined : sections.find((x) => here > x.line && here < x.end)?.title;
+  useEffect(() => {
+    if (here === null) return;
+    setEditing(false);
+    if (holds) setToggled((o) => ({ ...o, [keyOf(holds)]: true }));
+  }, [here, holds]);
+  const seen = here !== null && !editing && (!holds || open.has(holds));
+  useEffect(() => { if (seen) card.current?.querySelector('[data-here]')?.scrollIntoView?.({ block: 'center' }); }, [seen, here]);
+
   return (
-    <section className="vc-card vc-note">
+    <section className="vc-card vc-note" ref={card}>
       <div className="vc-card-head">
         <span className="vc-note-path vc-mono" title={path}><span>{path.slice(0, name)}</span><b>{path.slice(name)}</b></span>
         <IconButton icon="open" label={t.openTitle} onClick={() => act.open('n')} />
@@ -126,7 +154,8 @@ function Note({ note, s, t, act }: { note: VibeNote; s: typeof fr; t: Strings; a
           </>
         ) : (
           <MarkdownView md={rendered} t={t} onOpenLink={act.openLink} onQuote={act.quote} changed={changed}
-            removed={places}
+            removed={places} here={here}
+            pin={(line) => asked.get(line)?.map((n) => <button key={n} type="button" className="vc-pin" title={s.question(n)} aria-label={s.question(n)} onClick={() => toQuestion(n)}>{n}</button>)}
             tag={(line) => { const m = marks.get(line); return m ? <span className={`vc-mn vc-mn-${m}`} title={s.marks[m]}>{m}</span> : null; }}
             folding={{
               sections, open, read: new Set(sections.filter((x) => read[keyOf(x.title)]).map((x) => x.title)),

@@ -11,7 +11,7 @@
  *  sinon au champ. Un fichier déposé rejoint le champ, sauf sous une zone qui le
  *  prend elle-même (`[data-own-drop]`) ; un glisser interne ne joint rien.
  *  Ne connaît pas : le principal autrement que par le pont. Utilisé par : main.tsx. */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   appendDictation, asideOf, createDrafts, createPermissionGuard, EMPTY, followsEnd, IMAGE_TYPES, isBusy, keepMessages, revoke, titleOf, toDraft,
   withAttached, withFile, withPieces, type Draft, type Piece,
@@ -21,7 +21,7 @@ import { withProposal } from 'core/panels';
 import { createSpeechPlayer } from 'core/speech';
 import { lastShown, nextWaiting, recent, shortcut, type PaletteMove, type Scope } from 'core/switcher';
 import { createKept, t as strings, withQuote, withSkill, type Skill } from 'core/vibecoder';
-import { placeOf, type GuideStep, type GuideTarget } from 'shared/guide';
+import { placeOf, type GuideStep } from 'shared/guide';
 import type {
   AgentsState, Command, ConvApi, Message, MicDevice, Notice, ProbeResult, SendResult, Session, SettingsOp, SettingsView, Thread, VibeCode, VibeView,
 } from 'technicals/bridge';
@@ -30,7 +30,7 @@ import { dictationField, dictationText, imagePng } from 'technicals/dom';
 import {
   ArchivedBar, AsideCards, ColdBar, Composer, ContextDetail, HistoryList, Lightbox, NoticeBar, TasksPane, ThreadContent, type Aside, type Speaking, type ThreadActions,
 } from './components';
-import { Guide, Mic, NoAgent, Palette, SettingsPage, SkillChips, Spaces, VibeCoder, Zoom, type Reveal, type VibeActs } from './vibecoder';
+import { Guide, Mic, NoAgent, Palette, Passages, SettingsPage, SkillChips, Spaces, VibeCoder, Zoom, type Reveal, type VibeActs } from './vibecoder';
 
 const REPLY_FREQ = 660;   // le bip d'un agent qui passe en attente
 const STATUS_MS = 10000;  // un message de l'appli (téléchargement…) s'efface seul
@@ -59,6 +59,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const [zoom, setZoom] = useState<string | null>(null);
   const [palette, setPalette] = useState<Scope | null>(null);       // ouverte : sa portée
   const [guide, setGuide] = useState<{ id: number; steps: GuideStep[] } | null>(null);   // ce que l'agent montre du doigt
+  const [quote, setQuote] = useState<string | null>(null);          // le passage montré dans la note
   const [settings, setSettings] = useState<{ view: SettingsView; mics: MicDevice[] } | null>(null);
 
   const [drafts] = useState(createDrafts);
@@ -109,6 +110,19 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   const paired = !!vibe && !!data && (data.key === vibe.agentId || data.key.startsWith(`${vibe.agentId}:`));
   if (paired) held.current = { view: vibe, thread: data };
   const screen = held.current;
+
+  // La note et les questions en cours se répondent : un passage montré, jusqu'à la demande ou l'agent d'après.
+  const asked = screen?.thread.permission;
+  useEffect(() => { if (!guide) setQuote(null); }, [asked?.key, screen?.view.agentId]);
+  const noteText = screen?.view.note?.text ?? null;
+  const passages = useMemo(() => ({
+    note: noteText, quote, questions: asked?.questions?.map((q) => q.question) ?? [],
+    show: (next: string | null) => { setGuide(null); setQuote(next); if (next) reveal.current?.('note'); },
+    toQuestion: (n: number) => {
+      reveal.current?.('conversation');
+      setTimeout(() => document.querySelectorAll('.vc-q')[n - 1]?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50);   // l'onglet, le temps de s'ouvrir
+    },
+  }), [noteText, quote, asked?.key, screen?.view.agentId]);
 
   // Des File en pièces jointes : une image part redessinée ; un autre fichier sans chemin (collé) ne peut pas être joint.
   async function addFiles(files: File[]) {
@@ -368,8 +382,9 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
 
   const openSettings = async () => setSettings({ view: await conv.settings(null), mics: await listInputs() });
   // Ouvrir ce qui cache le contrôle que l'agent montre.
-  function unveil(target: GuideTarget) {
+  function unveil({ target, quote: passage }: GuideStep) {
     const place = placeOf(target);
+    setQuote(passage ?? null);
     if (place !== 'settings') setSettings(null);
     setPalette(null);
     if (place === 'settings') void openSettings();
@@ -419,7 +434,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       {noAgent ? <>{noticeBar}<NoAgent t={t} onAdd={conv.addAgent} /></>
         : !screen ? noticeBar : (
           <Mic.Provider value={{ phase: micPhase, down: dictation.start, up: dictation.stop }}>
-            <Zoom.Provider value={setZoom}>
+            <Zoom.Provider value={setZoom}><Passages.Provider value={passages}>
               <div className="vc-window">
                 {agents ? <Spaces agents={agents.agents} shown={agents.shown} open={spacesOpen} t={t}
                   onShow={conv.showAgent} onMenu={conv.agentMenu} onAdd={conv.addAgent} onOpen={setSpacesOpen} /> : null}
@@ -431,14 +446,14 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
                   {conversation(screen.view, screen.thread)}
                 </VibeCoder>
               </div>
-            </Zoom.Provider>
+            </Passages.Provider></Zoom.Provider>
           </Mic.Provider>
         )}
       {settings ? <SettingsPage view={settings.view} mics={settings.mics} t={t} onClose={() => setSettings(null)}
         onSet={(set, value) => changeSettings({ set, value })} onRun={(run) => changeSettings({ run })}
         onMic={async (id, label) => { conv.setDevice(id, label); await changeSettings(null); }} /> : null}
       {palette ? <Palette agents={agents?.agents ?? []} view={vibe} scope={palette} t={t} onPick={paletteMove} onClose={() => setPalette(null)} /> : null}
-      {guide ? <Guide key={guide.id} steps={guide.steps} t={t} onReveal={unveil} onClose={() => setGuide(null)} /> : null}
+      {guide ? <Guide key={guide.id} steps={guide.steps} t={t} onReveal={unveil} onClose={() => { setGuide(null); setQuote(null); }} /> : null}
       <Lightbox src={zoom} onClose={() => setZoom(null)} />
     </div>
   );
