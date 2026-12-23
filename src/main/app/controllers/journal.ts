@@ -1,0 +1,90 @@
+/** journal — le journal de chaque branche des projets de l'appli, gardé dans
+ *  <artefacts du projet>/journal/<branche>.jsonl : ce qu'ont fait l'agent et ses
+ *  sous-agents (core/journal), relevé dans la même lecture que les métriques.
+ *  Une transcription effacée par Claude Code y laisse ses événements (I-65).
+ *  Un projet : la racine du dépôt d'un agent de l'appli, et les worktrees rangés
+ *  à côté (<dépôt>-worktrees/), même supprimés depuis. Aucun lien suivi.
+ *  Ne connaît pas : quand relever (controllers/metrics), ce qu'en montre le
+ *  panneau. Utilisé par : controllers (metrics, panels, tools). */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { AgentConfig } from 'core/agents';
+import { agentList, type Config } from 'core/config';
+import { branchOf } from 'core/family';
+import { digest, journalReader, readEvents, withEvents } from 'core/journal';
+import { projectRoot } from 'core/metrics';
+import { branchPath, JOURNAL_DIR, noLinkPath } from 'core/vibecoder';
+import { projectArtifactsPath } from './artifacts';
+import { readFile } from './processes';
+
+const MAX = 2_000_000;   // au-delà, les lectures puis les plus anciens partent
+const lstat = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
+
+// Le même chemin pour le même dossier : le home peut être un lien (/home → /var/home), et Claude Code écrit l'un ou l'autre.
+const home = os.homedir();
+const realHome = (() => { try { return fs.realpathSync.native(home); } catch { return home; } })();
+const tidy = (p: string) => (realHome !== home && p.startsWith(realHome + path.sep) ? home + p.slice(realHome.length) : p);
+
+export type JournalProjects = Map<string, string>;   // la racine d'un projet → son dossier d'artefacts
+export const journalProjects = (cfg: Config): JournalProjects =>
+  new Map(agentList(cfg).map((a) => [tidy(projectRoot(a.dir)), projectArtifactsPath(a.dir)]));
+
+const fileOf = (branch: string | null) => branchPath(`${JOURNAL_DIR}/{branch}.jsonl`, branch);
+const read = (artifacts: string, rel: string) => {
+  const file = noLinkPath(artifacts, rel, lstat);
+  try { return file ? fs.readFileSync(file, 'utf8') : null; } catch { return null; }
+};
+
+// Le journal d'une transcription, lue ligne à ligne : ours, un projet de l'appli (undefined : pas encore su) ; save :
+// ses événements écrits dans le journal de chaque branche.
+export function journalOf(projects: JournalProjects, src: string, who: string) {
+  let folder: string | undefined;
+  let reader: ReturnType<typeof journalReader> | null = null;
+  const log = {
+    ours: undefined as boolean | undefined,
+    line(text: string) {
+      if (log.ours === undefined) {
+        const cwd = /"cwd":("(?:[^"\\]|\\.)*")/.exec(text)?.[1];
+        if (!cwd) return;
+        const dir = tidy(JSON.parse(cwd) as string);
+        folder = projects.get(projectRoot(dir));
+        log.ours = !!folder;
+        const short = (file: string) => {
+          const rel = path.relative(dir, tidy(file));
+          return rel.startsWith('..') || path.isAbsolute(rel) ? tidy(file).replace(home, '~') : rel;
+        };
+        if (folder) reader = journalReader(src, who, short);
+      }
+      reader?.line(text);
+    },
+    save() {
+      for (const [branch, events] of reader?.done() ?? []) {
+        // ponytail: un sous-agent isolé dans sa copie a sa propre branche (worktree-agent-…) : pas de journal ; rattacher à la branche du parent si on s'en sert
+        const rel = branch.startsWith('worktree-agent-') ? null : fileOf(branch);
+        if (!rel || !folder) continue;
+        fs.mkdirSync(path.join(folder, JOURNAL_DIR), { recursive: true });
+        if (!noLinkPath(folder, JOURNAL_DIR, lstat)) continue;
+        const kept = read(folder, rel);
+        const text = withEvents(kept, src, events, MAX);
+        if (text === kept) continue;
+        const file = path.join(folder, rel);
+        fs.writeFileSync(`${file}.tmp`, text);
+        fs.renameSync(`${file}.tmp`, file);
+      }
+    },
+  };
+  return log;
+}
+
+// Le journal de la branche de l'agent : son fichier et son texte ('' : rien encore) ; null sans branche.
+export function branchJournal(agent: AgentConfig): { file: string; text: string } | null {
+  const rel = fileOf(branchOf(agent.dir, readFile));
+  const folder = projectArtifactsPath(agent.dir);
+  return rel ? { file: path.join(folder, rel), text: read(folder, rel) ?? '' } : null;
+}
+
+export function journalDigest(agent: AgentConfig): string {
+  const j = branchJournal(agent);
+  return j ? digest(readEvents(j.text), j.file) : 'This folder is on no branch.';
+}

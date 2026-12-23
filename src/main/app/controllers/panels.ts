@@ -17,14 +17,15 @@ import { DEFAULT_LAYOUT, PANEL_NAME, parseLayout, type Layout } from 'shared/lay
 import type { AgentConfig } from 'core/agents';
 import { branchOf } from 'core/family';
 import {
-  branchPath, METRICS_SOURCE, noLinkPath, PANEL_CSP, PANEL_SCHEME, panelPage, PANELS_DIR, parsePanel, STATE_FILE, STATE_MAX,
+  branchPath, JOURNAL_SOURCE, METRICS_SOURCE, noLinkPath, PANEL_CSP, PANEL_SCHEME, panelPage, PANELS_DIR, parsePanel, STATE_FILE, STATE_MAX,
 } from 'core/vibecoder';
 import type { Served } from 'technicals/file-scheme';
 import { resourcePath } from 'technicals/paths';
 import { page } from 'app/settings';
 import { viewAgent } from './agents';
 import { projectArtifactsDir, projectArtifactsPath } from './artifacts';
-import { metricsText } from './metrics';
+import { branchJournal } from './journal';
+import { freshMetrics, metricsText } from './metrics';
 import { readFile } from './processes';
 
 const PAGE = 'index.html';
@@ -91,6 +92,7 @@ export async function readPanel(panel: unknown, source: unknown): Promise<PanelT
   if (!agent || !at || typeof source !== 'string') return no('unknown panel');
   if (source !== STATE_FILE && !defOf(at.dir, panel as string).reads.includes(source)) return no(`"${source}" is not in the "reads" of panel.json`);
   if (source === METRICS_SOURCE) return { ok: true, text: await metricsText() };
+  if (source === JOURNAL_SOURCE) { await freshMetrics(); return { ok: true, text: branchJournal(agent)?.text ?? '' }; }
   const rel = source === STATE_FILE ? `${PANELS_DIR}/${panel}/${STATE_FILE}` : branchPath(source, branchOf(agent.dir, readFile));
   const file = rel && noLinkPath(projectArtifactsPath(agent.dir), rel, lstat);
   const text = file && readFile(file);

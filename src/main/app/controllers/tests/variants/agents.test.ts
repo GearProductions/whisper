@@ -230,8 +230,8 @@ describe('ce que reçoit Claude Code (launchOptions)', () => {
 
   it('les outils de l’appli : lire et montrer sont accordés d’office, lancer un processus ou créer un worktree non', async () => {
     const tools = await appTools();
-    expect(tools.mcpServers.vibecoder.tools.map((t) => t.name)).toEqual(['screen', 'capture', 'guide', 'log', 'process', 'worktree']);
-    expect(tools.allowedTools).toEqual(['screen', 'capture', 'guide', 'log'].map((t) => `mcp__vibecoder__${t}`));
+    expect(tools.mcpServers.vibecoder.tools.map((t) => t.name)).toEqual(['screen', 'capture', 'guide', 'journal', 'log', 'process', 'worktree']);
+    expect(tools.allowedTools).toEqual(['screen', 'capture', 'guide', 'journal', 'log'].map((t) => `mcp__vibecoder__${t}`));
   });
 
   it('guide : les étapes à la page quand l’utilisateur a cet agent sous les yeux ; un contrôle inconnu, un autre agent : la raison', async () => {

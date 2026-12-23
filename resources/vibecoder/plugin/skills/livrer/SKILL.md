@@ -5,6 +5,8 @@ description: "Deliver the ticket: documentation, commits, push, pull request, CI
 
 # Delivering
 
+A ticket of several steps not audited yet: propose the skill `audit` first, in one line, then go on with what the user says.
+
 1. **Documentation.** The note says what the code does. README, SPEC, AGENTS follow where a behaviour or a rule changed.
 2. **Checks.** Typecheck, linter, whole test suite: green, now, not earlier.
 3. **Commits**, by the project's convention (AGENTS.md, the last commits). One commit per idea. Look at `git status` first: nothing foreign, no secret, nothing generated.

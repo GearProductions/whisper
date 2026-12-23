@@ -10,7 +10,7 @@ VibeCoder montre ce qu'un terminal montre mal.
   changer surligné. Une ligne se commente, une phrase se corrige sur place.
 - **Les questions de l'agent en formulaire**, chaque choix expliqué.
 - **Des panneaux** : de petites pages web que l'agent écrit pour vous, propres au
-  projet. Deux sont livrés, *À faire* et *Métriques*.
+  projet. Quatre sont livrés : *À faire*, *Invariants*, *Journal* et *Métriques*.
 - **À la voix** : maintenez le micro d'un champ, parlez, relâchez. *Écouter* lit le
   résumé d'une réponse. Tout est local
   ([whisper.cpp](https://github.com/ggml-org/whisper.cpp),
@@ -192,6 +192,7 @@ envoyez. Rien n'est obligatoire : pour un petit correctif, demandez-le simplemen
 | **Invariants** | les tests de ce qui ne doit jamais arriver, écrits avant le code. L'onglet *Invariants* les montre en pseudo-code, avec leur état |
 | **Coder** | le code, chaque module relu, puis vous testez |
 | **Revue** | une relecture par des agents au regard neuf, puis un second passage sur les corrections |
+| **Audit** | un regard neuf compare ce qui a été fait à ce qui était demandé : oublis, hors périmètre, étapes sautées |
 | **Livrer** | commits, PR, CI |
 
 Pour relire la PR de quelqu'un, demandez-le : « relis la PR 12 ».
@@ -230,6 +231,9 @@ seule. Un panneau n'a pas de réseau et n'écrit que son propre état.
   *Commencer ici* ou *Dans un worktree* prépare la demande dans le champ.
 - **Invariants** montre les règles du ticket qui ne doivent jamais casser : ce que chaque
   test vérifie, en pseudo-code, s'il est rouge, vert ou prouvé, et s'il est trop faible.
+- **Journal** montre tout ce qui s'est passé sur la branche, demande par demande : étapes,
+  décisions, commandes, fichiers, échecs, sous-agents compris. Il reste quand Claude Code
+  efface ses conversations, au bout de trente jours. *Auditer* propose l'audit.
 - **Métriques** montre ce que Claude Code coûte sur la machine : par projet, branche,
   skill, action, et ce qui pèse le plus. Aux prix de l'API.
 

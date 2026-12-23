@@ -5,7 +5,7 @@
  *  Utilisé par : app/panel (panel-app). */
 import { excerpt } from './note';
 
-export const SKILLS = ['note', 'conception', 'forme', 'invariants', 'coder', 'revue', 'livrer'] as const;
+export const SKILLS = ['note', 'conception', 'forme', 'invariants', 'coder', 'revue', 'audit', 'livrer'] as const;
 export type Skill = (typeof SKILLS)[number];
 
 const QUOTE_MAX = 300;

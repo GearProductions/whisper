@@ -65,13 +65,9 @@ export function shellName(command: unknown): string {
 const toolName = ({ name, input }: Json): string => (name === 'Bash' ? shellName(input?.command)
   : String(name).startsWith('mcp__') ? String(name).split('__').slice(1).join(' · ') : String(name));
 
-// Le projet d'un dossier : son nom, celui du dépôt pour un worktree (<dépôt>-worktrees/…, <dépôt>/.claude/worktrees/…).
-export function projectOf(cwd: string): string {
-  const parts = cwd.split(/[/\\]/).filter(Boolean);
-  const at = parts.findIndex((p, i) => p.endsWith('-worktrees') || (p === 'worktrees' && parts[i - 1] === '.claude'));
-  if (at < 0) return parts.at(-1) ?? '?';
-  return parts[at] === 'worktrees' ? parts[at - 2] ?? '?' : parts[at].slice(0, -'-worktrees'.length);
-}
+// Le projet d'un dossier : lui-même, le dépôt pour un worktree (<dépôt>-worktrees/…, <dépôt>/.claude/worktrees/…) ; son nom.
+export const projectRoot = (cwd: string): string => /^(.*?[^/\\])(?:-worktrees|[/\\]\.claude[/\\]worktrees)(?:[/\\]|$)/.exec(cwd)?.[1] ?? cwd;
+export const projectOf = (cwd: string): string => projectRoot(cwd).split(/[/\\]/).filter(Boolean).at(-1) ?? '?';
 
 // Le message de l'utilisateur qui ouvre une demande : la commande qu'il lance, ou '' ; null : pas une demande (un résultat
 // d'outil, un avis de fin, un résumé de compaction).
@@ -86,7 +82,7 @@ function asked(d: Json): string | null {
 const count = (n: unknown) => (typeof n === 'number' && n > 0 ? n : 0);
 type Call = { at: number; row: MetricsRow; model: string; usage: Usage; tools: string[] };
 
-// reader(agent) : lire une transcription ligne à ligne, puis done(). `agent` : le sous-agent dont elle est (null : une
+// reader(agent) : lire une transcription ligne à ligne, puis done(), qu'on peut rappeler après d'autres lignes. `agent` : le sous-agent dont elle est (null : une
 // conversation) ; son nom est alors le travail.
 export function metricsReader(agent: string | null) {
   const rows = new Map<string, MetricsRow>();
@@ -145,7 +141,9 @@ export function metricsReader(agent: string | null) {
 
   function done(): FileMetrics {
     let last: { total: number; tools: string[] } | null = null;
-    for (const { row, model, usage: u, tools: used } of calls.values()) {
+    const counted = new Map([...rows.values()].map((r) => [r, structuredClone(r)]));
+    for (const { row: of, model, usage: u, tools: used } of calls.values()) {
+      const row = counted.get(of)!;
       const cost = costOf(model, u);
       if (!cost) continue;
       const total = u.input + u.read + u.write5m + u.write1h;
@@ -161,7 +159,7 @@ export function metricsReader(agent: string | null) {
       for (const n of names) { const a = action(row, n); a.n++; a.out += cost.out / names.length; }
       last = { total, tools: names };
     }
-    return { project: project || '?', title, rows: [...rows.values()].filter((r) => r.calls).map(rounded) };
+    return { project: project || '?', title, rows: [...counted.values()].filter((r) => r.calls).map(rounded) };
   }
 
   return { line, done };

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Journal</title>
+<!-- Ce qui s'est passé sur la branche affichée (source app:journal, relevée par l'appli dans les transcriptions de Claude
+     Code, une ligne JSON par événement) : une carte par demande de l'utilisateur, la plus récente en haut ; dedans, les
+     étapes dans l'ordre, le détail au clic. Des filtres, une recherche, et un bouton qui propose l'audit. -->
+<style>
+  body { padding-bottom: 32px; }
+  header, #kinds { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  header b { font-size: 15px; }
+  #count { color: var(--vc-muted); flex: 1 1 240px; }
+  code { font: 12px ui-monospace, 'JetBrains Mono', monospace; padding: 1px 4px; border-radius: 4px; background: var(--vc-hover); }
+  #kinds { margin: 10px 0 14px; gap: 6px; }
+  button, input { font: inherit; font-size: 13px; color: var(--vc-text); background: var(--vc-control); border: 1px solid var(--vc-line); border-radius: 6px; padding: 3px 10px; }
+  button { cursor: pointer; } button:hover { background: var(--vc-hover); }
+  button[aria-pressed='true'], button.main { background: var(--vc-active-bg); color: var(--vc-active); border-color: var(--vc-active-edge); }
+  input { flex: 0 1 180px; min-width: 120px; } input::placeholder { color: var(--vc-muted); }
+  details.ask { background: var(--vc-card); border: 1px solid var(--vc-sep); border-radius: 8px; margin: 8px 0; }
+  .ask > summary { display: grid; grid-template-columns: 10px 1fr auto; gap: 2px 10px; align-items: baseline; padding: 10px 12px; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .ask > summary::before { content: '▸'; color: var(--vc-muted); }
+  .ask[open] > summary::before { content: '▾'; }
+  .said { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .ask[open] .said { display: block; }
+  time { color: var(--vc-muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .sum { grid-column: 2 / -1; font-size: 12.5px; color: var(--vc-muted); }
+  .ko { color: var(--vc-ko); }
+  ol { list-style: none; margin: 0; padding: 2px 12px 10px 32px; }
+  li { display: grid; grid-template-columns: 82px 1fr auto; gap: 0 10px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--vc-sep-soft); font-size: 13px; }
+  li > .kind { color: var(--vc-muted); font-size: 12px; }
+  li > div { min-width: 0; overflow-wrap: anywhere; }
+  li.say > div { color: var(--vc-soft); }
+  li.skill > div, li.question > div, li.agent > div { font-weight: 600; }
+  .who { color: var(--vc-accent); font-weight: 500; font-size: 12px; margin-right: 6px; }
+  .more { font-weight: 400; color: var(--vc-soft); }
+  .more summary { cursor: pointer; color: var(--vc-text); list-style: none; }
+  .more summary::after { content: ' …'; color: var(--vc-muted); } .more[open] summary::after { content: ''; }
+  pre { margin: 6px 0 2px; padding: 8px 10px; border: 1px solid var(--vc-sep-soft); border-radius: 6px; background: var(--vc-bg); font: 12px/1.6 ui-monospace, 'JetBrains Mono', monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .empty { color: var(--vc-soft); padding: 20px 0; max-width: 62ch; }
+  @media (max-width: 460px) { ol { padding-left: 12px; } li { grid-template-columns: 1fr auto; } li > .kind { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<header><b>Journal</b><span id="count"></span><input id="find" type="search"><button id="audit" class="main" hidden></button></header>
+<div id="kinds" role="group"></div>
+<main id="list"></main>
+<script>
+const T = {
+  fr: {
+    locale: 'fr-FR', find: 'Chercher', audit: 'Auditer', auditTitle: 'Comparer ce journal à la note : oublis, hors périmètre, étapes sautées',
+    all: 'Tout', decisions: 'Décisions', files: 'Fichiers', runs: 'Commandes', failures: 'Échecs', agents: 'Sous-agents',
+    kinds: { say: 'réponse', skill: 'étape', agent: 'sous-agent', question: 'question', run: 'commande', edit: 'modifié', read: 'lu', tool: 'outil', compact: 'compacté', stop: 'arrêté' },
+    n: { asks: ['demande', 'demandes'], events: ['action', 'actions'], files: ['fichier modifié', 'fichiers modifiés'], runs: ['commande', 'commandes'], failures: ['échec', 'échecs'] },
+    before: 'Avant la première demande', noAnswer: 'sans réponse', refused: 'refusé', compact: 'La conversation a été résumée.', stop: 'Arrêté par l’utilisateur.',
+    empty: 'Rien encore sur cette branche. Le journal se remplit tout seul, à chaque conversation dans ce dossier.', none: 'Rien ne correspond.', older: (n) => `Montrer ${n} demandes plus anciennes`,
+  },
+  en: {
+    locale: 'en-GB', find: 'Search', audit: 'Audit', auditTitle: 'Compare this journal with the note: omissions, out of scope, skipped steps',
+    all: 'All', decisions: 'Decisions', files: 'Files', runs: 'Commands', failures: 'Failures', agents: 'Subagents',
+    kinds: { say: 'reply', skill: 'step', agent: 'subagent', question: 'question', run: 'command', edit: 'changed', read: 'read', tool: 'tool', compact: 'compacted', stop: 'stopped' },
+    n: { asks: ['request', 'requests'], events: ['action', 'actions'], files: ['file changed', 'files changed'], runs: ['command', 'commands'], failures: ['failure', 'failures'] },
+    before: 'Before the first request', noAnswer: 'no answer', refused: 'refused', compact: 'The conversation was summed up.', stop: 'Stopped by the user.',
+    empty: 'Nothing on this branch yet. The journal fills itself, with every conversation in this folder.', none: 'Nothing matches.', older: (n) => `Show ${n} older requests`,
+  },
+}[document.documentElement.lang === 'en' ? 'en' : 'fr'];
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
+// Un texte où `ceci` est du code.
+const coded = (text) => text.split('`').map((part, i, all) => (i % 2 && i < all.length - 1 ? el('code', '', part) : i % 2 ? `\`${part}` : part));
+const count = (n, [one, many]) => `${n.toLocaleString(T.locale)} ${n > 1 ? many : one}`;
+const when = (at, day = true) => new Date(at).toLocaleString(T.locale, { ...(day ? { day: 'numeric', month: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
+const time = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60 ? `${s % 60} s` : ''}`.trim());
+
+const changed = (e) => (e.kind === 'edit' || e.kind === 'run') && !e.failed && !e.refused && e.files?.length;
+const KINDS = {
+  all: () => true, decisions: (e) => e.kind === 'question', files: changed, runs: (e) => e.kind === 'run',
+  failures: (e) => !!e.failed, agents: (e) => e.kind === 'agent' || !!e.who,
+};
+const PAGE = 40;
+const view = { kind: 'all', find: '', max: PAGE, open: new Map() };
+let events = [];
+
+// Les lectures d'affilée, et les modifications d'affilée d'un même fichier, en une ligne.
+function gathered(list) {
+  const out = [];
+  for (const e of list) {
+    const last = out.at(-1);
+    const same = last && ![e, last].some((x) => x.failed || x.refused) && last.kind === e.kind && last.who === e.who;
+    if (same && e.kind === 'read') out[out.length - 1] = { ...last, files: [...new Set([...last.files, ...e.files])] };
+    else if (same && e.kind === 'edit' && last.text === e.text) out[out.length - 1] = { ...last, n: (last.n ?? 1) + 1 };
+    else out.push(e);
+  }
+  return out;
+}
+
+const more = (title, ...inside) => { const d = el('details', 'more'), s = el('summary', '', title); d.append(s, ...inside); return d; };
+function step(e) {
+  const li = el('li', e.kind), what = el('div');
+  if (e.who) what.append(el('span', 'who', e.who.replace(/^vibecoder:/, '')));
+  if (e.kind === 'read') what.append(e.files.length > 1 ? more(count(e.files.length, T.locale === 'fr-FR' ? ['fichier', 'fichiers'] : ['file', 'files']), el('pre', '', e.files.join('\n'))) : e.files[0]);
+  else if (e.kind === 'run') {
+    what.append(e.detail && e.detail !== e.text ? more(e.text, el('pre', '', e.detail)) : e.text);
+    if (e.files?.length) what.append(el('div', 'more', `→ ${e.files.join(', ')}`));
+  } else if (e.kind === 'question') what.append(...coded(e.text), el('div', 'more', `→ ${e.refused ? T.noAnswer : e.detail ?? T.noAnswer}`));
+  else if (e.kind === 'agent') what.append(e.text, el('div', 'more', e.detail || ''));
+  else what.append(...coded(e.text || T[e.kind] || ''));
+  if (e.n) what.append(` ×${e.n}`);
+  if (e.failed) what.append(el('div', 'ko', e.failed));
+  if (e.refused && e.kind !== 'question') what.append(el('div', 'more', T.refused));
+  li.append(el('span', e.failed ? 'kind ko' : 'kind', T.kinds[e.kind] ?? e.kind), what, el('time', '', `${e.secs ? `${time(e.secs)} · ` : ''}${when(e.at, false)}`));
+  return li;
+}
+
+function card(group, all) {
+  const [first] = group;
+  const files = new Set(group.filter(changed).flatMap((e) => e.files)).size;
+  const runs = group.filter((e) => e.kind === 'run').length, failures = group.filter((e) => e.failed).length;
+  const box = el('details', 'ask'), top = el('summary'), sum = el('span', 'sum');
+  sum.append([[files, T.n.files], [runs, T.n.runs]].filter(([n]) => n).map(([n, w]) => count(n, w)).join(' · '));
+  if (failures) sum.append(sum.textContent ? ' · ' : '', el('span', 'ko', count(failures, T.n.failures)));
+  top.append(el('span', 'said', first.kind === 'ask' ? first.text : T.before), el('time', '', when(first.at)));
+  if (sum.textContent) top.append(sum);
+  box.append(top);
+  const steps = all.filter((e) => e.kind !== 'ask');
+  const fill = () => { if (box.open && box.childElementCount === 1 && steps.length) { const ol = el('ol'); ol.append(...gathered(steps).map(step)); box.append(ol); } };
+  const filtered = view.kind !== 'all' || !!view.find;
+  box.open = filtered || (view.open.get(first.at) ?? first.newest);
+  box.addEventListener('toggle', () => { if (!filtered) view.open.set(first.at, box.open); fill(); });
+  fill();
+  return box;
+}
+
+function draw() {
+  const groups = [];
+  for (const e of events) { if (e.kind === 'ask' || !groups.length) groups.push([]); groups.at(-1).push(e); }
+  if (groups.length) groups.at(-1)[0].newest = true;
+  const words = view.find.trim().toLowerCase();
+  const fits = (e) => KINDS[view.kind](e) && (!words || `${e.text} ${e.detail ?? ''} ${e.failed ?? ''} ${e.who} ${(e.files ?? []).join(' ')}`.toLowerCase().includes(words));
+  const plain = view.kind === 'all' && !words;
+  const found = groups.map((g) => [g, plain ? g : g.filter(fits)]).filter(([, inside]) => inside.length).reverse();
+  const files = new Set(events.filter(changed).flatMap((e) => e.files)).size;
+  $('count').textContent = events.length ? [[events.filter((e) => e.kind === 'ask').length, T.n.asks], [events.length, T.n.events], [files, T.n.files]].map(([n, w]) => count(n, w)).join(' · ') : '';
+  $('audit').hidden = $('find').hidden = $('kinds').hidden = !events.length;
+  $('kinds').replaceChildren(...Object.keys(KINDS).map((id) => {
+    const n = id === 'all' ? 0 : events.filter(KINDS[id]).length;
+    const b = el('button', '', n ? `${T[id]} ${n.toLocaleString(T.locale)}` : T[id]);
+    b.setAttribute('aria-pressed', String(view.kind === id)); b.disabled = id !== 'all' && !n;
+    b.onclick = () => { view.kind = id; view.max = PAGE; draw(); }; return b;
+  }));
+  $('list').replaceChildren(...found.slice(0, view.max).map(([g, inside]) => card(g, inside)));
+  if (!found.length) $('list').append(el('p', 'empty', events.length ? T.none : T.empty));
+  if (found.length > view.max) { const b = el('button', '', T.older(found.length - view.max)); b.onclick = () => { view.max += PAGE; draw(); }; $('list').append(b); }
+}
+
+$('find').placeholder = T.find; $('find').setAttribute('aria-label', T.find);
+$('find').oninput = () => { view.find = $('find').value; view.max = PAGE; draw(); };
+$('audit').textContent = T.audit; $('audit').title = T.auditTitle;
+$('audit').onclick = () => vibe.propose('/vibecoder:audit');
+vibe.watch('app:journal', (text) => {
+  events = (text ?? '').split('\n').flatMap((l) => { try { return l ? [JSON.parse(l)] : []; } catch { return []; } });
+  draw();
+});
+</script>
+</body>
+</html>

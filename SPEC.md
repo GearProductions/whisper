@@ -133,7 +133,7 @@ Vérifié avant chaque outil, quel que soit le mode, même automatique
 ### Les outils que l'appli donne à l'agent
 
 `screen` (ce que montre la fenêtre, avec les erreurs des panneaux et de la
-disposition), `capture` (son image), `log`, `guide` : sans autorisation. `process`
+disposition), `capture` (son image), `journal`, `log`, `guide` : sans autorisation. `process`
 (lancer, arrêter, relancer une commande du projet) et `worktree` (ouvrir un autre
 ticket à côté) : selon le mode de l'agent.
 
@@ -146,6 +146,15 @@ montrer sont une liste fermée (`shared/guide`).
 Il montre aussi un **passage de la note**, cité mot pour mot : sa rubrique s'ouvre,
 l'anneau l'entoure. Un passage absent de la note est refusé ; s'il change pendant la
 visite, la bulle le dit.
+
+**Le journal d'une branche** (`journal`). Claude Code écrit tout dans ses
+transcriptions, et les efface au bout de trente jours. L'appli en garde l'essentiel,
+par branche, dans `journal/<branche>.jsonl` des artefacts : les demandes, les étapes,
+les questions et leurs réponses, les commandes, les fichiers changés ou lus, les
+échecs, de l'agent et de ses sous-agents. Les textes sont coupés. Le relevé se fait au
+lancement, puis quand on ouvre le panneau *Journal* ou que l'agent le demande ; une
+conversation en cours se lit à partir d'où l'on s'était arrêté. Au-delà de 2 Mo, les
+lectures de fichiers partent, puis les plus anciens. L'agent en reçoit un résumé.
 
 ## 6. L'écran
 
@@ -223,7 +232,7 @@ Il reçoit `window.vibe` :
 
 | | |
 |---|---|
-| `read(source)`, `watch(source, rappel)` | un fichier des artefacts déclaré dans `reads`, ou `app:metrics` ; `{branch}` y vaut la branche affichée (`feat/x` → `feat-x`) |
+| `read(source)`, `watch(source, rappel)` | un fichier des artefacts déclaré dans `reads`, `app:metrics` ou `app:journal` (celui de la branche affichée) ; `{branch}` y vaut la branche affichée (`feat/x` → `feat-x`) |
 | `save(état)` | son `state.json`, lisible par l'agent |
 | `propose(texte)` | après un clic dans le panneau : un texte dans le champ, que l'utilisateur relit et envoie |
 | `open(nom)` | un artefact, un bloc ou un autre panneau |
@@ -235,8 +244,9 @@ ne répond plus depuis une douzaine de secondes est arrêté, sans gêner les au
 
 Livrés : **À faire** (la liste `a-faire.md` : un clic propose la demande),
 **Invariants** (`invariants/<branche>.md` : les règles du ticket, leurs tests en
-pseudo-code, leur état et leurs alertes) et **Métriques** (le coût de Claude Code sur la machine, par projet, branche, skill et
-action, aux prix de l'API). Un panneau du même nom dans le projet les remplace.
+pseudo-code, leur état et leurs alertes), **Journal** (ce qui s'est passé sur la
+branche, demande par demande) et **Métriques** (le coût de Claude Code sur la machine,
+par projet, branche, skill et action, aux prix de l'API). Un panneau du même nom dans le projet les remplace.
 
 ## 8. Le parcours d'un ticket
 
@@ -251,6 +261,7 @@ obligatoire ; un petit correctif s'en passe.
 | `invariants` | les tests rouges de ce qui ne doit jamais arriver, lus en pseudo-code dans le panneau *Invariants* par un sous-agent qui ne les a pas écrits ; le code là, chaque règle est cassée exprès pour prouver que son test rougit |
 | `coder` | le code, par vagues de sous-agents, chaque diff relu (Opus reprend après deux échecs), puis l'utilisateur teste |
 | `revue` | la relecture par des sous-agents au contexte neuf, avec celle de Claude Code sur un changement risqué, puis un second passage sur les corrections |
+| `audit` | proposé avant la livraison : un sous-agent au regard neuf compare le journal et le diff à la note ; oublis, hors périmètre, étapes sautées, échecs restés là |
 | `livrer` | commits, PR, CI |
 | `panneau`, `mesure`, `lancement` | une vue, un coût, les commandes du projet |
 
@@ -312,6 +323,8 @@ Ce que l'appli ne doit jamais faire. Chacun est tenu par un test de
   téléchargement des modèles.
 - **I-9** Le micro n'est autorisé qu'à notre page, en audio seul.
 - **I-62** Le relevé des coûts ne garde aucun message.
+- **I-65** Le journal d'une branche ne garde aucun secret reconnaissable (jeton, mot de
+  passe, clé), et ne perd pas les événements d'une transcription effacée.
 
 **Son**
 

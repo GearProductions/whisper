@@ -1,7 +1,7 @@
 /** tools — les outils que l'appli donne à l'agent (un serveur MCP « vibecoder »
  *  dans notre processus, un par Claude Code lancé) : screen (ce que la fenêtre
  *  montre de son projet, avec les erreurs des panneaux et de la disposition),
- *  capture (l'image de la fenêtre), log et process (les commandes du projet),
+ *  capture (l'image de la fenêtre), journal (ce qui s'est passé sur la branche), log et process (les commandes du projet),
  *  worktree (un ticket de plus, à côté), guide (montrer un contrôle de la fenêtre
  *  à l'utilisateur, ou un passage de la note). Lire et montrer sont accordés d'office ; lancer un
  *  processus ou créer un worktree passe par le mode de l'agent.
@@ -17,6 +17,8 @@ import { loadConfig } from 'app/settings';
 import { state } from 'app/state';
 import { conversationShown } from 'app/windows';
 import { sendToAgent } from './agents';
+import { journalDigest } from './journal';
+import { freshMetrics } from './metrics';
 import { newWorktree } from './ops';
 import { layoutPath } from './panels';
 import { familyFile, processOp, processView } from './processes';
@@ -95,6 +97,8 @@ export function agentTools(sdk: Sdk, id: string): SdkMessage {
         quote: z.string().optional().describe('with the target "note" only: the passage to show, copied word for word from the note (a title, a sentence, a list item)'),
       })).describe(`1 to ${STEPS_MAX} steps`) },
       run((agent, cfg, { steps }) => guide(agent, steps, cfg))),
+    sdk.tool('journal', 'What happened on this branch so far, across its conversations and subagents, even those Claude Code has erased: by request of the user, the skills, the questions and their answers, the files changed, the commands that failed. A digest, and the file that holds every event. For an audit, or to know what was already done or decided.', {},
+      run(async (agent) => { await freshMetrics(); return text(journalDigest(agent)); })),
     sdk.tool('log', 'The end of the output of one of the project\'s processes.', { name: z.string() }, run((agent, cfg, { name }) => log(agent, cfg, name))),
     sdk.tool('process', 'Start, stop or restart one of the project\'s processes.', { name: z.string(), op: z.enum(['start', 'stop', 'restart']) },
       run(async (agent, cfg, { name, op }) => {
@@ -115,6 +119,6 @@ export function agentTools(sdk: Sdk, id: string): SdkMessage {
   ];
   return {
     mcpServers: { [SERVER]: sdk.createSdkMcpServer({ name: SERVER, version: '1.0.0', tools }) },
-    allowedTools: ['screen', 'capture', 'guide', 'log'].map((t) => `mcp__${SERVER}__${t}`),
+    allowedTools: ['screen', 'capture', 'guide', 'journal', 'log'].map((t) => `mcp__${SERVER}__${t}`),
   };
 }
