@@ -33,6 +33,12 @@ export function sessionDirs(dir: string, realpath: (p: string) => string) {
 // Heure d'un message de la transcription (champ non documenté du SDK : null s'il manque).
 const timeOf = (m: SdkMessage) => { const t = Date.parse(m.timestamp); return Number.isFinite(t) ? t : null; };
 
+// Un message que Claude Code écrit lui-même, à la place du modèle : il ne mesure rien. Une erreur de l'API se montre ;
+// la ligne qu'il ajoute en reprenant un tour interrompu, non.
+const OWN = '<synthetic>';
+export const saysNothing = (message: SdkMessage | undefined): boolean => (
+  message?.model === OWN && Array.isArray(message.content) && message.content.every((b: SdkMessage) => b.text === 'No response requested.'));
+
 // Toute une session, relue dans sa transcription. Une commande tapée
 // (« /compact ») s'affiche telle quelle ; sa sortie et le résumé laissé par une
 // compaction, comme des messages « système », ainsi qu'un tour arrêté ; les messages que Claude Code
@@ -65,7 +71,8 @@ export function parseThread(messages: SdkMessage[]): Thread {
       } else if (/^\[Request interrupted by user[^\]]*\]$/.test(text)) out.push({ role: 'system', kind: 'stopped', text: '', time: timeOf(m) });
       else if (text || images.length) out.push({ role: 'user', text, images, time: timeOf(m), uuid: m.uuid, ...(m.isQueuedCommand ? { queued: true } : {}) });
     } else if (m.type === 'assistant') {
-      const u = m.message && m.message.usage;
+      if (saysNothing(m.message)) continue;
+      const u = m.message?.model !== OWN && m.message?.usage;
       if (u) contextTokens = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);
       let last = out[out.length - 1];
       if (!last || last.role !== 'assistant') { last = { role: 'assistant', text: '', tools: [] }; out.push(last); }

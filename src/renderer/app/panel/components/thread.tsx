@@ -49,7 +49,7 @@ function Tools({ tools, t }: { tools: string[]; t: Strings }) {
   return (
     <details className="tools">
       <summary>{t.thread.actions(tools.length)}</summary>
-      {tools.map((line, i) => <div key={i} title={line}>{line}</div>)}
+      {tools.map((line, i) => <div key={i}>{line}</div>)}
     </details>
   );
 }

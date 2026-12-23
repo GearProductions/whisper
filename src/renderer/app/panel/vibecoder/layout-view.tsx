@@ -46,7 +46,10 @@ export function LayoutView(p: Props) {
   // Une bande plus étroite que ses onglets défile jusqu'à l'actif.
   const actives = seen.frames.map((f) => activeOf(f.tabs, recent)).join();
   useLayoutEffect(() => {
-    root.current!.querySelectorAll('.vc-tab-box[data-on]').forEach((el) => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    const reach = () => root.current?.querySelectorAll('.vc-tab-box[data-on]').forEach((el) => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    reach();
+    window.addEventListener('resize', reach);
+    return () => window.removeEventListener('resize', reach);
   }, [actives]);
 
   const under = (e: { currentTarget: Element }) => { const r = e.currentTarget.getBoundingClientRect(); return { x: r.left, y: r.bottom }; };
@@ -69,7 +72,7 @@ export function LayoutView(p: Props) {
         const active = activeOf(f.tabs, recent);
         return (
           <div key={f.tabs.join()} className="vc-strip vc-band" style={place(f)} data-side={f.tabs.includes('conversation') || undefined}>
-            <div className="vc-tabs" role="tablist">
+            <div className="vc-tabs" role="tablist" onWheel={(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
               {f.tabs.map((b) => {
                 const { label, more, title } = p.tab(b);
                 const on = b === active;

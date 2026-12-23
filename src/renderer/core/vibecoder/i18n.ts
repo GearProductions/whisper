@@ -213,9 +213,9 @@ const fr = {
     scope: (rules: string) => `« Toujours autoriser », jusqu'à la fin de cette session : ${rules}`,
   },
   field: {
-    write: (name: string) => `Écrire à ${name}… (Entrée : envoyer, Maj+Entrée : à la ligne)`,
+    write: (name: string) => `Écrire à ${name}…`,
     answerFirst: (name: string) => `${name} attend votre réponse, au-dessus.`,
-    sendTitle: 'Envoyer (Entrée)',
+    sendTitle: 'Envoyer (Entrée) ; Maj+Entrée : à la ligne',
     commandsLoading: 'Chargement des commandes…', commandsFailed: 'Commandes indisponibles.', commandsNone: 'Aucune commande ne correspond.',
     selection: (n: string, cut: boolean) => `❝ Sélection (${n} car.${cut ? ', coupée' : ''})`,
     pastedImage: 'image collée', file: 'Fichier', noPath: (name: string) => `${name} : impossible à joindre ici, déposez-le depuis le gestionnaire de fichiers.`,
@@ -462,9 +462,9 @@ const en: Strings = {
     scope: (rules) => `“Always allow”, until this session ends: ${rules}`,
   },
   field: {
-    write: (name) => `Write to ${name}… (Enter: send, Shift+Enter: new line)`,
+    write: (name) => `Write to ${name}…`,
     answerFirst: (name) => `${name} is waiting for your answer, above.`,
-    sendTitle: 'Send (Enter)',
+    sendTitle: 'Send (Enter); Shift+Enter: new line',
     commandsLoading: 'Loading the commands…', commandsFailed: 'Commands not available.', commandsNone: 'No command matches.',
     selection: (n, cut) => `❝ Selection (${n} char.${cut ? ', cut' : ''})`,
     pastedImage: 'pasted image', file: 'File', noPath: (name) => `${name}: it cannot be attached here, drop it from the file manager.`,

@@ -6,7 +6,11 @@
 .vc-strip { position: absolute; z-index: 1; left: var(--x); top: var(--y); width: var(--w); display: flex; align-items: stretch; padding-right: 6px; background: var(--vc-editor); }
 .vc-strip[data-side] { background: var(--vc-side); }
 .vc-strip > .vc-icon { align-self: center; }
-.vc-tabs { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* Trop étroite pour ses onglets, la bande défile (molette comprise) ; un bord estompé dit qu'il y en a d'autres de ce côté. */
+@property --vc-cut-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --vc-cut-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes vc-tabs-cut { 0% { --vc-cut-l: 0px; --vc-cut-r: 32px; } 8%, 92% { --vc-cut-l: 32px; --vc-cut-r: 32px; } 100% { --vc-cut-l: 32px; --vc-cut-r: 0px; } }
+.vc-tabs { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; mask: linear-gradient(to right, transparent, var(--vc-text) var(--vc-cut-l), var(--vc-text) calc(100% - var(--vc-cut-r)), transparent); animation: vc-tabs-cut linear both; animation-timeline: scroll(self x); }
 /* Un onglet (souligné de bleu quand il est choisi), et ⋯ sur l'actif. */
 .vc-tab-box { position: relative; flex: none; display: flex; align-items: center; }
 .vc-tab-box[data-more] { flex: 0 1 auto; min-width: 128px; }

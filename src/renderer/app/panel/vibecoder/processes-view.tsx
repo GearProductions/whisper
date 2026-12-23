@@ -82,8 +82,8 @@ function Proc({ p, s, t, onOp }: { p: VibeProcess; s: Labels; t: Strings; onOp(o
       <div className="vc-card-head">
         <span className="vc-proc-dot" title={s.status[p.status]} aria-label={s.status[p.status]} />
         <span className="vc-proc-name">
-          <span className="vc-card-title" title={`${p.name}\n${p.run}`}>{p.name}</span>
-          <code className="vc-proc-run" title={p.run}>{p.run}</code>
+          <span className="vc-card-title" >{p.name}</span>
+          <code className="vc-proc-run">{p.run}</code>
         </span>
         <span className="vc-card-time" title={p.since === null ? undefined : new Date(p.since).toLocaleString(t.locale)}>{when}</span>
         {icon('start', 'play', s.start, !running)}

@@ -406,7 +406,8 @@
 .vc-sstop { color: var(--vc-text); }
 .vc-sstop:hover { color: var(--vc-ko-text); }
 .vc-spacer { flex: 1; }
-.vc-sinfo { flex: none; display: flex; align-items: center; padding: 0 9px; color: var(--vc-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vc-sinfo { min-width: 0; align-self: center; overflow: hidden; padding: 0 9px; color: var(--vc-muted); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) { .vc-slabel { display: none; } }
 
 @keyframes vc-fade { from { opacity: 0; } }
 @keyframes vc-tick { from { transform: rotate(45deg) scale(0); } }

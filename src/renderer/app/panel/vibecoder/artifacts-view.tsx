@@ -201,7 +201,7 @@ export function ArtifactsView({ view, t, code, act, onChoose }: Props) {
         {chosen ? (
           <div className="vc-art" key={chosen.name}>
             <div className="vc-art-head">
-              <h2 className="vc-mono" title={chosen.name}>{chosen.name}</h2>
+              <h2 className="vc-mono">{chosen.name}</h2>
               <span className="vc-art-size">{fileSize(chosen.size, view.lang)}</span>
               <IconButton icon="open" label={t.openTitle} onClick={() => act.open(chosen.id)} />
               <IconButton icon="folder" label={t.showInFolder} onClick={() => act.open(`dir:${chosen.id}`)} />

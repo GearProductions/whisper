@@ -20,6 +20,17 @@ describe('transcription relue', () => {
   const t = '2026-09-30T09:30:00Z';
   const user = (content: unknown, extra = {}) => ({ type: 'user', timestamp: t, message: { content }, ...extra });
   const asst = (content: unknown[], usage?: Record<string, number>) => ({ type: 'assistant', timestamp: t, message: { content, usage } });
+  it('un message écrit par Claude Code lui-même : la ligne d\'une reprise n\'est pas montrée, une erreur l\'est ; aucun ne remet le contexte à zéro', () => {
+    const own = (text: string) => ({ type: 'assistant', message: { model: '<synthetic>', content: [{ type: 'text', text }], usage: { input_tokens: 0, output_tokens: 0 } } });
+    const thread = parseThread([
+      { type: 'assistant', message: { model: 'claude-opus-5-6', content: [{ type: 'text', text: 'Fait.' }], usage: { input_tokens: 900, output_tokens: 100 } } },
+      { type: 'user', message: { role: 'user', content: 'Encore' } },
+      own('No response requested.'), own('API Error: 529 Overloaded'),
+    ]);
+    expect(thread.map((e) => e.text)).toEqual(['Fait.', 'Encore', 'API Error: 529 Overloaded']);
+    expect(thread.contextTokens).toBe(1000);
+  });
+
   it('commandes, sorties, compaction, tours regroupés, contexte', () => {
     const thread = parseThread([
       user('<command-name>/compact</command-name><command-args>court</command-args>'),

@@ -30,7 +30,7 @@ import { dictationField, dictationText, imagePng } from 'technicals/dom';
 import {
   ArchivedBar, AsideCards, ColdBar, Composer, ContextDetail, HistoryList, Lightbox, NoticeBar, TasksPane, ThreadContent, type Aside, type Speaking, type ThreadActions,
 } from './components';
-import { Guide, Mic, NoAgent, Palette, Passages, SettingsPage, SkillChips, Spaces, VibeCoder, Zoom, type Reveal, type Shown, type VibeActs } from './vibecoder';
+import { FullText, Guide, Mic, NoAgent, Palette, Passages, SettingsPage, SkillChips, Spaces, VibeCoder, Zoom, type Reveal, type Shown, type VibeActs } from './vibecoder';
 
 const REPLY_FREQ = 660;   // le bip d'un agent qui passe en attente
 const STATUS_MS = 10000;  // un message de l'appli (téléchargement…) s'efface seul
@@ -464,6 +464,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
         onMic={async (id, label) => { conv.setDevice(id, label); await changeSettings(null); }} /> : null}
       {palette ? <Palette agents={agents?.agents ?? []} view={vibe} scope={palette} t={t} onPick={paletteMove} onClose={() => setPalette(null)} /> : null}
       {guide ? <Guide key={guide.id} steps={guide.steps} t={t} onReveal={unveil} onClose={() => { setGuide(null); setPassage(null); }} /> : null}
+      <FullText />
       <Lightbox src={zoom} onClose={() => setZoom(null)} />
     </div>
   );

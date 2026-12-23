@@ -51,8 +51,9 @@
 /* Ce qui a été retiré depuis la référence : à sa place, barré en rouge, sans liseré ni outil (lecture seule). */
 .vc-note .vc-md .vc-removed { color: var(--vc-ko-text); text-decoration: line-through; background: var(--vc-ko-bg); border-radius: 0 var(--vc-radius) var(--vc-radius) 0; opacity: 0.85; }
 /* Un élément de liste retiré (li.vc-removed > ul > li) : la puce de l'élément seule, au retrait des autres. */
-.vc-md li.vc-removed { list-style: none; }
+.vc-md li.vc-removed::marker { content: ''; }
 .vc-md li.vc-removed > :is(ul, ol) { margin: 0; padding-left: 0; }
+.vc-md li.vc-removed > ul { list-style-type: inherit; }
 
 /* Le passage dont on parle ; pendant une visite, l'anneau du guide suffit. Le numéro d'une question, sur ce qu'elle cite. */
 .vc-note .vc-md [data-here] { border-radius: 4px; outline: 2px solid var(--vc-accent); outline-offset: 1px; background: var(--vc-info-bg); }
