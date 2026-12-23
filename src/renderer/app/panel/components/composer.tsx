@@ -9,7 +9,7 @@
  *  et ses pièces appartiennent à panel-app (un par conversation) ; ici, l'édition.
  *  Ne connaît pas : le pont, le micro. Utilisé par : panel-app. */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { cycle, isBusy, matchCommands, pickCommand, slashQuery, type Draft, type Piece } from 'core/conversation';
+import { cycle, isBusy, isWhole, matchCommands, pickCommand, slashQuery, type Draft, type Piece } from 'core/conversation';
 import type { AgentStatus, Command, ProbeResult, VibeArtifact } from 'technicals/bridge';
 import type { Strings } from 'core/vibecoder';
 import { PromptField, useArtifactMention } from 'app/panel/vibecoder';
@@ -97,6 +97,7 @@ export function Composer(p: Props) {
     if (e.key === 'Escape') setSlash(CLOSED);
     else if (!slash.items.length) return false;
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') update(cycle(slash.index, e.key === 'ArrowDown' ? 1 : -1, slash.items.length));
+    else if (e.key === 'Enter' && isWhole(p.input.current!.value, slash.items[slash.index])) { setSlash(CLOSED); return false; }
     else if (e.key === 'Enter' || e.key === 'Tab') pick(slash.index);
     else return false;
     e.preventDefault();
