@@ -157,6 +157,13 @@ describe('noteMarks', () => {
   });
 });
 
+it('withoutMarks : une phrase sous la puce n\'est pas collée à la règle', () => {
+  const md = '## Ce que ça ne doit pas faire\n- Dépasser le quota → invariant\n  Un coffre déjà plein garde tout.\n- Fuir → invariant\n  par le réseau\n- Effacer → invariant\n- Clignoter';
+  expect(withoutMarks(md, noteMarks(md)).split('\n').slice(1)).toEqual([
+    '- Dépasser le quota.', '  Un coffre déjà plein garde tout.', '- Fuir', '  par le réseau', '- Effacer', '- Clignoter',
+  ]);
+});
+
 it('withoutMarks : la marque au bout d’une puce, dite par sa pastille, ne se répète pas ; le reste et les lignes ne bougent pas', () => {
   const md = '- Lire → invariant\n## Ce que ça ne doit pas faire\n- Perdre la couleur → invariant\n- Clignoter → variant suffit.\n- Fuir\n  vers a → b -> structure\n- Un cas → invariant (I-3)';
   expect(withoutMarks(md, noteMarks(md)).split('\n')).toEqual([
