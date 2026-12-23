@@ -17,8 +17,8 @@ export function slashQuery(value: string, caret: number) {
 export const matchCommands = (list: Command[], q: string) =>
   matchByName(list.filter((c) => !VARIANT.test(c.name.toLowerCase())), q, (c) => c.name);
 
-// « /btw … » : la question à part, sinon null.
-export const asideOf = (text: string) => /^\/btw\s+(\S[\s\S]*)$/.exec(text)?.[1].trim() ?? null;
+// « /btw … » : la question à part ('' : pas encore écrite), sinon null.
+export const asideOf = (text: string) => { const m = /^\/btw(\s[\s\S]*)?$/.exec(text); return m && (m[1] ?? '').trim(); };
 
 // La commande choisie remplace ce qui est tapé ; le reste du champ suit.
 export function pickCommand(value: string, caret: number, c: Command) {

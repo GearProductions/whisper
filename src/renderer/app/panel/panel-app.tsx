@@ -35,6 +35,8 @@ import { Guide, Mic, NoAgent, Palette, SettingsPage, SkillChips, Spaces, VibeCod
 const REPLY_FREQ = 660;   // le bip d'un agent qui passe en attente
 const STATUS_MS = 10000;  // un message de l'appli (téléchargement…) s'efface seul
 const AT_END_PX = 40;
+// Les questions à part d'une conversation : une autre session du même agent n'est plus la même.
+const asidesKey = (d: Thread | null) => d && `${d.key}|${d.session ?? ''}`;
 
 export function PanelApp({ conv }: { conv: ConvApi }) {
   const [data, setData] = useState<Thread | null>(null);
@@ -125,6 +127,9 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
     setDraft((d) => ({ ...d, pieces: withPieces(d.pieces, added) }));
   }
 
+  // Le bas du fil est à l'écran.
+  const atEnd = () => { const box = thread.current; return !!box && box.scrollHeight - box.scrollTop - box.clientHeight < AT_END_PX; };
+
   // Le bas du fil ; des questions ou un plan qui arrivent ('open') se lisent depuis leur début.
   function scrollToEnd(how: 'open' | 'stay' = 'open') {
     const box = thread.current;
@@ -151,10 +156,8 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   // Les écoutes du pont : posées pendant le premier rendu (synchrone, cf. main.tsx), avant de dire que la page est prête.
   useLayoutEffect(() => {
     conv.onThread((sent) => {
-      const box = thread.current;
       const before = shown.current.thread;
       const d = before?.key === sent.key ? { ...sent, messages: keepMessages(before.messages, sent.messages) } : sent;
-      const atEnd = !!box && box.scrollHeight - box.scrollTop - box.clientHeight < AT_END_PX;
       if (d.key !== before?.key) {
         setDraft((cur) => drafts.switchTo(before?.key ?? null, cur, d.key));
         setStatus('');
@@ -162,7 +165,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
         setHistoryOpen(false);
       }
       guard.show(d.permission ? d.permission.key : null);
-      toEnd.current = followsEnd(before, d, atEnd);
+      toEnd.current = followsEnd(before, d, atEnd());
       shown.current.thread = d;
       setData(d);
     });
@@ -257,7 +260,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   async function send() {
     const d = shown.current.thread;
     const text = draft.text.trim();
-    if (asideOf(text)) { void askAside(asideOf(text)!); return; }
+    if (asideOf(text) !== null) { void askAside(text); return; }
     if ((!text && !draft.pieces.length) || sending || !d) return;
     setSending(true);
     const sent = await ask(conv.send(toDraft(text, draft.pieces)));
@@ -271,26 +274,28 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
   }
 
   // Une question à part : le texte quitte le champ, la réponse arrive au bas du fil ; les pièces jointes restent.
-  async function askAside(question: string) {
-    const key = shown.current.thread?.key;
+  async function askAside(text: string) {
+    const question = asideOf(text) ?? text;
+    const key = asidesKey(shown.current.thread);
     if (!question || !key) return;
     const id = performance.now();
     setAsides((all) => ({ ...all, [key]: [...(all[key] ?? []), { id, question }] }));
-    toEnd.current = 'stay';
+    toEnd.current = 'open';
     setDraft((d) => ({ ...d, text: '' }));
     const res = await conv.aside(question).catch(() => null);
-    toEnd.current = 'stay';
+    if (asidesKey(shown.current.thread) === key && atEnd()) toEnd.current = 'stay';   // qui relit plus haut, ou un autre agent, n'est pas dérangé
     setAsides((all) => ({ ...all, [key]: (all[key] ?? []).map((a) => (a.id !== id ? a
       : res?.ok ? { id, question, answer: res.answer } : { id, question, error: res?.error ?? t.sendFailed })) }));
   }
 
   // Un message pas encore lu, remis dans le champ ; ses images ne reviennent pas (la page n'en a que l'aperçu).
   async function takeBack(m: Message) {
-    if (!m.id || !(await ask(conv.withdraw(m.id)))) return;
-    compose((text) => [m.text, text].filter(Boolean).join('\n'));
-    setDraft((d) => ({
-      ...d, pieces: [...(m.files ?? []).reduce((all, f) => withFile(all, f), d.pieces), ...(m.context ? [{ kind: 'selection' as const, text: m.context, cut: false }] : [])],
-    }));
+    const key = shown.current.thread?.key;
+    if (!key || !m.id || !(await ask(conv.withdraw(m.id)))) return;
+    const back = (d: Draft): Draft => ({ text: [m.text, d.text].filter(Boolean).join('\n'), pieces: (m.files ?? []).reduce((all, f) => withFile(all, f), d.pieces) });
+    if (shown.current.thread?.key !== key) { drafts.change(key, back); return; }   // on a changé d'agent entre-temps
+    compose((text) => text);
+    setDraft(back);
     if (m.images?.length) setStatus(t.takeBackImages);
   }
 
@@ -386,8 +391,8 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
       <div id="body">
         <main id="thread" className="scroll" ref={mountThread}>
           <ThreadContent key={d.key} data={d} t={t} act={threadAct} speaking={heard} />
-          <AsideCards asides={asides[d.key] ?? []} t={t} onOpenLink={conv.openLink}
-            onClose={(id) => setAsides((all) => ({ ...all, [d.key]: all[d.key].filter((a) => a.id !== id) }))} />
+          <AsideCards asides={asides[asidesKey(d)!] ?? []} t={t} onOpenLink={conv.openLink}
+            onClose={(id) => setAsides((all) => ({ ...all, [asidesKey(d)!]: all[asidesKey(d)!].filter((a) => a.id !== id) }))} />
         </main>
         <ContextDetail open={contextOpen} probe={probe} canCompact={live && !isBusy(d.status)}
           onCompact={async () => {
@@ -404,7 +409,7 @@ export function PanelApp({ conv }: { conv: ConvApi }) {
         removePiece={(p) => { revoke([p]); setDraft((cur) => ({ ...cur, pieces: cur.pieces.filter((x) => x !== p) })); }}
         artifacts={view.artifacts} artifactsDir={view.artifactsDir}
         status={status} setStatus={setStatus} dir={d.dir || ''} commands={commands} probe={conv.probe}
-        onSend={send} onAside={() => { void askAside(asideOf(draft.text.trim()) ?? draft.text.trim()); }} onAttach={conv.attach} onFiles={addFiles} input={input} />
+        onSend={send} onAside={() => { void askAside(draft.text.trim()); }} onAttach={conv.attach} onFiles={addFiles} input={input} />
     </>
   ));
 

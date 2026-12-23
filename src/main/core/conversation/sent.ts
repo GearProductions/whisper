@@ -29,10 +29,11 @@ export function withFailure(thread: Thread, reply: Reply | null): Thread {
   ], { contextTokens: thread.contextTokens });
 }
 
-// Écrit dans la transcription dès qu'il est lu, sous son identifiant (une commande, sous le sien : reconnue au texte).
+// Écrit dans la transcription dès qu'il est lu, sous son identifiant ; une commande, ou plusieurs messages lus d'un
+// coup et écrits en un seul, sous un autre : reconnus au texte.
 export function withQueued(thread: Thread, queued: Queued[]): Thread {
   const left = queued.filter((q) => !thread.some((e) => e.role === 'user'
-    && (e.uuid === q.uuid || (q.state === 'read' && e.text === q.message.text && (e.time ?? 0) >= q.at))));
+    && (e.uuid === q.uuid || (q.state === 'read' && !!q.message.text && e.text.includes(q.message.text) && (e.time ?? 0) >= q.at))));
   if (!left.length) return thread;
   return Object.assign([...thread, ...left.map((q) => ({
     role: 'user' as const, text: q.message.text || '', images: imagesOf(q.message), time: q.at, uuid: q.uuid,

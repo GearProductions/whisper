@@ -76,6 +76,7 @@ export type TaskView = {
 
 export type Thread = {
   key: string;          // la conversation : un brouillon par clé
+  session?: string | null;   // sa session de Claude Code ; une neuve : null, puis la sienne
   live: boolean;        // session en cours (false : une ancienne)
   name: string;
   color: string;

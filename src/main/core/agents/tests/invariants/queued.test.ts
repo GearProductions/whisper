@@ -52,6 +52,17 @@ describe('un message envoyé pendant le tour n’est jamais perdu sans le dire (
     expect(shown()).toEqual([]);
   });
 
+  it('la conversation change avant qu’il soit lu (autre session reprise, nouvelle session) : il reste affiché, dit jamais lu', async () => {
+    for (const change of ['forgetReply', 'forget'] as const) {
+      const { rt, turn, shown, end } = await working('mort');
+      rt[change]('a1');
+      expect(shown()).toEqual([['à lire', 'lost']]);
+      end();
+      await turn;
+      expect(shown()).toEqual([['à lire', 'lost']]);
+    }
+  });
+
   it('retiré trop tard (Claude Code l’a pris) : il ne disparaît pas', async () => {
     const { rt, shown } = await working('fini');
     expect(await rt.withdraw('a1', rt.queued('a1')[0].uuid)).toBe(false);

@@ -321,8 +321,8 @@ Ce que l'appli ne doit jamais faire. Chacun est tenu par un test de
 - **I-15** Une réponse ne vaut que pour la demande affichée.
 - **I-16** Un clic dans les 600 ms qui suivent une nouvelle demande est ignoré.
 - **I-17** Aucune demande ne se perd : en file, l'une après l'autre.
-- **I-64** Un message envoyé pendant un tour n'est jamais perdu sans le dire : lu, ou
-  encore affiché.
+- **I-64** Un message envoyé pendant un tour n'est jamais perdu sans le dire tant que
+  l'appli tourne : lu, ou encore affiché.
 - **I-22** Seules les conversations du dossier de l'agent s'ouvrent ou se
   reprennent.
 - **I-23** Un nouveau dossier passe par la question de confiance.

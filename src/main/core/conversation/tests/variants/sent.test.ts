@@ -43,6 +43,8 @@ describe('un message envoyé pendant le tour', () => {
     const compact = { ...q, message: { text: '/compact' } };
     const written = thread(before, { role: 'user', text: '/compact', images: [], time: since + 5000 });
     expect(withQueued(written, [{ ...compact, state: 'read' }])).toBe(written);
+    const merged = thread(before, { role: 'user', text: 'et les tests\net la doc', images: [], time: since + 5000, uuid: 'u2' });
+    expect(withQueued(merged, [{ ...q, state: 'read' }, { ...q, uuid: 'u2', message: { text: 'et la doc' }, state: 'read' }])).toBe(merged);
     expect(withQueued(written, [compact])).toHaveLength(3);   // la même commande d'avant n'est pas celle qui attend
   });
 });

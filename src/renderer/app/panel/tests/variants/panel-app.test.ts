@@ -158,7 +158,7 @@ it('un message envoyé vide le champ ; refusé, il reste et son motif s\'affiche
 });
 
 it('l\'agent travaille : le message part quand même ; pas encore lu, il se reprend dans le champ', async () => {
-  const waiting = { role: 'user' as const, text: 'et les tests', waiting: 'next' as const, id: 'u1', files: ['/tmp/a.md'], context: 'choisi' };
+  const waiting = { role: 'user' as const, text: 'et les tests', waiting: 'next' as const, id: 'u1', files: ['/tmp/a.md'] };
   await show({}, { status: 'working', messages: [waiting] });
   await type(field(), 'salut');
   await click(page.querySelector('#send')!);
@@ -171,11 +171,24 @@ it('l\'agent travaille : le message part quand même ; pas encore lu, il se repr
   await click(find('.message[data-waiting] button', T.takeBack));
   expect(called('withdraw')).toEqual([['u1'], ['u1']]);
   expect(field().value).toBe('et les tests\nsuite');
-  expect([...page.querySelectorAll('#composer .piece')]).toHaveLength(2);
-  for (const b of [...page.querySelectorAll('#composer .piece .remove')].reverse()) await click(b);
+  expect([...page.querySelectorAll('#composer .piece')]).toHaveLength(1);
+  await click(find('#composer .piece .remove'));
+});
+
+it('retirer un message, puis changer d\'agent avant la réponse : le texte revient au brouillon du premier', async () => {
+  let gone = (_: unknown) => {};
+  replies.withdraw = new Promise((done) => { gone = done; });
+  await show({}, { status: 'working', messages: [{ role: 'user' as const, text: 'pour alpha', waiting: 'next' as const, id: 'u1' }] });
+  await click(find('.message[data-waiting] button', T.takeBack));
+  await show({ agentId: 'a2' }, { key: 'a2', name: 'beta' });
+  await act(async () => { gone({ ok: true }); });
+  expect(field().value).toBe('');
+  await show();
+  expect(field().value).toBe('pour alpha');
 });
 
 it('une question à part (/btw, Ctrl+Entrée) : rien n\'est envoyé à l\'agent, la réponse se lit au bas du fil et se ferme', async () => {
+  replies.probe = { commands: [] };
   let answer = (_: unknown) => {};
   replies.aside = new Promise((done) => { answer = done; });
   await type(field(), '/btw où en es-tu ?');
@@ -189,6 +202,11 @@ it('une question à part (/btw, Ctrl+Entrée) : rien n\'est envoyé à l\'agent,
   await show();
   await click(find('.aside-close'));
   expect(page.querySelector('.aside')).toBeNull();
+  calls.length = 0;
+  await type(field(), '/btw');
+  await click(page.querySelector('#send')!);
+  await press(field(), 'Enter', { ctrlKey: true });
+  expect([called('send'), called('aside'), field().value]).toEqual([[], [], '/btw ']);   // pas encore de question : le menu la complète
   replies.aside = { ok: false, error: 'pas de réponse' };
   await type(field(), 'encore ?');
   await press(field(), 'Enter', { ctrlKey: true });

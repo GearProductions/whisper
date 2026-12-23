@@ -186,6 +186,38 @@ describe('tours', () => {
     expect(states()).toEqual([]);
   });
 
+  it('une demande d’une tâche de fond, hors tour : un message ne la refuse pas, elle attend toujours', async () => {
+    let background = () => {};
+    const later = new Promise<void>((go) => { background = go; });
+    let answered: Record<string, unknown> | null = null;
+    const rt = createAgentRuntime({
+      loadSdk: async () => ({
+        query: ({ prompt, options }: { prompt: AsyncIterable<Record<string, unknown>>; options: { canUseTool: (t: string, i: unknown, c: unknown) => Promise<Record<string, unknown>> } }) => Object.assign((async function* proc() {
+          const input = prompt[Symbol.asyncIterator]();
+          await input.next();
+          yield ok;
+          await later;
+          void options.canUseTool('Bash', { command: 'ls' }, {}).then((r) => { answered = r; });
+          const m = (await input.next()).value!;
+          yield { type: 'command_lifecycle', command_uuid: m.uuid, state: 'started' };
+          yield { type: 'result', subtype: 'success', is_error: false, result: 'réponse au message' };
+          await new Promise(() => {});
+        }()), { setPermissionMode: async () => {}, setModel: async () => {}, interrupt: async () => {} }),
+      }) as never,
+      launcher: () => ({ executable: 'claude' }), journal: () => {},
+    });
+    const hooks = { onChange: vi.fn(), onSession: vi.fn(), onPermission: vi.fn() };
+    await rt.send(agent, { text: 'lance un sous-agent' }, hooks);
+    background();
+    await vi.waitFor(() => expect(rt.state('a1')).toMatchObject({ status: 'asking', since: null }));
+    await new Promise((go) => { setTimeout(go, 5); });   // la demande est d'avant le tour du message
+    expect(rt.add('a1', { text: 'et les tests' })).toBe(true);
+    await vi.waitFor(() => expect(rt.lastReply('a1')).toMatchObject({ text: 'réponse au message', asked: 'et les tests' }));
+    expect([rt.state('a1').status, rt.pendingPermission('a1')?.tool, answered]).toEqual(['asking', 'Bash', null]);
+    rt.answer('a1', 'allow');
+    await vi.waitFor(() => expect(answered).toMatchObject({ behavior: 'allow' }));
+  });
+
   it('une question à part : pendant le tour ou au repos, sans bloc audio, sans ouvrir de tour', async () => {
     const { rt, hooks, q, queries } = runtime(async function* t() { yield ok; });
     const askSideQuestion = vi.fn(async () => ({ response: 'Au test. <audio>Au test.</audio>' }));

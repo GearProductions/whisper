@@ -104,6 +104,9 @@ const PERMISSION_FAILED = 'Tool permission request failed';
 
 const PROBE_MS = 30000;
 
+// Ce que Claude Code n'a pas lu, et ne lira plus.
+const unread = (queue: Queued[]): Queued[] => queue.filter((q) => q.state !== 'read').map((q) => ({ ...q, state: 'lost' }));
+
 export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) {
   // id → état ; `pending` : la file des demandes d'autorisation, la plus ancienne en tête.
   const runtime = new Map<string, Runtime>();
@@ -177,8 +180,8 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     // Interrompu à notre demande : Claude Code finit son tour par une erreur ou
     // une réponse partielle, c'est une interruption.
     if (t.interrupted) { failure = 'interrupted'; reply = null; }
-    // Fin du tour : une demande restée sans réponse n'a plus d'objet.
-    for (const p of [...r.pending]) settle(r, p, { behavior: 'deny', message: 'Tour terminé.' });
+    // Fin du tour : une demande de ce tour restée sans réponse n'a plus d'objet ; celle d'une tâche de fond, d'avant lui, attend encore.
+    for (const p of r.pending.filter((x) => x.at >= t.since)) settle(r, p, { behavior: 'deny', message: 'Tour terminé.' });
     journal({ id, name: r.name }, 'tour fini', `${reply !== null ? 'réponse' : `${failure}${detail && ` (${detail.slice(0, 200)})`}`} en ${Math.round((Date.now() - t.since) / 1000)} s`
       + `${t.permissionFailures ? `, ${t.permissionFailures} demande(s) d'autorisation en échec` : ''}`);
     r.sent = null;
@@ -200,6 +203,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
       r.last = { text, audio: text, error: true, asked, ...(isLost(detail) ? { lost: true } : {}) };
       r.status = failure === 'interrupted' ? 'idle' : 'error';
     }
+    if (r.pending.length) r.status = 'asking';
     r.unread = true;
     changed(r);
     t.resolve();
@@ -221,7 +225,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
           if (q) {
             q.state = 'read';
             if (r.turn) changed(r);
-            else begin(r, id, q.message.text || '', () => {});
+            else begin(r, id, q.message.text || '', () => {}, !r.pending.length);
           }
         }
         // L'agent repart sans message de notre part (une tâche de fond l'a notifié). Un message d'un sous-agent
@@ -264,7 +268,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     if (r.process === proc) { // ses tâches de fond meurent avec lui, et ce qu'il n'avait pas lu
       r.process = null;
       r.tasks = EMPTY_LOG;
-      for (const q of r.queue) if (q.state === 'waiting') q.state = 'lost';
+      r.queue = unread(r.queue);
     }
     journal({ id, name: r.name }, 'processus terminé', proc.abort.signal.aborted ? 'tué' : '');
     if (r.turn) end(r, id, null, proc.abort.signal.aborted ? 'interrupted' : failure);
@@ -329,7 +333,7 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
   // Un message pendant que l'agent travaille : lu à sa prochaine étape. false : il ne travaille pas (cf. send).
   function add(id: string, message: OutgoingMessage) {
     const r = rt(id);
-    if (!r.process || (!r.turn && r.status !== 'working')) return false;
+    if (!r.process || (!r.turn && r.status !== 'working' && r.status !== 'asking')) return false;
     const uuid = randomUUID();
     r.queue.push({ uuid, message, at: Date.now(), state: 'waiting' });
     r.process.input.push({ ...userMessage(message), uuid, priority: 'next' });
@@ -500,9 +504,10 @@ export function createAgentRuntime({ loadSdk, launcher, journal }: RuntimeDeps) 
     // Les messages envoyés pendant qu'il travaille : pas encore lus, ou à peine.
     queued: (id: string) => rt(id).queue,
     markRead: (id: string) => { rt(id).unread = false; },
-    // Session changée : la dernière réponse connue, et les tâches, étaient celles de l'autre.
-    forgetReply: (id: string) => { const r = rt(id); r.last = null; r.unread = false; r.tasks = EMPTY_LOG; r.queue = []; },
-    forget: (id: string) => { void close(id); runtime.delete(id); },
+    // Session changée : la dernière réponse connue, et les tâches, étaient celles de l'autre ; ce qu'elle n'a pas lu reste à reprendre.
+    forgetReply: (id: string) => { const r = rt(id); r.last = null; r.unread = false; r.tasks = EMPTY_LOG; r.queue = unread(r.queue); },
+    // Un état neuf, sauf ce que l'agent n'avait pas lu : à reprendre.
+    forget: (id: string) => { const queue = unread(rt(id).queue); void close(id); runtime.delete(id); if (queue.length) rt(id).queue = queue; },
     close,
     // Le nombre de processus vivants, ceux qui sortent compris.
     active: () => [...runtime.values()].filter((r) => r.process).length + closing.size,

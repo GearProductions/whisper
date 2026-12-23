@@ -88,7 +88,7 @@ export async function refreshConversation() {
   const tasks = view.sessionId ? undefined : taskViews(agents.tasks(agent.id), agent.dir, readTail);
   state.panel.webContents.send('conv:thread', {
     context: { used: Number.isFinite(contextUsed) ? contextUsed : null, max: st.contextWindow || agent.contextWindow || 200000 },
-    key: view.sessionId ? `${agent.id}:${view.sessionId}` : agent.id, live: !view.sessionId,
+    key: view.sessionId ? `${agent.id}:${view.sessionId}` : agent.id, session: sid, live: !view.sessionId,
     name: agent.name, color: agentColor(agent, cfg), dir: agent.dir, title, status: st.status, since: st.since,
     // La demande de l'agent, à régler dans le fil.
     permission: pending ? permissionView(agent.name, pending) : null,
