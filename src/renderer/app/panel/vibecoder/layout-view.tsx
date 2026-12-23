@@ -34,6 +34,12 @@ const STEP = 24;                         // une flèche, en px
 const pc = (n: number) => `${n * 100}%`;
 const place = (b: Box): CSSProperties => ({ '--x': pc(b.x), '--y': pc(b.y), '--w': pc(b.w), '--h': pc(b.h) } as CSSProperties);
 
+// De quel côté la bande cache des onglets.
+function markMore(tabs: Element) {
+  tabs.toggleAttribute('data-more-left', tabs.scrollLeft > 1);
+  tabs.toggleAttribute('data-more-right', tabs.scrollLeft < tabs.scrollWidth - tabs.clientWidth - 1);
+}
+
 export function LayoutView(p: Props) {
   const { tree, t, recent } = p;
   const root = useRef<HTMLDivElement>(null);
@@ -46,11 +52,15 @@ export function LayoutView(p: Props) {
   // Une bande plus étroite que ses onglets défile jusqu'à l'actif.
   const actives = seen.frames.map((f) => activeOf(f.tabs, recent)).join();
   useLayoutEffect(() => {
-    const reach = () => root.current?.querySelectorAll('.vc-tab-box[data-on]').forEach((el) => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    const reach = () => {
+      root.current?.querySelectorAll('.vc-tab-box[data-on]').forEach((el) => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+      root.current?.querySelectorAll('.vc-tabs').forEach(markMore);
+    };
     reach();
     window.addEventListener('resize', reach);
     return () => window.removeEventListener('resize', reach);
   }, [actives]);
+  useLayoutEffect(() => root.current!.querySelectorAll('.vc-tabs').forEach(markMore));   // une poignée ou un titre a changé les largeurs
 
   const under = (e: { currentTarget: Element }) => { const r = e.currentTarget.getBoundingClientRect(); return { x: r.left, y: r.bottom }; };
   const entries: ContextMenuEntry[] = !menu ? [] : menu.block === null
@@ -72,7 +82,8 @@ export function LayoutView(p: Props) {
         const active = activeOf(f.tabs, recent);
         return (
           <div key={f.tabs.join()} className="vc-strip vc-band" style={place(f)} data-side={f.tabs.includes('conversation') || undefined}>
-            <div className="vc-tabs" role="tablist" onWheel={(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
+            <div className="vc-tabs" role="tablist" onScroll={(e) => markMore(e.currentTarget)}
+              onWheel={(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
               {f.tabs.map((b) => {
                 const { label, more, title } = p.tab(b);
                 const on = b === active;

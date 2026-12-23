@@ -176,6 +176,9 @@ lectures de fichiers partent, puis les plus anciens. L'agent en reçoit un résu
   texte, Échap arrêter ou fermer.
 - **Apparence** : sombre ou clair, jamais celle du système ; taille de 80 à 150 %.
 
+Un texte coupé par « … » se lit en entier dans une bulle, au survol ou quand le clavier est
+dessus. Une bande trop étroite pour ses onglets défile, un bord estompé du côté des autres.
+
 ### La note
 
 Le `.md` de `docs/tickets/` que la branche change, nommé comme elle ou portant
@@ -247,7 +250,8 @@ Livrés : **À faire** (la liste `a-faire.md` : un clic propose la demande),
 **Invariants** (`invariants/<branche>.md` : les règles du ticket, leurs tests en
 pseudo-code, leur état et leurs alertes), **Journal** (ce qui s'est passé sur la
 branche, demande par demande) et **Métriques** (le coût de Claude Code sur la machine,
-par projet, branche, skill et action, aux prix de l'API). Un panneau du même nom dans le projet les remplace.
+par projet, branche, skill et action, aux prix de l'API ; une bulle dit à quoi sert chaque
+commande). Un panneau du même nom dans le projet les remplace.
 
 ## 8. Le parcours d'un ticket
 

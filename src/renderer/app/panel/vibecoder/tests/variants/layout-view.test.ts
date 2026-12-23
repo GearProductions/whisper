@@ -107,3 +107,19 @@ it('la conversation masquée : son groupe entier, toujours montée', async () =>
   expect(visible()).toEqual(['note']);
   expect(page.querySelector('[data-block="conversation"][data-hidden]')).not.toBeNull();
 });
+
+it('une bande trop étroite : le côté où des onglets sont cachés est marqué ; la molette la fait défiler', async () => {
+  const { page } = await shown();
+  const tabs = page.querySelector<HTMLElement>('.vc-tabs')!;
+  for (const [k, v] of Object.entries({ scrollWidth: 500, clientWidth: 200 })) Object.defineProperty(tabs, k, { value: v });
+  const sides = () => ['data-more-left', 'data-more-right'].map((n) => tabs.hasAttribute(n));
+  const at = (left: number) => act(async () => { tabs.scrollLeft = left; tabs.dispatchEvent(new Event('scroll')); });
+  await at(0);
+  expect(sides()).toEqual([false, true]);
+  await act(async () => { tabs.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true })); });
+  expect(tabs.scrollLeft).toBe(100);
+  await at(100);
+  expect(sides()).toEqual([true, true]);
+  await at(300);
+  expect(sides()).toEqual([true, false]);
+});

@@ -235,7 +235,8 @@ seule. Un panneau n'a pas de réseau et n'écrit que son propre état.
   décisions, commandes, fichiers, échecs, sous-agents compris. Il reste quand Claude Code
   efface ses conversations, au bout de trente jours. *Auditer* propose l'audit.
 - **Métriques** montre ce que Claude Code coûte sur la machine : par projet, branche,
-  skill, action, et ce qui pèse le plus. Aux prix de l'API.
+  skill, action, et ce qui pèse le plus. Aux prix de l'API. Au survol d'une commande, une
+  bulle dit à quoi elle sert.
 
 ## Son pendant la dictée
 
